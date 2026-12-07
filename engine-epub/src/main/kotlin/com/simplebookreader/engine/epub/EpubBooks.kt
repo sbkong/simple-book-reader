@@ -8,6 +8,7 @@ import com.simplebookreader.domain.library.BookProbe
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.library.ProbeResult
 import com.simplebookreader.domain.library.StoredBookFile
+import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.PixelSize
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,9 @@ class EpubBooks(
             }
         }
     }
+
+    /** Opens the book for reading from [start], or from the beginning. Null when the file cannot be read. */
+    suspend fun read(path: String, start: EpubLocation?): EpubReading? = open(path)?.let { EpubReading(it, start) }
 
     /**
      * An EPUB has no fixed pages, so its length is counted in Readium positions: evenly sized
