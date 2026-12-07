@@ -3,6 +3,8 @@
 #include <jni.h>
 #include <android/bitmap.h>
 #include <algorithm>
+#include <string>
+#include "fpdf_doc.h"
 #include "fpdfview.h"
 
 namespace {
@@ -11,6 +13,46 @@ unsigned long g_last_open_error = FPDF_ERR_SUCCESS;
 
 FPDF_DOCUMENT AsDocument(jlong handle) {
     return reinterpret_cast<FPDF_DOCUMENT>(handle);
+}
+
+// Outlines come from files, so they can be huge or loop back on themselves: stop at these limits.
+constexpr int kMaxOutlineDepth = 16;
+constexpr int kMaxOutlineEntries = 5000;
+
+struct OutlineSink {
+    JNIEnv* env;
+    jobject sink;
+    jmethodID add;
+    int remaining;
+};
+
+int DestinationPage(FPDF_DOCUMENT document, FPDF_BOOKMARK item) {
+    FPDF_DEST destination = FPDFBookmark_GetDest(document, item);
+    if (!destination) {
+        FPDF_ACTION action = FPDFBookmark_GetAction(item);
+        if (action) destination = FPDFAction_GetDest(document, action);
+    }
+    return destination ? FPDFDest_GetDestPageIndex(document, destination) : -1;
+}
+
+jstring Title(JNIEnv* env, FPDF_BOOKMARK item) {
+    // PDFium reports the size in bytes of the UTF-16LE title including its two-byte terminator.
+    const unsigned long bytes = FPDFBookmark_GetTitle(item, nullptr, 0);
+    std::u16string title(bytes / 2, char16_t{});
+    if (bytes >= 2) FPDFBookmark_GetTitle(item, title.data(), bytes);
+    const size_t length = title.empty() ? 0 : title.size() - 1;
+    return env->NewString(reinterpret_cast<const jchar*>(title.data()), static_cast<jsize>(length));
+}
+
+void WalkOutline(FPDF_DOCUMENT document, FPDF_BOOKMARK parent, int depth, OutlineSink* out) {
+    for (FPDF_BOOKMARK item = FPDFBookmark_GetFirstChild(document, parent); item && out->remaining > 0;
+         item = FPDFBookmark_GetNextSibling(document, item)) {
+        --out->remaining;
+        jstring title = Title(out->env, item);
+        out->env->CallVoidMethod(out->sink, out->add, title, depth, DestinationPage(document, item));
+        out->env->DeleteLocalRef(title);
+        if (depth + 1 < kMaxOutlineDepth) WalkOutline(document, item, depth + 1, out);
+    }
 }
 
 }  // namespace
@@ -131,6 +173,15 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jcl
     };
     env->SetFloatArrayRegion(out, 0, 4, values);
     return JNI_TRUE;
+}
+
+// Reports every outline entry, depth first, to sink.add(title, depth, pageIndex); pageIndex is -1 when it leads nowhere.
+JNIEXPORT void JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jclass, jlong handle, jobject sink) {
+    jmethodID add = env->GetMethodID(env->GetObjectClass(sink), "add", "(Ljava/lang/String;II)V");
+    if (!add) return;
+    OutlineSink out{env, sink, add, kMaxOutlineEntries};
+    WalkOutline(AsDocument(handle), nullptr, 0, &out);
 }
 
 JNIEXPORT void JNICALL

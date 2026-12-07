@@ -5,6 +5,7 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import java.io.Closeable
@@ -70,6 +72,19 @@ class EpubReading internal constructor(
 
     fun previous() {
         navigator.value?.goBackward(animated = false)
+    }
+
+    /** The book's table of contents in reading order. Each target can be given to [goTo]. */
+    fun tableOfContents(): List<TocEntry<String>> = flatten(publication.tableOfContents, depth = 0).map { it.first }
+
+    /** Jumps to a target from [tableOfContents]. A target the book does not have is ignored. */
+    fun goTo(target: String) {
+        val link = flatten(publication.tableOfContents, depth = 0).firstOrNull { it.first.target == target }?.second
+        if (link != null) navigator.value?.go(link, animated = false)
+    }
+
+    private fun flatten(links: List<Link>, depth: Int): List<Pair<TocEntry<String>, Link>> = links.flatMap { link ->
+        listOf(TocEntry(link.title.orEmpty(), depth, link.href.toString()) to link) + flatten(link.children, depth + 1)
     }
 
     fun apply(typography: EpubTypography) {

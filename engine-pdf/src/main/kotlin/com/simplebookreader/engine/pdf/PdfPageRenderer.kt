@@ -5,6 +5,7 @@ import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.CropPlan
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.cropPlan
 import com.simplebookreader.domain.reading.fitInside
 import com.simplebookreader.domain.reading.pagesToMeasure
@@ -39,6 +40,11 @@ class PdfPageRenderer(
                     ?.let { draw(it, page, box, if (cropMargins) cropOf(it, page) else ContentBounds.WHOLE_PAGE) }
             }
         }
+    }
+
+    /** The book's table of contents; empty when it has none or the file cannot be opened. */
+    suspend fun outline(): List<TocEntry<PageIndex>> = withContext(dispatcher) {
+        synchronized(lock) { openDocument()?.outline().orEmpty() }
     }
 
     override fun close() {

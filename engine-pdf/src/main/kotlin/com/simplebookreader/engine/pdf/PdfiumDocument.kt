@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.reading.ContentBounds
+import com.simplebookreader.domain.reading.TocEntry
 import java.io.Closeable
 import kotlin.math.roundToInt
 
@@ -53,6 +54,16 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
         } else {
             null
         }
+    }
+
+    /** The document's table of contents in reading order; empty when it has none. */
+    fun outline(): List<TocEntry<PageIndex>> = synchronized(PdfiumNative) {
+        check(handle != CLOSED) { "The document is closed" }
+        val entries = mutableListOf<TocEntry<PageIndex>>()
+        PdfiumNative.outline(handle) { title, depth, page ->
+            entries += TocEntry(title, depth, page.takeIf { it in 0 until pageCount.value }?.let(::PageIndex))
+        }
+        entries
     }
 
     override fun close() {

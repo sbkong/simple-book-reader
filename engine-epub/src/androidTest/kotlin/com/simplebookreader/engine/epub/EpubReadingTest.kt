@@ -98,6 +98,31 @@ class EpubReadingTest {
     }
 
     @Test
+    fun theContentsListEveryChapterAndChoosingOneGoesThere() {
+        val reading = read()
+        val start = reading.place()
+
+        val contents = reading.tableOfContents()
+        assertEquals((1..6).map { "Chapter $it" }, contents.map { it.title })
+        assertTrue("all at the top level", contents.all { it.depth == 0 })
+
+        onScreen { reading.goTo(checkNotNull(contents[3].target)) }
+
+        val there = reading.placeAfter(start.progress)
+        assertTrue("chapter 4 of 6 is about halfway: ${there.progress}", there.progress in 0.4f..0.7f)
+    }
+
+    @Test
+    fun anUnknownTargetIsIgnored() {
+        val reading = read()
+        val start = reading.place()
+
+        onScreen { reading.goTo("no-such-chapter.xhtml") }
+
+        assertEquals(start.progress, reading.place().progress, 0.001f)
+    }
+
+    @Test
     fun aFileThatIsNotAnEpubCannotBeRead() = runBlocking {
         assertNull(books.read(SampleEpub.garbage().path, null))
     }
