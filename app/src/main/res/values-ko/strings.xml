@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">서재</string>
+    <string name="library_empty">서재가 비어 있어요. +를 눌러 PDF를 추가하세요.</string>
+    <string name="library_add">책 추가</string>
+    <string name="book_pages">%1$d쪽</string>
+    <string name="import_unsupported">아직 지원하지 않는 형식이에요.</string>
+    <string name="import_unreadable">파일을 읽을 수 없어요.</string>
+    <string name="import_password_protected">암호가 걸린 PDF는 아직 지원하지 않아요.</string>
+    <string name="import_corrupted">열 수 없는 파일이에요. 손상되었을 수 있어요.</string>
+    <string name="reader_back">서재로 돌아가기</string>
+    <string name="reader_missing">이 책은 서재에 없어요.</string>
+    <string name="reader_cannot_draw">이 쪽을 표시할 수 없어요.</string>
+</resources>

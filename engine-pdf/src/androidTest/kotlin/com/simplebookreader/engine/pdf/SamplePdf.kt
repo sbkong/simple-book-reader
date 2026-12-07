@@ -1,0 +1,44 @@
+package com.simplebookreader.engine.pdf
+
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+
+/** Test files, written into the app's private storage. */
+object SamplePdf {
+    const val PAGE_WIDTH = 400
+    const val PAGE_HEIGHT = 600
+    const val PASSWORD = "reader"
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** A PDF whose every page is white with one black square in the top-left corner area. */
+    fun withPages(count: Int, name: String = "sample-$count.pdf"): File {
+        val file = File(context.filesDir, name)
+        val document = PdfDocument()
+        val black = Paint().apply { color = Color.BLACK }
+        repeat(count) { index ->
+            val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create())
+            page.canvas.drawRect(SQUARE_START, SQUARE_START, SQUARE_END, SQUARE_END, black)
+            document.finishPage(page)
+        }
+        file.outputStream().use { document.writeTo(it) }
+        document.close()
+        return file
+    }
+
+    fun garbage(): File = File(context.filesDir, "garbage.pdf").apply { writeText("this is not a pdf") }
+
+    fun passwordProtected(): File {
+        val file = File(context.filesDir, "password-protected.pdf")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("password-protected.pdf").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
+        return file
+    }
+
+    private const val SQUARE_START = 100f
+    private const val SQUARE_END = 200f
+}
