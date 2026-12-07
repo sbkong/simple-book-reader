@@ -44,7 +44,7 @@ class LibraryScreenTest {
     )
     private val viewModel = LibraryViewModel(library, importBook)
     private var adds = 0
-    private val opened = mutableListOf<BookId>()
+    private val opened = mutableListOf<Book>()
 
     private fun show() = compose.setContent {
         LibraryScreen(viewModel, covers, onAdd = { adds++ }, onOpen = { opened += it })
@@ -61,13 +61,14 @@ class LibraryScreenTest {
 
     @Test
     fun booksShowTheirTitleAndLengthAndOpenWhenTapped() {
-        runBlocking { library.add(Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(373), 1L)) }
+        val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(373), 1L)
+        runBlocking { library.add(book) }
         show()
 
         compose.onNodeWithText(context.getString(R.string.book_pages, 373)).assertIsDisplayed()
         compose.onNodeWithText("Deep Learning").assertIsDisplayed().performClick()
 
-        assertEquals(listOf(BookId("b1")), opened)
+        assertEquals(listOf(book), opened)
     }
 
     @Test

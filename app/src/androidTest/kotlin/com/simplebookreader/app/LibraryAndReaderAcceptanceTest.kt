@@ -40,7 +40,7 @@ class LibraryAndReaderAcceptanceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = context.applicationContext as ReaderApplication
     private val storage = LibraryStorage.inMemory(context)
-    private val container = AppContainer.withPdfEngine(context, storage)
+    private val container = AppContainer.withEngines(context, storage)
 
     @Before
     fun useThrowawayStorage() = app.replaceContainer(container)

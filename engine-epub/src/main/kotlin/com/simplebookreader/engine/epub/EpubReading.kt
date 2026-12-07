@@ -29,9 +29,12 @@ import java.io.Closeable
  */
 class EpubReading internal constructor(
     private val publication: Publication,
-    private val start: EpubLocation?,
+    start: EpubLocation?,
 ) : Closeable {
     private val navigator = MutableStateFlow<EpubNavigatorFragment?>(null)
+
+    /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
+    private var resumeAt: Locator? = start?.toLocator()
 
     /** Where the reader is now, and every later place. Nothing is emitted until the book is on screen. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,7 +46,7 @@ class EpubReading internal constructor(
     @OptIn(ExperimentalReadiumApi::class)
     fun show(fragments: FragmentManager, containerId: Int, typography: EpubTypography) {
         val factory = EpubNavigatorFactory(publication).createFragmentFactory(
-            initialLocator = start?.toLocator(),
+            initialLocator = resumeAt,
             initialPreferences = typography.toPreferences(),
         )
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
@@ -56,6 +59,7 @@ class EpubReading internal constructor(
     /** Must be called on the main thread. Takes the pages off the screen; the book stays open. */
     fun hide(fragments: FragmentManager) {
         val shown = navigator.value ?: return
+        resumeAt = shown.currentLocator.value
         navigator.value = null
         if (shown.isAdded) fragments.beginTransaction().remove(shown).commitNowAllowingStateLoss()
     }

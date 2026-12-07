@@ -72,6 +72,21 @@ class EpubReadingTest {
     }
 
     @Test
+    fun pagesTakenOffTheScreenComeBackAtTheSamePlace() {
+        val reading = read()
+        val start = reading.place()
+        onScreen { repeat(4) { reading.next() } }
+        val left = reading.placeAfter(start.progress)
+
+        scenario.onActivity {
+            reading.hide(it.supportFragmentManager)
+            reading.show(it.supportFragmentManager, it.containerId, EpubTypography.DEFAULT)
+        }
+
+        assertEquals(left.progress, reading.place().progress, 0.05f)
+    }
+
+    @Test
     fun theTextSettingIsAppliedWhenTheBookOpensAndWheneverItChanges() {
         val reading = read(typography = EpubTypography(150, EpubFont.SERIF, LineSpacing.WIDE))
         reading.place()

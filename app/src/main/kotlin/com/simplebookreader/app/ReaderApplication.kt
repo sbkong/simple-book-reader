@@ -3,6 +3,9 @@ package com.simplebookreader.app
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.View
+import androidx.fragment.app.FragmentManager
+import com.simplebookreader.app.epub.EpubSession
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.data.CoverFiles
 import com.simplebookreader.data.CoverImageSource
@@ -15,10 +18,15 @@ import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ProbeByFormat
 import com.simplebookreader.domain.library.ImportBook
 import com.simplebookreader.domain.library.ImportStorage
+import com.simplebookreader.domain.reading.EpubLocation
+import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.engine.epub.EpubBooks
+import com.simplebookreader.engine.epub.EpubReading
 import com.simplebookreader.engine.pdf.PdfPageRenderer
 import com.simplebookreader.engine.pdf.PdfiumBookProbe
 import com.simplebookreader.engine.pdf.pdfCoverImage
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 /** The app's long-lived objects, built once and handed to the screens. Tests pass fakes for the engine parts. */
@@ -27,6 +35,7 @@ class AppContainer(
     val covers: BookCovers,
     probe: ProbeByFormat,
     val openPages: (Book) -> PageSource,
+    val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
 ) {
     val importBook = ImportBook(
         storage = ImportStorage(storage.library, storage.files, covers),
@@ -37,16 +46,25 @@ class AppContainer(
     )
 
     companion object {
-        /** The real thing: PDFium reads and draws the books kept in [storage]. */
-        fun withPdfEngine(context: Context, storage: LibraryStorage) = AppContainer(
-            storage = storage,
-            covers = CoverFiles(
-                folder = context.filesDir.resolve("covers"),
-                sources = mapOf(BookFormat.PDF to CoverImageSource { file, box -> pdfCoverImage(file.path, box) }),
-            ),
-            probe = ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe())),
-            openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
-        )
+        /** The real thing: PDFium and Readium read the books kept in [storage]. */
+        fun withEngines(context: Context, storage: LibraryStorage): AppContainer {
+            val epubs = EpubBooks(context)
+            return AppContainer(
+                storage = storage,
+                covers = CoverFiles(
+                    folder = context.filesDir.resolve("covers"),
+                    sources = mapOf(
+                        BookFormat.PDF to CoverImageSource { file, box -> pdfCoverImage(file.path, box) },
+                        BookFormat.EPUB to CoverImageSource(epubs::coverImage),
+                    ),
+                ),
+                probe = ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe(), BookFormat.EPUB to epubs)),
+                openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
+                openEpub = { book, from ->
+                    epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
+                },
+            )
+        }
     }
 }
 
@@ -59,8 +77,29 @@ private class PdfPages(path: String) : PageSource {
     override fun close() = renderer.close()
 }
 
+/** Shows a Readium EPUB in whatever screen the container view belongs to. */
+private class ReadiumSession(private val reading: EpubReading) : EpubSession {
+    private var shownIn: FragmentManager? = null
+    override val location: Flow<EpubLocation> = reading.location
+
+    override fun show(container: View, typography: EpubTypography) {
+        val fragments = FragmentManager.findFragmentManager(container)
+        reading.show(fragments, container.id, typography)
+        shownIn = fragments
+    }
+
+    override fun hide() {
+        shownIn?.let(reading::hide)
+        shownIn = null
+    }
+
+    override fun apply(typography: EpubTypography) = reading.apply(typography)
+
+    override fun close() = reading.close()
+}
+
 class ReaderApplication : Application() {
-    private val onDevice by lazy { AppContainer.withPdfEngine(this, LibraryStorage.onDevice(this)) }
+    private val onDevice by lazy { AppContainer.withEngines(this, LibraryStorage.onDevice(this)) }
     private var replacement: AppContainer? = null
 
     val container: AppContainer get() = replacement ?: onDevice

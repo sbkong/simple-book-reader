@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">서재</string>
-    <string name="library_empty">서재가 비어 있어요. +를 눌러 PDF를 추가하세요.</string>
+    <string name="library_empty">서재가 비어 있어요. +를 눌러 PDF나 EPUB을 추가하세요.</string>
     <string name="library_add">책 추가</string>
     <string name="book_pages">%1$d쪽</string>
     <string name="import_unsupported">아직 지원하지 않는 형식이에요.</string>
@@ -20,4 +20,15 @@
     <string name="view_crop_margins">여백 잘라내기</string>
     <string name="view_fit_page">쪽 맞춤</string>
     <string name="view_fit_width">폭 맞춤</string>
+    <string name="epub_text_options">글자 설정</string>
+    <string name="epub_text_larger">글자 크게</string>
+    <string name="epub_text_smaller">글자 작게</string>
+    <string name="epub_font_publisher">책 원래 글꼴</string>
+    <string name="epub_font_serif">명조</string>
+    <string name="epub_font_sans">고딕</string>
+    <string name="epub_spacing_publisher">책 원래 줄 간격</string>
+    <string name="epub_spacing_narrow">줄 간격 좁게</string>
+    <string name="epub_spacing_normal">줄 간격 보통</string>
+    <string name="epub_spacing_wide">줄 간격 넓게</string>
+    <string name="epub_cannot_open">이 책을 열 수 없어요.</string>
 </resources>
