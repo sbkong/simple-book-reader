@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.simplebookreader.app.annotate.ExportRequest
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
 import com.simplebookreader.app.epub.EpubStorage
@@ -102,18 +103,15 @@ private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) 
 @Composable
 private fun exportThroughPicker(container: AppContainer): (Book, () -> Job) -> Unit {
     val context = LocalContext.current
-    var asked by remember { mutableStateOf<Pair<Book, () -> Job>?>(null) }
+    var asked by remember { mutableStateOf<ExportRequest?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { place ->
-        val request = asked
-        asked = null
-        if (place != null && request != null) {
-            container.exporter.export(request.first, place.toString(), request.second) { written ->
-                Toast.makeText(context, exportMessage(written), Toast.LENGTH_SHORT).show()
-            }
+        container.exporter.answered(asked, place?.toString()) { written ->
+            Toast.makeText(context, exportMessage(written), Toast.LENGTH_SHORT).show()
         }
+        asked = null
     }
     return { book, saveFirst ->
-        asked = book to saveFirst
+        asked = ExportRequest(book, saveFirst)
         picker.launch(book.title + PDF_EXTENSION)
     }
 }

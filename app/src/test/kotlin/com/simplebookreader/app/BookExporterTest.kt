@@ -1,6 +1,7 @@
 package com.simplebookreader.app
 
 import com.simplebookreader.app.annotate.BookExporter
+import com.simplebookreader.app.annotate.ExportRequest
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -32,6 +33,20 @@ class BookExporterTest {
 
         assertEquals(listOf("saved", "copied to content://chosen/notes.pdf"), steps)
         assertEquals(true, result)
+    }
+
+    @Test
+    fun `nothing is copied when the reader backs out of choosing a place or nothing was asked for`() {
+        val files = InMemoryBookFiles()
+        val request = ExportRequest(book) { scope.launch { steps += "saved" } }
+
+        exporter(files).answered(request, place = null) { steps += "done" }
+        exporter(files).answered(null, place = "content://chosen") { steps += "done" }
+        assertEquals(emptyList<String>(), steps)
+
+        exporter(files).answered(request, place = "content://chosen") { steps += "done" }
+        assertEquals(listOf("saved", "done"), steps)
+        assertEquals(listOf("content://chosen"), files.copiedOut)
     }
 
     @Test
