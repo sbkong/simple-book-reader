@@ -70,6 +70,7 @@ class LibraryAndReaderAcceptanceTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary("Deep Learning").assertIsDisplayed().performClick()
+            onePageAtATime()
             indicator().assertTextEquals("1 / 3")
 
             compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
@@ -142,6 +143,7 @@ class LibraryAndReaderAcceptanceTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary("Marked").performClick()
+            onePageAtATime()
             compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
             compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
             indicator().assertTextEquals("3 / 5")
@@ -165,6 +167,7 @@ class LibraryAndReaderAcceptanceTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary("Searchable").performClick()
+            onePageAtATime()
             compose.onNodeWithTag(BookTags.CONTENTS).performClick()
             compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
             compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("FOX")
@@ -223,6 +226,15 @@ class LibraryAndReaderAcceptanceTest {
     private fun bookInLibrary(title: String): SemanticsNodeInteraction {
         compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
         return compose.onNodeWithText(title)
+    }
+
+    /**
+     * These tests count single pages. On a wide screen held sideways a new book opens as facing
+     * pages, so the one-page view is chosen first.
+     */
+    private fun onePageAtATime() {
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.onNodeWithText(context.getString(R.string.view_single)).performClick()
     }
 
     private fun indicator() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR)

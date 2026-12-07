@@ -23,6 +23,7 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += pdfiumAbis.keys }
+        consumerProguardFiles("consumer-rules.pro")
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add(pdfiumDir.dir("jniLibs").asFile.path)
