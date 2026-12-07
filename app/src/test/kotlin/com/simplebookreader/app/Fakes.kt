@@ -30,6 +30,7 @@ import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
+import com.simplebookreader.domain.reading.Paper
 import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TextRange
@@ -204,6 +205,9 @@ class FakeEpubSession(
     override fun apply(typography: EpubTypography) {
         applied += typography
     }
+
+    /** The look the pages were most recently asked to take. */
+    override var paper: Paper = Paper.LIGHT
 
     override fun tableOfContents(): List<TocEntry<String>> = contents
 

@@ -7,6 +7,11 @@ object BookTags {
     const val CONTENTS = "book-contents"
     const val BOOKMARK = "book-bookmark"
     const val SEARCH_FIELD = "book-search-field"
+    const val TAB_STRIP = "tab-strip"
+    const val THEME = "theme-menu"
+    const val TAB_LIBRARY = "tab-library"
+    const val TAB = "tab-"
+    const val TAB_CLOSE = "tab-close-"
 
     fun pagePreview(page: PageIndex) = "book-page-preview-${page.pageNumber}"
 }

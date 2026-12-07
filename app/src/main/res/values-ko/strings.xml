@@ -89,4 +89,14 @@
     <string name="color_pink">분홍</string>
     <string name="color_orange">주황</string>
     <string name="color_purple">보라</string>
+    <string name="tab_library">서재</string>
+    <string name="tab_book">열린 책: %1$s</string>
+    <string name="tab_close">%1$s 닫기</string>
+    <string name="theme_menu">테마</string>
+    <string name="theme_system">기기 설정과 같게</string>
+    <string name="theme_light">밝게</string>
+    <string name="theme_dark">어둡게</string>
+    <string name="theme_sepia">세피아</string>
+    <string name="view_continuous">연속 스크롤</string>
+    <string name="reader_page_slider">쪽 이동</string>
 </resources>

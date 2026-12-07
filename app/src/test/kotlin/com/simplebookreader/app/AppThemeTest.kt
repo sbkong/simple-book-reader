@@ -1,0 +1,159 @@
+package com.simplebookreader.app
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.common.AppTheme
+import com.simplebookreader.app.common.BookTags
+import com.simplebookreader.app.common.LocalPaper
+import com.simplebookreader.app.common.ThemeChoice
+import com.simplebookreader.app.common.ThemeMenu
+import com.simplebookreader.app.common.colorsFor
+import com.simplebookreader.app.common.paper
+import com.simplebookreader.domain.reading.Paper
+import com.simplebookreader.domain.reading.ReaderTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The look is really applied: pages are drawn and their pixels looked at. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "mdpi")
+@RunWith(RobolectricTestRunner::class)
+class AppThemeTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** A white page with a black mark in its middle, shown in [paper]: the colours of the page and of the mark. */
+    private fun pageIn(paper: Paper): Pair<Int, Int> {
+        compose.setContent {
+            Box(Modifier.size(SIDE.dp).paper(paper).background(Color.White).testTag("page")) {
+                Box(Modifier.size(MARK.dp).background(Color.Black))
+            }
+        }
+        val picture = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
+        return picture.getPixel(picture.width - 2, picture.height - 2) to picture.getPixel(2, 2)
+    }
+
+    private fun brightness(color: Int) =
+        android.graphics.Color.red(color) + android.graphics.Color.green(color) + android.graphics.Color.blue(color)
+
+    @Test
+    fun aLightPageIsShownAsItIs() {
+        val (page, mark) = pageIn(Paper.LIGHT)
+
+        assertEquals(android.graphics.Color.WHITE, page)
+        assertEquals(android.graphics.Color.BLACK, mark)
+    }
+
+    @Test
+    fun aDarkPageIsLightInkOnDarkPaper() {
+        val (page, mark) = pageIn(Paper.DARK)
+
+        assertTrue("the paper is dark: ${Integer.toHexString(page)}", brightness(page) < DIM)
+        assertTrue("the ink is light: ${Integer.toHexString(mark)}", brightness(mark) > BRIGHT)
+    }
+
+    @Test
+    fun aSepiaPageIsWarmPaperWithDarkInk() {
+        val (page, mark) = pageIn(Paper.SEPIA)
+
+        val red = android.graphics.Color.red(page)
+        val blue = android.graphics.Color.blue(page)
+        assertTrue("the paper is warm, not white: ${Integer.toHexString(page)}", red > blue + WARMTH && red > 200)
+        assertTrue("the ink stays dark: ${Integer.toHexString(mark)}", brightness(mark) < DIM)
+    }
+
+    @Test
+    fun eachLookHasItsOwnScreenColours() {
+        assertTrue(colorsFor(Paper.LIGHT).background.luminance() > 0.9f)
+        assertTrue(colorsFor(Paper.DARK).background.luminance() < 0.1f)
+        val sepia = colorsFor(Paper.SEPIA)
+        assertTrue(sepia.background.red > sepia.background.blue)
+        assertTrue("text on sepia is dark", sepia.onBackground.luminance() < 0.2f)
+    }
+
+    @Test
+    fun theChosenLookReachesEverythingInsideAndFollowingTheDeviceMeansLightOnALightDevice() {
+        var theme by mutableStateOf(ReaderTheme.SYSTEM)
+        var paper: Paper? = null
+        var background: Color? = null
+        compose.setContent {
+            AppTheme(ThemeChoice(theme) {}) {
+                paper = LocalPaper.current
+                background = MaterialTheme.colorScheme.background
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(Paper.LIGHT, paper)
+
+        theme = ReaderTheme.SEPIA
+        compose.waitForIdle()
+        assertEquals(Paper.SEPIA, paper)
+        assertEquals(colorsFor(Paper.SEPIA).background, background)
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun followingTheDeviceMeansDarkOnADarkDevice() {
+        var paper: Paper? = null
+        compose.setContent { AppTheme(ThemeChoice(ReaderTheme.SYSTEM) {}) { paper = LocalPaper.current } }
+        compose.waitForIdle()
+
+        assertEquals(Paper.DARK, paper)
+    }
+
+    @Test
+    fun theMenuOffersEveryLookAndTellsWhichOneWasChosen() {
+        val chosen = mutableListOf<ReaderTheme>()
+        compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) { chosen += it }) { ThemeMenu() } }
+
+        listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_sepia).forEach {
+            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.onNodeWithText(context.getString(it)).performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(listOf(ReaderTheme.SYSTEM, ReaderTheme.LIGHT, ReaderTheme.DARK, ReaderTheme.SEPIA), chosen)
+    }
+
+    @Test
+    fun thereIsNoMenuWhereTheLookCannotBeChosen() {
+        compose.setContent { CompositionLocalProvider { ThemeMenu() } }
+
+        compose.onNodeWithTag(BookTags.THEME).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val SIDE = 100
+        const val MARK = 20
+        const val DIM = 150
+        const val BRIGHT = 600
+        const val WARMTH = 15
+    }
+}

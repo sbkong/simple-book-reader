@@ -3,6 +3,7 @@ package com.simplebookreader.app.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -86,7 +87,7 @@ private fun OpenBook(
     var annotating by rememberSaveable { mutableStateOf(false) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
-    val turning = PageTurning(viewModel::previous, viewModel::next)
+    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo)
     val finish: () -> Unit = {
         annotating = false
         desk.pick(Tool.NONE)
@@ -113,11 +114,12 @@ private fun OpenBook(
             if (annotating) {
                 AnnotationToolbar(deskState, desk, ToolbarActions(turning.onPrevious, turning.onNext, finish))
             }
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
                 val ink = InkLayer(deskState, inkActions(desk, pages, scope) { page, at -> noteAt = page to at })
                 BookPages(reading, pages, found, turning, ink)
                 PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
+            PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
     }
     noteAt?.let { (page, at) ->

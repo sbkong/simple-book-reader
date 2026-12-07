@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
+import com.simplebookreader.app.common.ThemeMenu
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 
@@ -53,7 +54,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> 
         }
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.library_title)) }) },
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.library_title)) }, actions = { ThemeMenu() })
+        },
         snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd, modifier = Modifier.testTag(LibraryTags.ADD)) {

@@ -7,6 +7,7 @@ import com.simplebookreader.domain.annotation.SharedBook
 import com.simplebookreader.domain.annotation.SharedHighlight
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
+import com.simplebookreader.domain.reading.Paper
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,9 @@ interface EpubSession : Closeable {
     fun hide()
 
     fun apply(typography: EpubTypography)
+
+    /** Whether the pages are light, dark or sepia. It can be set before the pages are on screen. */
+    var paper: Paper
 
     /** The book's table of contents. Each target can be given to [goTo]. */
     fun tableOfContents(): List<TocEntry<String>>

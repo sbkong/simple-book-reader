@@ -3,6 +3,7 @@ package com.simplebookreader.app.reader
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +46,15 @@ data class PageRequest(
  * [PageRequest.zoomScale] is; a higher scale only makes the picture finer so it stays sharp when enlarged.
  */
 @Composable
-fun PageImage(pages: PageSource, request: PageRequest, box: PixelSize, modifier: Modifier = Modifier) {
+fun PageImage(pages: PageSource, request: PageRequest, box: PixelSize, modifier: Modifier = Modifier) =
+    PageImage(pages, request, PageRoom(box), modifier)
+
+/** The room a page is given: the [box] it must fit in, and the room it takes while it is still being drawn. */
+class PageRoom(val box: PixelSize, val whileDrawing: Modifier = Modifier)
+
+@Composable
+fun PageImage(pages: PageSource, request: PageRequest, room: PageRoom, modifier: Modifier = Modifier) {
+    val box = room.box
     val drawn by produceState<DrawnPage>(DrawnPage.Drawing, pages, request, box) {
         // The previous picture stays up while the next one is drawn, so the page never blinks.
         val fine = sharpBox(box, request.zoomScale, MAX_PIXELS)
@@ -54,7 +63,7 @@ fun PageImage(pages: PageSource, request: PageRequest, box: PixelSize, modifier:
     }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         when (val current = drawn) {
-            DrawnPage.Drawing -> Unit
+            DrawnPage.Drawing -> Spacer(room.whileDrawing)
             DrawnPage.Failed -> Text(stringResource(R.string.reader_cannot_draw))
             is DrawnPage.Done -> {
                 val shown = fitInside(current.bitmap.width.toFloat(), current.bitmap.height.toFloat(), box)

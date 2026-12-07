@@ -24,6 +24,8 @@ import com.simplebookreader.app.R
 import com.simplebookreader.app.annotate.InkLayer
 import com.simplebookreader.app.annotate.PageInk
 import com.simplebookreader.app.annotate.Tool
+import com.simplebookreader.app.common.LocalPaper
+import com.simplebookreader.app.common.paper
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.PageFit
@@ -31,6 +33,7 @@ import com.simplebookreader.domain.reading.Pinch
 import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.Side
+import com.simplebookreader.domain.reading.ViewMode
 import com.simplebookreader.domain.reading.Zoom
 import com.simplebookreader.domain.reading.ZoomFrame
 import com.simplebookreader.domain.reading.fitWidthZoom
@@ -44,6 +47,21 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun BookPages(
+    reading: ReaderState.Reading,
+    pages: PageSource,
+    found: SearchHit<PageIndex>?,
+    turning: PageTurning,
+    ink: InkLayer,
+) {
+    if (reading.layout.mode == ViewMode.Continuous) {
+        ContinuousPages(reading, pages, found, turning, ink)
+    } else {
+        TurnedPages(reading, pages, found, turning, ink)
+    }
+}
+
+@Composable
+private fun TurnedPages(
     reading: ReaderState.Reading,
     pages: PageSource,
     found: SearchHit<PageIndex>?,
@@ -104,7 +122,7 @@ fun BookPages(
                         highlight = found?.takeIf { it.target == page }?.range,
                         fileRevision = ink.state.fileRevision,
                     )
-                    AnnotatedPage(pages, request, pageBox, ink)
+                    AnnotatedPage(pages, request, PageRoom(pageBox), ink)
                 }
             }
         }
@@ -113,18 +131,18 @@ fun BookPages(
 
 /** One page's picture with the unsaved annotations and the reader's finger on top of it. */
 @Composable
-private fun AnnotatedPage(pages: PageSource, request: PageRequest, box: PixelSize, ink: InkLayer) {
+internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRoom, ink: InkLayer) {
     val part by produceState(ContentBounds.WHOLE_PAGE, pages, request.page, request.cropMargins) {
         value = pages.partShown(request.page, request.cropMargins)
     }
-    Box(Modifier.testTag(ReaderTags.pageImage(request.page))) {
-        PageImage(pages, request, box)
+    Box(Modifier.testTag(ReaderTags.pageImage(request.page)).paper(LocalPaper.current)) {
+        PageImage(pages, request, room)
         PageInk(request.page, part, ink, Modifier.matchParentSize())
     }
 }
 
-/** What turning the page forward and back does. */
-class PageTurning(val onPrevious: () -> Unit, val onNext: () -> Unit)
+/** What turning the page forward and back does, and what scrolling to a page does. */
+class PageTurning(val onPrevious: () -> Unit, val onNext: () -> Unit, val onScrolledTo: (PageIndex) -> Unit = {})
 
 private const val SETTLE_MILLIS = 200L
 private const val PERCENT = 100

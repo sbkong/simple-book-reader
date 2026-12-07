@@ -14,6 +14,9 @@ sealed interface ViewMode {
 
     /** Two pages side by side that advance one page at a time: 1-2, 2-3, 3-4. */
     data object SlidingSpread : ViewMode
+
+    /** Every page in one column the reader scrolls through. The page at the top is the one being read. */
+    data object Continuous : ViewMode
 }
 
 enum class Side { LEFT, RIGHT }
@@ -41,7 +44,7 @@ fun anchorOf(page: PageIndex, pageCount: PageCount, mode: ViewMode): PageIndex {
     val index = min(page.value, last)
     return PageIndex(
         when (mode) {
-            ViewMode.SinglePage -> index
+            ViewMode.SinglePage, ViewMode.Continuous -> index
             is ViewMode.Spread -> spreadStart(index, mode.coverAlone)
             ViewMode.SlidingSpread -> min(index, max(last - 1, 0))
         },
@@ -52,7 +55,7 @@ fun anchorOf(page: PageIndex, pageCount: PageCount, mode: ViewMode): PageIndex {
 fun visiblePages(anchor: PageIndex, pageCount: PageCount, mode: ViewMode): List<PageIndex> {
     val first = anchorOf(anchor, pageCount, mode).value
     val width = when (mode) {
-        ViewMode.SinglePage -> 1
+        ViewMode.SinglePage, ViewMode.Continuous -> 1
         is ViewMode.Spread -> if (mode.coverAlone && first == 0) 1 else 2
         ViewMode.SlidingSpread -> 2
     }

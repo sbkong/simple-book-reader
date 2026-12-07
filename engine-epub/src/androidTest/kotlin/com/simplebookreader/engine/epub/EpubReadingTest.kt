@@ -10,6 +10,7 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.Paper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -261,6 +262,26 @@ class EpubReadingTest {
         onScreen { reading.marks.selectionChosen(SelectionChoice.COPY) }
         val afterCopy = runBlocking { withTimeoutOrNull(SHORT_MILLIS) { reading.marks.marked.first() } }
         assertNull("copying marks nothing", afterCopy)
+    }
+
+    private fun EpubReading.pageBackground(): String =
+        inPage("getComputedStyle(document.documentElement).backgroundColor")
+
+    @Test
+    fun thePagesTakeTheLookChosenBeforeTheyOpenAndChangeWithIt() {
+        val reading = runBlocking { checkNotNull(books.read(book.path, null)) }
+        opened += reading
+        reading.paper = Paper.DARK
+        scenario.onActivity { reading.show(it.supportFragmentManager, it.containerId, EpubTypography.DEFAULT) }
+        reading.place()
+
+        waitFor("dark pages") { reading.pageBackground() == "rgb(0, 0, 0)" }
+
+        onScreen { reading.paper = Paper.SEPIA }
+        waitFor("sepia pages") { reading.pageBackground() !in setOf("rgb(0, 0, 0)", "rgb(255, 255, 255)", "") }
+
+        onScreen { reading.paper = Paper.LIGHT }
+        waitFor("light pages") { reading.pageBackground() == "rgb(255, 255, 255)" }
     }
 
     @Test

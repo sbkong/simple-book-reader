@@ -148,6 +148,28 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeThemesKeepsItsHighlightsAndGainsTheSettingsTable() {
+        helper.createDatabase(NAME, 8).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'EPUB', 1, 5)")
+            old.execSQL(
+                "INSERT INTO epub_highlights (bookId, id, locator, progress, text, color, note, chapter, createdAt) " +
+                    "VALUES ('b1', 'h1', '{}', 0.5, 'kept words', 'yellow', NULL, NULL, 9)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 9, true).use { migrated ->
+            migrated.query("SELECT text FROM epub_highlights WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("kept words", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM settings").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

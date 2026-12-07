@@ -11,3 +11,5 @@ captures/
 *.jks
 # PDFium prebuilt binaries are downloaded, not committed.
 engine-pdf/src/main/cpp/pdfium/
+# The upload key and its passwords belong to the owner.
+keystore.properties

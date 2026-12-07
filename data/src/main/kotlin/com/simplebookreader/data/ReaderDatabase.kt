@@ -166,6 +166,22 @@ internal interface EpubHighlightDao {
     fun of(bookId: String): Flow<List<EpubHighlightRow>>
 }
 
+/** One app-wide choice, kept as text under a name. */
+@Entity(tableName = "settings")
+internal data class SettingRow(
+    @PrimaryKey val name: String,
+    val value: String,
+)
+
+@Dao
+internal interface SettingDao {
+    @Upsert
+    suspend fun upsert(setting: SettingRow)
+
+    @Query("SELECT value FROM settings WHERE name = :name")
+    fun valueOf(name: String): Flow<String?>
+}
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -252,8 +268,9 @@ internal interface EpubDao {
         BookmarkRow::class,
         PendingAnnotationRow::class,
         EpubHighlightRow::class,
+        SettingRow::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -262,6 +279,7 @@ internal interface EpubDao {
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -278,4 +296,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun pendingAnnotations(): PendingAnnotationDao
 
     abstract fun epubHighlights(): EpubHighlightDao
+
+    abstract fun settings(): SettingDao
 }

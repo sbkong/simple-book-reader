@@ -52,8 +52,16 @@ class BookViewTest {
     }
 
     @Test
+    fun `in one scrolling column the page at the top is the one being read and pages follow one by one`() {
+        assertEquals(listOf(listOf(1), listOf(2), listOf(3)), walk(3, ViewMode.Continuous))
+        assertEquals(PageIndex(2), anchorOf(PageIndex(9), PageCount(3), ViewMode.Continuous))
+        assertEquals(PageIndex(1), previousAnchor(PageIndex(2), PageCount(3), ViewMode.Continuous))
+    }
+
+    @Test
     fun `a one page book shows that page in every mode`() {
-        listOf(ViewMode.SinglePage, coverAlone, pairsFromStart, ViewMode.SlidingSpread).forEach { mode ->
+        val modes = listOf(ViewMode.SinglePage, coverAlone, pairsFromStart, ViewMode.SlidingSpread, ViewMode.Continuous)
+        modes.forEach { mode ->
             assertEquals(listOf(listOf(1)), walk(1, mode), "$mode")
         }
     }
