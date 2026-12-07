@@ -95,6 +95,12 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
         }
     }
 
+    /** Runs [block] with the native handle while no other PDFium call can run. */
+    internal fun <T> locked(block: (Long) -> T): T = synchronized(PdfiumNative) {
+        check(handle != CLOSED) { "The document is closed" }
+        block(handle)
+    }
+
     private fun <T> withOpenDocument(page: PageIndex, block: (Long) -> T): T {
         require(page.value < pageCount.value) {
             "There is no page ${page.pageNumber}; the document has ${pageCount.value}"
