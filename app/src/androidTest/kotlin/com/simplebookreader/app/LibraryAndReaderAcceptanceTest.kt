@@ -1,0 +1,104 @@
+package com.simplebookreader.app
+
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.app.reader.ReaderTags
+import com.simplebookreader.data.LibraryStorage
+import com.simplebookreader.domain.library.ImportCandidate
+import com.simplebookreader.domain.library.ImportResult
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Acceptance scenarios 1 (import), 2 (resume), 4 for single pages (turning) and 9 (corrupted file). */
+@RunWith(AndroidJUnit4::class)
+class LibraryAndReaderAcceptanceTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val app = context.applicationContext as ReaderApplication
+    private val storage = LibraryStorage.inMemory(context)
+    private val container = AppContainer(storage)
+
+    @Before
+    fun useThrowawayStorage() = app.replaceContainer(container)
+
+    @After
+    fun tearDown() = storage.close()
+
+    @Test
+    fun anImportedPdfShowsInTheLibraryAndReopensOnThePageWhereReadingStopped() {
+        val result = import(pdfWithPages(3, "Deep Learning.pdf"))
+        assertTrue("expected an import but got $result", result is ImportResult.Imported)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Deep Learning").assertIsDisplayed().performClick()
+            indicator().assertTextEquals("1 / 3")
+
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            indicator().assertTextEquals("2 / 3")
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            indicator().assertTextEquals("3 / 3")
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeRight() }
+            indicator().assertTextEquals("2 / 3")
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            compose.onNodeWithText("Deep Learning").performClick()
+            indicator().assertTextEquals("2 / 3")
+        }
+    }
+
+    @Test
+    fun aCorruptedFileIsRefusedAndTheLibraryStaysEmpty() {
+        val broken = File(context.cacheDir, "broken.pdf").apply { writeText("this is not a pdf") }
+
+        assertEquals(ImportResult.Corrupted, import(broken))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(context.getString(R.string.library_empty)).assertIsDisplayed()
+        }
+    }
+
+    private fun indicator() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR)
+
+    private fun import(file: File): ImportResult = runBlocking {
+        container.importBook(ImportCandidate(file.name, Uri.fromFile(file).toString()))
+    }
+
+    private fun pdfWithPages(count: Int, name: String): File {
+        val file = File(context.cacheDir, name)
+        val document = PdfDocument()
+        repeat(count) { index ->
+            document.finishPage(document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create()))
+        }
+        file.outputStream().use { document.writeTo(it) }
+        document.close()
+        return file
+    }
+
+    private companion object {
+        const val PAGE_WIDTH = 400
+        const val PAGE_HEIGHT = 600
+    }
+}

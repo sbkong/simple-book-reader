@@ -5,6 +5,8 @@ sealed interface ImportResult {
 
     data object Unsupported : ImportResult
 
+    data object Unreadable : ImportResult
+
     data object PasswordProtected : ImportResult
 
     data object Corrupted : ImportResult
@@ -17,11 +19,16 @@ class ImportBook(
     private val probe: BookProbe,
     private val newId: () -> BookId,
     private val now: () -> Long,
+    private val supported: Set<BookFormat>,
 ) {
     suspend operator fun invoke(candidate: ImportCandidate): ImportResult {
-        val format = BookFormat.ofFileName(candidate.fileName) ?: return ImportResult.Unsupported
+        val format = BookFormat.ofFileName(candidate.fileName)?.takeIf { it in supported }
+        return if (format == null) ImportResult.Unsupported else importAs(format, candidate)
+    }
+
+    private suspend fun importAs(format: BookFormat, candidate: ImportCandidate): ImportResult {
         val id = newId()
-        val stored = files.copyIn(candidate, id, format)
+        val stored = files.copyIn(candidate, id, format) ?: return ImportResult.Unreadable
         return when (val probed = probe.probe(stored, format)) {
             is ProbeResult.Readable -> {
                 val book = Book(id, candidate.fileName.substringBeforeLast('.'), format, probed.pageCount, now())

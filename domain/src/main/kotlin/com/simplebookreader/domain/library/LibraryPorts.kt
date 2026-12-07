@@ -20,7 +20,8 @@ interface Library {
 }
 
 interface BookFiles {
-    suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile
+    /** Copies the picked file into the library, or returns null when it cannot be read. */
+    suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile?
 
     /** Removes the copy. Deleting a copy that does not exist is not an error. */
     suspend fun delete(id: BookId)

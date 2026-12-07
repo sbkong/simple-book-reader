@@ -2,6 +2,7 @@ package com.simplebookreader.data
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.util.Log
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -18,14 +19,19 @@ internal class AppBookFiles(
     private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher,
 ) : BookFiles {
-    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile =
+    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? =
         withContext(dispatcher) {
             val target = fileOf(id, format)
             folder.mkdirs()
-            val input = resolver.openInputStream(Uri.parse(candidate.source))
-                ?: throw IOException("Could not open ${candidate.fileName}")
-            input.use { source -> target.outputStream().use { source.copyTo(it) } }
-            StoredBookFile(target.path)
+            try {
+                val input = resolver.openInputStream(Uri.parse(candidate.source)) ?: return@withContext null
+                input.use { source -> target.outputStream().use { source.copyTo(it) } }
+                StoredBookFile(target.path)
+            } catch (unreadable: IOException) {
+                target.delete()
+                Log.w(TAG, "Could not read ${candidate.fileName}", unreadable)
+                null
+            }
         }
 
     override suspend fun delete(id: BookId) {
@@ -37,4 +43,8 @@ internal class AppBookFiles(
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile(fileOf(id, format).path)
 
     private fun fileOf(id: BookId, format: BookFormat) = File(folder, "${id.value}.${format.extension}")
+
+    private companion object {
+        const val TAG = "AppBookFiles"
+    }
 }

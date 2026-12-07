@@ -18,6 +18,7 @@ class ImportBookTest {
         probe = probe,
         newId = { BookId("book-${library.books.size + 1}") },
         now = { 1_000L },
+        supported = setOf(BookFormat.PDF),
     )
 
     @Test
@@ -57,6 +58,24 @@ class ImportBookTest {
     }
 
     @Test
+    fun `a book format the app cannot read yet is refused without being copied`() = runTest {
+        val result = importBook(ImportCandidate("novel.epub", "content://picked/5"))
+
+        assertEquals(ImportResult.Unsupported, result)
+        assertEquals(0, files.copies)
+    }
+
+    @Test
+    fun `a picked file that cannot be read is refused`() = runTest {
+        files.readable = false
+
+        val result = importBook(ImportCandidate("gone.pdf", "content://picked/6"))
+
+        assertEquals(ImportResult.Unreadable, result)
+        assertTrue(library.books.isEmpty())
+    }
+
+    @Test
     fun `a file that is not a book is refused without being copied`() = runTest {
         val result = importBook(ImportCandidate("photo.jpg", "content://picked/4"))
 
@@ -82,8 +101,10 @@ private class FakeBookFiles : BookFiles {
     val stored = mutableListOf<BookId>()
     var copies = 0
     var lastSource: String? = null
-    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile {
+    var readable = true
+    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? {
         yield()
+        if (!readable) return null
         copies++
         stored += id
         lastSource = candidate.source

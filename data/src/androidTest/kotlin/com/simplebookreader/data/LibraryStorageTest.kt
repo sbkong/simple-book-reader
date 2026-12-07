@@ -77,7 +77,7 @@ class LibraryStorageTest {
 
         val stored = storage.files.copyIn(candidate, BookId("a"), BookFormat.PDF)
 
-        assertEquals("original bytes", File(stored.path).readText())
+        assertEquals("original bytes", File(checkNotNull(stored).path).readText())
         assertEquals(stored, storage.files.locate(BookId("a"), BookFormat.PDF))
         assertTrue(stored.path.endsWith(".pdf"))
         assertEquals("original bytes", original.readText())
@@ -93,6 +93,14 @@ class LibraryStorageTest {
         storage.files.delete(BookId("a"))
         storage.files.delete(BookId("a"))
 
-        assertFalse(File(stored.path).exists())
+        assertFalse(File(checkNotNull(stored).path).exists())
+    }
+
+    @Test
+    fun aPickedFileThatCannotBeReadIsNotCopied() = runTest {
+        val missing = Uri.fromFile(File(context.cacheDir, "never-existed.pdf")).toString()
+
+        assertNull(storage.files.copyIn(ImportCandidate("never-existed.pdf", missing), BookId("a"), BookFormat.PDF))
+        assertFalse(File(storage.files.locate(BookId("a"), BookFormat.PDF).path).exists())
     }
 }
