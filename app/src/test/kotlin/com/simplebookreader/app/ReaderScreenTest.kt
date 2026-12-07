@@ -19,17 +19,26 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.annotate.AnnotateTags
+import com.simplebookreader.app.annotate.AnnotationDesk
+import com.simplebookreader.app.annotate.Tool
 import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.reader.ReaderScreen
 import com.simplebookreader.app.reader.ReaderStorage
+import com.simplebookreader.app.reader.ReaderTools
 import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PenKind
+import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -44,6 +53,8 @@ import com.simplebookreader.domain.reading.Snippet
 import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.ViewMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,7 +82,25 @@ class ReaderScreenTest {
     private fun show(pages: FakePages = FakePages(), of: Book = book, inLibrary: Boolean = true) {
         if (inLibrary) runBlocking { library.add(of) }
         val viewModel = ReaderViewModel(of.id, storage)
-        compose.setContent { ReaderScreen(viewModel, openPages = { pages }, onClose = { closes++ }) }
+        compose.setContent { ReaderScreen(viewModel, toolsFor(pages), onClose = { closes++ }) }
+    }
+
+    private val journal = InMemoryJournal()
+    private var desk: AnnotationDesk? = null
+
+    /** The desk is made the way the app makes it, but with a journal the test can read. */
+    private fun toolsFor(pages: FakePages) = ReaderTools(
+        openPages = { pages },
+        deskFor = { book, file ->
+            AnnotationDesk(book.id, journal, file, CoroutineScope(Dispatchers.Unconfined)).also { desk = it }
+        },
+    )
+
+    private fun waiting(): List<PageAnnotation> = checkNotNull(desk).state.value.drafts.pending
+
+    private fun pick(tool: Tool) {
+        compose.onNodeWithTag(AnnotateTags.tool(tool)).performClick()
+        compose.waitForIdle()
     }
 
     private fun indicator() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR)
@@ -416,6 +445,142 @@ class ReaderScreenTest {
     }
 
     @Test
+    fun thePenDrawsALineWhereTheFingerGoesAndItIsSavedIntoTheBookWhenDone() {
+        val pages = FakePages()
+        show(pages, of = tenPages)
+
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+        drawOnFirstPage(0.2f, 0.5f, 0.8f, 0.5f)
+        compose.waitForIdle()
+
+        val line = (waiting().single() as PageAnnotation.Ink).stroke
+        assertEquals(PageIndex(0), waiting().single().page)
+        assertEquals(0.2f, line.points.first().x, 0.03f)
+        assertEquals(0.8f, line.points.last().x, 0.03f)
+        assertEquals(0.5f, line.points.last().y, 0.03f)
+        indicator().assertTextEquals("1 / 10")
+
+        // The toolbar is wider than this small test screen, so the button is scrolled to first.
+        compose.onNodeWithTag(AnnotateTags.DONE).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, pages.annotations.inFile.size)
+        assertEquals(0, waiting().size)
+    }
+
+    @Test
+    fun aTouchLandsOnTheRightSpotOfThePageWhenOnlyPartOfThePageIsShown() {
+        val pages = FakePages().apply { part = ContentBounds(0.2f, 0.2f, 0.8f, 0.8f) }
+        show(pages, of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+
+        drawOnFirstPage(0.5f, 0.5f, 1f, 0.5f)
+        compose.waitForIdle()
+
+        val line = (waiting().single() as PageAnnotation.Ink).stroke
+        assertEquals("the middle of the picture is the middle of the page", 0.5f, line.points.first().x, 0.03f)
+        assertEquals("the edge of the picture is the edge of the part shown", 0.8f, line.points.last().x, 0.03f)
+    }
+
+    @Test
+    fun undoTakesBackAStrokeAndTheEraserRemovesOne() {
+        show(of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+        drawOnFirstPage(0.2f, 0.3f, 0.8f, 0.3f)
+        drawOnFirstPage(0.2f, 0.6f, 0.8f, 0.6f)
+        compose.waitForIdle()
+        assertEquals(2, waiting().size)
+
+        compose.onNodeWithTag(AnnotateTags.UNDO).performClick()
+        compose.waitForIdle()
+        assertEquals(1, waiting().size)
+
+        pick(Tool.ERASER)
+        drawOnFirstPage(0.5f, 0.2f, 0.5f, 0.4f)
+        compose.waitForIdle()
+        assertEquals(0, waiting().size)
+    }
+
+    @Test
+    fun draggingTheTextHighlighterMarksTheTextUnderIt() {
+        val marked = listOf(ContentBounds(0.1f, 0.1f, 0.6f, 0.13f))
+        val pages = FakePages().apply { textBoxes = marked }
+        show(pages, of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.TEXT_HIGHLIGHTER)
+
+        drawOnFirstPage(0.1f, 0.12f, 0.6f, 0.12f)
+        compose.waitForIdle()
+
+        assertEquals(marked, (waiting().single() as PageAnnotation.Highlight).boxes)
+    }
+
+    @Test
+    fun aNoteIsPinnedWhereTheReaderTapsWithTheTextTheyType() {
+        show(of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.NOTE)
+
+        firstPage().performTouchInput { click(Offset(width * 0.7f, height * 0.3f)) }
+        compose.onNodeWithTag(AnnotateTags.NOTE_FIELD).performTextInput("다시 볼 것")
+        compose.onNodeWithText(context.getString(R.string.note_save)).performClick()
+        compose.waitForIdle()
+
+        val note = waiting().single() as PageAnnotation.Note
+        assertEquals("다시 볼 것", note.text)
+        assertEquals(0.7f, note.at.x, 0.03f)
+        assertEquals(0.3f, note.at.y, 0.03f)
+    }
+
+    @Test
+    fun whileAToolIsInHandSwipingDrawsInsteadOfTurningThePage() {
+        show(of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.HIGHLIGHTER)
+
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        indicator().assertTextEquals("1 / 10")
+        assertEquals(PenKind.HIGHLIGHTER, (waiting().single() as PageAnnotation.Ink).stroke.kind)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.annotate_next_page))
+            .performScrollTo()
+            .performClick()
+        indicator().assertTextEquals("2 / 10")
+    }
+
+    @Test
+    fun leavingTheBookSavesWhatWasDrawn() {
+        val pages = FakePages()
+        var showing by mutableStateOf(true)
+        runBlocking { library.add(tenPages) }
+        val viewModel = ReaderViewModel(tenPages.id, storage)
+        compose.setContent { if (showing) ReaderScreen(viewModel, toolsFor(pages), onClose = {}) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+        drawOnFirstPage(0.2f, 0.5f, 0.8f, 0.5f)
+        compose.waitForIdle()
+
+        showing = false
+        compose.waitForIdle()
+
+        assertEquals(1, pages.annotations.inFile.size)
+    }
+
+    private fun firstPage() = compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0)))
+
+    /** Drags a finger across the first page's picture; positions are fractions of the picture. */
+    private fun drawOnFirstPage(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        firstPage().performTouchInput {
+            swipe(Offset(width * fromX, height * fromY), Offset((width - 1) * toX, height * toY))
+        }
+    }
+
+    @Test
     fun aPageThatCannotBeDrawnSaysSo() {
         show(FakePages(drawable = false))
 
@@ -436,7 +601,7 @@ class ReaderScreenTest {
         var showing by mutableStateOf(true)
         val viewModel = ReaderViewModel(book.id, storage)
         compose.setContent {
-            if (showing) ReaderScreen(viewModel, { pages }, onClose = { closes++ })
+            if (showing) ReaderScreen(viewModel, toolsFor(pages), onClose = { closes++ })
         }
 
         compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()

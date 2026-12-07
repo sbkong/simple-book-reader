@@ -1,0 +1,117 @@
+package com.simplebookreader.app.annotate
+
+import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.AnnotationFile
+import com.simplebookreader.domain.annotation.AnnotationJournal
+import com.simplebookreader.domain.annotation.Drafts
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.isHitBy
+import com.simplebookreader.domain.annotation.saveWaiting
+import com.simplebookreader.domain.library.BookId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** What the reader's hand is holding. */
+enum class Tool { NONE, PEN, HIGHLIGHTER, TEXT_HIGHLIGHTER, ERASER, NOTE }
+
+/**
+ * [fileRevision] goes up every time the book's file changes, so pages drawn from it are drawn
+ * again. [saveFailed] is true after a save that could not write the file; the work is still waiting.
+ */
+data class DeskState(
+    val tool: Tool = Tool.NONE,
+    val drafts: Drafts = Drafts.NONE,
+    val fileRevision: Int = 0,
+    val saveFailed: Boolean = false,
+)
+
+/**
+ * Where annotating one book happens: the tool in hand, what has been drawn and not yet saved, and
+ * saving it into the file. Everything drawn is written to the journal at once, so nothing is lost
+ * if the app is killed. [scope] must outlive the screen so a save started on leaving can finish.
+ */
+class AnnotationDesk(
+    private val book: BookId,
+    private val journal: AnnotationJournal,
+    private val file: AnnotationFile,
+    private val scope: CoroutineScope,
+) {
+    private val mutableState = MutableStateFlow(DeskState())
+    val state: StateFlow<DeskState> = mutableState.asStateFlow()
+
+    /** One thing at a time touches the journal and the file, in the order it was asked for. */
+    private val storage = Mutex()
+
+    init {
+        scope.launch {
+            val waiting = storage.withLock { journal.waiting(book) }
+            mutableState.update { it.copy(drafts = Drafts.waiting(waiting)) }
+        }
+    }
+
+    fun pick(tool: Tool) = mutableState.update { it.copy(tool = tool) }
+
+    fun drew(annotation: PageAnnotation) = change { it.drew(annotation) }
+
+    fun undo() = change { it.undo() }
+
+    fun redo() = change { it.redo() }
+
+    /** Erases the newest annotation the eraser touches: one still waiting if there is one, else one in the file. */
+    fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) {
+        scope.launch {
+            storage.withLock {
+                val waiting = mutableState.value.drafts.pendingOn(page).lastOrNull { it.isHitBy(at, REACH, pageAspect) }
+                val saved = if (waiting == null) {
+                    file.on(page).lastOrNull { it.annotation.isHitBy(at, REACH, pageAspect) }
+                } else {
+                    null
+                }
+                when {
+                    waiting != null -> {
+                        mutableState.update { it.copy(drafts = it.drafts.erased(waiting)) }
+                        journal.replace(book, mutableState.value.drafts.pending)
+                    }
+                    saved != null && file.erase(saved) -> mutableState.update {
+                        it.copy(drafts = it.drafts.erased(saved.annotation), fileRevision = it.fileRevision + 1)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Writes what is waiting into the book's file. */
+    fun save() {
+        scope.launch {
+            storage.withLock {
+                val hadWork = mutableState.value.drafts.pending.isNotEmpty()
+                val saved = saveWaiting(book, journal, file)
+                mutableState.update {
+                    when {
+                        !saved -> it.copy(saveFailed = true)
+                        hadWork ->
+                            it.copy(drafts = it.drafts.saved(), fileRevision = it.fileRevision + 1, saveFailed = false)
+                        else -> it.copy(saveFailed = false)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun change(step: (Drafts) -> Drafts) {
+        mutableState.update { it.copy(drafts = step(it.drafts)) }
+        scope.launch { storage.withLock { journal.replace(book, mutableState.value.drafts.pending) } }
+    }
+
+    private companion object {
+        /** How close the eraser must come, as a fraction of the page's width. */
+        const val REACH = 0.015f
+    }
+}

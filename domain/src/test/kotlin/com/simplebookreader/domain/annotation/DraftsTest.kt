@@ -1,6 +1,7 @@
 package com.simplebookreader.domain.annotation
 
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.reading.ContentBounds
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -117,6 +118,31 @@ class DraftsTest {
         // Before the near end the distance is to the start: (0.1, 0.0) is 0.1 from (0.1, 0.1).
         assertFalse(slanted.isHitBy(PagePoint(0.1f, 0.0f), reach = 0.09f, pageAspect = 1f))
         assertTrue(slanted.isHitBy(PagePoint(0.1f, 0.0f), reach = 0.11f, pageAspect = 1f))
+    }
+
+    @Test
+    fun `the eraser hits a highlight it touches and a note it is close to`() {
+        val highlight = PageAnnotation.Highlight(
+            PageIndex(0),
+            listOf(ContentBounds(0.1f, 0.1f, 0.5f, 0.13f), ContentBounds(0.1f, 0.13f, 0.3f, 0.16f)),
+            red,
+        )
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.8f, 0.2f), "note")
+
+        assertTrue(highlight.isHitBy(PagePoint(0.2f, 0.15f), reach = 0.01f, pageAspect = 1f), "inside the second box")
+        assertTrue(highlight.isHitBy(PagePoint(0.505f, 0.12f), reach = 0.01f, pageAspect = 1f), "within reach")
+        assertFalse(highlight.isHitBy(PagePoint(0.45f, 0.15f), reach = 0.01f, pageAspect = 1f), "beside the short box")
+        assertTrue(note.isHitBy(PagePoint(0.82f, 0.21f), reach = 0.01f, pageAspect = 1f), "on the note's sheet")
+        assertFalse(note.isHitBy(PagePoint(0.6f, 0.2f), reach = 0.01f, pageAspect = 1f))
+        assertTrue(first.isHitBy(PagePoint(0.3f, 0.11f), reach = 0.02f, pageAspect = 1f), "a pen line as before")
+    }
+
+    @Test
+    fun `what waited to be saved when the book was last open is waiting again with nothing to undo`() {
+        val restored = Drafts.waiting(listOf(first, second))
+
+        assertEquals(listOf(first, second), restored.pending)
+        assertFalse(restored.canUndo)
     }
 
     @Test

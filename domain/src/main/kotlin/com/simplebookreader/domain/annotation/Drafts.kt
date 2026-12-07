@@ -62,5 +62,8 @@ data class Drafts(
 
     companion object {
         val NONE = Drafts(emptyList(), emptyList(), emptyList())
+
+        /** What was left waiting when the book was last open: still waiting, with no steps to undo. */
+        fun waiting(annotations: List<PageAnnotation>) = Drafts(annotations, emptyList(), emptyList())
     }
 }

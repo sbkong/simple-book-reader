@@ -36,6 +36,8 @@ data class PageRequest(
     val zoomScale: Float,
     /** A found match on this page to mark, if any. */
     val highlight: TextRange? = null,
+    /** Goes up when the book's file changes, so the page is drawn again with what was saved into it. */
+    val fileRevision: Int = 0,
 )
 
 /**

@@ -1,7 +1,12 @@
 package com.simplebookreader.app.reader
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -9,11 +14,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
+import com.simplebookreader.app.annotate.AnnotateTags
+import com.simplebookreader.app.annotate.AnnotationDesk
+import com.simplebookreader.app.annotate.AnnotationToolbar
+import com.simplebookreader.app.annotate.InkActions
+import com.simplebookreader.app.annotate.InkLayer
+import com.simplebookreader.app.annotate.NoteDialog
+import com.simplebookreader.app.annotate.PenStyles
+import com.simplebookreader.app.annotate.Tool
+import com.simplebookreader.app.annotate.ToolbarActions
 import com.simplebookreader.app.common.BookBar
 import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
@@ -23,40 +41,109 @@ import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.entryBeingRead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, onClose: () -> Unit) {
+fun ReaderScreen(viewModel: ReaderViewModel, tools: ReaderTools, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val reading = state as? ReaderState.Reading
-    val pages = reading?.let { openedPages(it.book, openPages) }
+    when (val current = state) {
+        is ReaderState.Reading -> OpenBook(current, viewModel, tools, onClose)
+        else -> BookScaffold(BookBar("", onClose, marked = null, onToggleBookmark = {}), panel = {}, options = {}) {
+            if (current == ReaderState.Missing) Text(stringResource(R.string.reader_missing))
+        }
+    }
+}
+
+@Composable
+private fun OpenBook(
+    reading: ReaderState.Reading,
+    viewModel: ReaderViewModel,
+    tools: ReaderTools,
+    onClose: () -> Unit,
+) {
+    val pages = openedPages(reading.book, tools.openPages)
+    val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
+    val deskState by desk.state.collectAsStateWithLifecycle()
+    // Whatever is waiting is saved when the reader leaves the book or the app goes to the background.
+    LifecycleStartEffect(desk) { onStopOrDispose { desk.save() } }
     // The search match the reader chose to look at; it stays marked on its page until another is chosen.
     var found by remember { mutableStateOf<SearchHit<PageIndex>?>(null) }
+    var annotating by rememberSaveable { mutableStateOf(false) }
+    var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
+    val scope = rememberCoroutineScope()
+    val turning = PageTurning(viewModel::previous, viewModel::next)
+    val finish = {
+        annotating = false
+        desk.pick(Tool.NONE)
+        desk.save()
+    }
     BookScaffold(
-        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark),
         panel = { close ->
-            if (reading != null && pages != null) {
-                Panel(reading, pages, viewModel) { place, hit ->
-                    viewModel.goTo(place)
-                    found = hit ?: found
-                    close()
-                }
+            Panel(reading, pages, viewModel) { place, hit ->
+                viewModel.goTo(place)
+                found = hit ?: found
+                close()
             }
         },
-        options = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
+        options = {
+            val toggle = { if (annotating) finish() else annotating = true }
+            IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
+                Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
+            }
+            ViewOptionsMenu(reading.layout, viewModel)
+        },
     ) {
-        when {
-            state == ReaderState.Missing -> Text(stringResource(R.string.reader_missing))
-            reading != null && pages != null -> Box(Modifier.fillMaxSize()) {
-                BookPages(reading, pages, found, PageTurning(viewModel::previous, viewModel::next))
+        Column(Modifier.fillMaxSize()) {
+            if (annotating) {
+                AnnotationToolbar(deskState, desk, ToolbarActions(turning.onPrevious, turning.onNext, finish))
+            }
+            Box(Modifier.fillMaxSize()) {
+                val ink = InkLayer(deskState, inkActions(desk, pages, scope) { page, at -> noteAt = page to at })
+                BookPages(reading, pages, found, turning, ink)
                 PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
         }
     }
+    noteAt?.let { (page, at) ->
+        NoteDialog(
+            onSave = { text ->
+                desk.drew(PageAnnotation.Note(page, at, text))
+                noteAt = null
+            },
+            onDismiss = { noteAt = null },
+        )
+    }
+}
+
+/** What drawing on a page does: most of it goes straight to the desk. */
+private fun inkActions(
+    desk: AnnotationDesk,
+    pages: PageSource,
+    scope: CoroutineScope,
+    askNote: (PageIndex, PagePoint) -> Unit,
+) = object : InkActions {
+    override fun drew(annotation: PageAnnotation) = desk.drew(annotation)
+
+    override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = desk.eraseAt(page, at, pageAspect)
+
+    /** The text between the two points is looked up in the book, then marked. Off the text, nothing happens. */
+    override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) {
+        scope.launch {
+            val boxes = pages.textBoxesBetween(page, from, to)
+            if (boxes.isNotEmpty()) desk.drew(PageAnnotation.Highlight(page, boxes, PenStyles.HIGHLIGHT_COLOR))
+        }
+    }
+
+    override fun askNote(page: PageIndex, at: PagePoint) = askNote(page, at)
 }
 
 /** The book's pages, opened once for as long as the book is on screen. */

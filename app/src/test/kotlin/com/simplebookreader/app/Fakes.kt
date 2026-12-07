@@ -1,6 +1,11 @@
 package com.simplebookreader.app
 
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.AnnotationFile
+import com.simplebookreader.domain.annotation.AnnotationJournal
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.SavedAnnotation
 import android.graphics.Bitmap
 import android.view.View
 import com.simplebookreader.app.epub.EpubSession
@@ -11,6 +16,7 @@ import com.simplebookreader.domain.library.StoredCover
 import com.simplebookreader.domain.reading.Bookmark
 import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.Bookmarks
+import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
@@ -103,6 +109,18 @@ class FakePages(
         val width = (box.width * widthShare).toInt().coerceAtLeast(1)
         return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
     }
+
+    override val annotations = FakeAnnotationFile()
+
+    /** The part of every page that is on screen; tests change it to act as cropped margins. */
+    var part = ContentBounds.WHOLE_PAGE
+
+    /** What a drag between two points finds to highlight. */
+    var textBoxes = emptyList<ContentBounds>()
+
+    override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = part
+
+    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) = textBoxes
 
     override suspend fun outline(): List<TocEntry<PageIndex>> = contents
 
@@ -210,4 +228,29 @@ class InMemoryBookmarks : Bookmarks {
         is BookmarkPlace.Page -> place.page.value.toFloat()
         is BookmarkPlace.Epub -> place.location.progress
     }
+}
+
+class InMemoryJournal : AnnotationJournal {
+    val kept = mutableMapOf<BookId, List<PageAnnotation>>()
+    override suspend fun waiting(book: BookId): List<PageAnnotation> = kept[book].orEmpty()
+
+    override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) {
+        kept[book] = waiting
+    }
+}
+
+/** A book file that remembers what was written into it and can be made to refuse writing. */
+class FakeAnnotationFile : AnnotationFile {
+    val inFile = mutableListOf<PageAnnotation>()
+    var writable = true
+
+    override suspend fun on(page: PageIndex): List<SavedAnnotation> =
+        inFile.filter { it.page == page }.mapIndexed(::SavedAnnotation)
+
+    override suspend fun write(annotations: List<PageAnnotation>): Boolean {
+        if (writable) inFile += annotations
+        return writable
+    }
+
+    override suspend fun erase(saved: SavedAnnotation): Boolean = inFile.remove(saved.annotation)
 }

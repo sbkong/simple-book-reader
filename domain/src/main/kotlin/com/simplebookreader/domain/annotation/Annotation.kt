@@ -55,6 +55,38 @@ sealed interface PageAnnotation {
     data class Note(override val page: PageIndex, val at: PagePoint, val text: String) : PageAnnotation
 }
 
+/**
+ * True when the eraser at [at] touches the annotation. [reach] is a fraction of the page's width and
+ * [pageAspect] the page's width divided by its height.
+ */
+fun PageAnnotation.isHitBy(at: PagePoint, reach: Float, pageAspect: Float): Boolean {
+    val within = Reach(reach, pageAspect)
+    return when (this) {
+        is PageAnnotation.Ink -> stroke.isHitBy(at, reach, pageAspect)
+        is PageAnnotation.Highlight -> boxes.any { within.touches(at, Area(it.left, it.top, it.right, it.bottom)) }
+        // A note is drawn as a small sheet below and to the right of its pin.
+        is PageAnnotation.Note -> {
+            val sheet = Area(this.at.x, this.at.y, this.at.x + NOTE_SHEET, this.at.y + NOTE_SHEET * pageAspect)
+            within.touches(at, sheet)
+        }
+    }
+}
+
+/** A rectangle on the page that, unlike [ContentBounds], may run past the page's edge. */
+private class Area(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+/** How far the eraser reaches sideways and, converted for the page's shape, up and down. */
+private class Reach(private val across: Float, pageAspect: Float) {
+    private val down: Float = across * pageAspect
+
+    /** True when [at] is inside the area or within reach of it. */
+    fun touches(at: PagePoint, area: Area): Boolean =
+        at.x in (area.left - across)..(area.right + across) && at.y in (area.top - down)..(area.bottom + down)
+}
+
+/** About how wide a note's sheet is drawn, as a fraction of the page's width. */
+private const val NOTE_SHEET = 0.04f
+
 /** Distance from [point] to the segment, in fractions of the page's width. */
 private fun distanceToSegment(point: PagePoint, from: PagePoint, to: PagePoint, pageAspect: Float): Float {
     // Heights are converted to the same unit as widths before measuring.

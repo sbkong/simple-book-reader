@@ -2,6 +2,9 @@ package com.simplebookreader.app.reader
 
 import android.graphics.Bitmap
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.AnnotationFile
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TextRange
@@ -20,6 +23,15 @@ interface PageSource : Closeable {
 
     /** The book's table of contents; empty when it has none. */
     suspend fun outline(): List<TocEntry<PageIndex>>
+
+    /** The part of the page that [render] shows: the whole page, or its content when margins are cropped. */
+    suspend fun partShown(page: PageIndex, cropMargins: Boolean): ContentBounds
+
+    /** The boxes around the text between two points on the page, for marking it with a highlighter. */
+    suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds>
+
+    /** The annotations kept inside this book's file. */
+    val annotations: AnnotationFile
 
     /** Every place [query] appears, from the front of the book to the back, as it is found. */
     fun search(query: String): Flow<SearchHit<PageIndex>>

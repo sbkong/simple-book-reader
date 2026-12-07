@@ -1,6 +1,7 @@
 package com.simplebookreader.engine.pdf
 
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.AnnotationFile
 import com.simplebookreader.domain.annotation.PageAnnotation
 import com.simplebookreader.domain.annotation.SavedAnnotation
 import kotlinx.coroutines.CoroutineDispatcher
@@ -49,19 +50,22 @@ class PdfBook(path: String, dispatcher: CoroutineDispatcher = Dispatchers.Defaul
 }
 
 /** The pen lines, highlights and notes kept inside a PDF file. */
-class PdfAnnotations internal constructor(private val file: OpenPdf, private val dispatcher: CoroutineDispatcher) {
+class PdfAnnotations internal constructor(
+    private val file: OpenPdf,
+    private val dispatcher: CoroutineDispatcher,
+) : AnnotationFile {
     /** What is on the page, in the file's order. Empty when the file cannot be opened. */
-    suspend fun on(page: PageIndex): List<SavedAnnotation> = withContext(dispatcher) {
+    override suspend fun on(page: PageIndex): List<SavedAnnotation> = withContext(dispatcher) {
         file.use { open -> open?.takeIf { page.value < it.pageCount.value }?.annotations(page).orEmpty() }
     }
 
     /** Puts the annotations into the file. True when every one was added and the file was saved. */
-    suspend fun write(annotations: List<PageAnnotation>): Boolean = withContext(dispatcher) {
+    override suspend fun write(annotations: List<PageAnnotation>): Boolean = withContext(dispatcher) {
         file.use { open -> open != null && annotations.all(open::add) && saveInPlace(open) }
     }
 
     /** Takes an annotation out of the file. True when it was removed and the file was saved. */
-    suspend fun erase(saved: SavedAnnotation): Boolean = withContext(dispatcher) {
+    override suspend fun erase(saved: SavedAnnotation): Boolean = withContext(dispatcher) {
         file.use { open -> open != null && open.remove(saved) && saveInPlace(open) }
     }
 

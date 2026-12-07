@@ -21,6 +21,7 @@ import com.simplebookreader.app.library.LibraryScreen
 import com.simplebookreader.app.library.LibraryViewModel
 import com.simplebookreader.app.reader.ReaderScreen
 import com.simplebookreader.app.reader.ReaderStorage
+import com.simplebookreader.app.reader.ReaderTools
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -60,25 +61,33 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
                 openId = book.id.value
             },
         )
-        openFormat == BookFormat.EPUB -> {
-            val reader: EpubReaderViewModel = viewModel(key = open) {
-                EpubReaderViewModel(
-                    BookId(open),
-                    EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks),
-                )
-            }
-            EpubReaderScreen(reader, container.openEpub, close)
-        }
-        else -> {
-            val reader: ReaderViewModel = viewModel(key = open) {
-                ReaderViewModel(
-                    BookId(open),
-                    ReaderStorage(storage.library, storage.readingPositions, storage.readingLayouts, storage.bookmarks),
-                )
-            }
-            ReaderScreen(reader, container.openPages, close)
-        }
+        openFormat == BookFormat.EPUB -> EpubReader(BookId(open), container, close)
+        else -> PdfReader(BookId(open), container, close)
     }
+}
+
+@Composable
+private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit) {
+    val storage = container.storage
+    val reader: EpubReaderViewModel = viewModel(key = book.value) {
+        EpubReaderViewModel(
+            book,
+            EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks),
+        )
+    }
+    EpubReaderScreen(reader, container.openEpub, close)
+}
+
+@Composable
+private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) {
+    val storage = container.storage
+    val reader: ReaderViewModel = viewModel(key = book.value) {
+        ReaderViewModel(
+            book,
+            ReaderStorage(storage.library, storage.readingPositions, storage.readingLayouts, storage.bookmarks),
+        )
+    }
+    ReaderScreen(reader, ReaderTools(container.openPages, container::deskFor), close)
 }
 
 private val BOOK_MIME_TYPES = arrayOf("application/pdf", "application/epub+zip")

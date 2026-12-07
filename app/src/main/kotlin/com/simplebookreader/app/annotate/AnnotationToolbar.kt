@@ -1,0 +1,103 @@
+package com.simplebookreader.app.annotate
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.simplebookreader.app.R
+
+/** The row of annotation tools shown above the page while annotating. */
+@Composable
+fun AnnotationToolbar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
+    Surface(tonalElevation = 2.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TOOLS.forEach { (tool, label) ->
+                FilterChip(
+                    selected = state.tool == tool,
+                    // Choosing the tool in hand puts it down.
+                    onClick = { desk.pick(if (state.tool == tool) Tool.NONE else tool) },
+                    label = { Text(stringResource(label)) },
+                    modifier = Modifier.testTag(AnnotateTags.tool(tool)),
+                )
+            }
+            TextButton(desk::undo, Modifier.testTag(AnnotateTags.UNDO), enabled = state.drafts.canUndo) {
+                Text(stringResource(R.string.annotate_undo))
+            }
+            TextButton(desk::redo, Modifier.testTag(AnnotateTags.REDO), enabled = state.drafts.canRedo) {
+                Text(stringResource(R.string.annotate_redo))
+            }
+            IconButton(actions.onPrevious) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.annotate_previous_page))
+            }
+            IconButton(actions.onNext) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.annotate_next_page))
+            }
+            TextButton(actions.onDone, Modifier.testTag(AnnotateTags.DONE)) {
+                Text(stringResource(R.string.annotate_done))
+            }
+            if (state.saveFailed) {
+                Text(stringResource(R.string.annotate_save_failed), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/** Asks for the text of a note. Saving an empty note is the same as cancelling. */
+@Composable
+fun NoteDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tool_note)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.testTag(AnnotateTags.NOTE_FIELD),
+                placeholder = { Text(stringResource(R.string.note_hint)) },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (text.isBlank()) onDismiss() else onSave(text.trim()) }) {
+                Text(stringResource(R.string.note_save))
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.note_cancel)) } },
+    )
+}
+
+private val TOOLS = listOf(
+    Tool.PEN to R.string.tool_pen,
+    Tool.HIGHLIGHTER to R.string.tool_highlighter,
+    Tool.TEXT_HIGHLIGHTER to R.string.tool_text_highlighter,
+    Tool.ERASER to R.string.tool_eraser,
+    Tool.NOTE to R.string.tool_note,
+)

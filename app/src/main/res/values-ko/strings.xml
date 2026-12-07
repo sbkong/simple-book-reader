@@ -46,4 +46,19 @@
     <string name="search_running">찾는 중…</string>
     <string name="search_none">찾지 못했어요.</string>
     <string name="book_pages_tab">쪽 미리보기</string>
+    <string name="annotate">필기</string>
+    <string name="tool_pen">펜</string>
+    <string name="tool_highlighter">형광펜</string>
+    <string name="tool_text_highlighter">글자 형광펜</string>
+    <string name="tool_eraser">지우개</string>
+    <string name="tool_note">메모</string>
+    <string name="annotate_undo">실행 취소</string>
+    <string name="annotate_redo">다시 실행</string>
+    <string name="annotate_done">완료</string>
+    <string name="annotate_previous_page">이전 쪽</string>
+    <string name="annotate_next_page">다음 쪽</string>
+    <string name="annotate_save_failed">저장하지 못했어요. 필기는 남아 있고 나중에 다시 저장해요.</string>
+    <string name="note_hint">메모 내용</string>
+    <string name="note_save">저장</string>
+    <string name="note_cancel">취소</string>
 </resources>
