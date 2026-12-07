@@ -1,0 +1,88 @@
+// JNI bridge to PDFium for opening and drawing PDF documents.
+// PDFium is not thread-safe: the Kotlin side serialises every call into this file.
+#include <jni.h>
+#include <android/bitmap.h>
+#include "fpdfview.h"
+
+namespace {
+
+unsigned long g_last_open_error = FPDF_ERR_SUCCESS;
+
+FPDF_DOCUMENT AsDocument(jlong handle) {
+    return reinterpret_cast<FPDF_DOCUMENT>(handle);
+}
+
+}  // namespace
+
+extern "C" {
+
+JNIEXPORT jint JNI_OnLoad(JavaVM*, void*) {
+    FPDF_InitLibrary();
+    return JNI_VERSION_1_6;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_open(JNIEnv* env, jclass, jstring path, jstring password) {
+    const char* path_chars = env->GetStringUTFChars(path, nullptr);
+    const char* password_chars = password ? env->GetStringUTFChars(password, nullptr) : nullptr;
+    FPDF_DOCUMENT document = FPDF_LoadDocument(path_chars, password_chars);
+    g_last_open_error = document ? FPDF_ERR_SUCCESS : FPDF_GetLastError();
+    if (password_chars) env->ReleaseStringUTFChars(password, password_chars);
+    env->ReleaseStringUTFChars(path, path_chars);
+    return reinterpret_cast<jlong>(document);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_lastOpenNeededPassword(JNIEnv*, jclass) {
+    return g_last_open_error == FPDF_ERR_PASSWORD ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_pageCount(JNIEnv*, jclass, jlong handle) {
+    return FPDF_GetPageCount(AsDocument(handle));
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_pageSize(JNIEnv* env, jclass, jlong handle, jint index,
+                                                           jfloatArray out) {
+    FS_SIZEF size{};
+    if (!FPDF_GetPageSizeByIndexF(AsDocument(handle), index, &size)) return JNI_FALSE;
+    const jfloat values[] = {size.width, size.height};
+    env->SetFloatArrayRegion(out, 0, 2, values);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jlong handle, jint index,
+                                                         jobject bitmap) {
+    AndroidBitmapInfo info{};
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+        return JNI_FALSE;
+    }
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return JNI_FALSE;
+    void* pixels = nullptr;
+    bool drawn = false;
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) == ANDROID_BITMAP_RESULT_SUCCESS) {
+        const int width = static_cast<int>(info.width);
+        const int height = static_cast<int>(info.height);
+        FPDF_BITMAP target = FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, pixels, static_cast<int>(info.stride));
+        if (target) {
+            FPDFBitmap_FillRect(target, 0, 0, width, height, 0xFFFFFFFF);
+            FPDF_RenderPageBitmap(target, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+            FPDFBitmap_Destroy(target);
+            drawn = true;
+        }
+        AndroidBitmap_unlockPixels(env, bitmap);
+    }
+    FPDF_ClosePage(page);
+    return drawn ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_close(JNIEnv*, jclass, jlong handle) {
+    FPDF_CloseDocument(AsDocument(handle));
+}
+
+}  // extern "C"

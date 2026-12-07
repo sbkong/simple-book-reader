@@ -1,0 +1,78 @@
+package com.simplebookreader.engine.pdf
+
+import android.graphics.Bitmap
+import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.library.PageCount
+import java.io.Closeable
+
+/** The size of a page in PDF points (1/72 inch). */
+data class PageSize(val width: Float, val height: Float)
+
+sealed interface PdfOpenResult {
+    data class Opened(val document: PdfiumDocument) : PdfOpenResult
+
+    data object PasswordProtected : PdfOpenResult
+
+    data object Corrupted : PdfOpenResult
+}
+
+/** An open PDF. Close it when done; using it after closing is a programming error. */
+class PdfiumDocument private constructor(private var handle: Long, val pageCount: PageCount) : Closeable {
+
+    fun pageSize(page: PageIndex): PageSize = withOpenDocument(page) { openHandle ->
+        val size = FloatArray(2)
+        val measured = PdfiumNative.pageSize(openHandle, page.value, size)
+        check(measured) { "PDFium could not measure page ${page.pageNumber}" }
+        PageSize(size[0], size[1])
+    }
+
+    /** Draws the whole page, with its annotations, scaled to fill [bitmap] on a white background. */
+    fun render(page: PageIndex, bitmap: Bitmap) {
+        require(bitmap.config == Bitmap.Config.ARGB_8888) { "The bitmap must be ARGB_8888" }
+        withOpenDocument(page) { openHandle ->
+            val drawn = PdfiumNative.render(openHandle, page.value, bitmap)
+            check(drawn) { "PDFium could not draw page ${page.pageNumber}" }
+        }
+    }
+
+    override fun close() {
+        synchronized(PdfiumNative) {
+            if (handle != CLOSED) {
+                PdfiumNative.close(handle)
+                handle = CLOSED
+            }
+        }
+    }
+
+    private fun <T> withOpenDocument(page: PageIndex, block: (Long) -> T): T {
+        require(page.value < pageCount.value) {
+            "There is no page ${page.pageNumber}; the document has ${pageCount.value}"
+        }
+        return synchronized(PdfiumNative) {
+            check(handle != CLOSED) { "The document is closed" }
+            block(handle)
+        }
+    }
+
+    companion object {
+        private const val CLOSED = 0L
+
+        fun open(path: String, password: String? = null): PdfOpenResult = synchronized(PdfiumNative) {
+            val handle = PdfiumNative.open(path, password)
+            when {
+                handle != CLOSED -> opened(handle)
+                PdfiumNative.lastOpenNeededPassword() -> PdfOpenResult.PasswordProtected
+                else -> PdfOpenResult.Corrupted
+            }
+        }
+
+        private fun opened(handle: Long): PdfOpenResult {
+            val pages = PdfiumNative.pageCount(handle)
+            if (pages < 1) {
+                PdfiumNative.close(handle)
+                return PdfOpenResult.Corrupted
+            }
+            return PdfOpenResult.Opened(PdfiumDocument(handle, PageCount(pages)))
+        }
+    }
+}
