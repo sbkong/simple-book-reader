@@ -2,8 +2,10 @@ package com.simplebookreader.app
 
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,7 +40,7 @@ class LibraryAndReaderAcceptanceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = context.applicationContext as ReaderApplication
     private val storage = LibraryStorage.inMemory(context)
-    private val container = AppContainer(storage)
+    private val container = AppContainer.withPdfEngine(context, storage)
 
     @Before
     fun useThrowawayStorage() = app.replaceContainer(container)
@@ -50,9 +52,11 @@ class LibraryAndReaderAcceptanceTest {
     fun anImportedPdfShowsInTheLibraryAndReopensOnThePageWhereReadingStopped() {
         val result = import(pdfWithPages(3, "Deep Learning.pdf"))
         assertTrue("expected an import but got $result", result is ImportResult.Imported)
+        val imported = (result as ImportResult.Imported).book
+        assertTrue("the cover is saved at import", File(container.covers.locate(imported.id).path).length() > 0)
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Deep Learning").assertIsDisplayed().performClick()
+            bookInLibrary("Deep Learning").assertIsDisplayed().performClick()
             indicator().assertTextEquals("1 / 3")
 
             compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
@@ -64,7 +68,7 @@ class LibraryAndReaderAcceptanceTest {
             indicator().assertTextEquals("2 / 3")
 
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
-            compose.onNodeWithText("Deep Learning").performClick()
+            bookInLibrary("Deep Learning").performClick()
             indicator().assertTextEquals("2 / 3")
         }
     }
@@ -78,6 +82,12 @@ class LibraryAndReaderAcceptanceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText(context.getString(R.string.library_empty)).assertIsDisplayed()
         }
+    }
+
+    /** The library loads from the database after the screen appears, so wait for the book to show up. */
+    private fun bookInLibrary(title: String): SemanticsNodeInteraction {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onNodeWithText(title)
     }
 
     private fun indicator() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR)
@@ -100,5 +110,6 @@ class LibraryAndReaderAcceptanceTest {
     private companion object {
         const val PAGE_WIDTH = 400
         const val PAGE_HEIGHT = 600
+        const val TIMEOUT_MILLIS = 5_000L
     }
 }

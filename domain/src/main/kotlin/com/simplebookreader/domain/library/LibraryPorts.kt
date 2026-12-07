@@ -30,6 +30,23 @@ interface BookFiles {
     fun locate(id: BookId, format: BookFormat): StoredBookFile
 }
 
+/** The image file shown for a book in the library. It may not exist. */
+@JvmInline
+value class StoredCover(val path: String)
+
+/** Makes each book's cover once, when the book is added, so the library never has to open the book to show it. */
+interface BookCovers {
+    /** Saves a cover image for the stored book. Returns false when no cover could be made. */
+    suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean
+
+    suspend fun delete(id: BookId)
+
+    fun locate(id: BookId): StoredCover
+}
+
+/** Where an import puts what it produces: the book record, the file copy and the cover. */
+class ImportStorage(val library: Library, val files: BookFiles, val covers: BookCovers)
+
 sealed interface ProbeResult {
     data class Readable(val pageCount: PageCount) : ProbeResult
 

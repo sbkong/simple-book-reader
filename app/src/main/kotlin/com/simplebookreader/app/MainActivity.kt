@@ -2,7 +2,6 @@ package com.simplebookreader.app
 
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,16 +27,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as ReaderApplication).container
         setContent {
-            MaterialTheme { ReaderApp(container, ::candidateFor) }
+            MaterialTheme { ReaderApp(container) { uri -> candidateFor(contentResolver, uri) } }
         }
-    }
-
-    /** Names the picked file the way the picker showed it, so the library can tell what kind of book it is. */
-    private fun candidateFor(uri: Uri): ImportCandidate {
-        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-        return ImportCandidate(name ?: uri.lastPathSegment.orEmpty(), uri.toString())
     }
 }
 
@@ -54,7 +45,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     if (open == null) {
         LibraryScreen(
             viewModel = library,
-            files = storage.files,
+            covers = container.covers,
             onAdd = { picker.launch(arrayOf(PDF_MIME_TYPE)) },
             onOpen = { openBookId = it.value },
         )
@@ -62,7 +53,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
         val reader: ReaderViewModel = viewModel(key = open) {
             ReaderViewModel(BookId(open), storage.library, storage.readingPositions)
         }
-        ReaderScreen(reader, storage.files, onClose = { openBookId = null })
+        ReaderScreen(reader, container.openPages, onClose = { openBookId = null })
     }
 }
 

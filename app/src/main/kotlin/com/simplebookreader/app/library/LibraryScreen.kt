@@ -36,15 +36,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
-import com.simplebookreader.app.reader.PdfPageImage
-import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
-import com.simplebookreader.domain.library.BookFiles
+import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.BookId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, files: BookFiles, onAdd: () -> Unit, onOpen: (BookId) -> Unit) {
+fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> Unit, onOpen: (BookId) -> Unit) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -76,20 +74,19 @@ fun LibraryScreen(viewModel: LibraryViewModel, files: BookFiles, onAdd: () -> Un
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(books, key = { it.id.value }) { book -> BookCard(book, files) { onOpen(book.id) } }
+                items(books, key = { it.id.value }) { book -> BookCard(book, covers) { onOpen(book.id) } }
             }
         }
     }
 }
 
 @Composable
-private fun BookCard(book: Book, files: BookFiles, onOpen: () -> Unit) {
+private fun BookCard(book: Book, covers: BookCovers, onOpen: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column {
-            PdfPageImage(
-                file = files.locate(book.id, book.format),
-                page = PageIndex(0),
-                contentDescription = null,
+            CoverImage(
+                cover = covers.locate(book.id),
+                title = book.title,
                 modifier = Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
             )
             Column(Modifier.padding(12.dp)) {

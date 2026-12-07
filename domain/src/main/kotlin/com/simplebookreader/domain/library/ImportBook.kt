@@ -14,8 +14,7 @@ sealed interface ImportResult {
 
 /** Copies a picked file into the library and adds it as a book, unless it cannot be read. */
 class ImportBook(
-    private val library: Library,
-    private val files: BookFiles,
+    private val storage: ImportStorage,
     private val probe: BookProbe,
     private val newId: () -> BookId,
     private val now: () -> Long,
@@ -28,11 +27,12 @@ class ImportBook(
 
     private suspend fun importAs(format: BookFormat, candidate: ImportCandidate): ImportResult {
         val id = newId()
-        val stored = files.copyIn(candidate, id, format) ?: return ImportResult.Unreadable
+        val stored = storage.files.copyIn(candidate, id, format) ?: return ImportResult.Unreadable
         return when (val probed = probe.probe(stored, format)) {
             is ProbeResult.Readable -> {
+                storage.covers.create(id, stored, format)
                 val book = Book(id, candidate.fileName.substringBeforeLast('.'), format, probed.pageCount, now())
-                library.add(book)
+                storage.library.add(book)
                 ImportResult.Imported(book)
             }
             ProbeResult.PasswordProtected -> refuse(id, ImportResult.PasswordProtected)
@@ -41,7 +41,7 @@ class ImportBook(
     }
 
     private suspend fun refuse(id: BookId, result: ImportResult): ImportResult {
-        files.delete(id)
+        storage.files.delete(id)
         return result
     }
 }

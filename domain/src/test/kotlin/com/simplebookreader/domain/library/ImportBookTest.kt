@@ -12,9 +12,9 @@ class ImportBookTest {
     private val library = FakeLibrary()
     private val files = FakeBookFiles()
     private val probe = FakeProbe()
+    private val covers = FakeCovers()
     private val importBook = ImportBook(
-        library = library,
-        files = files,
+        storage = ImportStorage(library, files, covers),
         probe = probe,
         newId = { BookId("book-${library.books.size + 1}") },
         now = { 1_000L },
@@ -33,6 +33,7 @@ class ImportBookTest {
         assertEquals(listOf(BookId("book-1")), files.stored)
         assertEquals("/books/book-1", probe.probedFile?.path)
         assertEquals("content://picked/1", files.lastSource)
+        assertEquals(listOf(BookId("book-1") to StoredBookFile("/books/book-1")), covers.made)
     }
 
     @Test
@@ -42,8 +43,20 @@ class ImportBookTest {
         val result = importBook(ImportCandidate("broken.pdf", "content://picked/2"))
 
         assertEquals(ImportResult.Corrupted, result)
+        assertTrue(covers.made.isEmpty())
         assertTrue(library.books.isEmpty())
         assertTrue(files.stored.isEmpty())
+    }
+
+    @Test
+    fun `a book whose cover cannot be made is still imported`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(2))
+        covers.succeeds = false
+
+        val result = importBook(ImportCandidate("plain.pdf", "content://picked/7"))
+
+        assertTrue(result is ImportResult.Imported)
+        assertEquals(1, library.books.size)
     }
 
     @Test
@@ -117,6 +130,20 @@ private class FakeBookFiles : BookFiles {
     }
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}")
+}
+
+private class FakeCovers : BookCovers {
+    val made = mutableListOf<Pair<BookId, StoredBookFile>>()
+    var succeeds = true
+    override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean {
+        yield()
+        if (succeeds) made += id to file
+        return succeeds
+    }
+
+    override suspend fun delete(id: BookId) = Unit
+
+    override fun locate(id: BookId) = StoredCover("/covers/${id.value}")
 }
 
 private class FakeProbe : BookProbe {

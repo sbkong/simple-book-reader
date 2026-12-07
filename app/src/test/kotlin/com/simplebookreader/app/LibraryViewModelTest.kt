@@ -7,6 +7,7 @@ import com.simplebookreader.domain.library.BookProbe
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.ImportBook
 import com.simplebookreader.domain.library.ImportCandidate
+import com.simplebookreader.domain.library.ImportStorage
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.library.ProbeResult
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,11 @@ class LibraryViewModelTest {
     private fun viewModel(readableFiles: Boolean = true): LibraryViewModel {
         val probe = BookProbe { _, _ -> probeResult }
         val importBook = ImportBook(
-            library, InMemoryBookFiles(readableFiles), probe, { BookId("b1") }, { 5L }, setOf(BookFormat.PDF),
+            ImportStorage(library, InMemoryBookFiles(readableFiles), NoCovers()),
+            probe,
+            { BookId("b1") },
+            { 5L },
+            setOf(BookFormat.PDF),
         )
         return LibraryViewModel(library, importBook)
     }

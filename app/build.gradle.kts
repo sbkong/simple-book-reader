@@ -23,7 +23,11 @@ android {
     }
     buildFeatures { compose = true }
     buildTypes { debug { enableUnitTestCoverage = true } }
-    testOptions { unitTests.all { it.useJUnitPlatform() } }
+    testOptions {
+        // Screen tests run on the PC with Robolectric and need the app's resources.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.useJUnitPlatform() }
+    }
     compileOptions {
         // Readium needs java.time and friends on minSdk 26.
         isCoreLibraryDesugaringEnabled = true
@@ -60,9 +64,25 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Robolectric loads app classes through its own class loader; JaCoCo only counts them with this.
+tasks.withType<Test>().configureEach {
+    doFirst {
+        extensions.findByType<JacocoTaskExtension>()?.apply {
+            isIncludeNoLocationClasses = true
+            excludes = listOf("jdk.internal.*")
+        }
+    }
 }

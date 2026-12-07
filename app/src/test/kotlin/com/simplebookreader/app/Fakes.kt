@@ -1,7 +1,12 @@
 package com.simplebookreader.app
 
 import com.simplebookreader.domain.PageIndex
+import android.graphics.Bitmap
+import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.library.BookCovers
+import com.simplebookreader.domain.library.StoredCover
+import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -39,4 +44,23 @@ class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
     override suspend fun delete(id: BookId) = Unit
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}.${format.extension}")
+}
+
+class NoCovers : BookCovers {
+    override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat) = false
+
+    override suspend fun delete(id: BookId) = Unit
+
+    override fun locate(id: BookId) = StoredCover("/covers/${id.value}.jpg")
+}
+
+/** Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. */
+class FakePages(private val drawable: Boolean = true) : PageSource {
+    var closed = false
+    override suspend fun render(page: PageIndex, box: PixelSize): Bitmap? =
+        if (drawable) Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888) else null
+
+    override fun close() {
+        closed = true
+    }
 }

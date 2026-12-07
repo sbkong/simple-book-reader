@@ -17,6 +17,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,11 +29,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
-import com.simplebookreader.domain.library.BookFiles
+import com.simplebookreader.domain.library.Book
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, files: BookFiles, onClose: () -> Unit) {
+fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onClose)
     Scaffold(
@@ -56,22 +58,24 @@ fun ReaderScreen(viewModel: ReaderViewModel, files: BookFiles, onClose: () -> Un
             when (val current = state) {
                 ReaderState.Loading -> Unit
                 ReaderState.Missing -> Text(stringResource(R.string.reader_missing))
-                is ReaderState.Reading -> Pages(current, files, viewModel::previous, viewModel::next)
+                is ReaderState.Reading -> Pages(current, openPages, viewModel::previous, viewModel::next)
             }
         }
     }
 }
 
 @Composable
-private fun Pages(reading: ReaderState.Reading, files: BookFiles, onPrevious: () -> Unit, onNext: () -> Unit) {
+private fun Pages(
+    reading: ReaderState.Reading,
+    openPages: (Book) -> PageSource,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
     val book = reading.book
+    val pages = remember(book.id) { openPages(book) }
+    DisposableEffect(pages) { onDispose { pages.close() } }
     Box(Modifier.fillMaxSize().turnPages(onPrevious, onNext).testTag(ReaderTags.PAGE)) {
-        PdfPageImage(
-            file = files.locate(book.id, book.format),
-            page = reading.page,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
+        PageImage(pages, reading.page, Modifier.fillMaxSize())
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
             shape = MaterialTheme.shapes.small,
