@@ -9,6 +9,10 @@ import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.EpubFont
+import com.simplebookreader.domain.reading.EpubLocation
+import com.simplebookreader.domain.reading.EpubTypography
+import com.simplebookreader.domain.reading.LineSpacing
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
@@ -93,6 +97,31 @@ class LibraryStorageTest {
             assertEquals(layout, storage.readingLayouts.layoutOf(older.id))
         }
         assertNull(storage.readingLayouts.layoutOf(newer.id))
+    }
+
+    @Test
+    fun thePlaceInAnEpubIsRememberedPerBookAndTheLatestWins() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+
+        assertNull(storage.epubLocations.locationOf(newer.id))
+        storage.epubLocations.save(newer.id, EpubLocation("{\"href\":\"c1.xhtml\"}", 0.25f))
+        storage.epubLocations.save(newer.id, EpubLocation("{\"href\":\"c2.xhtml\"}", 0.5f))
+
+        assertEquals(EpubLocation("{\"href\":\"c2.xhtml\"}", 0.5f), storage.epubLocations.locationOf(newer.id))
+        assertNull(storage.epubLocations.locationOf(older.id))
+    }
+
+    @Test
+    fun theTextSettingStartsAtTheBooksOwnAndEveryChangeIsAnnounced() = runTest {
+        assertEquals(EpubTypography.DEFAULT, storage.typography.typography().first())
+
+        val chosen = EpubTypography(140, EpubFont.SERIF, LineSpacing.WIDE)
+        storage.typography.save(chosen)
+        assertEquals(chosen, storage.typography.typography().first())
+
+        storage.typography.save(chosen.smaller())
+        assertEquals(130, storage.typography.typography().first().fontSizePercent)
     }
 
     @Test

@@ -2,11 +2,17 @@ package com.simplebookreader.app
 
 import com.simplebookreader.domain.PageIndex
 import android.graphics.Bitmap
+import android.view.View
+import com.simplebookreader.app.epub.EpubSession
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.StoredCover
+import com.simplebookreader.domain.reading.EpubLocation
+import com.simplebookreader.domain.reading.EpubLocations
+import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.TypographySettings
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.library.BookFiles
@@ -17,6 +23,7 @@ import com.simplebookreader.domain.library.Library
 import com.simplebookreader.domain.library.StoredBookFile
 import com.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class InMemoryLibrary : Library {
@@ -86,5 +93,50 @@ class InMemoryReadingLayouts : ReadingLayouts {
 
     override suspend fun save(book: BookId, layout: ReadingLayout) {
         layouts[book] = layout
+    }
+}
+
+class InMemoryEpubLocations : EpubLocations {
+    val places = mutableMapOf<BookId, EpubLocation>()
+    override suspend fun locationOf(book: BookId): EpubLocation? = places[book]
+
+    override suspend fun save(book: BookId, location: EpubLocation) {
+        places[book] = location
+    }
+}
+
+class InMemoryTypography : TypographySettings {
+    val current = MutableStateFlow(EpubTypography.DEFAULT)
+    override fun typography(): Flow<EpubTypography> = current
+
+    override suspend fun save(typography: EpubTypography) {
+        current.value = typography
+    }
+}
+
+/** An EPUB that shows nothing; tests move the reader by sending places to [moves]. */
+class FakeEpubSession : EpubSession {
+    val moves = MutableSharedFlow<EpubLocation>(extraBufferCapacity = 8)
+    val applied = mutableListOf<EpubTypography>()
+    var shownWith: EpubTypography? = null
+    var showing = false
+    var closed = false
+    override val location: Flow<EpubLocation> = moves
+
+    override fun show(container: View, typography: EpubTypography) {
+        showing = true
+        shownWith = typography
+    }
+
+    override fun hide() {
+        showing = false
+    }
+
+    override fun apply(typography: EpubTypography) {
+        applied += typography
+    }
+
+    override fun close() {
+        closed = true
     }
 }

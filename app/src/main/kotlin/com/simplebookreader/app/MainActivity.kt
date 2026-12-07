@@ -2,7 +2,6 @@ package com.simplebookreader.app
 
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,15 +12,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.simplebookreader.app.epub.EpubReaderScreen
+import com.simplebookreader.app.epub.EpubReaderViewModel
 import com.simplebookreader.app.library.LibraryScreen
 import com.simplebookreader.app.library.LibraryViewModel
 import com.simplebookreader.app.reader.ReaderScreen
 import com.simplebookreader.app.reader.ReaderViewModel
+import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -35,26 +39,38 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCandidate) {
     val storage = container.storage
-    var openBookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openFormat by rememberSaveable { mutableStateOf(BookFormat.PDF) }
     val library: LibraryViewModel = viewModel { LibraryViewModel(storage.library, container.importBook) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))
     }
+    val close = { openId = null }
 
-    val open = openBookId
-    if (open == null) {
-        LibraryScreen(
+    val open = openId
+    when {
+        open == null -> LibraryScreen(
             viewModel = library,
             covers = container.covers,
-            onAdd = { picker.launch(arrayOf(PDF_MIME_TYPE)) },
-            onOpen = { openBookId = it.value },
+            onAdd = { picker.launch(BOOK_MIME_TYPES) },
+            onOpen = { book ->
+                openFormat = book.format
+                openId = book.id.value
+            },
         )
-    } else {
-        val reader: ReaderViewModel = viewModel(key = open) {
-            ReaderViewModel(BookId(open), storage.library, storage.readingPositions, storage.readingLayouts)
+        openFormat == BookFormat.EPUB -> {
+            val reader: EpubReaderViewModel = viewModel(key = open) {
+                EpubReaderViewModel(BookId(open), storage.library, storage.epubLocations, storage.typography)
+            }
+            EpubReaderScreen(reader, container.openEpub, close)
         }
-        ReaderScreen(reader, container.openPages, onClose = { openBookId = null })
+        else -> {
+            val reader: ReaderViewModel = viewModel(key = open) {
+                ReaderViewModel(BookId(open), storage.library, storage.readingPositions, storage.readingLayouts)
+            }
+            ReaderScreen(reader, container.openPages, close)
+        }
     }
 }
 
-private const val PDF_MIME_TYPE = "application/pdf"
+private val BOOK_MIME_TYPES = arrayOf("application/pdf", "application/epub+zip")

@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.reading.ReadingPositions
+import com.simplebookreader.domain.reading.TypographySettings
 import kotlinx.coroutines.Dispatchers
 import java.io.Closeable
 
@@ -17,6 +19,8 @@ class LibraryStorage private constructor(
     val library: Library = RoomLibrary(database.books())
     val readingPositions: ReadingPositions = RoomReadingPositions(database.readingPositions())
     val readingLayouts: ReadingLayouts = RoomReadingLayouts(database.readingLayouts())
+    val epubLocations: EpubLocations = RoomEpubLocations(database.epub())
+    val typography: TypographySettings = RoomTypographySettings(database.epub())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()

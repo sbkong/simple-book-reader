@@ -71,6 +71,25 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeEpubKeepsEverythingAndGainsEpubTables() {
+        helper.createDatabase(NAME, 4).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO reading_positions (bookId, page) VALUES ('b1', 7)")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 5, true).use { migrated ->
+            migrated.query("SELECT page FROM reading_positions WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(7, rows.getInt(0))
+            }
+            migrated.query("SELECT (SELECT COUNT(*) FROM epub_locations) + (SELECT COUNT(*) FROM epub_typography)").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

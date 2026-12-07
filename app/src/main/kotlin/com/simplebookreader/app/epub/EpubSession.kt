@@ -1,0 +1,24 @@
+package com.simplebookreader.app.epub
+
+import android.view.View
+import com.simplebookreader.domain.reading.EpubLocation
+import com.simplebookreader.domain.reading.EpubTypography
+import kotlinx.coroutines.flow.Flow
+import java.io.Closeable
+
+/**
+ * One EPUB open for reading. The real one is backed by the EPUB engine, which draws the pages and
+ * handles page turning itself; tests use a fake.
+ */
+interface EpubSession : Closeable {
+    /** Where the reader is now, and every later place. */
+    val location: Flow<EpubLocation>
+
+    /** Puts the book's pages into [container], which must already be on screen. */
+    fun show(container: View, typography: EpubTypography)
+
+    /** Takes the pages off the screen. The book stays open and comes back at the same place. */
+    fun hide()
+
+    fun apply(typography: EpubTypography)
+}

@@ -10,6 +10,7 @@ composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 coreKtx = "1.19.1"
 lifecycle = "2.11.1"
+fragment = "1.9.1"
 readium = "3.4.0"
 # bblanchon/pdfium-binaries release tag (chromium/<build>)
 pdfiumBuild = "8193"
@@ -35,6 +36,7 @@ pmd = "7.30.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }

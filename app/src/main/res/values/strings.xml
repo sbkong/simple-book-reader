@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Simple Book Reader</string>
     <string name="library_title">Library</string>
-    <string name="library_empty">Your library is empty. Tap + to add a PDF.</string>
+    <string name="library_empty">Your library is empty. Tap + to add a PDF or EPUB.</string>
     <string name="library_add">Add a book</string>
     <string name="book_pages">%1$d pages</string>
     <string name="import_unsupported">This kind of file is not supported yet.</string>
@@ -24,4 +24,17 @@
     <string name="view_fit_page">Fit whole page</string>
     <string name="view_fit_width">Fit width</string>
     <string name="reader_zoom_percent" translatable="false">%1$d%%</string>
+    <string name="epub_progress" translatable="false">%1$d%%</string>
+    <string name="epub_text_button" translatable="false">Aa</string>
+    <string name="epub_text_options">Text options</string>
+    <string name="epub_text_larger">Larger text</string>
+    <string name="epub_text_smaller">Smaller text</string>
+    <string name="epub_font_publisher">Book\'s own font</string>
+    <string name="epub_font_serif">Serif</string>
+    <string name="epub_font_sans">Sans-serif</string>
+    <string name="epub_spacing_publisher">Book\'s own line spacing</string>
+    <string name="epub_spacing_narrow">Narrow lines</string>
+    <string name="epub_spacing_normal">Normal lines</string>
+    <string name="epub_spacing_wide">Wide lines</string>
+    <string name="epub_cannot_open">This book cannot be opened.</string>
 </resources>
