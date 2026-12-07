@@ -1,0 +1,13 @@
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 10
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true
+  UnsafeCast:
+    active: true
+naming:
+  FunctionNaming:
+    # Composable functions are PascalCase by convention.
+    ignoreAnnotated: ['Composable']
