@@ -129,6 +129,43 @@ internal data class PendingAnnotationRow(
     val payload: String,
 )
 
+/** Text the reader marked in an EPUB. [progress] orders a book's highlights from front to back. */
+@Entity(
+    tableName = "epub_highlights",
+    primaryKeys = ["bookId", "id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class EpubHighlightRow(
+    val bookId: String,
+    val id: String,
+    val locator: String,
+    val progress: Float,
+    val text: String,
+    val color: String,
+    val note: String?,
+    val chapter: String?,
+    val createdAt: Long,
+)
+
+@Dao
+internal interface EpubHighlightDao {
+    @Upsert
+    suspend fun upsert(highlight: EpubHighlightRow)
+
+    @Query("DELETE FROM epub_highlights WHERE bookId = :bookId AND id = :id")
+    suspend fun delete(bookId: String, id: String)
+
+    @Query("SELECT * FROM epub_highlights WHERE bookId = :bookId ORDER BY progress, createdAt")
+    fun of(bookId: String): Flow<List<EpubHighlightRow>>
+}
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -214,8 +251,9 @@ internal interface EpubDao {
         EpubTypographyRow::class,
         BookmarkRow::class,
         PendingAnnotationRow::class,
+        EpubHighlightRow::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -223,6 +261,7 @@ internal interface EpubDao {
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -237,4 +276,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun bookmarks(): BookmarkDao
 
     abstract fun pendingAnnotations(): PendingAnnotationDao
+
+    abstract fun epubHighlights(): EpubHighlightDao
 }

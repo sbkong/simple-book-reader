@@ -130,6 +130,24 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeEpubHighlightsKeepsItsBooksAndGainsTheHighlightTable() {
+        helper.createDatabase(NAME, 7).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'EPUB', 1, 5)")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true).use { migrated ->
+            migrated.query("SELECT title FROM books WHERE id = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("Kept", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM epub_highlights").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

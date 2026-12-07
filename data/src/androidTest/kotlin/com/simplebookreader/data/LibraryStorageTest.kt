@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.HighlightColor
 import com.simplebookreader.domain.annotation.InkColor
 import com.simplebookreader.domain.annotation.PageAnnotation
 import com.simplebookreader.domain.annotation.PagePoint
@@ -222,6 +224,37 @@ class LibraryStorageTest {
         val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/exported.pdf")).toString()
         assertFalse(storage.files.copyOut(BookId("a"), BookFormat.PDF, nowhere))
         assertFalse(storage.files.copyOut(BookId("missing"), BookFormat.PDF, Uri.fromFile(chosen).toString()))
+    }
+
+    @Test
+    fun epubHighlightsAreKeptFrontToBackAndChangedOrRemovedById() = runTest {
+        storage.library.add(newer)
+        val late = EpubHighlight("late", EpubLocation("{\"l\":2}", 0.8f), "끝 무렵", HighlightColor.BLUE, "메모", "2장", 3L)
+        val early = EpubHighlight("early", EpubLocation("{\"l\":1}", 0.1f), "first words", HighlightColor.PINK, null, null, 4L)
+
+        storage.epubHighlights.add(newer.id, late)
+        storage.epubHighlights.add(newer.id, early)
+        assertEquals(listOf(early, late), storage.epubHighlights.of(newer.id).first())
+
+        storage.epubHighlights.add(newer.id, early.copy(note = "added later", color = HighlightColor.GREEN))
+        assertEquals("added later", storage.epubHighlights.of(newer.id).first().first().note)
+        assertEquals(HighlightColor.GREEN, storage.epubHighlights.of(newer.id).first().first().color)
+
+        storage.epubHighlights.remove(newer.id, "early")
+        assertEquals(listOf(late), storage.epubHighlights.of(newer.id).first())
+        assertTrue(storage.epubHighlights.of(older.id).first().isEmpty())
+    }
+
+    @Test
+    fun aFileIsWrittenWhereTheReaderChoseAndReadBack() = runTest {
+        val chosen = Uri.fromFile(File(context.cacheDir, "notes.annotation")).toString()
+
+        assertTrue(storage.outside.write(chosen) { it.write("형광펜 notes".toByteArray()) })
+        assertEquals("형광펜 notes", storage.outside.textOf(chosen))
+
+        val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/notes.annotation")).toString()
+        assertFalse(storage.outside.write(nowhere) { it.write(1) })
+        assertNull(storage.outside.textOf(nowhere))
     }
 
     @Test
