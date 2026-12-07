@@ -1,0 +1,98 @@
+package com.simplebookreader.data
+
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.library.BookFormat
+import com.simplebookreader.domain.library.BookId
+import com.simplebookreader.domain.library.ImportCandidate
+import com.simplebookreader.domain.library.PageCount
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class LibraryStorageTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val storage = LibraryStorage.inMemory(context)
+    private val older = Book(BookId("a"), "Older", BookFormat.PDF, PageCount(10), addedAt = 100L)
+    private val newer = Book(BookId("b"), "새 책", BookFormat.EPUB, PageCount(1), addedAt = 200L)
+
+    @After
+    fun tearDown() {
+        storage.close()
+        File(context.filesDir, "books").deleteRecursively()
+    }
+
+    @Test
+    fun booksAreListedMostRecentlyAddedFirst() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+
+        assertEquals(listOf(newer, older), storage.library.books().first())
+    }
+
+    @Test
+    fun aBookIsFoundByItsIdAndAnUnknownIdFindsNothing() = runTest {
+        storage.library.add(older)
+
+        assertEquals(older, storage.library.find(BookId("a")))
+        assertNull(storage.library.find(BookId("missing")))
+    }
+
+    @Test
+    fun addingTheSameBookTwiceKeepsOneBook() = runTest {
+        storage.library.add(older)
+        storage.library.add(older.copy(title = "Renamed"))
+
+        assertEquals(listOf(older.copy(title = "Renamed")), storage.library.books().first())
+    }
+
+    @Test
+    fun theLastPageIsRememberedPerBookAndTheLatestWins() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+
+        assertNull(storage.readingPositions.pageOf(older.id))
+        storage.readingPositions.save(older.id, PageIndex(3))
+        storage.readingPositions.save(older.id, PageIndex(7))
+
+        assertEquals(PageIndex(7), storage.readingPositions.pageOf(older.id))
+        assertNull(storage.readingPositions.pageOf(newer.id))
+    }
+
+    @Test
+    fun aPickedFileIsCopiedIntoTheLibraryAndTheOriginalIsLeftAlone() = runTest {
+        val original = File(context.cacheDir, "picked.pdf").apply { writeText("original bytes") }
+        val candidate = ImportCandidate("picked.pdf", Uri.fromFile(original).toString())
+
+        val stored = storage.files.copyIn(candidate, BookId("a"), BookFormat.PDF)
+
+        assertEquals("original bytes", File(stored.path).readText())
+        assertEquals(stored, storage.files.locate(BookId("a"), BookFormat.PDF))
+        assertTrue(stored.path.endsWith(".pdf"))
+        assertEquals("original bytes", original.readText())
+    }
+
+    @Test
+    fun deletingACopyRemovesItAndDeletingAgainIsHarmless() = runTest {
+        val original = File(context.cacheDir, "picked.pdf").apply { writeText("x") }
+        val stored = storage.files.copyIn(
+            ImportCandidate("picked.pdf", Uri.fromFile(original).toString()), BookId("a"), BookFormat.PDF,
+        )
+
+        storage.files.delete(BookId("a"))
+        storage.files.delete(BookId("a"))
+
+        assertFalse(File(stored.path).exists())
+    }
+}

@@ -1,5 +1,7 @@
 package com.simplebookreader.domain.library
 
+import kotlinx.coroutines.flow.Flow
+
 /** A file the reader picked, not yet in the library. [source] is an opaque address the file layer understands. */
 data class ImportCandidate(val fileName: String, val source: String)
 
@@ -8,13 +10,23 @@ data class ImportCandidate(val fileName: String, val source: String)
 value class StoredBookFile(val path: String)
 
 interface Library {
+    /** Adds the book, or replaces the one with the same id. */
     suspend fun add(book: Book)
+
+    suspend fun find(id: BookId): Book?
+
+    /** Every book, most recently added first. Emits again whenever the library changes. */
+    fun books(): Flow<List<Book>>
 }
 
 interface BookFiles {
     suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile
 
+    /** Removes the copy. Deleting a copy that does not exist is not an error. */
     suspend fun delete(id: BookId)
+
+    /** Where the library keeps (or would keep) the copy of this book. */
+    fun locate(id: BookId, format: BookFormat): StoredBookFile
 }
 
 sealed interface ProbeResult {

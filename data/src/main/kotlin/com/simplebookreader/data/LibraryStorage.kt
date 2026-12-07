@@ -1,0 +1,36 @@
+package com.simplebookreader.data
+
+import android.content.Context
+import androidx.room.Room
+import com.simplebookreader.domain.library.BookFiles
+import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.reading.ReadingPositions
+import kotlinx.coroutines.Dispatchers
+import java.io.Closeable
+
+/** Everything the app keeps on the device: the library, reading positions and the book files. */
+class LibraryStorage private constructor(
+    private val database: ReaderDatabase,
+    context: Context,
+) : Closeable {
+    val library: Library = RoomLibrary(database.books())
+    val readingPositions: ReadingPositions = RoomReadingPositions(database.readingPositions())
+    val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
+
+    override fun close() = database.close()
+
+    companion object {
+        fun onDevice(context: Context): LibraryStorage {
+            val appContext = context.applicationContext
+            val database = Room.databaseBuilder(appContext, ReaderDatabase::class.java, "reader.db").build()
+            return LibraryStorage(database, appContext)
+        }
+
+        /** For tests: the library is forgotten when closed. Book files still go to real storage. */
+        fun inMemory(context: Context): LibraryStorage {
+            val appContext = context.applicationContext
+            val database = Room.inMemoryDatabaseBuilder(appContext, ReaderDatabase::class.java).build()
+            return LibraryStorage(database, appContext)
+        }
+    }
+}

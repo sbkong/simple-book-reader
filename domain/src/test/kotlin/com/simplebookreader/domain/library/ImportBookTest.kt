@@ -1,5 +1,7 @@
 package com.simplebookreader.domain.library
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -70,6 +72,10 @@ private class FakeLibrary : Library {
         yield()
         books += book
     }
+
+    override suspend fun find(id: BookId): Book? = books.firstOrNull { it.id == id }
+
+    override fun books(): Flow<List<Book>> = flowOf(books.toList())
 }
 
 private class FakeBookFiles : BookFiles {
@@ -88,6 +94,8 @@ private class FakeBookFiles : BookFiles {
         yield()
         stored -= id
     }
+
+    override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}")
 }
 
 private class FakeProbe : BookProbe {

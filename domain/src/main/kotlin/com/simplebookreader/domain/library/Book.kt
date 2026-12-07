@@ -15,7 +15,7 @@ value class PageCount(val value: Int) {
     }
 }
 
-enum class BookFormat(private val extension: String) {
+enum class BookFormat(val extension: String) {
     PDF("pdf"),
     EPUB("epub"),
     ;
