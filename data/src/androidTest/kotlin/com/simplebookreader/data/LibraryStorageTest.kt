@@ -211,6 +211,20 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun aBookIsCopiedOutToWhereTheReaderChoseAndAPlaceThatCannotBeWrittenIsReported() = runTest {
+        val original = File(context.cacheDir, "picked.pdf").apply { writeText("the book") }
+        storage.files.copyIn(ImportCandidate("picked.pdf", Uri.fromFile(original).toString()), BookId("a"), BookFormat.PDF)
+        val chosen = File(context.cacheDir, "exported.pdf")
+
+        assertTrue(storage.files.copyOut(BookId("a"), BookFormat.PDF, Uri.fromFile(chosen).toString()))
+        assertEquals("the book", chosen.readText())
+
+        val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/exported.pdf")).toString()
+        assertFalse(storage.files.copyOut(BookId("a"), BookFormat.PDF, nowhere))
+        assertFalse(storage.files.copyOut(BookId("missing"), BookFormat.PDF, Uri.fromFile(chosen).toString()))
+    }
+
+    @Test
     fun aPickedFileThatCannotBeReadIsNotCopied() = runTest {
         val missing = Uri.fromFile(File(context.cacheDir, "never-existed.pdf")).toString()
 

@@ -2,6 +2,7 @@ package com.simplebookreader.domain.annotation
 
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.BookId
+import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.reading.ContentBounds
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -85,6 +86,17 @@ class SavingTest {
 
         assertEquals(listOf(note), file.written)
         assertEquals(emptyList<PageAnnotation>(), journal.waiting(book))
+    }
+
+    @Test
+    fun `everything in the file is listed from the first page to the last`() = runTest {
+        file.saved += SavedAnnotation(0, note)
+        file.saved += SavedAnnotation(0, line)
+        file.saved += SavedAnnotation(1, highlight)
+
+        val all = file.throughout(PageCount(4)).map { it.annotation }
+
+        assertEquals(listOf(line, highlight, note), all)
     }
 
     @Test

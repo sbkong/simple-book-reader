@@ -26,6 +26,12 @@ interface BookFiles {
     /** Removes the copy. Deleting a copy that does not exist is not an error. */
     suspend fun delete(id: BookId)
 
+    /**
+     * Copies the library's copy of the book, annotations and all, to a place the reader chose.
+     * False when it cannot be written.
+     */
+    suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean
+
     /** Where the library keeps (or would keep) the copy of this book. */
     fun locate(id: BookId, format: BookFormat): StoredBookFile
 }

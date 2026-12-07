@@ -40,6 +40,21 @@ internal class AppBookFiles(
         }
     }
 
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean = withContext(dispatcher) {
+        try {
+            val output = resolver.openOutputStream(Uri.parse(target))
+            if (output == null) {
+                false
+            } else {
+                output.use { fileOf(id, format).inputStream().use { book -> book.copyTo(it) } }
+                true
+            }
+        } catch (unwritable: IOException) {
+            Log.w(TAG, "Could not copy ${id.value} out", unwritable)
+            false
+        }
+    }
+
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile(fileOf(id, format).path)
 
     private fun fileOf(id: BookId, format: BookFormat) = File(folder, "${id.value}.${format.extension}")

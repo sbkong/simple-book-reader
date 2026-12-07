@@ -2,6 +2,7 @@ package com.simplebookreader.domain.annotation
 
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.BookId
+import com.simplebookreader.domain.library.PageCount
 import kotlin.math.abs
 
 /** What the reader has drawn that has not reached the book's file yet. It survives the app being killed. */
@@ -20,6 +21,10 @@ interface AnnotationFile {
 
     suspend fun erase(saved: SavedAnnotation): Boolean
 }
+
+/** Everything in the file, from the first page to the last. */
+suspend fun AnnotationFile.throughout(pageCount: PageCount): List<SavedAnnotation> =
+    (0 until pageCount.value).flatMap { on(PageIndex(it)) }
 
 /**
  * Writes what is waiting into the file and then clears the waiting list. Safe to run again after

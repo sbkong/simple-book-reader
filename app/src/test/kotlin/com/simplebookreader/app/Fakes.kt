@@ -64,6 +64,14 @@ class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
     override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? =
         if (readable) locate(id, format) else null
 
+    /** Where books were copied out to. */
+    val copiedOut = mutableListOf<String>()
+
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean {
+        copiedOut += target
+        return readable
+    }
+
     override suspend fun delete(id: BookId) = Unit
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}.${format.extension}")
@@ -71,6 +79,14 @@ class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
 
 class NoCovers : BookCovers {
     override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat) = false
+
+    /** Where books were copied out to. */
+    val copiedOut = mutableListOf<String>()
+
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean {
+        copiedOut += target
+        return readable
+    }
 
     override suspend fun delete(id: BookId) = Unit
 
