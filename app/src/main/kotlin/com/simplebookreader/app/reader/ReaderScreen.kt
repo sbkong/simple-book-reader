@@ -6,8 +6,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,9 +20,11 @@ import com.simplebookreader.app.common.BookScaffold
 import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PlaceLabel
+import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.BookmarkPlace
+import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.entryBeingRead
 
@@ -29,15 +33,25 @@ fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, on
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading = state as? ReaderState.Reading
     val pages = reading?.let { openedPages(it.book, openPages) }
+    // The search match the reader chose to look at; it stays marked on its page until another is chosen.
+    var found by remember { mutableStateOf<SearchHit<PageIndex>?>(null) }
     BookScaffold(
         bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
-        panel = { close -> if (reading != null && pages != null) Panel(reading, pages, viewModel, close) },
+        panel = { close ->
+            if (reading != null && pages != null) {
+                Panel(reading, pages, viewModel) { place, hit ->
+                    viewModel.goTo(place)
+                    found = hit ?: found
+                    close()
+                }
+            }
+        },
         options = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
     ) {
         when {
             state == ReaderState.Missing -> Text(stringResource(R.string.reader_missing))
             reading != null && pages != null -> Box(Modifier.fillMaxSize()) {
-                BookPages(reading, pages, viewModel::previous, viewModel::next)
+                BookPages(reading, pages, found, PageTurning(viewModel::previous, viewModel::next))
                 PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
         }
@@ -52,22 +66,31 @@ private fun openedPages(book: Book, openPages: (Book) -> PageSource): PageSource
     return pages
 }
 
+/** [goTo] takes the page to show and, when the page was chosen from a search, the match to mark on it. */
 @Composable
-private fun Panel(reading: ReaderState.Reading, pages: PageSource, viewModel: ReaderViewModel, close: () -> Unit) {
-    val goTo: (PageIndex) -> Unit = { page ->
-        viewModel.goTo(page)
-        close()
-    }
+private fun Panel(
+    reading: ReaderState.Reading,
+    pages: PageSource,
+    viewModel: ReaderViewModel,
+    goTo: (PageIndex, SearchHit<PageIndex>?) -> Unit,
+) {
     BookPanel(
         contents = {
             val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
-            ContentsList(entries, entryBeingRead(entries, reading.visible.last()), goTo)
+            ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it, null) }
         },
         bookmarks = {
             BookmarkList(
                 bookmarks = reading.bookmarks,
-                onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page) } },
+                onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page, null) } },
                 onRemove = viewModel::remove,
+            )
+        },
+        search = {
+            SearchTab(
+                search = pages::search,
+                place = { page -> stringResource(R.string.book_page, page.pageNumber) },
+                onPick = { hit -> goTo(hit.target, hit) },
             )
         },
     )

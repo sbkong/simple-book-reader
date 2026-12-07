@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -38,6 +39,9 @@ import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.Snippet
+import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.runBlocking
@@ -341,6 +345,58 @@ class ReaderScreenTest {
         openBookmarkList()
 
         compose.onNodeWithText(context.getString(R.string.bookmarks_empty)).assertIsDisplayed()
+    }
+
+    private val foxes = listOf(
+        SearchHit(PageIndex.ofPageNumber(2), TextRange(16, 3), Snippet("The quick brown fox jumps", TextRange(16, 3))),
+        SearchHit(PageIndex.ofPageNumber(7), TextRange(9, 3), Snippet("A second Fox appears", TextRange(9, 3))),
+    )
+
+    private fun searchFor(words: String) {
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+        compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput(words)
+        compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun searchingListsEveryMatchWithItsPageAndChoosingOneGoesThereAndHighlightsIt() {
+        val pages = FakePages(hits = foxes)
+        show(pages, of = tenPages)
+
+        searchFor("fox")
+        compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.book_page, 2)).assertIsDisplayed()
+        compose.onNodeWithText("A second Fox appears").performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("7 / 10")
+        assertEquals(TextRange(9, 3), pages.highlights[PageIndex.ofPageNumber(7)])
+    }
+
+    @Test
+    fun onlyThePageOfTheChosenMatchIsHighlighted() {
+        val pages = FakePages(hits = foxes)
+        show(pages, of = tenPages)
+        searchFor("fox")
+        compose.onNodeWithText("A second Fox appears").performClick()
+        compose.waitForIdle()
+
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("8 / 10")
+        assertEquals(null, pages.highlights[PageIndex.ofPageNumber(8)])
+    }
+
+    @Test
+    fun aSearchThatFindsNothingSaysSo() {
+        show(FakePages(hits = foxes), of = tenPages)
+
+        searchFor("wolf")
+
+        compose.onNodeWithText(context.getString(R.string.search_none)).assertIsDisplayed()
     }
 
     @Test

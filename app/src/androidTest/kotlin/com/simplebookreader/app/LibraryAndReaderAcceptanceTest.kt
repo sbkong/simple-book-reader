@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -121,6 +122,25 @@ class LibraryAndReaderAcceptanceTest {
     }
 
     @Test
+    fun searchingARealPdfListsTheMatchAndGoesToItsPage() {
+        import(pdfWithText(listOf("Nothing here", "Still nothing", "The quick brown fox", "The end"), "Searchable.pdf"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary("Searchable").performClick()
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+            compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("FOX")
+            compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasText("quick brown fox", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("quick brown fox", substring = true).performClick()
+            indicator().assertTextEquals("3 / 4")
+        }
+    }
+
+    @Test
     fun aCorruptedFileIsRefusedAndTheLibraryStaysEmpty() {
         val broken = File(context.cacheDir, "broken.pdf").apply { writeText("this is not a pdf") }
 
@@ -143,6 +163,20 @@ class LibraryAndReaderAcceptanceTest {
         container.importBook(ImportCandidate(file.name, Uri.fromFile(file).toString()))
     }
 
+    private fun pdfWithText(lines: List<String>, name: String): File {
+        val file = File(context.cacheDir, name)
+        val document = PdfDocument()
+        val paint = android.graphics.Paint().apply { textSize = TEXT_SIZE }
+        lines.forEachIndexed { index, line ->
+            val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create())
+            page.canvas.drawText(line, TEXT_LEFT, TEXT_TOP, paint)
+            document.finishPage(page)
+        }
+        file.outputStream().use { document.writeTo(it) }
+        document.close()
+        return file
+    }
+
     private fun pdfWithPages(count: Int, name: String): File {
         val file = File(context.cacheDir, name)
         val document = PdfDocument()
@@ -158,5 +192,8 @@ class LibraryAndReaderAcceptanceTest {
         const val PAGE_WIDTH = 400
         const val PAGE_HEIGHT = 600
         const val TIMEOUT_MILLIS = 5_000L
+        const val TEXT_SIZE = 20f
+        const val TEXT_LEFT = 40f
+        const val TEXT_TOP = 100f
     }
 }

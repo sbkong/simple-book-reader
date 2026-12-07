@@ -27,9 +27,16 @@ import com.simplebookreader.app.R
 import com.simplebookreader.domain.reading.Bookmark
 import com.simplebookreader.domain.reading.BookmarkPlace
 
-/** The side panel of an open book: its table of contents and the reader's bookmarks, on two tabs. */
+/**
+ * The side panel of an open book: its table of contents, the reader's bookmarks and, where the
+ * book can be searched, a search.
+ */
 @Composable
-fun BookPanel(contents: @Composable () -> Unit, bookmarks: @Composable () -> Unit) {
+fun BookPanel(
+    contents: @Composable () -> Unit,
+    bookmarks: @Composable () -> Unit,
+    search: (@Composable () -> Unit)? = null,
+) {
     var tab by rememberSaveable { mutableIntStateOf(CONTENTS_TAB) }
     PrimaryTabRow(selectedTabIndex = tab) {
         Tab(
@@ -42,8 +49,19 @@ fun BookPanel(contents: @Composable () -> Unit, bookmarks: @Composable () -> Uni
             onClick = { tab = BOOKMARKS_TAB },
             text = { Text(stringResource(R.string.book_bookmarks)) },
         )
+        if (search != null) {
+            Tab(
+                selected = tab == SEARCH_TAB,
+                onClick = { tab = SEARCH_TAB },
+                text = { Text(stringResource(R.string.book_search)) },
+            )
+        }
     }
-    if (tab == CONTENTS_TAB) contents() else bookmarks()
+    when {
+        tab == SEARCH_TAB && search != null -> search()
+        tab == BOOKMARKS_TAB -> bookmarks()
+        else -> contents()
+    }
 }
 
 /** The reader's bookmarks from the front of the book to the back. Each can be gone to or deleted. */
@@ -77,3 +95,4 @@ private fun placeOf(bookmark: Bookmark): String = when (val place = bookmark.pla
 
 private const val CONTENTS_TAB = 0
 private const val BOOKMARKS_TAB = 1
+private const val SEARCH_TAB = 2

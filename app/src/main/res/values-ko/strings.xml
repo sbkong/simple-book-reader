@@ -40,4 +40,9 @@
     <string name="bookmark_remove">책갈피 삭제</string>
     <string name="bookmark_remove_from_list">이 책갈피 삭제</string>
     <string name="bookmarks_empty">책갈피가 없어요.</string>
+    <string name="book_search">검색</string>
+    <string name="search_hint">책에서 찾기</string>
+    <string name="search_go">찾기</string>
+    <string name="search_running">찾는 중…</string>
+    <string name="search_none">찾지 못했어요.</string>
 </resources>

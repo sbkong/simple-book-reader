@@ -4,4 +4,5 @@ package com.simplebookreader.app.common
 object BookTags {
     const val CONTENTS = "book-contents"
     const val BOOKMARK = "book-bookmark"
+    const val SEARCH_FIELD = "book-search-field"
 }

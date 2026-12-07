@@ -15,6 +15,8 @@ import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.TypographySettings
 import com.simplebookreader.domain.reading.ReadingLayout
@@ -28,6 +30,7 @@ import com.simplebookreader.domain.library.StoredBookFile
 import com.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
@@ -76,6 +79,7 @@ class FakePages(
     private val drawable: Boolean = true,
     private val widthShare: Float = 1f,
     private val contents: List<TocEntry<PageIndex>> = emptyList(),
+    private val hits: List<SearchHit<PageIndex>> = emptyList(),
 ) : PageSource {
     var closed = false
 
@@ -84,14 +88,27 @@ class FakePages(
 
     /** Every box a page was asked to fit, in order. */
     val boxes = mutableListOf<PixelSize>()
-    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? {
+    /** The highlight each page was most recently drawn with. */
+    val highlights = mutableMapOf<PageIndex, TextRange?>()
+
+    override suspend fun render(
+        page: PageIndex,
+        box: PixelSize,
+        cropMargins: Boolean,
+        highlight: TextRange?,
+    ): Bitmap? {
         lastCropped = cropMargins
+        highlights[page] = highlight
         boxes += box
         val width = (box.width * widthShare).toInt().coerceAtLeast(1)
         return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
     }
 
     override suspend fun outline(): List<TocEntry<PageIndex>> = contents
+
+    /** Finds the prepared hits whose snippet holds the query. */
+    override fun search(query: String): Flow<SearchHit<PageIndex>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
 
     override fun close() {
         closed = true
