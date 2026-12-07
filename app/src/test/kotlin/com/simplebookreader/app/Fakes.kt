@@ -56,15 +56,23 @@ class NoCovers : BookCovers {
     override fun locate(id: BookId) = StoredCover("/covers/${id.value}.jpg")
 }
 
-/** Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. */
-class FakePages(private val drawable: Boolean = true) : PageSource {
+/**
+ * Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. A page is as
+ * tall as the box it is asked to fit and [widthShare] of the box wide.
+ */
+class FakePages(private val drawable: Boolean = true, private val widthShare: Float = 1f) : PageSource {
     var closed = false
 
     /** Whether the most recent page was asked for with its margins cropped. */
     var lastCropped: Boolean? = null
+
+    /** Every box a page was asked to fit, in order. */
+    val boxes = mutableListOf<PixelSize>()
     override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? {
         lastCropped = cropMargins
-        return if (drawable) Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888) else null
+        boxes += box
+        val width = (box.width * widthShare).toInt().coerceAtLeast(1)
+        return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
     }
 
     override fun close() {

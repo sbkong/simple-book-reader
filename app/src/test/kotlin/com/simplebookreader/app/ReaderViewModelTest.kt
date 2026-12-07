@@ -7,6 +7,7 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ViewMode
@@ -148,6 +149,17 @@ class ReaderViewModelTest {
 
         assertEquals(true, (viewModel.state.value as ReaderState.Reading).layout.cropMargins)
         assertEquals(true, layouts.layouts[tenPages.id]?.cropMargins)
+    }
+
+    @Test
+    fun `how a page is fitted is a choice remembered with the book`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+
+        viewModel.fit(PageFit.WIDTH)
+
+        assertEquals(PageFit.WIDTH, (viewModel.state.value as ReaderState.Reading).layout.fit)
+        assertEquals(PageFit.WIDTH, layouts.layouts[tenPages.id]?.fit)
     }
 
     @Test

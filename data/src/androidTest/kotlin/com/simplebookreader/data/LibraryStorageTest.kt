@@ -9,6 +9,7 @@ import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ViewMode
@@ -83,6 +84,7 @@ class LibraryStorageTest {
             ReadingLayout(ViewMode.Spread(coverAlone = false), PageTurnDirection.LEFT_TO_RIGHT),
             ReadingLayout(ViewMode.SlidingSpread, PageTurnDirection.RIGHT_TO_LEFT),
             ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, cropMargins = true),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, fit = PageFit.WIDTH),
         )
 
         assertNull(storage.readingLayouts.layoutOf(older.id))

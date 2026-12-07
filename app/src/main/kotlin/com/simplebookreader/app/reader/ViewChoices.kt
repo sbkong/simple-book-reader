@@ -1,5 +1,6 @@
 package com.simplebookreader.app.reader
 
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ViewMode
 
@@ -10,4 +11,6 @@ interface ViewChoices {
     fun read(direction: PageTurnDirection)
 
     fun cropMargins(crop: Boolean)
+
+    fun fit(fit: PageFit)
 }

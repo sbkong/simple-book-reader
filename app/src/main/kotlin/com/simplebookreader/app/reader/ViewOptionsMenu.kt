@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.simplebookreader.app.R
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ViewMode
@@ -55,6 +56,13 @@ fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices) {
         }
         Option(R.string.view_crop_margins, checked = layout.cropMargins) {
             pick { choices.cropMargins(!layout.cropMargins) }
+        }
+        HorizontalDivider()
+        Option(R.string.view_fit_page, checked = layout.fit == PageFit.WHOLE_PAGE) {
+            pick { choices.fit(PageFit.WHOLE_PAGE) }
+        }
+        Option(R.string.view_fit_width, checked = layout.fit == PageFit.WIDTH) {
+            pick { choices.fit(PageFit.WIDTH) }
         }
     }
 }

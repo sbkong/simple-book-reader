@@ -53,6 +53,7 @@ internal data class ReadingLayoutRow(
     val mode: String,
     val direction: String,
     @ColumnInfo(defaultValue = "0") val cropMargins: Boolean = false,
+    @ColumnInfo(defaultValue = "WHOLE_PAGE") val fit: String = "WHOLE_PAGE",
 )
 
 @Dao
@@ -87,8 +88,12 @@ internal interface ReadingLayoutDao {
 
 @Database(
     entities = [BookRow::class, ReadingPositionRow::class, ReadingLayoutRow::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun books(): BookDao

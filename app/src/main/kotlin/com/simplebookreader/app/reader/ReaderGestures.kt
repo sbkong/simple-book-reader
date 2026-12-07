@@ -1,0 +1,94 @@
+package com.simplebookreader.app.reader
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.IntSize
+import com.simplebookreader.domain.reading.Pinch
+import com.simplebookreader.domain.reading.Side
+import kotlin.math.abs
+
+/**
+ * Two fingers zoom, one finger drags a zoomed page, a sideways swipe on a page that fits turns it,
+ * and a tap on the left or right third turns toward that side. The middle third is left alone.
+ */
+@Composable
+fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
+    val current by rememberUpdatedState(handler)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val start = awaitFirstDown(requireUnconsumed = false).position
+            val swipesTurnPages = !current.pageIsWiderThanScreen()
+            val touch = Touch(viewConfiguration.touchSlop)
+            followUntilFingersLift(touch) { step -> current.transform(step.measuredFrom(size)) }
+            touch.turnFor(start, size, swipesTurnPages)?.let(current::turnToward)
+        }
+    }
+}
+
+private suspend fun AwaitPointerEventScope.followUntilFingersLift(touch: Touch, onStep: (Pinch) -> Unit) {
+    do {
+        val event = awaitPointerEvent()
+        touch.follow(event)?.let(onStep)
+    } while (event.changes.any { it.pressed })
+}
+
+/** Follows one touch from first finger down to last finger up. */
+private class Touch(private val slop: Float) {
+    private var dragged = Offset.Zero
+    private var fingers = 1
+    private var moved = false
+
+    /** Returns the change this event makes to the page, with its focus in screen coordinates, if any. */
+    fun follow(event: PointerEvent): Pinch? {
+        fingers = maxOf(fingers, event.changes.count { it.pressed })
+        val zoom = event.calculateZoom()
+        val pan = event.calculatePan()
+        val focus = event.calculateCentroid(useCurrent = false)
+        dragged += pan
+        if (zoom != 1f || dragged.getDistance() > slop) moved = true
+        if (!moved || !focus.isSpecified) return null
+        event.changes.forEach { if (it.positionChanged()) it.consume() }
+        return Pinch(zoom, pan.x, pan.y, focus.x, focus.y)
+    }
+
+    /** Which side to turn toward now that the fingers are up, if this touch was a tap or a swipe. */
+    fun turnFor(start: Offset, area: IntSize, swipesTurnPages: Boolean): Side? = when {
+        fingers > 1 -> null
+        !moved -> tappedSide(start, area)
+        swipesTurnPages -> swipedToward()
+        else -> null
+    }
+
+    private fun tappedSide(position: Offset, area: IntSize): Side? = when {
+        position.x < area.width / EDGE_FRACTION -> Side.LEFT
+        position.x > area.width - area.width / EDGE_FRACTION -> Side.RIGHT
+        else -> null
+    }
+
+    /** Dragging the page to the left pulls in what lies to the right, and the reverse. */
+    private fun swipedToward(): Side? = when {
+        abs(dragged.x) < SWIPE_THRESHOLD_PX || abs(dragged.x) < abs(dragged.y) -> null
+        dragged.x < 0 -> Side.RIGHT
+        else -> Side.LEFT
+    }
+}
+
+/** Moves the focus of a gesture step from the corner of the area to its centre, where zoom is measured from. */
+private fun Pinch.measuredFrom(area: IntSize) =
+    copy(focusX = focusX - area.width / 2f, focusY = focusY - area.height / 2f)
+
+private const val EDGE_FRACTION = 3
+private const val SWIPE_THRESHOLD_PX = 80f

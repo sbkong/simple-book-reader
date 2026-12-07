@@ -52,6 +52,25 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun layoutsChosenBeforeWidthFittingExistedAreKeptFittingTheWholePage() {
+        helper.createDatabase(NAME, 3).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL(
+                "INSERT INTO reading_layouts (bookId, mode, direction, cropMargins) VALUES ('b1', 'SPREAD', 'LEFT_TO_RIGHT', 1)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 4, true).use { migrated ->
+            migrated.query("SELECT mode, cropMargins, fit FROM reading_layouts").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("SPREAD", rows.getString(0))
+                assertEquals(1, rows.getInt(1))
+                assertEquals("WHOLE_PAGE", rows.getString(2))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

@@ -6,6 +6,7 @@ import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ReadingLayouts
@@ -64,6 +65,8 @@ class ReaderViewModel(
         change { it.copy(layout = it.layout.copy(direction = direction)) }
 
     override fun cropMargins(crop: Boolean) = change { it.copy(layout = it.layout.copy(cropMargins = crop)) }
+
+    override fun fit(fit: PageFit) = change { it.copy(layout = it.layout.copy(fit = fit)) }
 
     private suspend fun opened(book: Book): ReaderState.Reading {
         val layout = layouts.layoutOf(bookId) ?: ReadingLayout.DEFAULT

@@ -18,4 +18,6 @@
     <string name="view_cover_alone">표지는 한 쪽으로</string>
     <string name="view_right_to_left">오른쪽에서 왼쪽으로 넘기기</string>
     <string name="view_crop_margins">여백 잘라내기</string>
+    <string name="view_fit_page">쪽 맞춤</string>
+    <string name="view_fit_width">폭 맞춤</string>
 </resources>

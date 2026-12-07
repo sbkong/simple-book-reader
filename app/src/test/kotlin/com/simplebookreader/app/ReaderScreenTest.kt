@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -25,6 +27,7 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ViewMode
@@ -163,6 +166,76 @@ class ReaderScreenTest {
 
         assertEquals(true, pages.lastCropped)
         assertEquals(true, layouts.layouts[tenPages.id]?.cropMargins)
+    }
+
+    private companion object {
+        const val SETTLE_MILLIS = 1_000L
+    }
+
+    private fun zoomPercent(): String =
+        page().fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+    private fun pinchOpen() = page().performTouchInput {
+        pinch(
+            start0 = Offset(centerX - 20f, centerY),
+            end0 = Offset(centerX - 120f, centerY),
+            start1 = Offset(centerX + 20f, centerY),
+            end1 = Offset(centerX + 120f, centerY),
+        )
+    }
+
+    @Test
+    fun spreadingTwoFingersEnlargesThePageAndItIsRedrawnSharper() {
+        val pages = FakePages()
+        show(pages)
+        compose.waitForIdle()
+        assertEquals("100%", zoomPercent())
+        val fitted = pages.boxes.last()
+
+        pinchOpen()
+        // Pages are redrawn finer a moment after the fingers settle.
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
+        compose.waitForIdle()
+
+        assertTrue("zoomed in: ${zoomPercent()}", zoomPercent().removeSuffix("%").toInt() > 150)
+        assertTrue("redrawn larger than $fitted: ${pages.boxes.last()}", pages.boxes.last().width > fitted.width)
+    }
+
+    @Test
+    fun aZoomedPageIsDraggedBySwipesAndTurnedByTappingTheSide() {
+        show()
+        pinchOpen()
+        compose.waitForIdle()
+
+        page().performTouchInput { swipeLeft() }
+        indicator().assertTextEquals("1 / 3")
+
+        page().performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
+        indicator().assertTextEquals("2 / 3")
+        compose.waitForIdle()
+        assertEquals("the next page starts unzoomed", "100%", zoomPercent())
+    }
+
+    @Test
+    fun fittingTheWidthEnlargesANarrowPageToFillTheScreenAcross() {
+        show(FakePages(widthShare = 0.5f), of = tenPages)
+        compose.waitForIdle()
+        assertEquals("100%", zoomPercent())
+
+        choose(R.string.view_fit_width)
+        compose.waitForIdle()
+
+        assertEquals("200%", zoomPercent())
+        assertEquals(PageFit.WIDTH, layouts.layouts[tenPages.id]?.fit)
+
+        page().performTouchInput { swipeLeft() }
+        indicator().assertTextEquals("2 / 10")
+        compose.waitForIdle()
+        assertEquals("the next page is fitted to the width too", "200%", zoomPercent())
+
+        choose(R.string.view_fit_page)
+        compose.waitForIdle()
+        assertEquals("100%", zoomPercent())
     }
 
     @Test

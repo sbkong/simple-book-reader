@@ -1,6 +1,7 @@
 package com.simplebookreader.data
 
 import com.simplebookreader.domain.library.BookId
+import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ReadingLayouts
@@ -9,11 +10,24 @@ import com.simplebookreader.domain.reading.ViewMode
 internal class RoomReadingLayouts(private val dao: ReadingLayoutDao) : ReadingLayouts {
     override suspend fun layoutOf(book: BookId): ReadingLayout? =
         dao.find(book.value)?.let {
-            ReadingLayout(viewModeOf(it.mode), PageTurnDirection.valueOf(it.direction), it.cropMargins)
+            ReadingLayout(
+                mode = viewModeOf(it.mode),
+                direction = PageTurnDirection.valueOf(it.direction),
+                cropMargins = it.cropMargins,
+                fit = PageFit.valueOf(it.fit),
+            )
         }
 
     override suspend fun save(book: BookId, layout: ReadingLayout) =
-        dao.upsert(ReadingLayoutRow(book.value, nameOf(layout.mode), layout.direction.name, layout.cropMargins))
+        dao.upsert(
+            ReadingLayoutRow(
+                bookId = book.value,
+                mode = nameOf(layout.mode),
+                direction = layout.direction.name,
+                cropMargins = layout.cropMargins,
+                fit = layout.fit.name,
+            ),
+        )
 }
 
 private const val SINGLE_PAGE = "SINGLE_PAGE"
