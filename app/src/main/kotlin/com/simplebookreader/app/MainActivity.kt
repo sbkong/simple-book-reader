@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +59,8 @@ import com.simplebookreader.domain.library.OpenTab
 import com.simplebookreader.domain.library.OpenTabs
 import com.simplebookreader.domain.reading.Paper
 import com.simplebookreader.domain.reading.ReaderTheme
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ScreenShape
 import com.simplebookreader.domain.reading.ThemeSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -198,10 +201,17 @@ private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit
 @Composable
 private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) {
     val storage = container.storage
+    val screen = LocalConfiguration.current.let { ScreenShape(it.screenWidthDp, it.screenHeightDp) }
     val reader: ReaderViewModel = viewModel(key = book.value) {
         ReaderViewModel(
             book,
-            ReaderStorage(storage.library, storage.readingPositions, storage.readingLayouts, storage.bookmarks),
+            ReaderStorage(
+                storage.library,
+                storage.readingPositions,
+                storage.readingLayouts,
+                storage.bookmarks,
+                ReadingLayout.startingOn(screen),
+            ),
         )
     }
     ReaderScreen(reader, ReaderTools(container.openPages, container::deskFor, exportThroughPicker(container)), close)

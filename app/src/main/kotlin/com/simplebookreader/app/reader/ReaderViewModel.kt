@@ -53,10 +53,12 @@ class ReaderStorage(
     val positions: ReadingPositions,
     val layouts: ReadingLayouts,
     val bookmarks: Bookmarks,
+    /** What a book never opened before is laid out as; it depends on the screen. */
+    val startingLayout: ReadingLayout = ReadingLayout.DEFAULT,
 ) {
     /** The book as it was left: its layout and the page it was on, shown in that layout. */
     suspend fun open(book: Book): ReaderState.Reading {
-        val layout = layouts.layoutOf(book.id) ?: ReadingLayout.DEFAULT
+        val layout = layouts.layoutOf(book.id) ?: startingLayout
         val page = anchorOf(startingPage(positions.pageOf(book.id), book.pageCount), book.pageCount, layout.mode)
         return ReaderState.Reading(book, page, layout, bookmarks = emptyList())
     }

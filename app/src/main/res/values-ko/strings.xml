@@ -98,4 +98,5 @@
     <string name="theme_dark">어둡게</string>
     <string name="theme_sepia">세피아</string>
     <string name="view_continuous">연속 스크롤</string>
+    <string name="reader_page_slider">쪽 이동</string>
 </resources>

@@ -19,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -51,6 +53,7 @@ import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ScreenShape
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.Snippet
 import com.simplebookreader.domain.reading.TextRange
@@ -238,6 +241,46 @@ class ReaderScreenTest {
 
         indicator().assertTextEquals("2 / 10")
         assertEquals(PageIndex(1), waiting().single().page)
+    }
+
+    @Test
+    fun theBarAtTheBottomGoesStraightToAPageAndFollowsThePageBeingRead() {
+        show(of = tenPages)
+        val slider = compose.onNodeWithTag(ReaderTags.PAGE_SLIDER)
+
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { check(it(6f)) }
+        compose.waitForIdle()
+        indicator().assertTextEquals("7 / 10")
+        assertEquals(PageIndex(6), positions.pages[tenPages.id])
+
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        val shown = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(7f, shown.current, 0.01f)
+        assertEquals(0f..9f, shown.range)
+    }
+
+    @Test
+    fun aOnePageBookHasNoBarAtTheBottom() {
+        val leaflet = Book(BookId("b0"), "Leaflet", BookFormat.PDF, PageCount(1), 3L)
+        show(of = leaflet)
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("1 / 1")
+        compose.onNodeWithTag(ReaderTags.PAGE_SLIDER).assertDoesNotExist()
+    }
+
+    @Test
+    fun aBookNeverOpenedStartsInTheLayoutThatSuitsTheScreen() {
+        runBlocking { library.add(tenPages) }
+        val openBook = ReadingLayout.startingOn(ScreenShape(1280, 800))
+        val wide = ReaderStorage(library, positions, layouts, bookmarks, openBook)
+        val viewModel = ReaderViewModel(tenPages.id, wide)
+        compose.setContent { ReaderScreen(viewModel, toolsFor(FakePages()), onClose = {}) }
+        compose.waitForIdle()
+        page().performTouchInput { swipeLeft() }
+
+        indicator().assertTextEquals("2-3 / 10")
     }
 
     @Test

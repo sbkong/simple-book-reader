@@ -105,4 +105,5 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_sepia">Sepia</string>
     <string name="view_continuous">Continuous scroll</string>
+    <string name="reader_page_slider">Go to page</string>
 </resources>

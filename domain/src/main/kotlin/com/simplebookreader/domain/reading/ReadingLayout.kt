@@ -16,6 +16,23 @@ data class ReadingLayout(
     companion object {
         /** What a book uses until the reader chooses otherwise. */
         val DEFAULT = ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT)
+
+        /**
+         * What a book never opened before starts with on this screen: facing pages with the cover
+         * alone where an open book fits (a wide screen held sideways), one page anywhere else.
+         */
+        fun startingOn(screen: ScreenShape): ReadingLayout =
+            if (screen.fitsAnOpenBook) DEFAULT.copy(mode = ViewMode.Spread(coverAlone = true)) else DEFAULT
+    }
+}
+
+/** The size of the screen in density-independent units, as the device reports it. */
+data class ScreenShape(val widthDp: Int, val heightDp: Int) {
+    /** True for a tablet held sideways: wide enough for two pages and wider than it is tall. */
+    val fitsAnOpenBook: Boolean get() = widthDp >= TWO_PAGES_DP && widthDp > heightDp
+
+    private companion object {
+        const val TWO_PAGES_DP = 840
     }
 }
 
