@@ -69,4 +69,24 @@
     <string name="export_annotated">필기 포함 내보내기</string>
     <string name="export_done">내보냈어요.</string>
     <string name="export_failed">그 위치로 내보낼 수 없어요.</string>
+    <string name="notes_menu">필기 내보내기·불러오기</string>
+    <string name="notes_export_file">필기 파일로 내보내기(.annotation)</string>
+    <string name="notes_export_epub">필기 넣은 EPUB 내보내기</string>
+    <string name="notes_export_html">필기 모음 내보내기(웹 페이지)</string>
+    <string name="notes_export_markdown">필기 모음 내보내기(Markdown)</string>
+    <string name="notes_import">필기 파일 불러오기</string>
+    <string name="notes_import_unreadable">필기 파일이 아니에요.</string>
+    <string name="notes_import_none">이 책에 맞는 필기가 없어요.</string>
+    <plurals name="notes_imported">
+        <item quantity="other">필기 %1$d개를 불러왔어요.</item>
+    </plurals>
+    <string name="highlight_title">형광펜</string>
+    <string name="highlight_done">완료</string>
+    <string name="highlight_delete">삭제</string>
+    <string name="color_yellow">노랑</string>
+    <string name="color_green">초록</string>
+    <string name="color_blue">파랑</string>
+    <string name="color_pink">분홍</string>
+    <string name="color_orange">주황</string>
+    <string name="color_purple">보라</string>
 </resources>

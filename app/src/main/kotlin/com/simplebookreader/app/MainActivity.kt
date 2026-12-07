@@ -18,9 +18,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.simplebookreader.app.annotate.ExportRequest
+import com.simplebookreader.app.epub.EpubMarksViewModel
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
 import com.simplebookreader.app.epub.EpubStorage
+import com.simplebookreader.app.epub.EpubTools
+import com.simplebookreader.app.epub.NotesRequest
+import com.simplebookreader.app.epub.message
 import com.simplebookreader.app.library.LibraryScreen
 import com.simplebookreader.app.library.LibraryViewModel
 import com.simplebookreader.app.reader.ReaderScreen
@@ -81,7 +85,32 @@ private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit)
             EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks),
         )
     }
-    EpubReaderScreen(reader, container.openEpub, close)
+    val marks: EpubMarksViewModel = viewModel(key = MARKS_KEY + book.value) {
+        EpubMarksViewModel(book, storage.epubHighlights)
+    }
+    EpubReaderScreen(reader, EpubTools(container.openEpub, marks, shareThroughPickers(container)), close)
+}
+
+/**
+ * Taking notes out, or bringing them in, asks the system for a place first. The request is
+ * remembered until the reader has answered; a short message says how it went.
+ */
+@Composable
+private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit {
+    val context = LocalContext.current
+    var asked by remember { mutableStateOf<NotesRequest?>(null) }
+    val answer: (Uri?) -> Unit = { place ->
+        container.epubNotes.answered(asked, place?.toString()) { result ->
+            Toast.makeText(context, result.message(context.resources), Toast.LENGTH_SHORT).show()
+        }
+        asked = null
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ANY_FILE), answer)
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), answer)
+    return { request ->
+        asked = request
+        if (request is NotesRequest.Export) save.launch(request.fileName) else open.launch(arrayOf(ANY_FILE))
+    }
 }
 
 @Composable
@@ -121,4 +150,6 @@ internal fun exportMessage(written: Boolean): Int = if (written) R.string.export
 
 private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"
+private const val ANY_FILE = "*/*"
+private const val MARKS_KEY = "marks-"
 private val BOOK_MIME_TYPES = arrayOf(PDF_MIME_TYPE, "application/epub+zip")

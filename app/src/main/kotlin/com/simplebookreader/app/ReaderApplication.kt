@@ -7,14 +7,20 @@ import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.simplebookreader.app.annotate.AnnotationDesk
 import com.simplebookreader.app.annotate.BookExporter
+import com.simplebookreader.app.epub.EpubNotes
 import com.simplebookreader.app.epub.EpubSession
+import com.simplebookreader.app.epub.EpubSharing
+import com.simplebookreader.app.epub.NotesPlaces
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.data.CoverFiles
 import com.simplebookreader.data.CoverImageSource
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.annotation.AnnotationFile
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.MarkedText
 import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.SharedHighlight
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.BookFormat
@@ -52,6 +58,9 @@ class AppContainer(
 
     /** Copies books out of the library for the reader. */
     val exporter = BookExporter(storage.files, longLived)
+
+    /** Takes EPUB highlights and notes out of the app and brings others in. */
+    val epubNotes = EpubNotes(NotesPlaces(storage.outside, storage.files, storage.epubHighlights), longLived)
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
@@ -138,6 +147,19 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun goTo(target: String) = reading.goTo(target)
 
     override fun returnTo(place: EpubLocation) = reading.goTo(place)
+
+    override val marked: Flow<MarkedText> = reading.marks.marked
+    override val tapped: Flow<String> = reading.marks.tapped
+
+    override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
+
+    override val sharing = object : EpubSharing {
+        override fun about() = reading.content.about()
+
+        override fun shared(highlight: EpubHighlight) = reading.content.shared(highlight)
+
+        override fun received(shared: SharedHighlight) = reading.content.received(shared)
+    }
 
     override fun close() = reading.close()
 }

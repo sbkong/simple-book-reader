@@ -14,10 +14,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.simplebookreader.app.common.BookTags
+import com.simplebookreader.app.epub.EpubMarksViewModel
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
 import com.simplebookreader.app.epub.EpubStorage
+import com.simplebookreader.app.epub.EpubSession
 import com.simplebookreader.app.epub.EpubTags
+import com.simplebookreader.app.epub.EpubTools
+import com.simplebookreader.app.epub.MarkStamp
+import com.simplebookreader.app.epub.NotesRequest
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -61,19 +66,20 @@ class EpubReaderScreenTest {
     private val openedFrom = mutableListOf<EpubLocation?>()
     private var closes = 0
 
+    private val highlights = InMemoryEpubHighlights()
+    private val marks = EpubMarksViewModel(book.id, highlights, MarkStamp(newId = { "new" }, now = { 9L }))
+    private val asked = mutableListOf<NotesRequest>()
+
+    private fun tools(open: suspend (Book, EpubLocation?) -> EpubSession?) = EpubTools(open, marks) { asked += it }
+
     private fun show(inLibrary: Boolean = true, readable: Boolean = true) {
         if (inLibrary) runBlocking { library.add(book) }
         val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
-        compose.setContent {
-            EpubReaderScreen(
-                viewModel = viewModel,
-                openSession = { _, from ->
-                    openedFrom += from
-                    session.takeIf { readable }
-                },
-                onClose = { closes++ },
-            )
+        val open: suspend (Book, EpubLocation?) -> EpubSession? = { _, from ->
+            openedFrom += from
+            session.takeIf { readable }
         }
+        compose.setContent { EpubReaderScreen(viewModel, tools(open), onClose = { closes++ }) }
         compose.waitForIdle()
     }
 
@@ -210,14 +216,11 @@ class EpubReaderScreenTest {
         val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
         compose.setContent {
             if (open) {
-                EpubReaderScreen(
-                    viewModel = viewModel,
-                    openSession = { _, from ->
-                        openedFrom += from
-                        session
-                    },
-                    onClose = {},
-                )
+                val opening: suspend (Book, EpubLocation?) -> EpubSession? = { _, from ->
+                    openedFrom += from
+                    session
+                }
+                EpubReaderScreen(viewModel, tools(opening), onClose = {})
             }
         }
         compose.waitForIdle()
@@ -240,7 +243,7 @@ class EpubReaderScreenTest {
         var open by mutableStateOf(true)
         val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
         compose.setContent {
-            if (open) EpubReaderScreen(viewModel, { _, _ -> session }, onClose = { closes++ })
+            if (open) EpubReaderScreen(viewModel, tools { _, _ -> session }, onClose = { closes++ })
         }
         compose.waitForIdle()
         assertTrue(session.showing)

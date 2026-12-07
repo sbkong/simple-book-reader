@@ -30,6 +30,7 @@ import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.app.common.SearchTab
+import com.simplebookreader.domain.annotation.EpubHighlight
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.Bookmark
 import com.simplebookreader.domain.reading.BookmarkPlace
@@ -44,34 +45,54 @@ private sealed interface OpenedEpub {
     data class Ready(val session: EpubSession) : OpenedEpub
 }
 
+/**
+ * What the screen needs besides the book's own state: how to open the book, its highlights, and
+ * how to ask the reader where notes should go or come from.
+ */
+class EpubTools(
+    val openSession: suspend (Book, EpubLocation?) -> EpubSession?,
+    val marks: EpubMarksViewModel,
+    val onShare: (NotesRequest) -> Unit,
+)
+
 @Composable
-fun EpubReaderScreen(
-    viewModel: EpubReaderViewModel,
-    openSession: suspend (Book, EpubLocation?) -> EpubSession?,
-    onClose: () -> Unit,
-) {
+fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val marks by tools.marks.state.collectAsStateWithLifecycle()
     val reading = state as? EpubReaderState.Reading
-    val opened = reading?.let { openedEpub(it, openSession) }
+    val opened = reading?.let { openedEpub(it, tools.openSession) }
+    val open = openBook(reading, opened, marks)
     BookScaffold(
         bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
-        panel = { close -> PanelOnceOpen(reading, opened, viewModel::remove, close) },
-        options = { if (reading != null) TextOptionsMenu(reading.typography, viewModel) },
+        panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
+        options = {
+            reading?.let { TextOptionsMenu(it.typography, viewModel) }
+            open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
+        },
     ) {
         Body(state, opened, viewModel::moved)
+        open?.let { Marks(it.session, marks, tools.marks) }
     }
 }
 
-/** The side panel has nothing to show until the book is open. */
-@Composable
-private fun PanelOnceOpen(
-    reading: EpubReaderState.Reading?,
-    opened: OpenedEpub?,
-    onRemove: (Bookmark) -> Unit,
-    close: () -> Unit,
-) {
-    if (reading != null && opened is OpenedEpub.Ready) Panel(reading, opened.session, onRemove, close)
+/** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */
+private fun openBook(reading: EpubReaderState.Reading?, opened: OpenedEpub?, marks: MarksState): OpenBook? =
+    if (reading != null && opened is OpenedEpub.Ready) OpenBook(reading, opened.session, marks) else null
+
+/** A book that is open and on screen, with its highlights. */
+private class OpenBook(val reading: EpubReaderState.Reading, val session: EpubSession, val marks: MarksState) {
+    private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing)
+
+    fun export(kind: NotesExport): NotesRequest = NotesRequest.Export(kind, shelf)
+
+    fun import(): NotesRequest = NotesRequest.Import(shelf)
 }
+
+private class PanelActions(
+    val onRemoveBookmark: (Bookmark) -> Unit,
+    val onRemoveHighlight: (EpubHighlight) -> Unit,
+    val close: () -> Unit,
+)
 
 /** What fills the screen under the top bar: the pages, or why there are none. */
 @Composable
@@ -85,12 +106,9 @@ private fun Body(state: EpubReaderState, opened: OpenedEpub?, onMoved: (EpubLoca
 }
 
 @Composable
-private fun Panel(
-    reading: EpubReaderState.Reading,
-    session: EpubSession,
-    onRemove: (Bookmark) -> Unit,
-    close: () -> Unit,
-) {
+private fun Panel(open: OpenBook, actions: PanelActions) {
+    val session = open.session
+    val close = actions.close
     BookPanel(
         listOf(
             PanelTab(R.string.book_contents) {
@@ -103,12 +121,22 @@ private fun Panel(
             },
             PanelTab(R.string.book_bookmarks) {
                 BookmarkList(
-                    bookmarks = reading.bookmarks,
+                    bookmarks = open.reading.bookmarks,
                     onPick = { bookmark ->
                         (bookmark.place as? BookmarkPlace.Epub)?.let { session.returnTo(it.location) }
                         close()
                     },
-                    onRemove = onRemove,
+                    onRemove = actions.onRemoveBookmark,
+                )
+            },
+            PanelTab(R.string.book_annotations) {
+                HighlightList(
+                    highlights = open.marks.highlights,
+                    onPick = { highlight ->
+                        session.returnTo(highlight.location)
+                        close()
+                    },
+                    onRemove = actions.onRemoveHighlight,
                 )
             },
             PanelTab(R.string.book_search) {

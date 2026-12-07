@@ -75,4 +75,25 @@
     <string name="export_annotated">Export with annotations</string>
     <string name="export_done">Exported.</string>
     <string name="export_failed">Could not export to that place.</string>
+    <string name="notes_menu">Export or import notes</string>
+    <string name="notes_export_file">Export annotation file (.annotation)</string>
+    <string name="notes_export_epub">Export EPUB with annotations inside</string>
+    <string name="notes_export_html">Export notes as a web page</string>
+    <string name="notes_export_markdown">Export notes as Markdown</string>
+    <string name="notes_import">Import annotation file</string>
+    <string name="notes_import_unreadable">That is not an annotation file.</string>
+    <string name="notes_import_none">None of those annotations belong to this book.</string>
+    <plurals name="notes_imported">
+        <item quantity="one">%1$d annotation imported.</item>
+        <item quantity="other">%1$d annotations imported.</item>
+    </plurals>
+    <string name="highlight_title">Highlight</string>
+    <string name="highlight_done">Done</string>
+    <string name="highlight_delete">Delete</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_green">Green</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_purple">Purple</string>
 </resources>

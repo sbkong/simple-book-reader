@@ -9,6 +9,16 @@ import com.simplebookreader.domain.annotation.SavedAnnotation
 import android.graphics.Bitmap
 import android.view.View
 import com.simplebookreader.app.epub.EpubSession
+import com.simplebookreader.app.epub.EpubSharing
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.EpubHighlights
+import com.simplebookreader.domain.annotation.MarkedText
+import com.simplebookreader.domain.annotation.SharedBook
+import com.simplebookreader.domain.annotation.SharedHighlight
+import com.simplebookreader.domain.annotation.SharedPassage
+import com.simplebookreader.domain.library.OutsideFiles
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
@@ -217,6 +227,75 @@ class FakeEpubSession(
     override fun close() {
         closed = true
     }
+
+    val marks = MutableSharedFlow<MarkedText>(extraBufferCapacity = 8)
+    val taps = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Every list of highlights the pages were asked to draw, oldest first. */
+    val drawn = mutableListOf<List<EpubHighlight>>()
+    override val marked: Flow<MarkedText> = marks
+    override val tapped: Flow<String> = taps
+
+    override fun show(highlights: List<EpubHighlight>) {
+        drawn += highlights
+    }
+
+    override val sharing: EpubSharing = FakeSharing()
+}
+
+/**
+ * A book made of the files [files]. A highlight's address is simply the name of the file it is in,
+ * so one that is shared and received again comes back the same.
+ */
+class FakeSharing(
+    private val files: Set<String> = setOf("c1.xhtml", "c2.xhtml"),
+    private val title: String = "",
+) : EpubSharing {
+    override fun about() = SharedBook(title, "urn:isbn:1")
+
+    override fun shared(highlight: EpubHighlight): SharedHighlight? = highlight.takeIf(::inThisBook)?.let {
+        val passage = SharedPassage(it.location.locator, it.text, "", "", it.location.progress)
+        SharedHighlight(it.id, passage, it.color, it.note, it.chapter, it.createdAt)
+    }
+
+    private fun inThisBook(highlight: EpubHighlight) = highlight.location.locator in files
+
+    override fun received(shared: SharedHighlight): EpubHighlight? = shared.takeIf { it.passage.source in files }?.let {
+        val place = EpubLocation(it.passage.source, it.passage.progression ?: 0f)
+        EpubHighlight(it.id, place, it.passage.exact, it.color, it.note, it.chapter, it.createdAt)
+    }
+}
+
+class InMemoryEpubHighlights : EpubHighlights {
+    val all = MutableStateFlow(emptyMap<BookId, List<EpubHighlight>>())
+
+    fun kept(book: BookId): List<EpubHighlight> = all.value[book].orEmpty()
+
+    override fun of(book: BookId): Flow<List<EpubHighlight>> =
+        all.map { kept -> kept[book].orEmpty().sortedBy { it.location.progress } }
+
+    override suspend fun add(book: BookId, highlight: EpubHighlight) {
+        all.value = all.value + (book to kept(book).filterNot { it.id == highlight.id } + highlight)
+    }
+
+    override suspend fun remove(book: BookId, id: String) {
+        all.value = all.value + (book to kept(book).filterNot { it.id == id })
+    }
+}
+
+/** Places the reader picked. [texts] are files that can be read; [written] is what was written where. */
+class FakeOutsideFiles(private val writable: Boolean = true) : OutsideFiles {
+    val texts = mutableMapOf<String, String>()
+    val written = mutableMapOf<String, ByteArray>()
+
+    override suspend fun write(target: String, content: (OutputStream) -> Unit): Boolean {
+        if (!writable) return false
+        val bytes = ByteArrayOutputStream().also(content).toByteArray()
+        written[target] = bytes
+        return true
+    }
+
+    override suspend fun textOf(source: String): String? = texts[source]
 }
 
 class InMemoryBookmarks : Bookmarks {
