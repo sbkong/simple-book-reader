@@ -1,7 +1,6 @@
-package com.simplebookreader.engine.pdf
+package com.simplebookreader.data
 
 import android.graphics.Bitmap
-import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -13,16 +12,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Saves the first page of a PDF as a small JPEG in [folder], once, so the library can show it quickly. */
-class PdfiumBookCovers(
+/** Draws the picture that stands for a book, fitted inside [PixelSize], or returns null when it cannot. */
+fun interface CoverImageSource {
+    suspend fun image(file: StoredBookFile, box: PixelSize): Bitmap?
+}
+
+/**
+ * Keeps one small JPEG per book in [folder]. The picture comes from the engine that reads that kind
+ * of book and is saved once, so the library never has to open a book to show it.
+ */
+class CoverFiles(
     private val folder: File,
+    private val sources: Map<BookFormat, CoverImageSource>,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BookCovers {
     override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean {
-        require(format == BookFormat.PDF) { "These covers are only made from PDF files, not $format" }
-        val firstPage = PdfPageRenderer(file.path, dispatcher).use { it.render(PageIndex(0), COVER_BOX) }
-            ?: return false
-        withContext(dispatcher) { save(firstPage, fileOf(id)) }
+        val picture = sources[format]?.image(file, COVER_BOX) ?: return false
+        withContext(dispatcher) { save(picture, fileOf(id)) }
         return true
     }
 
@@ -33,10 +39,10 @@ class PdfiumBookCovers(
     override fun locate(id: BookId) = StoredCover(fileOf(id).path)
 
     /** Writes to a temporary file first so a cover that exists is always complete. */
-    private fun save(image: Bitmap, target: File) {
+    private fun save(picture: Bitmap, target: File) {
         folder.mkdirs()
         val temporary = File(folder, "${target.name}.tmp")
-        temporary.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        temporary.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
         check(temporary.renameTo(target)) { "Could not save the cover to $target" }
     }
 

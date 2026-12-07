@@ -4,26 +4,28 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import com.simplebookreader.app.reader.PageSource
+import com.simplebookreader.data.CoverFiles
+import com.simplebookreader.data.CoverImageSource
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
-import com.simplebookreader.domain.library.BookProbe
+import com.simplebookreader.domain.library.ProbeByFormat
 import com.simplebookreader.domain.library.ImportBook
 import com.simplebookreader.domain.library.ImportStorage
 import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.engine.pdf.PdfPageRenderer
-import com.simplebookreader.engine.pdf.PdfiumBookCovers
 import com.simplebookreader.engine.pdf.PdfiumBookProbe
+import com.simplebookreader.engine.pdf.pdfCoverImage
 import java.util.UUID
 
 /** The app's long-lived objects, built once and handed to the screens. Tests pass fakes for the engine parts. */
 class AppContainer(
     val storage: LibraryStorage,
     val covers: BookCovers,
-    probe: BookProbe,
+    probe: ProbeByFormat,
     val openPages: (Book) -> PageSource,
 ) {
     val importBook = ImportBook(
@@ -31,16 +33,18 @@ class AppContainer(
         probe = probe,
         newId = { BookId(UUID.randomUUID().toString()) },
         now = System::currentTimeMillis,
-        // EPUB joins this set when its engine arrives.
-        supported = setOf(BookFormat.PDF),
+        supported = probe.formats,
     )
 
     companion object {
         /** The real thing: PDFium reads and draws the books kept in [storage]. */
         fun withPdfEngine(context: Context, storage: LibraryStorage) = AppContainer(
             storage = storage,
-            covers = PdfiumBookCovers(context.filesDir.resolve("covers")),
-            probe = PdfiumBookProbe(),
+            covers = CoverFiles(
+                folder = context.filesDir.resolve("covers"),
+                sources = mapOf(BookFormat.PDF to CoverImageSource { file, box -> pdfCoverImage(file.path, box) }),
+            ),
+            probe = ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe())),
             openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
         )
     }

@@ -16,9 +16,8 @@ import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
-import com.simplebookreader.domain.library.BookProbe
 import com.simplebookreader.domain.library.PageCount
-import com.simplebookreader.domain.library.ProbeResult
+import com.simplebookreader.domain.library.ProbeByFormat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -38,7 +37,8 @@ class AppNavigationTest {
 
     @Before
     fun useFakeEngine() {
-        val container = AppContainer(storage, NoCovers(), BookProbe { _, _ -> ProbeResult.Corrupted }) { FakePages() }
+        val noEngines = ProbeByFormat(emptyMap())
+        val container = AppContainer(storage, NoCovers(), noEngines) { FakePages() }
         (context as ReaderApplication).replaceContainer(container)
         runBlocking { storage.library.add(Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(2), 1L)) }
     }
