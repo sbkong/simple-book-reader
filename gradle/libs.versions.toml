@@ -12,6 +12,8 @@ coreKtx = "1.19.1"
 readium = "3.4.0"
 # bblanchon/pdfium-binaries release tag (chromium/<build>)
 pdfiumBuild = "8193"
+# SHA-256 of pdfium-android-arm64.tgz for that tag, as published by GitHub. Update together with pdfiumBuild.
+pdfiumArm64Sha256 = "669a927863bb2b2d827ed928dee7badef7c3ee2d42693a3d6b19d7e170e78768"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 desugar = "2.1.5"

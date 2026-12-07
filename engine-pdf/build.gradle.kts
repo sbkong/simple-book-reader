@@ -1,4 +1,5 @@
 import java.net.URI
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.library)
@@ -7,7 +8,9 @@ plugins {
 
 // PDFium prebuilt binaries are downloaded once into this folder (not committed).
 val pdfiumDir = layout.projectDirectory.dir("src/main/cpp/pdfium")
+// Only 64-bit ARM is shipped: Google Play hides the app from 32-bit-only devices.
 val pdfiumAbis = mapOf("arm64-v8a" to "arm64")
+val pdfiumSha256 = mapOf("arm64" to libs.versions.pdfiumArm64Sha256.get())
 
 android {
     namespace = "com.simplebookreader.engine.pdf"
@@ -44,7 +47,9 @@ val fetchPdfium by tasks.registering {
     val target = pdfiumDir.asFile
     val marker = File(target, "BUILD-$build")
     val abis = pdfiumAbis
+    val expectedSha256 = pdfiumSha256
     inputs.property("build", build)
+    inputs.property("sha256", expectedSha256)
     outputs.file(marker)
     doLast {
         target.deleteRecursively()
@@ -52,6 +57,12 @@ val fetchPdfium by tasks.registering {
             val archive = File(temporaryDir, "pdfium-$name.tgz")
             val url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$build/pdfium-android-$name.tgz"
             URI(url).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+            val actual = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            if (actual != expectedSha256.getValue(name)) {
+                archive.delete()
+                throw GradleException("PDFium download for $name failed its integrity check: got $actual")
+            }
             val unpacked = File(temporaryDir, name)
             project.copy {
                 from(project.tarTree(project.resources.gzip(archive)))
