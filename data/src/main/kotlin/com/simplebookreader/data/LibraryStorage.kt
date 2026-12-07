@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.Dispatchers
 import java.io.Closeable
@@ -15,6 +16,7 @@ class LibraryStorage private constructor(
 ) : Closeable {
     val library: Library = RoomLibrary(database.books())
     val readingPositions: ReadingPositions = RoomReadingPositions(database.readingPositions())
+    val readingLayouts: ReadingLayouts = RoomReadingLayouts(database.readingLayouts())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()

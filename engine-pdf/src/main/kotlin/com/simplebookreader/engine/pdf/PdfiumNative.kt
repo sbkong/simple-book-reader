@@ -24,8 +24,16 @@ internal object PdfiumNative {
     @JvmStatic
     external fun pageSize(handle: Long, index: Int, out: FloatArray): Boolean
 
+    /**
+     * Draws the page onto [bitmap]. [layout] holds four numbers: the page is laid out layout[2] by
+     * layout[3] pixels with its corner at (layout[0], layout[1]), and whatever falls on the bitmap is drawn.
+     */
     @JvmStatic
-    external fun render(handle: Long, index: Int, bitmap: Bitmap): Boolean
+    external fun render(handle: Long, index: Int, bitmap: Bitmap, layout: IntArray): Boolean
+
+    /** Writes left, top, right, bottom as fractions of the page into [out]; false when the page is blank. */
+    @JvmStatic
+    external fun contentBounds(handle: Long, index: Int, out: FloatArray): Boolean
 
     @JvmStatic
     external fun close(handle: Long)

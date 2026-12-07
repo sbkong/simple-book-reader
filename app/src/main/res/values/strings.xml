@@ -13,4 +13,15 @@
     <string name="reader_missing">This book is no longer in the library.</string>
     <string name="reader_cannot_draw">This page cannot be shown.</string>
     <string name="reader_page_of" translatable="false">%1$d / %2$d</string>
+    <string name="reader_pages_of" translatable="false">%1$d-%2$d / %3$d</string>
+    <string name="reader_view_options">View options</string>
+    <string name="view_single">Single page</string>
+    <string name="view_spread">Two pages</string>
+    <string name="view_sliding">Two pages, turning one at a time</string>
+    <string name="view_cover_alone">Cover on its own</string>
+    <string name="view_right_to_left">Turn pages right to left</string>
+    <string name="view_crop_margins">Crop margins</string>
+    <string name="view_fit_page">Fit whole page</string>
+    <string name="view_fit_width">Fit width</string>
+    <string name="reader_zoom_percent" translatable="false">%1$d%%</string>
 </resources>

@@ -29,6 +29,18 @@ object SamplePdf {
         return file
     }
 
+    /** A PDF of completely empty pages. */
+    fun blank(count: Int): File {
+        val file = File(context.filesDir, "blank-$count.pdf")
+        val document = PdfDocument()
+        repeat(count) { index ->
+            document.finishPage(document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create()))
+        }
+        file.outputStream().use { document.writeTo(it) }
+        document.close()
+        return file
+    }
+
     fun garbage(): File = File(context.filesDir, "garbage.pdf").apply { writeText("this is not a pdf") }
 
     fun passwordProtected(): File {

@@ -3,7 +3,9 @@ package com.simplebookreader.engine.pdf
 import android.graphics.Bitmap
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.ContentBounds
 import java.io.Closeable
+import kotlin.math.roundToInt
 
 /** The size of a page in PDF points (1/72 inch). */
 data class PageSize(val width: Float, val height: Float)
@@ -26,12 +28,30 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
         PageSize(size[0], size[1])
     }
 
-    /** Draws the whole page, with its annotations, scaled to fill [bitmap] on a white background. */
-    fun render(page: PageIndex, bitmap: Bitmap) {
+    /**
+     * Draws the [part] of the page, with its annotations, stretched to fill [bitmap] on a white
+     * background. By default the part is the whole page.
+     */
+    fun render(page: PageIndex, bitmap: Bitmap, part: ContentBounds = ContentBounds.WHOLE_PAGE) {
         require(bitmap.config == Bitmap.Config.ARGB_8888) { "The bitmap must be ARGB_8888" }
+        val pageWidth = (bitmap.width / part.width).roundToInt()
+        val pageHeight = (bitmap.height / part.height).roundToInt()
+        val startX = -(part.left * pageWidth).roundToInt()
+        val startY = -(part.top * pageHeight).roundToInt()
         withOpenDocument(page) { openHandle ->
-            val drawn = PdfiumNative.render(openHandle, page.value, bitmap)
+            val layout = intArrayOf(startX, startY, pageWidth, pageHeight)
+            val drawn = PdfiumNative.render(openHandle, page.value, bitmap, layout)
             check(drawn) { "PDFium could not draw page ${page.pageNumber}" }
+        }
+    }
+
+    /** The box around everything printed on the page, or null when the page is blank. */
+    fun contentBounds(page: PageIndex): ContentBounds? = withOpenDocument(page) { openHandle ->
+        val edges = FloatArray(EDGES)
+        if (PdfiumNative.contentBounds(openHandle, page.value, edges)) {
+            ContentBounds(edges[0], edges[1], edges[2], edges[EDGES - 1])
+        } else {
+            null
         }
     }
 
@@ -56,6 +76,7 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
 
     companion object {
         private const val CLOSED = 0L
+        private const val EDGES = 4
 
         fun open(path: String, password: String? = null): PdfOpenResult = synchronized(PdfiumNative) {
             val handle = PdfiumNative.open(path, password)

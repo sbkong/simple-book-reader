@@ -1,0 +1,77 @@
+package com.simplebookreader.data
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** People already have libraries on their devices; updating the app must not lose them. */
+@RunWith(AndroidJUnit4::class)
+class DatabaseMigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), ReaderDatabase::class.java)
+
+    @Test
+    fun aLibraryFromTheFirstVersionKeepsItsBooksAndPagesAndGainsLayouts() {
+        helper.createDatabase(NAME, 1).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO reading_positions (bookId, page) VALUES ('b1', 7)")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 2, true).use { migrated ->
+            migrated.query("SELECT title, page FROM books JOIN reading_positions ON bookId = id").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("Kept", rows.getString(0))
+                assertEquals(7, rows.getInt(1))
+            }
+            migrated.query("SELECT COUNT(*) FROM reading_layouts").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun layoutsChosenBeforeMarginCroppingExistedAreKeptWithCroppingOff() {
+        helper.createDatabase(NAME, 2).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO reading_layouts (bookId, mode, direction) VALUES ('b1', 'SPREAD', 'RIGHT_TO_LEFT')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 3, true).use { migrated ->
+            migrated.query("SELECT mode, direction, cropMargins FROM reading_layouts").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("SPREAD", rows.getString(0))
+                assertEquals("RIGHT_TO_LEFT", rows.getString(1))
+                assertEquals(0, rows.getInt(2))
+            }
+        }
+    }
+
+    @Test
+    fun layoutsChosenBeforeWidthFittingExistedAreKeptFittingTheWholePage() {
+        helper.createDatabase(NAME, 3).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL(
+                "INSERT INTO reading_layouts (bookId, mode, direction, cropMargins) VALUES ('b1', 'SPREAD', 'LEFT_TO_RIGHT', 1)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 4, true).use { migrated ->
+            migrated.query("SELECT mode, cropMargins, fit FROM reading_layouts").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("SPREAD", rows.getString(0))
+                assertEquals(1, rows.getInt(1))
+                assertEquals("WHOLE_PAGE", rows.getString(2))
+            }
+        }
+    }
+
+    private companion object {
+        const val NAME = "migration-test.db"
+    }
+}

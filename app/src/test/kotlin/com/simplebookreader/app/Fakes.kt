@@ -7,6 +7,8 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.StoredCover
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -54,13 +56,35 @@ class NoCovers : BookCovers {
     override fun locate(id: BookId) = StoredCover("/covers/${id.value}.jpg")
 }
 
-/** Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. */
-class FakePages(private val drawable: Boolean = true) : PageSource {
+/**
+ * Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. A page is as
+ * tall as the box it is asked to fit and [widthShare] of the box wide.
+ */
+class FakePages(private val drawable: Boolean = true, private val widthShare: Float = 1f) : PageSource {
     var closed = false
-    override suspend fun render(page: PageIndex, box: PixelSize): Bitmap? =
-        if (drawable) Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888) else null
+
+    /** Whether the most recent page was asked for with its margins cropped. */
+    var lastCropped: Boolean? = null
+
+    /** Every box a page was asked to fit, in order. */
+    val boxes = mutableListOf<PixelSize>()
+    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? {
+        lastCropped = cropMargins
+        boxes += box
+        val width = (box.width * widthShare).toInt().coerceAtLeast(1)
+        return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
+    }
 
     override fun close() {
         closed = true
+    }
+}
+
+class InMemoryReadingLayouts : ReadingLayouts {
+    val layouts = mutableMapOf<BookId, ReadingLayout>()
+    override suspend fun layoutOf(book: BookId): ReadingLayout? = layouts[book]
+
+    override suspend fun save(book: BookId, layout: ReadingLayout) {
+        layouts[book] = layout
     }
 }

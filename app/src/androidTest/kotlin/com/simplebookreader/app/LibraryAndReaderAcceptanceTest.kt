@@ -31,7 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Acceptance scenarios 1 (import), 2 (resume), 4 for single pages (turning) and 9 (corrupted file). */
+/** Acceptance scenarios 1 (import), 2 (resume), 3 (spread), 4 (turning) and 9 (corrupted file), end to end. */
 @RunWith(AndroidJUnit4::class)
 class LibraryAndReaderAcceptanceTest {
     @get:Rule
@@ -70,6 +70,29 @@ class LibraryAndReaderAcceptanceTest {
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Deep Learning").performClick()
             indicator().assertTextEquals("2 / 3")
+        }
+    }
+
+    @Test
+    fun twoPagesFaceEachOtherAndTheChoiceIsRememberedForTheBook() {
+        import(pdfWithPages(5, "Spread.pdf"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary("Spread").performClick()
+            compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+            compose.onNodeWithText(context.getString(R.string.view_spread)).performClick()
+            indicator().assertTextEquals("1 / 5")
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            indicator().assertTextEquals("2-3 / 5")
+
+            // Cropping margins redraws the same pages with the real engine and must not disturb the view.
+            compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+            compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performClick()
+            indicator().assertTextEquals("2-3 / 5")
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            bookInLibrary("Spread").performClick()
+            indicator().assertTextEquals("2-3 / 5")
         }
     }
 

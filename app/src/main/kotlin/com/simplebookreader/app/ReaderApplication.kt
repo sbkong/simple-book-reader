@@ -49,7 +49,8 @@ class AppContainer(
 private class PdfPages(path: String) : PageSource {
     private val renderer = PdfPageRenderer(path)
 
-    override suspend fun render(page: PageIndex, box: PixelSize): Bitmap? = renderer.render(page, box)
+    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? =
+        renderer.render(page, box, cropMargins)
 
     override fun close() = renderer.close()
 }

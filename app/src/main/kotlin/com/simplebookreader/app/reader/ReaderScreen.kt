@@ -1,8 +1,6 @@
 package com.simplebookreader.app.reader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,11 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,22 +32,18 @@ import com.simplebookreader.domain.library.Book
 @Composable
 fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val reading = state as? ReaderState.Reading
     BackHandler(onBack = onClose)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = (state as? ReaderState.Reading)?.book?.title.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
+                title = { Text(reading?.book?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
                     }
                 },
+                actions = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
             )
         },
     ) { padding ->
@@ -74,15 +67,15 @@ private fun Pages(
     val book = reading.book
     val pages = remember(book.id) { openPages(book) }
     DisposableEffect(pages) { onDispose { pages.close() } }
-    Box(Modifier.fillMaxSize().turnPages(onPrevious, onNext).testTag(ReaderTags.PAGE)) {
-        PageImage(pages, reading.page, Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize()) {
+        BookPages(reading, pages, onPrevious, onNext)
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
             shape = MaterialTheme.shapes.small,
             tonalElevation = 4.dp,
         ) {
             Text(
-                text = stringResource(R.string.reader_page_of, reading.page.pageNumber, book.pageCount.value),
+                text = pagesOf(reading),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag(ReaderTags.PAGE_INDICATOR),
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -90,28 +83,13 @@ private fun Pages(
     }
 }
 
-/** Tap the left or right third, or swipe sideways, to turn the page like a book. */
-private fun Modifier.turnPages(onPrevious: () -> Unit, onNext: () -> Unit): Modifier =
-    pointerInput(onPrevious, onNext) {
-        detectTapGestures { position ->
-            when {
-                position.x < size.width / EDGE_FRACTION -> onPrevious()
-                position.x > size.width - size.width / EDGE_FRACTION -> onNext()
-            }
-        }
-    }.pointerInput(onPrevious, onNext) {
-        var dragged = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { dragged = 0f },
-            onHorizontalDrag = { _, amount -> dragged += amount },
-            onDragEnd = {
-                when {
-                    dragged < -SWIPE_THRESHOLD_PX -> onNext()
-                    dragged > SWIPE_THRESHOLD_PX -> onPrevious()
-                }
-            },
-        )
+@Composable
+private fun pagesOf(reading: ReaderState.Reading): String {
+    val shown = reading.visible
+    val total = reading.book.pageCount.value
+    return if (shown.size == 1) {
+        stringResource(R.string.reader_page_of, shown.first().pageNumber, total)
+    } else {
+        stringResource(R.string.reader_pages_of, shown.first().pageNumber, shown.last().pageNumber, total)
     }
-
-private const val EDGE_FRACTION = 3
-private const val SWIPE_THRESHOLD_PX = 80f
+}
