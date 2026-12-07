@@ -45,4 +45,5 @@
     <string name="search_go">찾기</string>
     <string name="search_running">찾는 중…</string>
     <string name="search_none">찾지 못했어요.</string>
+    <string name="book_pages_tab">쪽 미리보기</string>
 </resources>

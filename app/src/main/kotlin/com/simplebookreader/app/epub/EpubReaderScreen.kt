@@ -27,6 +27,7 @@ import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
 import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
+import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.library.Book
@@ -91,34 +92,36 @@ private fun Panel(
     close: () -> Unit,
 ) {
     BookPanel(
-        contents = {
-            val entries = remember(session) { session.tableOfContents() }
-            // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
-            ContentsList(entries, beingRead = null) { target ->
-                session.goTo(target)
-                close()
-            }
-        },
-        bookmarks = {
-            BookmarkList(
-                bookmarks = reading.bookmarks,
-                onPick = { bookmark ->
-                    (bookmark.place as? BookmarkPlace.Epub)?.let { session.returnTo(it.location) }
+        listOf(
+            PanelTab(R.string.book_contents) {
+                val entries = remember(session) { session.tableOfContents() }
+                // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
+                ContentsList(entries, beingRead = null) { target ->
+                    session.goTo(target)
                     close()
-                },
-                onRemove = onRemove,
-            )
-        },
-        search = {
-            SearchTab(
-                search = session::search,
-                place = { stringResource(R.string.epub_progress, it.percent) },
-                onPick = { hit ->
-                    session.showFound(hit.target)
-                    close()
-                },
-            )
-        },
+                }
+            },
+            PanelTab(R.string.book_bookmarks) {
+                BookmarkList(
+                    bookmarks = reading.bookmarks,
+                    onPick = { bookmark ->
+                        (bookmark.place as? BookmarkPlace.Epub)?.let { session.returnTo(it.location) }
+                        close()
+                    },
+                    onRemove = onRemove,
+                )
+            },
+            PanelTab(R.string.book_search) {
+                SearchTab(
+                    search = session::search,
+                    place = { stringResource(R.string.epub_progress, it.percent) },
+                    onPick = { hit ->
+                        session.showFound(hit.target)
+                        close()
+                    },
+                )
+            },
+        ),
     )
 }
 

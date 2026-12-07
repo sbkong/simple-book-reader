@@ -19,6 +19,7 @@ import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
 import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
+import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.PageIndex
@@ -75,24 +76,35 @@ private fun Panel(
     goTo: (PageIndex, SearchHit<PageIndex>?) -> Unit,
 ) {
     BookPanel(
-        contents = {
-            val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
-            ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it, null) }
-        },
-        bookmarks = {
-            BookmarkList(
-                bookmarks = reading.bookmarks,
-                onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page, null) } },
-                onRemove = viewModel::remove,
-            )
-        },
-        search = {
-            SearchTab(
-                search = pages::search,
-                place = { page -> stringResource(R.string.book_page, page.pageNumber) },
-                onPick = { hit -> goTo(hit.target, hit) },
-            )
-        },
+        listOf(
+            PanelTab(R.string.book_contents) {
+                val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
+                ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it, null) }
+            },
+            PanelTab(R.string.book_bookmarks) {
+                BookmarkList(
+                    bookmarks = reading.bookmarks,
+                    onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page, null) } },
+                    onRemove = viewModel::remove,
+                )
+            },
+            PanelTab(R.string.book_search) {
+                SearchTab(
+                    search = pages::search,
+                    place = { page -> stringResource(R.string.book_page, page.pageNumber) },
+                    onPick = { hit -> goTo(hit.target, hit) },
+                )
+            },
+            PanelTab(R.string.book_pages_tab) {
+                PagePreviews(
+                    pages = pages,
+                    pageCount = reading.book.pageCount,
+                    showing = reading.visible,
+                    cropMargins = reading.layout.cropMargins,
+                    onPick = { goTo(it, null) },
+                )
+            },
+        ),
     )
 }
 

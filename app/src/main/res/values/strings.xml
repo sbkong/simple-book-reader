@@ -51,4 +51,5 @@
     <string name="search_go">Find</string>
     <string name="search_running">Searching…</string>
     <string name="search_none">Nothing found.</string>
+    <string name="book_pages_tab">Pages</string>
 </resources>

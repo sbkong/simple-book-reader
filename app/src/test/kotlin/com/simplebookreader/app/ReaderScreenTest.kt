@@ -400,6 +400,22 @@ class ReaderScreenTest {
     }
 
     @Test
+    fun thePagePreviewsShowSmallPagesAndChoosingOneGoesThere() {
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(2)
+        show(of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_pages_tab)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(2))).assertIsSelected()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(1))).assertIsNotSelected()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(3))).performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("3 / 10")
+    }
+
+    @Test
     fun aPageThatCannotBeDrawnSaysSo() {
         show(FakePages(drawable = false))
 

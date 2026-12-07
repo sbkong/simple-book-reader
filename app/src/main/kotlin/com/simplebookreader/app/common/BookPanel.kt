@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,41 +27,21 @@ import com.simplebookreader.app.R
 import com.simplebookreader.domain.reading.Bookmark
 import com.simplebookreader.domain.reading.BookmarkPlace
 
-/**
- * The side panel of an open book: its table of contents, the reader's bookmarks and, where the
- * book can be searched, a search.
- */
+/** The side panel of an open book: one tab for each way of finding a place in it. */
 @Composable
-fun BookPanel(
-    contents: @Composable () -> Unit,
-    bookmarks: @Composable () -> Unit,
-    search: (@Composable () -> Unit)? = null,
-) {
-    var tab by rememberSaveable { mutableIntStateOf(CONTENTS_TAB) }
-    PrimaryTabRow(selectedTabIndex = tab) {
-        Tab(
-            selected = tab == CONTENTS_TAB,
-            onClick = { tab = CONTENTS_TAB },
-            text = { Text(stringResource(R.string.book_contents)) },
-        )
-        Tab(
-            selected = tab == BOOKMARKS_TAB,
-            onClick = { tab = BOOKMARKS_TAB },
-            text = { Text(stringResource(R.string.book_bookmarks)) },
-        )
-        if (search != null) {
+fun BookPanel(tabs: List<PanelTab>) {
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    val shown = chosen.coerceIn(tabs.indices)
+    PrimaryScrollableTabRow(selectedTabIndex = shown, edgePadding = 8.dp) {
+        tabs.forEachIndexed { position, tab ->
             Tab(
-                selected = tab == SEARCH_TAB,
-                onClick = { tab = SEARCH_TAB },
-                text = { Text(stringResource(R.string.book_search)) },
+                selected = position == shown,
+                onClick = { chosen = position },
+                text = { Text(stringResource(tab.label)) },
             )
         }
     }
-    when {
-        tab == SEARCH_TAB && search != null -> search()
-        tab == BOOKMARKS_TAB -> bookmarks()
-        else -> contents()
-    }
+    tabs[shown].content()
 }
 
 /** The reader's bookmarks from the front of the book to the back. Each can be gone to or deleted. */
@@ -92,7 +72,3 @@ private fun placeOf(bookmark: Bookmark): String = when (val place = bookmark.pla
     is BookmarkPlace.Page -> stringResource(R.string.book_page, place.page.pageNumber)
     is BookmarkPlace.Epub -> stringResource(R.string.epub_progress, place.location.percent)
 }
-
-private const val CONTENTS_TAB = 0
-private const val BOOKMARKS_TAB = 1
-private const val SEARCH_TAB = 2
