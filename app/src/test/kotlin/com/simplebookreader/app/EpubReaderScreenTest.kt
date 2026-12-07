@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubReaderScreen
@@ -27,6 +28,9 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.Snippet
+import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -48,8 +52,10 @@ class EpubReaderScreenTest {
     private val typography = InMemoryTypography()
     private val bookmarks = InMemoryBookmarks()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
+    private val found = EpubLocation("{\"href\":\"c5.xhtml\"}", 0.62f)
     private val session = FakeEpubSession(
         contents = listOf(TocEntry("Chapter 1", 0, "c1.xhtml"), TocEntry("Chapter 2", 0, "c2.xhtml")),
+        hits = listOf(SearchHit(found, TextRange(16, 3), Snippet("The quick brown fox", TextRange(16, 3)))),
     )
     private val halfway = EpubLocation("{\"href\":\"c4.xhtml\"}", 0.5f)
     private val openedFrom = mutableListOf<EpubLocation?>()
@@ -165,6 +171,22 @@ class EpubReaderScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf(BookmarkPlace.Epub(halfway)), bookmarks.all.value.map { it.place })
+    }
+
+    @Test
+    fun searchingListsMatchesByProgressAndChoosingOneShowsItMarked() {
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+        compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("fox")
+        compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("62%").assertIsDisplayed()
+        compose.onNodeWithText("The quick brown fox").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(found), session.shownFound)
     }
 
     @Test

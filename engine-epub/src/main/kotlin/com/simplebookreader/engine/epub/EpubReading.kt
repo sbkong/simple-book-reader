@@ -5,22 +5,23 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
-import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+import androidx.lifecycle.lifecycleScope
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
-import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import java.io.Closeable
@@ -34,6 +35,9 @@ class EpubReading internal constructor(
     start: EpubLocation?,
 ) : Closeable {
     private val navigator = MutableStateFlow<EpubNavigatorFragment?>(null)
+
+    /** The book's contents and search, which do not need the book to be on screen. */
+    val content = EpubContent(publication)
 
     /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
     private var resumeAt: Locator? = start?.toLocator()
@@ -74,13 +78,19 @@ class EpubReading internal constructor(
         navigator.value?.goBackward(animated = false)
     }
 
-    /** The book's table of contents in reading order. Each target can be given to [goTo]. */
-    fun tableOfContents(): List<TocEntry<String>> = flatten(publication.tableOfContents, depth = 0).map { it.first }
-
-    /** Jumps to a target from [tableOfContents]. A target the book does not have is ignored. */
+    /** Jumps to a target from the book's table of contents. A target the book does not have is ignored. */
     fun goTo(target: String) {
-        val link = flatten(publication.tableOfContents, depth = 0).firstOrNull { it.first.target == target }?.second
-        if (link != null) navigator.value?.go(link, animated = false)
+        content.linkFor(target)?.let { navigator.value?.go(it, animated = false) }
+    }
+
+    /** Goes to a place found by a search and marks the found words there until another place is shown. */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun showFound(place: EpubLocation) {
+        val shown = navigator.value ?: return
+        val locator = place.toLocator() ?: return
+        shown.go(locator, animated = false)
+        val mark = Decoration(FOUND, locator, Decoration.Style.Highlight(tint = HIGHLIGHT_YELLOW))
+        shown.lifecycleScope.launch { shown.applyDecorations(listOf(mark), group = FOUND) }
     }
 
     /** Jumps to a place the reader was at before, such as a bookmark. An address that does not parse is ignored. */
@@ -100,15 +110,12 @@ class EpubReading internal constructor(
 
     private companion object {
         const val TAG = "epub-reading"
+        const val FOUND = "found"
+        const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
     }
 }
 
-/** A nested table of contents as a flat list in reading order, each entry with the link it came from. */
-private fun flatten(links: List<Link>, depth: Int): List<Pair<TocEntry<String>, Link>> = links.flatMap { link ->
-    listOf(TocEntry(link.title.orEmpty(), depth, link.href.toString()) to link) + flatten(link.children, depth + 1)
-}
-
-private fun Locator.toLocation() = EpubLocation(
+internal fun Locator.toLocation() = EpubLocation(
     locator = toJSON().toString(),
     progress = (locations.totalProgression ?: 0.0).toFloat().coerceIn(0f, 1f),
 )

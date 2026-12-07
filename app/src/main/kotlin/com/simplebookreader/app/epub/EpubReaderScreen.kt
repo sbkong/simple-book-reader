@@ -28,6 +28,7 @@ import com.simplebookreader.app.common.BookScaffold
 import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PlaceLabel
+import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.Bookmark
 import com.simplebookreader.domain.reading.BookmarkPlace
@@ -106,6 +107,16 @@ private fun Panel(
                     close()
                 },
                 onRemove = onRemove,
+            )
+        },
+        search = {
+            SearchTab(
+                search = session::search,
+                place = { stringResource(R.string.epub_progress, it.percent) },
+                onPick = { hit ->
+                    session.showFound(hit.target)
+                    close()
+                },
             )
         },
     )

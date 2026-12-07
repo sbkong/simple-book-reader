@@ -106,7 +106,11 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override fun apply(typography: EpubTypography) = reading.apply(typography)
 
-    override fun tableOfContents(): List<TocEntry<String>> = reading.tableOfContents()
+    override fun tableOfContents(): List<TocEntry<String>> = reading.content.tableOfContents()
+
+    override fun search(query: String): Flow<SearchHit<EpubLocation>> = reading.content.search(query)
+
+    override fun showFound(place: EpubLocation) = reading.showFound(place)
 
     override fun goTo(target: String) = reading.goTo(target)
 

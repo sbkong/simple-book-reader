@@ -143,7 +143,11 @@ class InMemoryTypography : TypographySettings {
 }
 
 /** An EPUB that shows nothing; tests move the reader by sending places to [moves]. */
-class FakeEpubSession(private val contents: List<TocEntry<String>> = emptyList()) : EpubSession {
+class FakeEpubSession(
+    private val contents: List<TocEntry<String>> = emptyList(),
+    private val hits: List<SearchHit<EpubLocation>> = emptyList(),
+) : EpubSession {
+    val shownFound = mutableListOf<EpubLocation>()
     val wentTo = mutableListOf<String>()
     val moves = MutableSharedFlow<EpubLocation>(extraBufferCapacity = 8)
     val applied = mutableListOf<EpubTypography>()
@@ -169,6 +173,13 @@ class FakeEpubSession(private val contents: List<TocEntry<String>> = emptyList()
 
     override fun goTo(target: String) {
         wentTo += target
+    }
+
+    override fun search(query: String): Flow<SearchHit<EpubLocation>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+
+    override fun showFound(place: EpubLocation) {
+        shownFound += place
     }
 
     val returnedTo = mutableListOf<EpubLocation>()
