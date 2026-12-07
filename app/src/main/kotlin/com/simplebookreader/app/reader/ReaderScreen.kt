@@ -12,11 +12,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
+import com.simplebookreader.app.common.BookBar
+import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
+import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.entryBeingRead
 
@@ -26,9 +30,8 @@ fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, on
     val reading = state as? ReaderState.Reading
     val pages = reading?.let { openedPages(it.book, openPages) }
     BookScaffold(
-        title = reading?.book?.title.orEmpty(),
-        onClose = onClose,
-        contents = { close -> if (reading != null && pages != null) Contents(reading, pages, viewModel::goTo, close) },
+        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        panel = { close -> if (reading != null && pages != null) Panel(reading, pages, viewModel, close) },
         options = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
     ) {
         when {
@@ -50,12 +53,24 @@ private fun openedPages(book: Book, openPages: (Book) -> PageSource): PageSource
 }
 
 @Composable
-private fun Contents(reading: ReaderState.Reading, pages: PageSource, onPick: (PageIndex) -> Unit, close: () -> Unit) {
-    val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
-    ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { page ->
-        onPick(page)
+private fun Panel(reading: ReaderState.Reading, pages: PageSource, viewModel: ReaderViewModel, close: () -> Unit) {
+    val goTo: (PageIndex) -> Unit = { page ->
+        viewModel.goTo(page)
         close()
     }
+    BookPanel(
+        contents = {
+            val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
+            ContentsList(entries, entryBeingRead(entries, reading.visible.last()), goTo)
+        },
+        bookmarks = {
+            BookmarkList(
+                bookmarks = reading.bookmarks,
+                onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page) } },
+                onRemove = viewModel::remove,
+            )
+        },
+    )
 }
 
 @Composable

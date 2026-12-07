@@ -102,6 +102,8 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override fun goTo(target: String) = reading.goTo(target)
 
+    override fun returnTo(place: EpubLocation) = reading.goTo(place)
+
     override fun close() = reading.close()
 }
 

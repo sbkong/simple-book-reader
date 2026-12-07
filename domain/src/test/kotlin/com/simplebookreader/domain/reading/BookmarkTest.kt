@@ -2,6 +2,8 @@ package com.simplebookreader.domain.reading
 
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.BookId
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -15,6 +17,27 @@ class BookmarkTest {
         Bookmark(book, BookmarkPlace.Epub(EpubLocation(locator, progress)), 0L)
 
     private fun pages(vararg numbers: Int) = numbers.map { PageIndex.ofPageNumber(it) }
+
+    @Test
+    fun `applying a change adds the new bookmark or removes every bookmark it names`() = runTest {
+        val kept = mutableListOf(onPage(1), onPage(2), onPage(3))
+        val bookmarks = object : Bookmarks {
+            override fun of(book: BookId) = flowOf(kept.toList())
+
+            override suspend fun add(bookmark: Bookmark) {
+                kept += bookmark
+            }
+
+            override suspend fun remove(bookmark: Bookmark) {
+                kept -= bookmark
+            }
+        }
+
+        bookmarks.apply(BookmarkChange.Add(onPage(9)))
+        bookmarks.apply(BookmarkChange.Remove(listOf(onPage(1), onPage(3))))
+
+        assertEquals(listOf(onPage(2), onPage(9)), kept)
+    }
 
     @Test
     fun `a page without a bookmark gets one when toggled`() {

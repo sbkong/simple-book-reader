@@ -11,11 +11,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -39,29 +41,28 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookScaffold(
-    title: String,
-    onClose: () -> Unit,
-    contents: @Composable (close: () -> Unit) -> Unit,
+    bar: BookBar,
+    panel: @Composable (close: () -> Unit) -> Unit,
     options: @Composable RowScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val panel = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val closePanel: () -> Unit = { scope.launch { panel.close() } }
-    // Back closes the contents panel first, then the book.
-    BackHandler(onBack = if (panel.isOpen) closePanel else onClose)
+    // Back closes the side panel first, then the book.
+    BackHandler(onBack = if (panel.isOpen) closePanel else bar.onClose)
     ModalNavigationDrawer(
         drawerState = panel,
         // Only an open panel answers swipes, so swiping from the edge still turns pages.
         gesturesEnabled = panel.isOpen,
-        drawerContent = { ModalDrawerSheet { contents(closePanel) } },
+        drawerContent = { ModalDrawerSheet { panel(closePanel) } },
     ) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = { Text(bar.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
-                        IconButton(onClick = onClose) {
+                        IconButton(onClick = bar.onClose) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
                         }
                     },
@@ -72,6 +73,7 @@ fun BookScaffold(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.book_contents))
                         }
+                        if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
                         options()
                     },
                 )
@@ -79,6 +81,28 @@ fun BookScaffold(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center, content = content)
         }
+    }
+}
+
+/**
+ * What the top bar of an open book shows: its title, the way back, and the bookmark button.
+ * [marked] says whether what is on screen is bookmarked; while it is null there is no button yet.
+ */
+class BookBar(val title: String, val onClose: () -> Unit, val marked: Boolean?, val onToggleBookmark: () -> Unit)
+
+@Composable
+private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
+    val description = stringResource(if (marked) R.string.bookmark_remove else R.string.bookmark_add)
+    IconButton(onClick = onToggle, modifier = Modifier.testTag(BookTags.BOOKMARK)) {
+        Icon(
+            imageVector = Icons.Filled.Star,
+            contentDescription = description,
+            tint = if (marked) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                LocalContentColor.current.copy(alpha = UNMARKED)
+            },
+        )
     }
 }
 
@@ -108,3 +132,5 @@ fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean
         leadingIcon = { if (checked) Icon(Icons.Filled.Check, contentDescription = null) },
     )
 }
+
+private const val UNMARKED = 0.35f

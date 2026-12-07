@@ -17,6 +17,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.ImportCandidate
@@ -93,6 +94,29 @@ class LibraryAndReaderAcceptanceTest {
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Spread").performClick()
             indicator().assertTextEquals("2-3 / 5")
+        }
+    }
+
+    @Test
+    fun aBookmarkedPageIsListedAndCanBeReturnedToAfterReopeningTheBook() {
+        import(pdfWithPages(5, "Marked.pdf"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary("Marked").performClick()
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            indicator().assertTextEquals("3 / 5")
+            compose.onNodeWithTag(BookTags.BOOKMARK).performClick()
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            bookInLibrary("Marked").performClick()
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeRight() }
+            indicator().assertTextEquals("2 / 5")
+
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText(context.getString(R.string.book_bookmarks)).performClick()
+            compose.onNodeWithText(context.getString(R.string.book_page, 3)).performClick()
+            indicator().assertTextEquals("3 / 5")
         }
     }
 

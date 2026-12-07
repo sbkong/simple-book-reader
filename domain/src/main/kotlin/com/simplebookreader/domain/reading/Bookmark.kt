@@ -32,6 +32,12 @@ sealed interface BookmarkChange {
     data class Remove(val bookmarks: List<Bookmark>) : BookmarkChange
 }
 
+/** Carries out what pressing the bookmark button decided. */
+suspend fun Bookmarks.apply(change: BookmarkChange) = when (change) {
+    is BookmarkChange.Add -> add(change.bookmark)
+    is BookmarkChange.Remove -> change.bookmarks.forEach { remove(it) }
+}
+
 /** The bookmarks on any of the pages on screen. */
 fun bookmarksOn(existing: List<Bookmark>, visible: List<PageIndex>): List<Bookmark> =
     existing.filter { (it.place as? BookmarkPlace.Page)?.page in visible }

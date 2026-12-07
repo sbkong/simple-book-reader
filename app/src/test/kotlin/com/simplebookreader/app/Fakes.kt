@@ -8,6 +8,9 @@ import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.StoredCover
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
+import com.simplebookreader.domain.reading.Bookmarks
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
@@ -26,6 +29,7 @@ import com.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 class InMemoryLibrary : Library {
     private val all = MutableStateFlow(emptyList<Book>())
@@ -150,7 +154,32 @@ class FakeEpubSession(private val contents: List<TocEntry<String>> = emptyList()
         wentTo += target
     }
 
+    val returnedTo = mutableListOf<EpubLocation>()
+
+    override fun returnTo(place: EpubLocation) {
+        returnedTo += place
+    }
+
     override fun close() {
         closed = true
+    }
+}
+
+class InMemoryBookmarks : Bookmarks {
+    val all = MutableStateFlow(emptyList<Bookmark>())
+    override fun of(book: BookId): Flow<List<Bookmark>> =
+        all.map { list -> list.filter { it.book == book }.sortedBy(::position) }
+
+    override suspend fun add(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place } + bookmark
+    }
+
+    override suspend fun remove(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place }
+    }
+
+    private fun position(bookmark: Bookmark): Float = when (val place = bookmark.place) {
+        is BookmarkPlace.Page -> place.page.value.toFloat()
+        is BookmarkPlace.Epub -> place.location.progress
     }
 }

@@ -1,12 +1,15 @@
 package com.simplebookreader.app
 
 import com.simplebookreader.app.reader.ReaderState
+import com.simplebookreader.app.reader.ReaderStorage
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
@@ -27,6 +30,7 @@ class ReaderViewModelTest {
     private val library = InMemoryLibrary()
     private val positions = InMemoryReadingPositions()
     private val layouts = InMemoryReadingLayouts()
+    private val bookmarks = InMemoryBookmarks()
     private val tenPages = Book(BookId("b10"), "Ten", BookFormat.PDF, PageCount(10), addedAt = 2L)
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), addedAt = 1L)
 
@@ -36,7 +40,8 @@ class ReaderViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun reader(of: Book = book) = ReaderViewModel(of.id, library, positions, layouts)
+    private fun reader(of: Book = book) =
+        ReaderViewModel(of.id, ReaderStorage(library, positions, layouts, bookmarks), now = { 42L })
 
     private fun shown(viewModel: ReaderViewModel): List<Int> =
         (viewModel.state.value as ReaderState.Reading).visible.map { it.pageNumber }
@@ -48,7 +53,8 @@ class ReaderViewModelTest {
     fun `a book never read opens on its first page`() = runTest {
         library.add(book)
 
-        assertEquals(ReaderState.Reading(book, PageIndex(0), ReadingLayout.DEFAULT), reader().state.value)
+        val expected = ReaderState.Reading(book, PageIndex(0), ReadingLayout.DEFAULT, emptyList())
+        assertEquals(expected, reader().state.value)
     }
 
     @Test
@@ -175,12 +181,48 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `the bookmark button marks the first page on screen and pressing it again unmarks it`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+        viewModel.show(ViewMode.Spread(coverAlone = false))
+        viewModel.goTo(PageIndex.ofPageNumber(5))
+        assertEquals(false, (viewModel.state.value as ReaderState.Reading).bookmarked)
+
+        viewModel.toggleBookmark()
+
+        val marked = Bookmark(tenPages.id, BookmarkPlace.Page(PageIndex.ofPageNumber(5)), 42L)
+        assertEquals(listOf(marked), bookmarks.all.value)
+        assertEquals(true, (viewModel.state.value as ReaderState.Reading).bookmarked)
+
+        viewModel.toggleBookmark()
+        assertEquals(emptyList<Bookmark>(), bookmarks.all.value)
+        assertEquals(false, (viewModel.state.value as ReaderState.Reading).bookmarked)
+    }
+
+    @Test
+    fun `bookmarks are listed with the book and any of them can be removed`() = runTest {
+        library.add(tenPages)
+        val early = Bookmark(tenPages.id, BookmarkPlace.Page(PageIndex.ofPageNumber(2)), 1L)
+        val late = Bookmark(tenPages.id, BookmarkPlace.Page(PageIndex.ofPageNumber(8)), 2L)
+        bookmarks.add(late)
+        bookmarks.add(early)
+        val viewModel = reader(tenPages)
+        assertEquals(listOf(early, late), (viewModel.state.value as ReaderState.Reading).bookmarks)
+
+        viewModel.remove(early)
+
+        assertEquals(listOf(late), (viewModel.state.value as ReaderState.Reading).bookmarks)
+    }
+
+    @Test
     fun `a book that is no longer in the library cannot be read`() = runTest {
         assertEquals(ReaderState.Missing, reader().state.value)
 
         reader().next()
         reader().show(ViewMode.SlidingSpread)
         reader().read(PageTurnDirection.RIGHT_TO_LEFT)
+        reader().toggleBookmark()
+        assertEquals(emptyList<Bookmark>(), bookmarks.all.value)
         assertEquals(emptyMap<BookId, ReadingLayout>(), layouts.layouts)
         assertEquals(emptyMap<BookId, PageIndex>(), positions.pages)
     }

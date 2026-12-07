@@ -34,4 +34,10 @@
     <string name="book_contents">목차</string>
     <string name="contents_empty">목차가 없는 책이에요.</string>
     <string name="contents_untitled">(제목 없음)</string>
+    <string name="book_bookmarks">책갈피</string>
+    <string name="book_page">%1$d쪽</string>
+    <string name="bookmark_add">책갈피 추가</string>
+    <string name="bookmark_remove">책갈피 삭제</string>
+    <string name="bookmark_remove_from_list">이 책갈피 삭제</string>
+    <string name="bookmarks_empty">책갈피가 없어요.</string>
 </resources>

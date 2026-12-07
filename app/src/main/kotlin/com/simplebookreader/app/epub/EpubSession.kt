@@ -27,4 +27,7 @@ interface EpubSession : Closeable {
     fun tableOfContents(): List<TocEntry<String>>
 
     fun goTo(target: String)
+
+    /** Jumps to a place the reader was at before, such as a bookmark. */
+    fun returnTo(place: EpubLocation)
 }

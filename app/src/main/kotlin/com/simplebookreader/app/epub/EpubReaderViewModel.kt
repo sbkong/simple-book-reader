@@ -5,12 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.Bookmarks
 import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
 import com.simplebookreader.domain.reading.TypographySettings
+import com.simplebookreader.domain.reading.apply
+import com.simplebookreader.domain.reading.bookmarksNear
+import com.simplebookreader.domain.reading.toggleLocation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,9 +33,13 @@ sealed interface EpubReaderState {
         val book: Book,
         val place: EpubLocation?,
         val typography: EpubTypography,
+        val bookmarks: List<Bookmark>,
     ) : EpubReaderState {
         /** How far through the book the reader is. */
         val percent: Int get() = place?.percent ?: 0
+
+        /** True when the place being read has a bookmark. */
+        val bookmarked: Boolean get() = place?.let { bookmarksNear(bookmarks, it).isNotEmpty() } ?: false
     }
 }
 
@@ -45,38 +54,57 @@ interface TextChoices {
     fun use(spacing: LineSpacing)
 }
 
+/** Everything an EPUB keeps on the device. */
+class EpubStorage(
+    val library: Library,
+    val places: EpubLocations,
+    val settings: TypographySettings,
+    val bookmarks: Bookmarks,
+) {
+    /** The book as it was left, with the text setting shared by every EPUB. */
+    suspend fun open(bookId: BookId): EpubReaderState {
+        val book = library.find(bookId) ?: return EpubReaderState.Missing
+        return EpubReaderState.Reading(book, places.locationOf(bookId), settings.typography().first(), emptyList())
+    }
+}
+
 class EpubReaderViewModel(
     private val bookId: BookId,
-    library: Library,
-    private val places: EpubLocations,
-    private val settings: TypographySettings,
+    private val storage: EpubStorage,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), TextChoices {
     private val mutableState = MutableStateFlow<EpubReaderState>(EpubReaderState.Loading)
     val state: StateFlow<EpubReaderState> = mutableState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            mutableState.value = opened(library.find(bookId))
-            followTheSharedTextSetting()
+            mutableState.value = storage.open(bookId)
+            launch { followTheSharedTextSetting() }
+            storage.bookmarks.of(bookId).collect { marked -> whileReading { it.copy(bookmarks = marked) } }
         }
     }
 
-    private suspend fun opened(book: Book?): EpubReaderState =
-        if (book == null) {
-            EpubReaderState.Missing
-        } else {
-            EpubReaderState.Reading(book, places.locationOf(bookId), settings.typography().first())
-        }
+    /** Marks the place being read, or unmarks it when it already is. */
+    fun toggleBookmark() {
+        val reading = mutableState.value as? EpubReaderState.Reading ?: return
+        val place = reading.place ?: return
+        val change = toggleLocation(reading.bookmarks, place, bookId, now())
+        viewModelScope.launch { storage.bookmarks.apply(change) }
+    }
+
+    fun remove(bookmark: Bookmark) {
+        viewModelScope.launch { storage.bookmarks.remove(bookmark) }
+    }
 
     private suspend fun followTheSharedTextSetting() {
-        settings.typography().collect { chosen -> whileReading { it.copy(typography = chosen) } }
+        storage.settings.typography().collect { chosen -> whileReading { it.copy(typography = chosen) } }
     }
 
     /** The reader turned a page or followed a link. */
     fun moved(location: EpubLocation) {
         if (mutableState.value !is EpubReaderState.Reading) return
         whileReading { it.copy(place = location) }
-        viewModelScope.launch { places.save(bookId, location) }
+        viewModelScope.launch { storage.places.save(bookId, location) }
     }
 
     override fun larger() = choose { it.larger() }
@@ -89,7 +117,7 @@ class EpubReaderViewModel(
 
     private fun choose(change: (EpubTypography) -> EpubTypography) {
         val reading = mutableState.value as? EpubReaderState.Reading ?: return
-        viewModelScope.launch { settings.save(change(reading.typography)) }
+        viewModelScope.launch { storage.settings.save(change(reading.typography)) }
     }
 
     private fun whileReading(change: (EpubReaderState.Reading) -> EpubReaderState.Reading) {

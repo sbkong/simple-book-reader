@@ -16,9 +16,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
+import com.simplebookreader.app.epub.EpubStorage
 import com.simplebookreader.app.library.LibraryScreen
 import com.simplebookreader.app.library.LibraryViewModel
 import com.simplebookreader.app.reader.ReaderScreen
+import com.simplebookreader.app.reader.ReaderStorage
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -60,13 +62,19 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
         )
         openFormat == BookFormat.EPUB -> {
             val reader: EpubReaderViewModel = viewModel(key = open) {
-                EpubReaderViewModel(BookId(open), storage.library, storage.epubLocations, storage.typography)
+                EpubReaderViewModel(
+                    BookId(open),
+                    EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks),
+                )
             }
             EpubReaderScreen(reader, container.openEpub, close)
         }
         else -> {
             val reader: ReaderViewModel = viewModel(key = open) {
-                ReaderViewModel(BookId(open), storage.library, storage.readingPositions, storage.readingLayouts)
+                ReaderViewModel(
+                    BookId(open),
+                    ReaderStorage(storage.library, storage.readingPositions, storage.readingLayouts, storage.bookmarks),
+                )
             }
             ReaderScreen(reader, container.openPages, close)
         }
