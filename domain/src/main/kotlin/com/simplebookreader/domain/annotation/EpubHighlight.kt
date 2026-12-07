@@ -40,6 +40,16 @@ data class EpubHighlight(
     }
 }
 
+/**
+ * Words the reader selected in an EPUB and asked to mark. [wantsNote] is true when they asked to
+ * write a note about them rather than only highlight them.
+ */
+data class MarkedText(val location: EpubLocation, val text: String, val chapter: String?, val wantsNote: Boolean) {
+    /** The highlight these words become. */
+    fun highlighted(id: String, color: HighlightColor, now: Long) =
+        EpubHighlight(id, location, text, color, note = null, chapter = chapter, createdAt = now)
+}
+
 /** Remembers each EPUB's highlights. */
 interface EpubHighlights {
     /** The book's highlights from front to back, and every later change. */

@@ -39,6 +39,9 @@ class EpubReading internal constructor(
     /** The book's contents and search, which do not need the book to be on screen. */
     val content = EpubContent(publication)
 
+    /** The reader's highlights: drawing them, and hearing about new and tapped ones. */
+    val marks = EpubMarks(content)
+
     /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
     private var resumeAt: Locator? = start?.toLocator()
 
@@ -54,12 +57,16 @@ class EpubReading internal constructor(
         val factory = EpubNavigatorFactory(publication).createFragmentFactory(
             initialLocator = resumeAt,
             initialPreferences = typography.toPreferences(),
+            configuration = EpubNavigatorFragment.Configuration().apply {
+                selectionActionModeCallback = SelectionMenu(marks::selectionChosen)
+            },
         )
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
         val fragment = created as? EpubNavigatorFragment ?: error("Readium made an unexpected fragment: $created")
         fragments.beginTransaction().replace(containerId, fragment, TAG).commitNow()
         fragment.addInputListener(DirectionalNavigationAdapter(fragment))
         navigator.value = fragment
+        marks.shownIn(fragment)
     }
 
     /** Must be called on the main thread. Takes the pages off the screen; the book stays open. */
@@ -121,7 +128,7 @@ internal fun Locator.toLocation() = EpubLocation(
 )
 
 /** A saved address that no longer parses is treated as no address: the book opens at the start. */
-private fun EpubLocation.toLocator(): Locator? = try {
+internal fun EpubLocation.toLocator(): Locator? = try {
     Locator.fromJSON(JSONObject(locator))
 } catch (damaged: JSONException) {
     android.util.Log.w("EpubReading", "Ignoring a saved place that cannot be read", damaged)

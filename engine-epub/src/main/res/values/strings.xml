@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epub_mark_highlight">Highlight</string>
+    <string name="epub_mark_note">Note</string>
+    <string name="epub_mark_copy">Copy</string>
+</resources>
