@@ -10,7 +10,10 @@ android {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
         }
     }
-    defaultConfig { minSdk = libs.versions.minSdk.get().toInt() }
+    defaultConfig {
+        minSdk = libs.versions.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
     compileOptions {
         // Readium needs java.time and friends on minSdk 26.
         isCoreLibraryDesugaringEnabled = true
@@ -34,9 +37,12 @@ dependencies {
     implementation(project(":domain"))
 }
 
-// M0: declared to prove the toolkit resolves and builds with this Kotlin/AGP.
 dependencies {
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)
     implementation(libs.readium.navigator)
+    implementation(libs.kotlinx.coroutines.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }
