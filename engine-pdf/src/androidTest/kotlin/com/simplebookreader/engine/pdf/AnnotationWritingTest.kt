@@ -142,6 +142,39 @@ class AnnotationWritingTest {
     }
 
     @Test
+    fun theTextBetweenTwoPointsIsBoxedForHighlighting() = runTest {
+        PdfBook(freshBook("select.pdf").path).use { book ->
+            // The line "The quick brown fox" has its baseline at y = 100 of 600 and is 20 high.
+            val boxes = book.pages.textBoxesBetween(PageIndex(0), PagePoint(0.2f, 0.155f), PagePoint(0.45f, 0.155f))
+
+            assertTrue("some text is boxed", boxes.isNotEmpty())
+            assertTrue("on the line: $boxes", boxes.all { it.top > 0.11f && it.bottom < 0.19f })
+            assertTrue("between the points: $boxes", boxes.first().left > 0.1f && boxes.last().right < 0.6f)
+            assertEquals(
+                "the other way round gives the same text",
+                boxes,
+                book.pages.textBoxesBetween(PageIndex(0), PagePoint(0.45f, 0.155f), PagePoint(0.2f, 0.155f)),
+            )
+            assertEquals(
+                "nothing where there is no text",
+                0,
+                book.pages.textBoxesBetween(PageIndex(0), PagePoint(0.2f, 0.8f), PagePoint(0.5f, 0.8f)).size,
+            )
+        }
+    }
+
+    @Test
+    fun thePartOfThePageOnScreenIsKnownSoATouchCanBePlacedOnThePage() = runTest {
+        PdfBook(freshBook("part.pdf").path).use { book ->
+            assertEquals(ContentBounds.WHOLE_PAGE, book.pages.partShown(PageIndex(0), cropMargins = false))
+
+            val cropped = book.pages.partShown(PageIndex(0), cropMargins = true)
+            assertTrue("margins are left out: $cropped", cropped.width < 0.8f && cropped.height < 0.3f)
+            assertTrue("the text is kept: $cropped", cropped.left < 0.11f && cropped.top < 0.14f)
+        }
+    }
+
+    @Test
     fun writingToABookThatCannotBeOpenedFailsWithoutCreatingAFile() = runTest {
         val missing = File(SamplePdf.garbage().parentFile, "never-existed.pdf")
 

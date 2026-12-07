@@ -8,6 +8,7 @@ import com.simplebookreader.domain.annotation.PenKind
 import com.simplebookreader.domain.annotation.SavedAnnotation
 import com.simplebookreader.domain.annotation.Stroke
 import com.simplebookreader.domain.reading.ContentBounds
+import com.simplebookreader.domain.reading.TextRange
 
 private const val INK = 0
 private const val HIGHLIGHT = 1
@@ -56,6 +57,14 @@ internal fun PdfiumDocument.annotations(page: PageIndex): List<SavedAnnotation> 
 
 internal fun PdfiumDocument.remove(saved: SavedAnnotation): Boolean =
     locked { PdfiumAnnotationNative.remove(it, saved.annotation.page.value, saved.index) }
+
+/** The boxes around the text from the character at [from] to the one at [to]; empty when either is off the text. */
+internal fun PdfiumDocument.textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds> {
+    val start = locked { PdfiumTextNative.charIndexAt(it, page.value, from.x, from.y) }
+    val end = locked { PdfiumTextNative.charIndexAt(it, page.value, to.x, to.y) }
+    if (start < 0 || end < 0) return emptyList()
+    return textBoxes(page, TextRange(minOf(start, end), maxOf(start, end) - minOf(start, end) + 1))
+}
 
 /** Writes the whole document, with what was added to it, to a new file at [path]. */
 internal fun PdfiumDocument.saveTo(path: String): Boolean = locked { PdfiumAnnotationNative.save(it, path) }

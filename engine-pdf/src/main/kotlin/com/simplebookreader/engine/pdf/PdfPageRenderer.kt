@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.PagePoint
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.CropPlan
 import com.simplebookreader.domain.reading.PixelSize
@@ -86,6 +87,22 @@ class PdfPageRenderer internal constructor(
             }
         }
     }
+
+    /** The part of the page that [render] shows: the whole page, or its content when margins are cropped. */
+    suspend fun partShown(page: PageIndex, cropMargins: Boolean): ContentBounds = withContext(dispatcher) {
+        file.use { open ->
+            open?.takeIf { cropMargins && page.value < it.pageCount.value }?.let { cropOf(it, page) }
+                ?: ContentBounds.WHOLE_PAGE
+        }
+    }
+
+    /** The boxes around the text between two points on the page, for marking it with a highlighter. */
+    suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds> =
+        withContext(dispatcher) {
+            file.use { open ->
+                open?.takeIf { page.value < it.pageCount.value }?.textBoxesBetween(page, from, to).orEmpty()
+            }
+        }
 
     /** The book's table of contents; empty when it has none or the file cannot be opened. */
     suspend fun outline(): List<TocEntry<PageIndex>> = withContext(dispatcher) {

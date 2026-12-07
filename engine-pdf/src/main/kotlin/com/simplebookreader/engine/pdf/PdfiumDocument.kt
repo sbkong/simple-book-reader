@@ -58,11 +58,11 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
     }
 
     /** The text on the page, or nothing when it has none. Positions in it can be given to [textBoxes]. */
-    fun text(page: PageIndex): String = withOpenDocument(page) { PdfiumNative.pageText(it, page.value).orEmpty() }
+    fun text(page: PageIndex): String = withOpenDocument(page) { PdfiumTextNative.pageText(it, page.value).orEmpty() }
 
     /** Where the characters of [range] in the page's [text] are drawn, as parts of the page. */
     fun textBoxes(page: PageIndex, range: TextRange): List<ContentBounds> = withOpenDocument(page) { openHandle ->
-        PdfiumNative.textBoxes(openHandle, page.value, range.start, range.length).toList()
+        PdfiumTextNative.textBoxes(openHandle, page.value, range.start, range.length).toList()
             .chunked(EDGES)
             .mapNotNull(::boxOrNull)
     }

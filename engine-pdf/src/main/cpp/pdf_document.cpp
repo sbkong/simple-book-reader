@@ -179,7 +179,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jcl
 
 // The page's text, one UTF-16 unit per PDFium character, so positions in it can be passed to textBoxes.
 JNIEXPORT jstring JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_pageText(JNIEnv* env, jclass, jlong handle, jint index) {
+Java_com_simplebookreader_engine_pdf_PdfiumTextNative_pageText(JNIEnv* env, jclass, jlong handle, jint index) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return nullptr;
     jstring text = nullptr;
@@ -196,10 +196,32 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_pageText(JNIEnv* env, jclass, 
     return text;
 }
 
+// The position in the page's text of the character at a point given as fractions of the displayed
+// page, or -1 when there is no character near it.
+JNIEXPORT jint JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumTextNative_charIndexAt(JNIEnv*, jclass, jlong handle, jint index, jfloat x,
+                                                              jfloat y) {
+    constexpr int kGrid = 100000;
+    constexpr double kTolerance = 8.0;  // points
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return -1;
+    jint found = -1;
+    FPDF_TEXTPAGE text_page = FPDFText_LoadPage(page);
+    if (text_page) {
+        double page_x = 0, page_y = 0;
+        FPDF_DeviceToPage(page, 0, 0, kGrid, kGrid, 0, static_cast<int>(x * kGrid), static_cast<int>(y * kGrid),
+                          &page_x, &page_y);
+        found = FPDFText_GetCharIndexAtPos(text_page, page_x, page_y, kTolerance, kTolerance);
+        FPDFText_ClosePage(text_page);
+    }
+    FPDF_ClosePage(page);
+    return found < 0 ? -1 : found;
+}
+
 // The boxes around `count` characters starting at `start`, as left, top, right, bottom fractions of
 // the page as displayed (rotation and crop box applied), four numbers per box.
 JNIEXPORT jfloatArray JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_textBoxes(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_simplebookreader_engine_pdf_PdfiumTextNative_textBoxes(JNIEnv* env, jclass, jlong handle, jint index,
                                                             jint start, jint count) {
     constexpr int kGrid = 100000;
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
