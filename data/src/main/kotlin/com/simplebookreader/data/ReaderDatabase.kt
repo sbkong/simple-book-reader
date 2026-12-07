@@ -1,6 +1,7 @@
 package com.simplebookreader.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -51,6 +52,7 @@ internal data class ReadingLayoutRow(
     @PrimaryKey val bookId: String,
     val mode: String,
     val direction: String,
+    @ColumnInfo(defaultValue = "0") val cropMargins: Boolean = false,
 )
 
 @Dao
@@ -85,8 +87,8 @@ internal interface ReadingLayoutDao {
 
 @Database(
     entities = [BookRow::class, ReadingPositionRow::class, ReadingLayoutRow::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun books(): BookDao

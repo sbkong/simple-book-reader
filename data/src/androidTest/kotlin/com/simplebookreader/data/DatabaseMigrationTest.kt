@@ -35,6 +35,23 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun layoutsChosenBeforeMarginCroppingExistedAreKeptWithCroppingOff() {
+        helper.createDatabase(NAME, 2).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO reading_layouts (bookId, mode, direction) VALUES ('b1', 'SPREAD', 'RIGHT_TO_LEFT')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 3, true).use { migrated ->
+            migrated.query("SELECT mode, direction, cropMargins FROM reading_layouts").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("SPREAD", rows.getString(0))
+                assertEquals("RIGHT_TO_LEFT", rows.getString(1))
+                assertEquals(0, rows.getInt(2))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

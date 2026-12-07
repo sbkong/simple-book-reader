@@ -82,6 +82,7 @@ class LibraryStorageTest {
             ReadingLayout(ViewMode.Spread(coverAlone = true), PageTurnDirection.RIGHT_TO_LEFT),
             ReadingLayout(ViewMode.Spread(coverAlone = false), PageTurnDirection.LEFT_TO_RIGHT),
             ReadingLayout(ViewMode.SlidingSpread, PageTurnDirection.RIGHT_TO_LEFT),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, cropMargins = true),
         )
 
         assertNull(storage.readingLayouts.layoutOf(older.id))

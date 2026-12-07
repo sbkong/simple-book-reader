@@ -37,7 +37,7 @@ class ReaderViewModel(
     library: Library,
     private val positions: ReadingPositions,
     private val layouts: ReadingLayouts,
-) : ViewModel() {
+) : ViewModel(), ViewChoices {
     private val mutableState = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state: StateFlow<ReaderState> = mutableState.asStateFlow()
 
@@ -53,14 +53,17 @@ class ReaderViewModel(
     fun previous() = turn { previousAnchor(it.page, it.book.pageCount, it.layout.mode) }
 
     /** Changes how many pages are on screen, keeping the page being read visible. */
-    fun show(mode: ViewMode) = change { reading ->
+    override fun show(mode: ViewMode) = change { reading ->
         reading.copy(
             layout = reading.layout.copy(mode = mode),
             page = anchorOf(reading.page, reading.book.pageCount, mode),
         )
     }
 
-    fun read(direction: PageTurnDirection) = change { it.copy(layout = it.layout.copy(direction = direction)) }
+    override fun read(direction: PageTurnDirection) =
+        change { it.copy(layout = it.layout.copy(direction = direction)) }
+
+    override fun cropMargins(crop: Boolean) = change { it.copy(layout = it.layout.copy(cropMargins = crop)) }
 
     private suspend fun opened(book: Book): ReaderState.Reading {
         val layout = layouts.layoutOf(bookId) ?: ReadingLayout.DEFAULT

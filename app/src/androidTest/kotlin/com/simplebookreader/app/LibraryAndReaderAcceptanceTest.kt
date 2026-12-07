@@ -85,6 +85,11 @@ class LibraryAndReaderAcceptanceTest {
             compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
             indicator().assertTextEquals("2-3 / 5")
 
+            // Cropping margins redraws the same pages with the real engine and must not disturb the view.
+            compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+            compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performClick()
+            indicator().assertTextEquals("2-3 / 5")
+
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Spread").performClick()
             indicator().assertTextEquals("2-3 / 5")

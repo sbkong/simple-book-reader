@@ -25,7 +25,7 @@ import com.simplebookreader.domain.reading.ViewMode
 
 /** The top-bar button and menu where the reader picks how the book is laid out. */
 @Composable
-fun ViewOptionsMenu(layout: ReadingLayout, onMode: (ViewMode) -> Unit, onDirection: (PageTurnDirection) -> Unit) {
+fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices) {
     var open by remember { mutableStateOf(false) }
     val pick: (() -> Unit) -> Unit = { action ->
         action()
@@ -37,19 +37,24 @@ fun ViewOptionsMenu(layout: ReadingLayout, onMode: (ViewMode) -> Unit, onDirecti
         Icon(Icons.Filled.MoreVert, stringResource(R.string.reader_view_options))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        Option(R.string.view_single, checked = mode == ViewMode.SinglePage) { pick { onMode(ViewMode.SinglePage) } }
+        Option(R.string.view_single, checked = mode == ViewMode.SinglePage) {
+            pick { choices.show(ViewMode.SinglePage) }
+        }
         Option(R.string.view_spread, checked = mode is ViewMode.Spread) {
-            pick { onMode(ViewMode.Spread(coverAlone ?: true)) }
+            pick { choices.show(ViewMode.Spread(coverAlone ?: true)) }
         }
         Option(R.string.view_sliding, checked = mode == ViewMode.SlidingSpread) {
-            pick { onMode(ViewMode.SlidingSpread) }
+            pick { choices.show(ViewMode.SlidingSpread) }
         }
         HorizontalDivider()
         Option(R.string.view_cover_alone, checked = coverAlone == true, enabled = coverAlone != null) {
-            pick { onMode(ViewMode.Spread(coverAlone = coverAlone == false)) }
+            pick { choices.show(ViewMode.Spread(coverAlone = coverAlone == false)) }
         }
         Option(R.string.view_right_to_left, checked = layout.direction == PageTurnDirection.RIGHT_TO_LEFT) {
-            pick { onDirection(layout.direction.opposite()) }
+            pick { choices.read(layout.direction.opposite()) }
+        }
+        Option(R.string.view_crop_margins, checked = layout.cropMargins) {
+            pick { choices.cropMargins(!layout.cropMargins) }
         }
     }
 }

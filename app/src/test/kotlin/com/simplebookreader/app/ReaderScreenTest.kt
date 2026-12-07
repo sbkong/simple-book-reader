@@ -152,6 +152,20 @@ class ReaderScreenTest {
     }
 
     @Test
+    fun croppingMarginsIsOffUntilChosenAndThenRemembered() {
+        val pages = FakePages()
+        show(pages, of = tenPages)
+        compose.waitForIdle()
+        assertEquals(false, pages.lastCropped)
+
+        choose(R.string.view_crop_margins)
+        compose.waitForIdle()
+
+        assertEquals(true, pages.lastCropped)
+        assertEquals(true, layouts.layouts[tenPages.id]?.cropMargins)
+    }
+
+    @Test
     fun aPageThatCannotBeDrawnSaysSo() {
         show(FakePages(drawable = false))
 

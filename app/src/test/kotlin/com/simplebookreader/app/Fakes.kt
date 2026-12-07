@@ -59,8 +59,13 @@ class NoCovers : BookCovers {
 /** Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. */
 class FakePages(private val drawable: Boolean = true) : PageSource {
     var closed = false
-    override suspend fun render(page: PageIndex, box: PixelSize): Bitmap? =
-        if (drawable) Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888) else null
+
+    /** Whether the most recent page was asked for with its margins cropped. */
+    var lastCropped: Boolean? = null
+    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? {
+        lastCropped = cropMargins
+        return if (drawable) Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888) else null
+    }
 
     override fun close() {
         closed = true

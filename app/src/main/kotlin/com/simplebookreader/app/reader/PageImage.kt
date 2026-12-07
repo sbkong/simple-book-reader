@@ -28,13 +28,14 @@ private sealed interface DrawnPage {
 fun PageImage(
     pages: PageSource,
     page: PageIndex,
+    cropMargins: Boolean,
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.Center,
 ) {
     BoxWithConstraints(modifier = modifier, contentAlignment = alignment) {
         val box = PixelSize(constraints.maxWidth, constraints.maxHeight)
-        val drawn by produceState<DrawnPage>(DrawnPage.Drawing, pages, page, box) {
-            value = pages.render(page, box)?.let { DrawnPage.Done(it) } ?: DrawnPage.Failed
+        val drawn by produceState<DrawnPage>(DrawnPage.Drawing, pages, page, box, cropMargins) {
+            value = pages.render(page, box, cropMargins)?.let { DrawnPage.Done(it) } ?: DrawnPage.Failed
         }
         when (val current = drawn) {
             DrawnPage.Drawing -> Unit

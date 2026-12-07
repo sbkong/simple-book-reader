@@ -20,4 +20,5 @@
     <string name="view_sliding">Two pages, turning one at a time</string>
     <string name="view_cover_alone">Cover on its own</string>
     <string name="view_right_to_left">Turn pages right to left</string>
+    <string name="view_crop_margins">Crop margins</string>
 </resources>

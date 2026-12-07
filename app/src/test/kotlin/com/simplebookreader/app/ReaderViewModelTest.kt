@@ -139,6 +139,18 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `cropping margins is a choice remembered with the book`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+        assertEquals(false, (viewModel.state.value as ReaderState.Reading).layout.cropMargins)
+
+        viewModel.cropMargins(true)
+
+        assertEquals(true, (viewModel.state.value as ReaderState.Reading).layout.cropMargins)
+        assertEquals(true, layouts.layouts[tenPages.id]?.cropMargins)
+    }
+
+    @Test
     fun `a book that is no longer in the library cannot be read`() = runTest {
         assertEquals(ReaderState.Missing, reader().state.value)
 

@@ -50,7 +50,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, on
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
                     }
                 },
-                actions = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel::show, viewModel::read) },
+                actions = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
             )
         },
     ) { padding ->
@@ -76,7 +76,7 @@ private fun Pages(
     DisposableEffect(pages) { onDispose { pages.close() } }
     val forwardSide = reading.layout.direction.forwardSide
     Box(Modifier.fillMaxSize().turnPages(forwardSide, onPrevious, onNext).testTag(ReaderTags.PAGE)) {
-        FacingPages(pages, reading.layout.direction.leftToRight(reading.visible))
+        FacingPages(pages, reading.layout.direction.leftToRight(reading.visible), reading.layout.cropMargins)
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
             shape = MaterialTheme.shapes.small,
@@ -93,7 +93,7 @@ private fun Pages(
 
 /** One page fills the screen; two pages sit side by side and meet in the middle like an open book. */
 @Composable
-private fun FacingPages(pages: PageSource, leftToRight: List<PageIndex>) {
+private fun FacingPages(pages: PageSource, leftToRight: List<PageIndex>, cropMargins: Boolean) {
     Row(Modifier.fillMaxSize()) {
         leftToRight.forEachIndexed { position, page ->
             val towardSpine = when {
@@ -104,6 +104,7 @@ private fun FacingPages(pages: PageSource, leftToRight: List<PageIndex>) {
             PageImage(
                 pages = pages,
                 page = page,
+                cropMargins = cropMargins,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag(ReaderTags.pageImage(page)),
                 alignment = towardSpine,
             )
