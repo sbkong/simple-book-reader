@@ -7,17 +7,27 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.simplebookreader.app.annotate.ExportRequest
+import com.simplebookreader.app.common.TabActions
+import com.simplebookreader.app.common.TabStrip
 import com.simplebookreader.app.epub.EpubMarksViewModel
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
@@ -35,6 +45,8 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
+import com.simplebookreader.domain.library.OpenTab
+import com.simplebookreader.domain.library.OpenTabs
 import kotlinx.coroutines.Job
 
 /** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
@@ -52,29 +64,59 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCandidate) {
     val storage = container.storage
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var openFormat by rememberSaveable { mutableStateOf(BookFormat.PDF) }
+    var tabs by rememberSaveable(stateSaver = OpenTabsSaver) { mutableStateOf(OpenTabs()) }
     val library: LibraryViewModel = viewModel { LibraryViewModel(storage.library, container.importBook) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))
     }
-    val close = { openId = null }
-
-    val open = openId
-    when {
-        open == null -> LibraryScreen(
-            viewModel = library,
-            covers = container.covers,
-            onAdd = { picker.launch(BOOK_MIME_TYPES) },
-            onOpen = { book ->
-                openFormat = book.format
-                openId = book.id.value
-            },
-        )
-        openFormat == BookFormat.EPUB -> EpubReader(BookId(open), container, close)
-        else -> PdfReader(BookId(open), container, close)
+    val toLibrary = { tabs = tabs.library() }
+    val shown = tabs.shown
+    Column {
+        // The row of open books appears once a book has been opened.
+        if (tabs.tabs.isNotEmpty()) {
+            TabStrip(tabs, TabActions(toLibrary, { tabs = tabs.selected(it) }, { tabs = tabs.closed(it) }))
+        }
+        Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
+            when {
+                shown == null -> LibraryScreen(
+                    viewModel = library,
+                    covers = container.covers,
+                    onAdd = { picker.launch(BOOK_MIME_TYPES) },
+                    onOpen = { book -> tabs = tabs.opened(OpenTab(book.id, book.format, book.title)) },
+                )
+                // Each open book is its own piece of screen, so switching never mixes two books' state.
+                else -> key(shown.book) { OpenBook(shown, container, toLibrary) }
+            }
+        }
     }
 }
+
+@Composable
+private fun OpenBook(tab: OpenTab, container: AppContainer, toLibrary: () -> Unit) {
+    if (tab.format == BookFormat.EPUB) {
+        EpubReader(tab.book, container, toLibrary)
+    } else {
+        PdfReader(tab.book, container, toLibrary)
+    }
+}
+
+/** The row of open books sits under the status bar, so the screen below it must not leave room for it again. */
+@Composable
+private fun insetsTakenBy(tabs: OpenTabs): WindowInsets =
+    if (tabs.tabs.isEmpty()) WindowInsets(0) else WindowInsets.statusBars
+
+/** Keeps the open books across a rotation or the system reclaiming the app: id, format and title of each. */
+internal val OpenTabsSaver = listSaver<OpenTabs, String>(
+    save = { tabs ->
+        listOf(tabs.current?.value.orEmpty()) + tabs.tabs.flatMap { listOf(it.book.value, it.format.name, it.title) }
+    },
+    restore = { saved ->
+        val open = saved.drop(1).chunked(TAB_FIELDS).map { (id, format, title) ->
+            OpenTab(BookId(id), BookFormat.valueOf(format), title)
+        }
+        OpenTabs(open, saved.first().takeIf { it.isNotEmpty() }?.let(::BookId))
+    },
+)
 
 @Composable
 private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit) {
@@ -150,6 +192,7 @@ internal fun exportMessage(written: Boolean): Int = if (written) R.string.export
 
 private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"
+private const val TAB_FIELDS = 3
 private const val ANY_FILE = "*/*"
 private const val MARKS_KEY = "marks-"
 private val BOOK_MIME_TYPES = arrayOf(PDF_MIME_TYPE, "application/epub+zip")

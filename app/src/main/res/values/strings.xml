@@ -96,4 +96,7 @@
     <string name="color_pink">Pink</string>
     <string name="color_orange">Orange</string>
     <string name="color_purple">Purple</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_book">Open book: %1$s</string>
+    <string name="tab_close">Close %1$s</string>
 </resources>

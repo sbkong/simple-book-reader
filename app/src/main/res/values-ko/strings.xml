@@ -89,4 +89,7 @@
     <string name="color_pink">분홍</string>
     <string name="color_orange">주황</string>
     <string name="color_purple">보라</string>
+    <string name="tab_library">서재</string>
+    <string name="tab_book">열린 책: %1$s</string>
+    <string name="tab_close">%1$s 닫기</string>
 </resources>
