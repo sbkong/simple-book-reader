@@ -56,6 +56,32 @@ internal data class ReadingLayoutRow(
     @ColumnInfo(defaultValue = "WHOLE_PAGE") val fit: String = "WHOLE_PAGE",
 )
 
+@Entity(
+    tableName = "epub_locations",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class EpubLocationRow(
+    @PrimaryKey val bookId: String,
+    val locator: String,
+    val progress: Float,
+)
+
+/** A single row: the text setting shared by every EPUB. */
+@Entity(tableName = "epub_typography")
+internal data class EpubTypographyRow(
+    @PrimaryKey val id: Int,
+    val fontSizePercent: Int,
+    val font: String,
+    val lineSpacing: String,
+)
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -86,13 +112,35 @@ internal interface ReadingLayoutDao {
     suspend fun find(bookId: String): ReadingLayoutRow?
 }
 
+@Dao
+internal interface EpubDao {
+    @Upsert
+    suspend fun upsert(location: EpubLocationRow)
+
+    @Query("SELECT * FROM epub_locations WHERE bookId = :bookId")
+    suspend fun locationOf(bookId: String): EpubLocationRow?
+
+    @Upsert
+    suspend fun upsert(typography: EpubTypographyRow)
+
+    @Query("SELECT * FROM epub_typography WHERE id = 0")
+    fun typography(): Flow<EpubTypographyRow?>
+}
+
 @Database(
-    entities = [BookRow::class, ReadingPositionRow::class, ReadingLayoutRow::class],
-    version = 4,
+    entities = [
+        BookRow::class,
+        ReadingPositionRow::class,
+        ReadingLayoutRow::class,
+        EpubLocationRow::class,
+        EpubTypographyRow::class,
+    ],
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -101,4 +149,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun readingPositions(): ReadingPositionDao
 
     abstract fun readingLayouts(): ReadingLayoutDao
+
+    abstract fun epub(): EpubDao
 }
