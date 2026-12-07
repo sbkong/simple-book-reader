@@ -3,6 +3,10 @@
 #include <jni.h>
 #include <android/bitmap.h>
 #include <algorithm>
+#include <string>
+#include <vector>
+#include "fpdf_doc.h"
+#include "fpdf_text.h"
 #include "fpdfview.h"
 
 namespace {
@@ -11,6 +15,46 @@ unsigned long g_last_open_error = FPDF_ERR_SUCCESS;
 
 FPDF_DOCUMENT AsDocument(jlong handle) {
     return reinterpret_cast<FPDF_DOCUMENT>(handle);
+}
+
+// Outlines come from files, so they can be huge or loop back on themselves: stop at these limits.
+constexpr int kMaxOutlineDepth = 16;
+constexpr int kMaxOutlineEntries = 5000;
+
+struct OutlineSink {
+    JNIEnv* env;
+    jobject sink;
+    jmethodID add;
+    int remaining;
+};
+
+int DestinationPage(FPDF_DOCUMENT document, FPDF_BOOKMARK item) {
+    FPDF_DEST destination = FPDFBookmark_GetDest(document, item);
+    if (!destination) {
+        FPDF_ACTION action = FPDFBookmark_GetAction(item);
+        if (action) destination = FPDFAction_GetDest(document, action);
+    }
+    return destination ? FPDFDest_GetDestPageIndex(document, destination) : -1;
+}
+
+jstring Title(JNIEnv* env, FPDF_BOOKMARK item) {
+    // PDFium reports the size in bytes of the UTF-16LE title including its two-byte terminator.
+    const unsigned long bytes = FPDFBookmark_GetTitle(item, nullptr, 0);
+    std::u16string title(bytes / 2, char16_t{});
+    if (bytes >= 2) FPDFBookmark_GetTitle(item, title.data(), bytes);
+    const size_t length = title.empty() ? 0 : title.size() - 1;
+    return env->NewString(reinterpret_cast<const jchar*>(title.data()), static_cast<jsize>(length));
+}
+
+void WalkOutline(FPDF_DOCUMENT document, FPDF_BOOKMARK parent, int depth, OutlineSink* out) {
+    for (FPDF_BOOKMARK item = FPDFBookmark_GetFirstChild(document, parent); item && out->remaining > 0;
+         item = FPDFBookmark_GetNextSibling(document, item)) {
+        --out->remaining;
+        jstring title = Title(out->env, item);
+        out->env->CallVoidMethod(out->sink, out->add, title, depth, DestinationPage(document, item));
+        out->env->DeleteLocalRef(title);
+        if (depth + 1 < kMaxOutlineDepth) WalkOutline(document, item, depth + 1, out);
+    }
 }
 
 }  // namespace
@@ -131,6 +175,65 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jcl
     };
     env->SetFloatArrayRegion(out, 0, 4, values);
     return JNI_TRUE;
+}
+
+// The page's text, one UTF-16 unit per PDFium character, so positions in it can be passed to textBoxes.
+JNIEXPORT jstring JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_pageText(JNIEnv* env, jclass, jlong handle, jint index) {
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return nullptr;
+    jstring text = nullptr;
+    FPDF_TEXTPAGE text_page = FPDFText_LoadPage(page);
+    if (text_page) {
+        const int count = FPDFText_CountChars(text_page);
+        std::u16string buffer(static_cast<size_t>(std::max(count, 0)) + 1, char16_t{});
+        // PDFium writes the characters and a terminator and returns how many units it wrote, terminator included.
+        const int written = count > 0 ? FPDFText_GetText(text_page, 0, count, reinterpret_cast<unsigned short*>(buffer.data())) : 0;
+        text = env->NewString(reinterpret_cast<const jchar*>(buffer.data()), std::max(written - 1, 0));
+        FPDFText_ClosePage(text_page);
+    }
+    FPDF_ClosePage(page);
+    return text;
+}
+
+// The boxes around `count` characters starting at `start`, as left, top, right, bottom fractions of
+// the page as displayed (rotation and crop box applied), four numbers per box.
+JNIEXPORT jfloatArray JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_textBoxes(JNIEnv* env, jclass, jlong handle, jint index,
+                                                            jint start, jint count) {
+    constexpr int kGrid = 100000;
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return env->NewFloatArray(0);
+    std::vector<jfloat> edges;
+    FPDF_TEXTPAGE text_page = FPDFText_LoadPage(page);
+    if (text_page) {
+        const int boxes = FPDFText_CountRects(text_page, start, count);
+        for (int box = 0; box < boxes; ++box) {
+            double left = 0, top = 0, right = 0, bottom = 0;
+            if (!FPDFText_GetRect(text_page, box, &left, &top, &right, &bottom)) continue;
+            int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            FPDF_PageToDevice(page, 0, 0, kGrid, kGrid, 0, left, top, &x0, &y0);
+            FPDF_PageToDevice(page, 0, 0, kGrid, kGrid, 0, right, bottom, &x1, &y1);
+            edges.push_back(static_cast<jfloat>(std::min(x0, x1)) / kGrid);
+            edges.push_back(static_cast<jfloat>(std::min(y0, y1)) / kGrid);
+            edges.push_back(static_cast<jfloat>(std::max(x0, x1)) / kGrid);
+            edges.push_back(static_cast<jfloat>(std::max(y0, y1)) / kGrid);
+        }
+        FPDFText_ClosePage(text_page);
+    }
+    FPDF_ClosePage(page);
+    jfloatArray result = env->NewFloatArray(static_cast<jsize>(edges.size()));
+    if (!edges.empty()) env->SetFloatArrayRegion(result, 0, static_cast<jsize>(edges.size()), edges.data());
+    return result;
+}
+
+// Reports every outline entry, depth first, to sink.add(title, depth, pageIndex); pageIndex is -1 when it leads nowhere.
+JNIEXPORT void JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jclass, jlong handle, jobject sink) {
+    jmethodID add = env->GetMethodID(env->GetObjectClass(sink), "add", "(Ljava/lang/String;II)V");
+    if (!add) return;
+    OutlineSink out{env, sink, add, kMaxOutlineEntries};
+    WalkOutline(AsDocument(handle), nullptr, 0, &out);
 }
 
 JNIEXPORT void JNICALL

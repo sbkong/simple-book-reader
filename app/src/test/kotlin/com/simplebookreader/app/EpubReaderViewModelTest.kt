@@ -2,10 +2,13 @@ package com.simplebookreader.app
 
 import com.simplebookreader.app.epub.EpubReaderState
 import com.simplebookreader.app.epub.EpubReaderViewModel
+import com.simplebookreader.app.epub.EpubStorage
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
@@ -27,6 +30,7 @@ class EpubReaderViewModelTest {
     private val library = InMemoryLibrary()
     private val places = InMemoryEpubLocations()
     private val typography = InMemoryTypography()
+    private val bookmarks = InMemoryBookmarks()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), addedAt = 1L)
     private val halfway = EpubLocation("{\"href\":\"c4.xhtml\"}", 0.5f)
 
@@ -36,7 +40,8 @@ class EpubReaderViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun reader() = EpubReaderViewModel(book.id, library, places, typography)
+    private fun reader() =
+        EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks), now = { 42L })
 
     private fun reading(viewModel: EpubReaderViewModel) = viewModel.state.value as EpubReaderState.Reading
 
@@ -90,6 +95,24 @@ class EpubReaderViewModelTest {
         val chosen = EpubTypography(110, EpubFont.SANS_SERIF, LineSpacing.WIDE)
         assertEquals(chosen, typography.current.value)
         assertEquals(chosen, reading(viewModel).typography)
+    }
+
+    @Test
+    fun `the bookmark button marks the place being read and pressing it again unmarks it`() = runTest {
+        library.add(book)
+        val viewModel = reader()
+        viewModel.toggleBookmark()
+        assertEquals(emptyList<Bookmark>(), bookmarks.all.value, "nothing to mark before the book reports a place")
+
+        viewModel.moved(halfway)
+        viewModel.toggleBookmark()
+
+        assertEquals(listOf(Bookmark(book.id, BookmarkPlace.Epub(halfway), 42L)), bookmarks.all.value)
+        assertEquals(true, reading(viewModel).bookmarked)
+
+        viewModel.toggleBookmark()
+        assertEquals(emptyList<Bookmark>(), bookmarks.all.value)
+        assertEquals(false, reading(viewModel).bookmarked)
     }
 
     @Test

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import com.simplebookreader.app.R
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.fitInside
 import com.simplebookreader.domain.reading.sharpBox
 
@@ -29,7 +30,13 @@ private sealed interface DrawnPage {
 }
 
 /** What to draw: which page, with or without margins, and how enlarged it currently appears. */
-data class PageRequest(val page: PageIndex, val cropMargins: Boolean, val zoomScale: Float)
+data class PageRequest(
+    val page: PageIndex,
+    val cropMargins: Boolean,
+    val zoomScale: Float,
+    /** A found match on this page to mark, if any. */
+    val highlight: TextRange? = null,
+)
 
 /**
  * Shows one page as large as fits in [box]. The page keeps that size on screen whatever
@@ -40,7 +47,8 @@ fun PageImage(pages: PageSource, request: PageRequest, box: PixelSize, modifier:
     val drawn by produceState<DrawnPage>(DrawnPage.Drawing, pages, request, box) {
         // The previous picture stays up while the next one is drawn, so the page never blinks.
         val fine = sharpBox(box, request.zoomScale, MAX_PIXELS)
-        value = pages.render(request.page, fine, request.cropMargins)?.let { DrawnPage.Done(it) } ?: DrawnPage.Failed
+        value = pages.render(request.page, fine, request.cropMargins, request.highlight)
+            ?.let { DrawnPage.Done(it) } ?: DrawnPage.Failed
     }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         when (val current = drawn) {

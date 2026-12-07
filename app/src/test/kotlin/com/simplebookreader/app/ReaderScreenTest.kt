@@ -7,7 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,11 +19,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.reader.ReaderScreen
+import com.simplebookreader.app.reader.ReaderStorage
 import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.PageIndex
@@ -27,9 +34,15 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.Snippet
+import com.simplebookreader.domain.reading.TextRange
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,13 +62,15 @@ class ReaderScreenTest {
     private val library = InMemoryLibrary()
     private val positions = InMemoryReadingPositions()
     private val layouts = InMemoryReadingLayouts()
+    private val bookmarks = InMemoryBookmarks()
+    private val storage get() = ReaderStorage(library, positions, layouts, bookmarks)
     private val tenPages = Book(BookId("b10"), "Ten", BookFormat.PDF, PageCount(10), 2L)
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
     private var closes = 0
 
     private fun show(pages: FakePages = FakePages(), of: Book = book, inLibrary: Boolean = true) {
         if (inLibrary) runBlocking { library.add(of) }
-        val viewModel = ReaderViewModel(of.id, library, positions, layouts)
+        val viewModel = ReaderViewModel(of.id, storage)
         compose.setContent { ReaderScreen(viewModel, openPages = { pages }, onClose = { closes++ }) }
     }
 
@@ -238,6 +253,168 @@ class ReaderScreenTest {
         assertEquals("100%", zoomPercent())
     }
 
+    private val chapters = listOf(
+        TocEntry("Chapter 1", 0, PageIndex.ofPageNumber(1)),
+        TocEntry("Section 1.1", 1, PageIndex.ofPageNumber(2)),
+        TocEntry("Chapter 2", 0, PageIndex.ofPageNumber(6)),
+        TocEntry("", 0, null),
+    )
+
+    @Test
+    fun theContentsListTheBooksChaptersAndChoosingOneGoesThere() {
+        show(FakePages(contents = chapters), of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText("Section 1.1").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.contents_untitled)).assertIsDisplayed()
+        compose.onNodeWithText("Chapter 2").performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("6 / 10")
+        assertEquals(PageIndex.ofPageNumber(6), positions.pages[tenPages.id])
+    }
+
+    @Test
+    fun theChapterBeingReadIsMarkedInTheContents() {
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(4)
+        show(FakePages(contents = chapters), of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+
+        compose.onNodeWithText("Section 1.1").assertIsSelected()
+        compose.onNodeWithText("Chapter 2").assertIsNotSelected()
+    }
+
+    @Test
+    fun aBookWithoutContentsSaysSo() {
+        show(of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+
+        compose.onNodeWithText(context.getString(R.string.contents_empty)).assertIsDisplayed()
+    }
+
+    private fun bookmarkButton() = compose.onNodeWithTag(BookTags.BOOKMARK)
+
+    private fun openBookmarkList() {
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_bookmarks)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theBookmarkButtonMarksThePageAndShowsThatItIsMarked() {
+        show(of = tenPages)
+        bookmarkButton().assertContentDescriptionEquals(context.getString(R.string.bookmark_add))
+
+        bookmarkButton().performClick()
+        compose.waitForIdle()
+
+        bookmarkButton().assertContentDescriptionEquals(context.getString(R.string.bookmark_remove))
+        assertEquals(listOf(BookmarkPlace.Page(PageIndex(0))), bookmarks.all.value.map { it.place })
+
+        page().performTouchInput { swipeLeft() }
+        bookmarkButton().assertContentDescriptionEquals(context.getString(R.string.bookmark_add))
+    }
+
+    @Test
+    fun theBookmarkListGoesToAPageAndRemovesBookmarks() {
+        runBlocking {
+            bookmarks.add(Bookmark(tenPages.id, BookmarkPlace.Page(PageIndex.ofPageNumber(7)), 1L))
+            bookmarks.add(Bookmark(tenPages.id, BookmarkPlace.Page(PageIndex.ofPageNumber(3)), 2L))
+        }
+        show(of = tenPages)
+
+        openBookmarkList()
+        compose.onNodeWithText(context.getString(R.string.book_page, 3)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.book_page, 7)).performClick()
+        compose.waitForIdle()
+        indicator().assertTextEquals("7 / 10")
+
+        openBookmarkList()
+        val delete = context.getString(R.string.bookmark_remove_from_list)
+        compose.onAllNodesWithContentDescription(delete)[0].performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(BookmarkPlace.Page(PageIndex.ofPageNumber(7))), bookmarks.all.value.map { it.place })
+    }
+
+    @Test
+    fun aBookWithoutBookmarksSaysSo() {
+        show(of = tenPages)
+
+        openBookmarkList()
+
+        compose.onNodeWithText(context.getString(R.string.bookmarks_empty)).assertIsDisplayed()
+    }
+
+    private val foxes = listOf(
+        SearchHit(PageIndex.ofPageNumber(2), TextRange(16, 3), Snippet("The quick brown fox jumps", TextRange(16, 3))),
+        SearchHit(PageIndex.ofPageNumber(7), TextRange(9, 3), Snippet("A second Fox appears", TextRange(9, 3))),
+    )
+
+    private fun searchFor(words: String) {
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+        compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput(words)
+        compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun searchingListsEveryMatchWithItsPageAndChoosingOneGoesThereAndHighlightsIt() {
+        val pages = FakePages(hits = foxes)
+        show(pages, of = tenPages)
+
+        searchFor("fox")
+        compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.book_page, 2)).assertIsDisplayed()
+        compose.onNodeWithText("A second Fox appears").performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("7 / 10")
+        assertEquals(TextRange(9, 3), pages.highlights[PageIndex.ofPageNumber(7)])
+    }
+
+    @Test
+    fun onlyThePageOfTheChosenMatchIsHighlighted() {
+        val pages = FakePages(hits = foxes)
+        show(pages, of = tenPages)
+        searchFor("fox")
+        compose.onNodeWithText("A second Fox appears").performClick()
+        compose.waitForIdle()
+
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("8 / 10")
+        assertEquals(null, pages.highlights[PageIndex.ofPageNumber(8)])
+    }
+
+    @Test
+    fun aSearchThatFindsNothingSaysSo() {
+        show(FakePages(hits = foxes), of = tenPages)
+
+        searchFor("wolf")
+
+        compose.onNodeWithText(context.getString(R.string.search_none)).assertIsDisplayed()
+    }
+
+    @Test
+    fun thePagePreviewsShowSmallPagesAndChoosingOneGoesThere() {
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(2)
+        show(of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_pages_tab)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(2))).assertIsSelected()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(1))).assertIsNotSelected()
+        compose.onNodeWithTag(BookTags.pagePreview(PageIndex.ofPageNumber(3))).performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("3 / 10")
+    }
+
     @Test
     fun aPageThatCannotBeDrawnSaysSo() {
         show(FakePages(drawable = false))
@@ -257,7 +434,7 @@ class ReaderScreenTest {
         runBlocking { library.add(book) }
         val pages = FakePages()
         var showing by mutableStateOf(true)
-        val viewModel = ReaderViewModel(book.id, library, positions, layouts)
+        val viewModel = ReaderViewModel(book.id, storage)
         compose.setContent {
             if (showing) ReaderScreen(viewModel, { pages }, onClose = { closes++ })
         }

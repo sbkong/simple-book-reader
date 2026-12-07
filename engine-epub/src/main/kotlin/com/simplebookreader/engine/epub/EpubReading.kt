@@ -11,8 +11,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+import androidx.lifecycle.lifecycleScope
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
@@ -32,6 +35,9 @@ class EpubReading internal constructor(
     start: EpubLocation?,
 ) : Closeable {
     private val navigator = MutableStateFlow<EpubNavigatorFragment?>(null)
+
+    /** The book's contents and search, which do not need the book to be on screen. */
+    val content = EpubContent(publication)
 
     /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
     private var resumeAt: Locator? = start?.toLocator()
@@ -72,6 +78,27 @@ class EpubReading internal constructor(
         navigator.value?.goBackward(animated = false)
     }
 
+    /** Jumps to a target from the book's table of contents. A target the book does not have is ignored. */
+    fun goTo(target: String) {
+        content.linkFor(target)?.let { navigator.value?.go(it, animated = false) }
+    }
+
+    /** Goes to a place found by a search and marks the found words there until another place is shown. */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun showFound(place: EpubLocation) {
+        val shown = navigator.value ?: return
+        val locator = place.toLocator() ?: return
+        shown.go(locator, animated = false)
+        val mark = Decoration(FOUND, locator, Decoration.Style.Highlight(tint = HIGHLIGHT_YELLOW))
+        shown.lifecycleScope.launch { shown.applyDecorations(listOf(mark), group = FOUND) }
+    }
+
+    /** Jumps to a place the reader was at before, such as a bookmark. An address that does not parse is ignored. */
+    fun goTo(place: EpubLocation) {
+        val locator = place.toLocator() ?: return
+        navigator.value?.go(locator, animated = false)
+    }
+
     fun apply(typography: EpubTypography) {
         navigator.value?.submitPreferences(typography.toPreferences())
     }
@@ -83,10 +110,12 @@ class EpubReading internal constructor(
 
     private companion object {
         const val TAG = "epub-reading"
+        const val FOUND = "found"
+        const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
     }
 }
 
-private fun Locator.toLocation() = EpubLocation(
+internal fun Locator.toLocation() = EpubLocation(
     locator = toJSON().toString(),
     progress = (locations.totalProgression ?: 0.0).toFloat().coerceIn(0f, 1f),
 )

@@ -13,9 +13,12 @@ import com.simplebookreader.domain.reading.PixelSize
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.coverFitting
 import org.readium.r2.shared.publication.services.positions
+import org.readium.r2.shared.publication.services.search.StringSearchService
+import org.readium.r2.shared.publication.services.search.searchServiceFactory
 import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.http.DefaultHttpClient
 import org.readium.r2.streamer.PublicationOpener
@@ -34,9 +37,15 @@ class EpubBooks(
     )
 
     /** Opens the file as an EPUB, or returns null when it is not one that can be read. Close it when done. */
+    @OptIn(ExperimentalReadiumApi::class)
     suspend fun open(path: String): Publication? = withContext(dispatcher) {
         val asset = assetRetriever.retrieve(File(path)).getOrNull() ?: return@withContext null
-        val publication = opener.open(asset, allowUserInteraction = false).getOrNull()
+        val publication = opener.open(
+            asset = asset,
+            allowUserInteraction = false,
+            // Readium only searches a book when a search service is attached as it opens.
+            onCreatePublication = { servicesBuilder.searchServiceFactory = StringSearchService.createDefaultFactory() },
+        ).getOrNull()
         when {
             publication == null -> {
                 asset.close()

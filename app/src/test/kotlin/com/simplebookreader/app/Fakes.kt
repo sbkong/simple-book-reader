@@ -8,10 +8,16 @@ import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.StoredCover
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
+import com.simplebookreader.domain.reading.Bookmarks
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.TextRange
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.TypographySettings
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ReadingLayouts
@@ -24,7 +30,9 @@ import com.simplebookreader.domain.library.StoredBookFile
 import com.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 class InMemoryLibrary : Library {
     private val all = MutableStateFlow(emptyList<Book>())
@@ -67,7 +75,12 @@ class NoCovers : BookCovers {
  * Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. A page is as
  * tall as the box it is asked to fit and [widthShare] of the box wide.
  */
-class FakePages(private val drawable: Boolean = true, private val widthShare: Float = 1f) : PageSource {
+class FakePages(
+    private val drawable: Boolean = true,
+    private val widthShare: Float = 1f,
+    private val contents: List<TocEntry<PageIndex>> = emptyList(),
+    private val hits: List<SearchHit<PageIndex>> = emptyList(),
+) : PageSource {
     var closed = false
 
     /** Whether the most recent page was asked for with its margins cropped. */
@@ -75,12 +88,27 @@ class FakePages(private val drawable: Boolean = true, private val widthShare: Fl
 
     /** Every box a page was asked to fit, in order. */
     val boxes = mutableListOf<PixelSize>()
-    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? {
+    /** The highlight each page was most recently drawn with. */
+    val highlights = mutableMapOf<PageIndex, TextRange?>()
+
+    override suspend fun render(
+        page: PageIndex,
+        box: PixelSize,
+        cropMargins: Boolean,
+        highlight: TextRange?,
+    ): Bitmap? {
         lastCropped = cropMargins
+        highlights[page] = highlight
         boxes += box
         val width = (box.width * widthShare).toInt().coerceAtLeast(1)
         return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
     }
+
+    override suspend fun outline(): List<TocEntry<PageIndex>> = contents
+
+    /** Finds the prepared hits whose snippet holds the query. */
+    override fun search(query: String): Flow<SearchHit<PageIndex>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
 
     override fun close() {
         closed = true
@@ -115,7 +143,12 @@ class InMemoryTypography : TypographySettings {
 }
 
 /** An EPUB that shows nothing; tests move the reader by sending places to [moves]. */
-class FakeEpubSession : EpubSession {
+class FakeEpubSession(
+    private val contents: List<TocEntry<String>> = emptyList(),
+    private val hits: List<SearchHit<EpubLocation>> = emptyList(),
+) : EpubSession {
+    val shownFound = mutableListOf<EpubLocation>()
+    val wentTo = mutableListOf<String>()
     val moves = MutableSharedFlow<EpubLocation>(extraBufferCapacity = 8)
     val applied = mutableListOf<EpubTypography>()
     var shownWith: EpubTypography? = null
@@ -136,7 +169,45 @@ class FakeEpubSession : EpubSession {
         applied += typography
     }
 
+    override fun tableOfContents(): List<TocEntry<String>> = contents
+
+    override fun goTo(target: String) {
+        wentTo += target
+    }
+
+    override fun search(query: String): Flow<SearchHit<EpubLocation>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+
+    override fun showFound(place: EpubLocation) {
+        shownFound += place
+    }
+
+    val returnedTo = mutableListOf<EpubLocation>()
+
+    override fun returnTo(place: EpubLocation) {
+        returnedTo += place
+    }
+
     override fun close() {
         closed = true
+    }
+}
+
+class InMemoryBookmarks : Bookmarks {
+    val all = MutableStateFlow(emptyList<Bookmark>())
+    override fun of(book: BookId): Flow<List<Bookmark>> =
+        all.map { list -> list.filter { it.book == book }.sortedBy(::position) }
+
+    override suspend fun add(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place } + bookmark
+    }
+
+    override suspend fun remove(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place }
+    }
+
+    private fun position(bookmark: Bookmark): Float = when (val place = bookmark.place) {
+        is BookmarkPlace.Page -> place.page.value.toFloat()
+        is BookmarkPlace.Epub -> place.location.progress
     }
 }

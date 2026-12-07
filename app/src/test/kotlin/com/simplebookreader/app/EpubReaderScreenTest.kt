@@ -11,18 +11,27 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
+import com.simplebookreader.app.epub.EpubStorage
 import com.simplebookreader.app.epub.EpubTags
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.Snippet
+import com.simplebookreader.domain.reading.TextRange
+import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,15 +50,20 @@ class EpubReaderScreenTest {
     private val library = InMemoryLibrary()
     private val places = InMemoryEpubLocations()
     private val typography = InMemoryTypography()
+    private val bookmarks = InMemoryBookmarks()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
-    private val session = FakeEpubSession()
+    private val found = EpubLocation("{\"href\":\"c5.xhtml\"}", 0.62f)
+    private val session = FakeEpubSession(
+        contents = listOf(TocEntry("Chapter 1", 0, "c1.xhtml"), TocEntry("Chapter 2", 0, "c2.xhtml")),
+        hits = listOf(SearchHit(found, TextRange(16, 3), Snippet("The quick brown fox", TextRange(16, 3)))),
+    )
     private val halfway = EpubLocation("{\"href\":\"c4.xhtml\"}", 0.5f)
     private val openedFrom = mutableListOf<EpubLocation?>()
     private var closes = 0
 
     private fun show(inLibrary: Boolean = true, readable: Boolean = true) {
         if (inLibrary) runBlocking { library.add(book) }
-        val viewModel = EpubReaderViewModel(book.id, library, places, typography)
+        val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
         compose.setContent {
             EpubReaderScreen(
                 viewModel = viewModel,
@@ -110,6 +124,72 @@ class EpubReaderScreenTest {
     }
 
     @Test
+    fun theContentsListTheBooksChaptersAndChoosingOneGoesThere() {
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText("Chapter 2").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("c2.xhtml"), session.wentTo)
+    }
+
+    @Test
+    fun aBookmarkedPlaceIsListedByItsProgressAndChoosingItReturnsThere() {
+        runBlocking { bookmarks.add(Bookmark(book.id, BookmarkPlace.Epub(halfway), 1L)) }
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_bookmarks)).performClick()
+        compose.onNodeWithText("50%").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(halfway), session.returnedTo)
+    }
+
+    @Test
+    fun aBookmarkCanBeDeletedFromTheList() {
+        runBlocking { bookmarks.add(Bookmark(book.id, BookmarkPlace.Epub(halfway), 1L)) }
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_bookmarks)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.bookmark_remove_from_list)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(emptyList<Bookmark>(), bookmarks.all.value)
+        compose.onNodeWithText(context.getString(R.string.bookmarks_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBookmarkButtonMarksThePlaceBeingRead() {
+        show()
+        session.moves.tryEmit(halfway)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BookTags.BOOKMARK).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(BookmarkPlace.Epub(halfway)), bookmarks.all.value.map { it.place })
+    }
+
+    @Test
+    fun searchingListsMatchesByProgressAndChoosingOneShowsItMarked() {
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+        compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("fox")
+        compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("62%").assertIsDisplayed()
+        compose.onNodeWithText("The quick brown fox").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(found), session.shownFound)
+    }
+
+    @Test
     fun aBookThatCannotBeOpenedSaysSo() {
         show(readable = false)
 
@@ -127,7 +207,7 @@ class EpubReaderScreenTest {
     fun aBookClosedAndOpenedAgainStartsFromWhereItWasLeft() {
         runBlocking { library.add(book) }
         var open by mutableStateOf(true)
-        val viewModel = EpubReaderViewModel(book.id, library, places, typography)
+        val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
         compose.setContent {
             if (open) {
                 EpubReaderScreen(
@@ -158,7 +238,7 @@ class EpubReaderScreenTest {
     fun leavingTheBookTakesItOffTheScreenAndClosesIt() {
         runBlocking { library.add(book) }
         var open by mutableStateOf(true)
-        val viewModel = EpubReaderViewModel(book.id, library, places, typography)
+        val viewModel = EpubReaderViewModel(book.id, EpubStorage(library, places, typography, bookmarks))
         compose.setContent {
             if (open) EpubReaderScreen(viewModel, { _, _ -> session }, onClose = { closes++ })
         }

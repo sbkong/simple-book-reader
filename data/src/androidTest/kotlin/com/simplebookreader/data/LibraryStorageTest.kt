@@ -9,6 +9,8 @@ import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
@@ -122,6 +124,38 @@ class LibraryStorageTest {
 
         storage.typography.save(chosen.smaller())
         assertEquals(130, storage.typography.typography().first().fontSizePercent)
+    }
+
+    private fun onPage(number: Int, at: Long = 1L) =
+        Bookmark(older.id, BookmarkPlace.Page(PageIndex.ofPageNumber(number)), at)
+
+    @Test
+    fun bookmarksAreKeptPerBookFromTheFrontOfTheBookToTheBack() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val early = Bookmark(newer.id, BookmarkPlace.Epub(EpubLocation("{\"a\":1}", 0.2f)), 5L)
+        val late = Bookmark(newer.id, BookmarkPlace.Epub(EpubLocation("{\"a\":2}", 0.8f)), 3L)
+
+        storage.bookmarks.add(onPage(9))
+        storage.bookmarks.add(onPage(2))
+        storage.bookmarks.add(late)
+        storage.bookmarks.add(early)
+
+        assertEquals(listOf(onPage(2), onPage(9)), storage.bookmarks.of(older.id).first())
+        assertEquals(listOf(early, late), storage.bookmarks.of(newer.id).first())
+    }
+
+    @Test
+    fun aPlaceHasOneBookmarkAndRemovingItTwiceIsHarmless() = runTest {
+        storage.library.add(older)
+
+        storage.bookmarks.add(onPage(4, at = 1L))
+        storage.bookmarks.add(onPage(4, at = 2L))
+        assertEquals(listOf(onPage(4, at = 2L)), storage.bookmarks.of(older.id).first())
+
+        storage.bookmarks.remove(onPage(4, at = 2L))
+        storage.bookmarks.remove(onPage(4, at = 2L))
+        assertEquals(emptyList<Bookmark>(), storage.bookmarks.of(older.id).first())
     }
 
     @Test

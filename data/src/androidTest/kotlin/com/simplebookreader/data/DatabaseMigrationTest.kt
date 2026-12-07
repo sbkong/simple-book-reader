@@ -90,6 +90,25 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeBookmarksKeepsEverythingAndGainsTheBookmarkTable() {
+        helper.createDatabase(NAME, 5).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'EPUB', 10, 5)")
+            old.execSQL("INSERT INTO epub_locations (bookId, locator, progress) VALUES ('b1', '{}', 0.5)")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 6, true).use { migrated ->
+            migrated.query("SELECT progress FROM epub_locations WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0.5f, rows.getFloat(0), 0.001f)
+            }
+            migrated.query("SELECT COUNT(*) FROM bookmarks").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

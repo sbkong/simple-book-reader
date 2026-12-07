@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.reading.ContentBounds
+import com.simplebookreader.domain.reading.TextRange
+import com.simplebookreader.domain.reading.TocEntry
 import java.io.Closeable
 import kotlin.math.roundToInt
 
@@ -53,6 +55,35 @@ class PdfiumDocument private constructor(private var handle: Long, val pageCount
         } else {
             null
         }
+    }
+
+    /** The text on the page, or nothing when it has none. Positions in it can be given to [textBoxes]. */
+    fun text(page: PageIndex): String = withOpenDocument(page) { PdfiumNative.pageText(it, page.value).orEmpty() }
+
+    /** Where the characters of [range] in the page's [text] are drawn, as parts of the page. */
+    fun textBoxes(page: PageIndex, range: TextRange): List<ContentBounds> = withOpenDocument(page) { openHandle ->
+        PdfiumNative.textBoxes(openHandle, page.value, range.start, range.length).toList()
+            .chunked(EDGES)
+            .mapNotNull(::boxOrNull)
+    }
+
+    /** A box from four edges, kept on the page; null for a box with no area. */
+    private fun boxOrNull(edges: List<Float>): ContentBounds? {
+        val left = edges[0].coerceAtLeast(0f)
+        val top = edges[1].coerceAtLeast(0f)
+        val right = edges[2].coerceAtMost(1f)
+        val bottom = edges[EDGES - 1].coerceAtMost(1f)
+        return if (left < right && top < bottom) ContentBounds(left, top, right, bottom) else null
+    }
+
+    /** The document's table of contents in reading order; empty when it has none. */
+    fun outline(): List<TocEntry<PageIndex>> = synchronized(PdfiumNative) {
+        check(handle != CLOSED) { "The document is closed" }
+        val entries = mutableListOf<TocEntry<PageIndex>>()
+        PdfiumNative.outline(handle) { title, depth, page ->
+            entries += TocEntry(title, depth, page.takeIf { it in 0 until pageCount.value }?.let(::PageIndex))
+        }
+        entries
     }
 
     override fun close() {

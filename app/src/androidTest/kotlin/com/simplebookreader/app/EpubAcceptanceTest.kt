@@ -12,10 +12,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubTags
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.BookFormat
@@ -92,6 +94,41 @@ class EpubAcceptanceTest {
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             openFromLibrary("A Sample Novel")
             assertEquals("reopens where reading stopped", left, progress())
+        }
+    }
+
+    @Test
+    fun choosingAChapterInTheContentsGoesThere() {
+        import(SampleEpub.withChapters(6, name = "Chapters.epub"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Chapters")
+            assertEquals("0%", progress())
+
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText("Chapter 4").performClick()
+
+            waitFor("progress to reach chapter 4") { (progress()?.removeSuffix("%")?.toIntOrNull() ?: 0) >= 40 }
+        }
+    }
+
+    @Test
+    fun searchingAnEpubListsMatchesAndGoesToTheChosenOne() {
+        import(SampleEpub.withChapters(6, name = "Findable.epub"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Findable")
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+            // Typed in capitals so the text in the field cannot be mistaken for the result below it.
+            compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("CHAPTER 5, PARAGRAPH 2")
+            compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+
+            waitFor("the match to be listed") {
+                compose.onAllNodes(hasText("Chapter 5, paragraph 2", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Chapter 5, paragraph 2", substring = true).performClick()
+            waitFor("progress to reach chapter 5") { (progress()?.removeSuffix("%")?.toIntOrNull() ?: 0) >= 60 }
         }
     }
 

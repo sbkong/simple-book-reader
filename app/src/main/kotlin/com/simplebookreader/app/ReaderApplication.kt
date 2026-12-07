@@ -21,6 +21,9 @@ import com.simplebookreader.domain.library.ImportStorage
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.SearchHit
+import com.simplebookreader.domain.reading.TextRange
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.engine.epub.EpubBooks
 import com.simplebookreader.engine.epub.EpubReading
 import com.simplebookreader.engine.pdf.PdfPageRenderer
@@ -71,8 +74,16 @@ class AppContainer(
 private class PdfPages(path: String) : PageSource {
     private val renderer = PdfPageRenderer(path)
 
-    override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? =
-        renderer.render(page, box, cropMargins)
+    override suspend fun render(
+        page: PageIndex,
+        box: PixelSize,
+        cropMargins: Boolean,
+        highlight: TextRange?,
+    ): Bitmap? = renderer.render(page, box, cropMargins, highlight)
+
+    override fun search(query: String): Flow<SearchHit<PageIndex>> = renderer.search(query)
+
+    override suspend fun outline(): List<TocEntry<PageIndex>> = renderer.outline()
 
     override fun close() = renderer.close()
 }
@@ -94,6 +105,16 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     }
 
     override fun apply(typography: EpubTypography) = reading.apply(typography)
+
+    override fun tableOfContents(): List<TocEntry<String>> = reading.content.tableOfContents()
+
+    override fun search(query: String): Flow<SearchHit<EpubLocation>> = reading.content.search(query)
+
+    override fun showFound(place: EpubLocation) = reading.showFound(place)
+
+    override fun goTo(target: String) = reading.goTo(target)
+
+    override fun returnTo(place: EpubLocation) = reading.goTo(place)
 
     override fun close() = reading.close()
 }

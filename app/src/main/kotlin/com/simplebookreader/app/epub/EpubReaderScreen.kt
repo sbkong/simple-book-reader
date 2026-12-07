@@ -22,9 +22,17 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import com.simplebookreader.app.R
+import com.simplebookreader.app.common.BookBar
+import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
+import com.simplebookreader.app.common.BookmarkList
+import com.simplebookreader.app.common.ContentsList
+import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
+import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.reading.Bookmark
+import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 
@@ -44,30 +52,77 @@ fun EpubReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading = state as? EpubReaderState.Reading
+    val opened = reading?.let { openedEpub(it, openSession) }
     BookScaffold(
-        title = reading?.book?.title.orEmpty(),
-        onClose = onClose,
+        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        panel = { close -> PanelOnceOpen(reading, opened, viewModel::remove, close) },
         options = { if (reading != null) TextOptionsMenu(reading.typography, viewModel) },
     ) {
-        when (val current = state) {
-            EpubReaderState.Loading -> Unit
-            EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
-            is EpubReaderState.Reading -> OpenBook(current, openSession, viewModel::moved)
-        }
+        Body(state, opened, viewModel::moved)
+    }
+}
+
+/** The side panel has nothing to show until the book is open. */
+@Composable
+private fun PanelOnceOpen(
+    reading: EpubReaderState.Reading?,
+    opened: OpenedEpub?,
+    onRemove: (Bookmark) -> Unit,
+    close: () -> Unit,
+) {
+    if (reading != null && opened is OpenedEpub.Ready) Panel(reading, opened.session, onRemove, close)
+}
+
+/** What fills the screen under the top bar: the pages, or why there are none. */
+@Composable
+private fun Body(state: EpubReaderState, opened: OpenedEpub?, onMoved: (EpubLocation) -> Unit) {
+    when {
+        state == EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
+        opened == OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
+        state is EpubReaderState.Reading && opened is OpenedEpub.Ready ->
+            PagesWithProgress(opened.session, state, onMoved)
     }
 }
 
 @Composable
-private fun OpenBook(
+private fun Panel(
     reading: EpubReaderState.Reading,
-    openSession: suspend (Book, EpubLocation?) -> EpubSession?,
-    onMoved: (EpubLocation) -> Unit,
+    session: EpubSession,
+    onRemove: (Bookmark) -> Unit,
+    close: () -> Unit,
 ) {
-    when (val opened = openedEpub(reading, openSession)) {
-        OpenedEpub.Opening -> Unit
-        OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
-        is OpenedEpub.Ready -> PagesWithProgress(opened.session, reading, onMoved)
-    }
+    BookPanel(
+        listOf(
+            PanelTab(R.string.book_contents) {
+                val entries = remember(session) { session.tableOfContents() }
+                // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
+                ContentsList(entries, beingRead = null) { target ->
+                    session.goTo(target)
+                    close()
+                }
+            },
+            PanelTab(R.string.book_bookmarks) {
+                BookmarkList(
+                    bookmarks = reading.bookmarks,
+                    onPick = { bookmark ->
+                        (bookmark.place as? BookmarkPlace.Epub)?.let { session.returnTo(it.location) }
+                        close()
+                    },
+                    onRemove = onRemove,
+                )
+            },
+            PanelTab(R.string.book_search) {
+                SearchTab(
+                    search = session::search,
+                    place = { stringResource(R.string.epub_progress, it.percent) },
+                    onPick = { hit ->
+                        session.showFound(hit.target)
+                        close()
+                    },
+                )
+            },
+        ),
+    )
 }
 
 /** Opens the book once per book, at the latest place known, which is also right when it is closed and opened again. */

@@ -21,9 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.simplebookreader.app.R
+import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.Pinch
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.Side
 import com.simplebookreader.domain.reading.Zoom
 import com.simplebookreader.domain.reading.ZoomFrame
@@ -33,10 +35,16 @@ import kotlin.math.roundToInt
 
 /**
  * The page area: one page, or two facing pages meeting in the middle like an open book, which the
- * reader can enlarge, drag and turn. Every new page starts at the fit chosen for the book.
+ * reader can enlarge, drag and turn. Every new page starts at the fit chosen for the book. The
+ * match in [found] is marked on its page.
  */
 @Composable
-fun BookPages(reading: ReaderState.Reading, pages: PageSource, onPrevious: () -> Unit, onNext: () -> Unit) {
+fun BookPages(
+    reading: ReaderState.Reading,
+    pages: PageSource,
+    found: SearchHit<PageIndex>?,
+    turning: PageTurning,
+) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val layout = reading.layout
         val screen = PixelSize(constraints.maxWidth, constraints.maxHeight)
@@ -55,7 +63,8 @@ fun BookPages(reading: ReaderState.Reading, pages: PageSource, onPrevious: () ->
                 zoom = zoom.changedBy(pinch, frame)
             }
 
-            override fun turnToward(side: Side) = if (side == layout.direction.forwardSide) onNext() else onPrevious()
+            override fun turnToward(side: Side) =
+                if (side == layout.direction.forwardSide) turning.onNext() else turning.onPrevious()
 
             override fun pageIsWiderThanScreen() = zoom.overflowsSideways(frame)
         }
@@ -84,7 +93,12 @@ fun BookPages(reading: ReaderState.Reading, pages: PageSource, onPrevious: () ->
                 shown.forEach { page ->
                     PageImage(
                         pages = pages,
-                        request = PageRequest(page, layout.cropMargins, settledScale),
+                        request = PageRequest(
+                            page = page,
+                            cropMargins = layout.cropMargins,
+                            zoomScale = settledScale,
+                            highlight = found?.takeIf { it.target == page }?.range,
+                        ),
                         box = pageBox,
                         modifier = Modifier.testTag(ReaderTags.pageImage(page)),
                     )
@@ -93,6 +107,9 @@ fun BookPages(reading: ReaderState.Reading, pages: PageSource, onPrevious: () ->
         }
     }
 }
+
+/** What turning the page forward and back does. */
+class PageTurning(val onPrevious: () -> Unit, val onNext: () -> Unit)
 
 private const val SETTLE_MILLIS = 200L
 private const val PERCENT = 100

@@ -6,6 +6,11 @@ import android.graphics.Bitmap
  * Raw PDFium calls. PDFium is not thread-safe, so every call must be made while holding this
  * object's monitor; [PdfiumDocument] is the only caller and does so.
  */
+/** Receives outline entries from native code, which calls [add] by name. A page of -1 means the entry leads nowhere. */
+internal fun interface OutlineSink {
+    fun add(title: String, depth: Int, page: Int)
+}
+
 internal object PdfiumNative {
     init {
         System.loadLibrary("sbrpdf")
@@ -34,6 +39,18 @@ internal object PdfiumNative {
     /** Writes left, top, right, bottom as fractions of the page into [out]; false when the page is blank. */
     @JvmStatic
     external fun contentBounds(handle: Long, index: Int, out: FloatArray): Boolean
+
+    /** The page's text; positions in it can be passed to [textBoxes]. Null when the page cannot be read. */
+    @JvmStatic
+    external fun pageText(handle: Long, index: Int): String?
+
+    /** Boxes around [count] characters from [start]: left, top, right, bottom fractions of the page, four per box. */
+    @JvmStatic
+    external fun textBoxes(handle: Long, index: Int, start: Int, count: Int): FloatArray
+
+    /** Reports every outline entry in reading order to [sink]. */
+    @JvmStatic
+    external fun outline(handle: Long, sink: OutlineSink)
 
     @JvmStatic
     external fun close(handle: Long)
