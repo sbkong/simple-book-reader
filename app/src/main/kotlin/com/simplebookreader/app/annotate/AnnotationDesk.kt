@@ -6,10 +6,12 @@ import com.simplebookreader.domain.annotation.AnnotationJournal
 import com.simplebookreader.domain.annotation.Drafts
 import com.simplebookreader.domain.annotation.PageAnnotation
 import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.SavedAnnotation
 import com.simplebookreader.domain.annotation.isHitBy
 import com.simplebookreader.domain.annotation.saveWaiting
 import com.simplebookreader.domain.library.BookId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,8 +89,24 @@ class AnnotationDesk(
         }
     }
 
-    /** Writes what is waiting into the book's file. */
-    fun save() {
+    /** Takes one annotation out of the book's file. Undo draws it again. */
+    fun erase(saved: SavedAnnotation) {
+        scope.launch {
+            storage.withLock {
+                if (file.erase(saved)) {
+                    mutableState.update {
+                        it.copy(drafts = it.drafts.erased(saved.annotation), fileRevision = it.fileRevision + 1)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Drops one annotation that is still waiting to be saved. Undo brings it back. */
+    fun discard(waiting: PageAnnotation) = change { it.erased(waiting) }
+
+    /** Writes what is waiting into the book's file. The returned job ends when the file is written or has refused. */
+    fun save(): Job =
         scope.launch {
             storage.withLock {
                 val hadWork = mutableState.value.drafts.pending.isNotEmpty()
@@ -103,7 +121,6 @@ class AnnotationDesk(
                 }
             }
         }
-    }
 
     private fun change(step: (Drafts) -> Drafts) {
         mutableState.update { it.copy(drafts = step(it.drafts)) }

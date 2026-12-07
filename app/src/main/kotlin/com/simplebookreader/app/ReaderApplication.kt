@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.simplebookreader.app.annotate.AnnotationDesk
+import com.simplebookreader.app.annotate.BookExporter
 import com.simplebookreader.app.epub.EpubSession
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.data.CoverFiles
@@ -48,6 +49,9 @@ class AppContainer(
 ) {
     /** Saves started as a screen closes must be able to finish, so desks do their work in this scope. */
     private val longLived = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Copies books out of the library for the reader. */
+    val exporter = BookExporter(storage.files, longLived)
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =

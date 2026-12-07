@@ -26,12 +26,15 @@ import com.simplebookreader.app.R
 import com.simplebookreader.app.annotate.AnnotateTags
 import com.simplebookreader.app.annotate.AnnotationDesk
 import com.simplebookreader.app.annotate.AnnotationToolbar
+import com.simplebookreader.app.annotate.DeskState
 import com.simplebookreader.app.annotate.InkActions
 import com.simplebookreader.app.annotate.InkLayer
 import com.simplebookreader.app.annotate.NoteDialog
 import com.simplebookreader.app.annotate.PenStyles
 import com.simplebookreader.app.annotate.Tool
 import com.simplebookreader.app.annotate.ToolbarActions
+import com.simplebookreader.app.common.AnnotationList
+import com.simplebookreader.app.common.AnnotationListing
 import com.simplebookreader.app.common.BookBar
 import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
@@ -43,6 +46,8 @@ import com.simplebookreader.app.common.SearchTab
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.annotation.PageAnnotation
 import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.SavedAnnotation
+import com.simplebookreader.domain.annotation.throughout
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.BookmarkPlace
 import com.simplebookreader.domain.reading.SearchHit
@@ -73,14 +78,16 @@ private fun OpenBook(
     val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
     val deskState by desk.state.collectAsStateWithLifecycle()
     // Whatever is waiting is saved when the reader leaves the book or the app goes to the background.
-    LifecycleStartEffect(desk) { onStopOrDispose { desk.save() } }
+    LifecycleStartEffect(desk) {
+        onStopOrDispose { desk.save() }
+    }
     // The search match the reader chose to look at; it stays marked on its page until another is chosen.
     var found by remember { mutableStateOf<SearchHit<PageIndex>?>(null) }
     var annotating by rememberSaveable { mutableStateOf(false) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
     val turning = PageTurning(viewModel::previous, viewModel::next)
-    val finish = {
+    val finish: () -> Unit = {
         annotating = false
         desk.pick(Tool.NONE)
         desk.save()
@@ -88,18 +95,18 @@ private fun OpenBook(
     BookScaffold(
         bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark),
         panel = { close ->
-            Panel(reading, pages, viewModel) { place, hit ->
+            Panel(reading, PanelSources(pages, desk, deskState), viewModel) { place, hit ->
                 viewModel.goTo(place)
                 found = hit ?: found
                 close()
             }
         },
         options = {
-            val toggle = { if (annotating) finish() else annotating = true }
+            val toggle: () -> Unit = { if (annotating) finish() else annotating = true }
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
-            ViewOptionsMenu(reading.layout, viewModel)
+            ViewOptionsMenu(reading.layout, viewModel) { tools.onExport(reading.book, desk::save) }
         },
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -158,10 +165,11 @@ private fun openedPages(book: Book, openPages: (Book) -> PageSource): PageSource
 @Composable
 private fun Panel(
     reading: ReaderState.Reading,
-    pages: PageSource,
+    sources: PanelSources,
     viewModel: ReaderViewModel,
     goTo: (PageIndex, SearchHit<PageIndex>?) -> Unit,
 ) {
+    val pages = sources.pages
     BookPanel(
         listOf(
             PanelTab(R.string.book_contents) {
@@ -191,9 +199,21 @@ private fun Panel(
                     onPick = { goTo(it, null) },
                 )
             },
+            PanelTab(R.string.book_annotations) {
+                val saved by produceState(emptyList<SavedAnnotation>(), pages, sources.deskState.fileRevision) {
+                    value = pages.annotations.throughout(reading.book.pageCount)
+                }
+                val desk = sources.desk
+                AnnotationList(AnnotationListing(saved, sources.deskState.drafts.pending, desk::erase, desk::discard)) {
+                    goTo(it.page, null)
+                }
+            },
         ),
     )
 }
+
+/** Where the side panel's tabs get what they show. */
+private class PanelSources(val pages: PageSource, val desk: AnnotationDesk, val deskState: DeskState)
 
 @Composable
 private fun pagesOf(reading: ReaderState.Reading): String {

@@ -67,4 +67,12 @@
     <string name="note_hint">Write a note</string>
     <string name="note_save">Save</string>
     <string name="note_cancel">Cancel</string>
+    <string name="book_annotations">Annotations</string>
+    <string name="annotations_empty">No annotations yet.</string>
+    <string name="annotation_note">Note: %1$s</string>
+    <string name="annotation_unsaved">(not saved yet)</string>
+    <string name="annotation_delete">Delete this annotation</string>
+    <string name="export_annotated">Export with annotations</string>
+    <string name="export_done">Exported.</string>
+    <string name="export_failed">Could not export to that place.</string>
 </resources>

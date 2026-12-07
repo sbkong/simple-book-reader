@@ -7,6 +7,7 @@ import com.simplebookreader.domain.annotation.InkColor
 import com.simplebookreader.domain.annotation.PageAnnotation
 import com.simplebookreader.domain.annotation.PagePoint
 import com.simplebookreader.domain.annotation.PenKind
+import com.simplebookreader.domain.annotation.SavedAnnotation
 import com.simplebookreader.domain.annotation.Stroke
 import com.simplebookreader.domain.library.BookId
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +116,24 @@ class AnnotationDeskTest {
 
         assertEquals(listOf(first), file.inFile)
         assertEquals(listOf(second), pending(desk))
+    }
+
+    @Test
+    fun `an annotation chosen from a list is erased from the file or dropped from what is waiting`() {
+        file.inFile += first
+        val desk = desk()
+        desk.drew(second)
+        val before = desk.state.value.fileRevision
+
+        desk.erase(SavedAnnotation(0, first))
+        desk.discard(second)
+
+        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(emptyList<PageAnnotation>(), pending(desk))
+        assertTrue(desk.state.value.fileRevision > before)
+        desk.undo()
+        desk.undo()
+        assertEquals(setOf(first, second), pending(desk).toSet(), "both can be brought back")
     }
 
     @Test

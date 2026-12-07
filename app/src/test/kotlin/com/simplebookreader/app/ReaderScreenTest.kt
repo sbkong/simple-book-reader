@@ -37,6 +37,7 @@ import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.app.reader.ReaderViewModel
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
 import com.simplebookreader.domain.annotation.PenKind
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.library.Book
@@ -86,11 +87,13 @@ class ReaderScreenTest {
     }
 
     private val journal = InMemoryJournal()
+    private val exported = mutableListOf<Book>()
     private var desk: AnnotationDesk? = null
 
     /** The desk is made the way the app makes it, but with a journal the test can read. */
     private fun toolsFor(pages: FakePages) = ReaderTools(
         openPages = { pages },
+        onExport = { book, _ -> exported += book },
         deskFor = { book, file ->
             AnnotationDesk(book.id, journal, file, CoroutineScope(Dispatchers.Unconfined)).also { desk = it }
         },
@@ -550,6 +553,36 @@ class ReaderScreenTest {
             .performScrollTo()
             .performClick()
         indicator().assertTextEquals("2 / 10")
+    }
+
+    @Test
+    fun theAnnotationListShowsWhatIsInTheBookGoesToItsPageAndDeletesIt() {
+        val pages = FakePages()
+        pages.annotations.inFile += PageAnnotation.Note(PageIndex.ofPageNumber(6), PagePoint(0.5f, 0.5f), "다시 볼 것")
+        show(pages, of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_annotations)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("다시 볼 것", substring = true).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        indicator().assertTextEquals("6 / 10")
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.annotation_delete)).performClick()
+        compose.waitForIdle()
+        assertEquals(0, pages.annotations.inFile.size)
+        compose.onNodeWithText(context.getString(R.string.annotations_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun exportingAsksForThePagesToBeSavedFirst() {
+        show(of = tenPages)
+
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.onNodeWithText(context.getString(R.string.export_annotated)).performScrollTo().performClick()
+
+        assertEquals(listOf(tenPages), exported)
     }
 
     @Test
