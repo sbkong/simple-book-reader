@@ -1,0 +1,70 @@
+package com.simplebookreader.domain.annotation
+
+import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.reading.ContentBounds
+import kotlin.math.hypot
+
+/** A point on a page as fractions of its width and height, measured from the top-left corner. */
+data class PagePoint(val x: Float, val y: Float) {
+    init {
+        require(x in 0f..1f && y in 0f..1f) { "A point must lie on the page: ($x, $y)" }
+    }
+}
+
+/** A colour as alpha, red, green and blue packed into one number. */
+@JvmInline
+value class InkColor(val argb: Int)
+
+enum class PenKind { PEN, HIGHLIGHTER }
+
+/**
+ * One line drawn without lifting the pen. [widthOfPage] is the line's thickness as a fraction of
+ * the page's width, so it looks the same at any zoom.
+ */
+data class Stroke(val points: List<PagePoint>, val color: InkColor, val widthOfPage: Float, val kind: PenKind) {
+    init {
+        require(points.isNotEmpty()) { "A stroke has at least one point" }
+        require(widthOfPage > 0f) { "A stroke has a thickness: $widthOfPage" }
+    }
+
+    /**
+     * True when [at] is within [reach] of the line. Reach is a fraction of the page's width;
+     * [pageAspect] is the page's width divided by its height, so distance is true on any page shape.
+     */
+    fun isHitBy(at: PagePoint, reach: Float, pageAspect: Float): Boolean {
+        val ends = if (points.size == 1) listOf(points.first() to points.first()) else points.zipWithNext()
+        return ends.any { (from, to) -> distanceToSegment(at, from, to, pageAspect) <= reach }
+    }
+}
+
+/** Something the reader put on a page. */
+sealed interface PageAnnotation {
+    val page: PageIndex
+
+    /** A pen or highlighter line. */
+    data class Ink(override val page: PageIndex, val stroke: Stroke) : PageAnnotation
+
+    /** Text marked with a highlighter: the boxes around the marked words. */
+    data class Highlight(
+        override val page: PageIndex,
+        val boxes: List<ContentBounds>,
+        val color: InkColor,
+    ) : PageAnnotation
+
+    /** A written note pinned to a spot on the page. */
+    data class Note(override val page: PageIndex, val at: PagePoint, val text: String) : PageAnnotation
+}
+
+/** Distance from [point] to the segment, in fractions of the page's width. */
+private fun distanceToSegment(point: PagePoint, from: PagePoint, to: PagePoint, pageAspect: Float): Float {
+    // Heights are converted to the same unit as widths before measuring.
+    val px = point.x
+    val py = point.y / pageAspect
+    val ax = from.x
+    val ay = from.y / pageAspect
+    val dx = to.x - ax
+    val dy = to.y / pageAspect - ay
+    val lengthSquared = dx * dx + dy * dy
+    val along = if (lengthSquared == 0f) 0f else (((px - ax) * dx + (py - ay) * dy) / lengthSquared).coerceIn(0f, 1f)
+    return hypot(px - (ax + along * dx), py - (ay + along * dy))
+}
