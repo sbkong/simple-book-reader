@@ -27,6 +27,9 @@ import com.simplebookreader.domain.library.OpenTab
 import com.simplebookreader.domain.library.OpenTabs
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.library.ProbeByFormat
+import com.simplebookreader.domain.reading.Paper
+import com.simplebookreader.domain.reading.ReaderTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -155,6 +158,28 @@ class AppNavigationTest {
             assertEquals(tabs, restore(checkNotNull(scope.save(tabs))))
             assertEquals(tabs.library(), restore(checkNotNull(scope.save(tabs.library()))))
             assertEquals(OpenTabs(), restore(checkNotNull(scope.save(OpenTabs()))))
+        }
+    }
+
+    private fun chooseTheme(label: Int) {
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.onNodeWithText(context.getString(label)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theLookChosenInTheLibraryIsKeptAndReachesTheBooks() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            chooseTheme(R.string.theme_dark)
+            compose.waitUntil(TIMEOUT_MILLIS) { runBlocking { storage.theme.theme().first() } == ReaderTheme.DARK }
+
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+            assertEquals(Paper.DARK, epub.paper)
+
+            chooseTheme(R.string.theme_sepia)
+            compose.waitUntil(TIMEOUT_MILLIS) { epub.paper == Paper.SEPIA }
+            assertEquals(ReaderTheme.SEPIA, runBlocking { storage.theme.theme().first() })
         }
     }
 

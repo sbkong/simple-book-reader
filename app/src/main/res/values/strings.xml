@@ -99,4 +99,9 @@
     <string name="tab_library">Library</string>
     <string name="tab_book">Open book: %1$s</string>
     <string name="tab_close">Close %1$s</string>
+    <string name="theme_menu">Theme</string>
+    <string name="theme_system">Same as device</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_sepia">Sepia</string>
 </resources>

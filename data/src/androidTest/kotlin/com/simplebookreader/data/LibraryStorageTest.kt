@@ -24,6 +24,7 @@ import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
+import com.simplebookreader.domain.reading.ReaderTheme
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.flow.first
@@ -255,6 +256,17 @@ class LibraryStorageTest {
         val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/notes.annotation")).toString()
         assertFalse(storage.outside.write(nowhere) { it.write(1) })
         assertNull(storage.outside.textOf(nowhere))
+    }
+
+    @Test
+    fun theLookFollowsTheDeviceUntilTheReaderChoosesOneAndTheChoiceIsKept() = runTest {
+        assertEquals(ReaderTheme.SYSTEM, storage.theme.theme().first())
+
+        storage.theme.save(ReaderTheme.SEPIA)
+        assertEquals(ReaderTheme.SEPIA, storage.theme.theme().first())
+
+        storage.theme.save(ReaderTheme.DARK)
+        assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
     }
 
     @Test

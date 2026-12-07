@@ -30,6 +30,7 @@ import com.simplebookreader.domain.library.ImportBook
 import com.simplebookreader.domain.library.ImportStorage
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
+import com.simplebookreader.domain.reading.Paper
 import com.simplebookreader.domain.reading.PixelSize
 import com.simplebookreader.domain.reading.SearchHit
 import com.simplebookreader.domain.reading.TextRange
@@ -137,6 +138,8 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     }
 
     override fun apply(typography: EpubTypography) = reading.apply(typography)
+
+    override var paper: Paper by reading::paper
 
     override fun tableOfContents(): List<TocEntry<String>> = reading.content.tableOfContents()
 

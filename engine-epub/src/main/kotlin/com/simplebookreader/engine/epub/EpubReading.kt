@@ -5,6 +5,7 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.Paper
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.preferences.FontFamily
+import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
@@ -42,6 +44,15 @@ class EpubReading internal constructor(
     /** The reader's highlights: drawing them, and hearing about new and tapped ones. */
     val marks = EpubMarks(content)
 
+    private var typography = EpubTypography.DEFAULT
+
+    /** The look of the pages: light, dark or sepia. Changing it repaints the pages on screen. */
+    var paper: Paper = Paper.LIGHT
+        set(chosen) {
+            field = chosen
+            navigator.value?.submitPreferences(typography.toPreferences(chosen))
+        }
+
     /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
     private var resumeAt: Locator? = start?.toLocator()
 
@@ -54,9 +65,10 @@ class EpubReading internal constructor(
     /** Must be called on the main thread. Replaces whatever the container held. */
     @OptIn(ExperimentalReadiumApi::class)
     fun show(fragments: FragmentManager, containerId: Int, typography: EpubTypography) {
+        this.typography = typography
         val factory = EpubNavigatorFactory(publication).createFragmentFactory(
             initialLocator = resumeAt,
-            initialPreferences = typography.toPreferences(),
+            initialPreferences = typography.toPreferences(paper),
             configuration = EpubNavigatorFragment.Configuration().apply {
                 selectionActionModeCallback = SelectionMenu(marks::selectionChosen)
             },
@@ -107,7 +119,8 @@ class EpubReading internal constructor(
     }
 
     fun apply(typography: EpubTypography) {
-        navigator.value?.submitPreferences(typography.toPreferences())
+        this.typography = typography
+        navigator.value?.submitPreferences(typography.toPreferences(paper))
     }
 
     /** The text scale the pages are currently drawn with, where 1.0 is the book's own size. */
@@ -137,7 +150,8 @@ internal fun EpubLocation.toLocator(): Locator? = try {
 
 // Readium's preferences API is marked experimental; it is the only way to set text options.
 @OptIn(ExperimentalReadiumApi::class)
-private fun EpubTypography.toPreferences() = EpubPreferences(
+private fun EpubTypography.toPreferences(paper: Paper) = EpubPreferences(
+    theme = paper.readiumTheme,
     fontSize = fontSizePercent / PERCENT,
     fontFamily = when (font) {
         EpubFont.PUBLISHER -> null
@@ -159,3 +173,10 @@ private const val PERCENT = 100.0
 private const val NARROW_LINES = 1.2
 private const val NORMAL_LINES = 1.5
 private const val WIDE_LINES = 1.9
+
+private val Paper.readiumTheme: Theme
+    get() = when (this) {
+        Paper.LIGHT -> Theme.LIGHT
+        Paper.DARK -> Theme.DARK
+        Paper.SEPIA -> Theme.SEPIA
+    }

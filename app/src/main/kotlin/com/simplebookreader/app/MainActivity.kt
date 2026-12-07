@@ -1,10 +1,12 @@
 package com.simplebookreader.app
 
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -13,21 +15,28 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.simplebookreader.app.annotate.ExportRequest
+import com.simplebookreader.app.common.AppTheme
+import com.simplebookreader.app.common.LocalPaper
 import com.simplebookreader.app.common.TabActions
 import com.simplebookreader.app.common.TabStrip
+import com.simplebookreader.app.common.ThemeChoice
 import com.simplebookreader.app.epub.EpubMarksViewModel
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
@@ -47,7 +56,11 @@ import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 import com.simplebookreader.domain.library.OpenTab
 import com.simplebookreader.domain.library.OpenTabs
+import com.simplebookreader.domain.reading.Paper
+import com.simplebookreader.domain.reading.ReaderTheme
+import com.simplebookreader.domain.reading.ThemeSettings
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
 class MainActivity : FragmentActivity() {
@@ -56,8 +69,35 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val container = (application as ReaderApplication).container
         setContent {
-            MaterialTheme { ReaderApp(container) { uri -> candidateFor(contentResolver, uri) } }
+            ThemedApp(container.storage.theme) {
+                BarsMatching(LocalPaper.current)
+                ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
+            }
         }
+    }
+
+    /** The clock and icons at the screen's edges are drawn light on a dark look and dark otherwise. */
+    @Composable
+    private fun BarsMatching(paper: Paper) {
+        SideEffect {
+            val transparent = Color.TRANSPARENT
+            val style = if (paper == Paper.DARK) {
+                SystemBarStyle.dark(transparent)
+            } else {
+                SystemBarStyle.light(transparent, transparent)
+            }
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        }
+    }
+}
+
+/** Shows [content] in the look the reader chose, which is the device's own until they choose. */
+@Composable
+private fun ThemedApp(settings: ThemeSettings, content: @Composable () -> Unit) {
+    val theme by settings.theme().collectAsStateWithLifecycle(ReaderTheme.SYSTEM)
+    val scope = rememberCoroutineScope()
+    AppTheme(ThemeChoice(theme) { chosen -> scope.launch { settings.save(chosen) } }) {
+        Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }
 

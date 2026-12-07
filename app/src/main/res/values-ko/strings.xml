@@ -92,4 +92,9 @@
     <string name="tab_library">서재</string>
     <string name="tab_book">열린 책: %1$s</string>
     <string name="tab_close">%1$s 닫기</string>
+    <string name="theme_menu">테마</string>
+    <string name="theme_system">기기 설정과 같게</string>
+    <string name="theme_light">밝게</string>
+    <string name="theme_dark">어둡게</string>
+    <string name="theme_sepia">세피아</string>
 </resources>

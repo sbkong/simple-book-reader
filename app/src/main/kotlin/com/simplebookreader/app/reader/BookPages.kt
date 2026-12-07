@@ -24,6 +24,8 @@ import com.simplebookreader.app.R
 import com.simplebookreader.app.annotate.InkLayer
 import com.simplebookreader.app.annotate.PageInk
 import com.simplebookreader.app.annotate.Tool
+import com.simplebookreader.app.common.LocalPaper
+import com.simplebookreader.app.common.paper
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.PageFit
@@ -117,7 +119,7 @@ private fun AnnotatedPage(pages: PageSource, request: PageRequest, box: PixelSiz
     val part by produceState(ContentBounds.WHOLE_PAGE, pages, request.page, request.cropMargins) {
         value = pages.partShown(request.page, request.cropMargins)
     }
-    Box(Modifier.testTag(ReaderTags.pageImage(request.page))) {
+    Box(Modifier.testTag(ReaderTags.pageImage(request.page)).paper(LocalPaper.current)) {
         PageImage(pages, request, box)
         PageInk(request.page, part, ink, Modifier.matchParentSize())
     }

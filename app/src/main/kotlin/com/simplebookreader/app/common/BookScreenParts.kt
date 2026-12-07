@@ -75,6 +75,7 @@ fun BookScaffold(
                         }
                         if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
                         options()
+                        ThemeMenu()
                     },
                 )
             },

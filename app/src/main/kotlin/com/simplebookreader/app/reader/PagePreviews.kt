@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.simplebookreader.app.common.BookTags
+import com.simplebookreader.app.common.LocalPaper
+import com.simplebookreader.app.common.paper
 import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.reading.PixelSize
@@ -39,6 +41,7 @@ fun PagePreviews(
     cropMargins: Boolean,
     onPick: (PageIndex) -> Unit,
 ) {
+    val paper = LocalPaper.current
     val box = with(LocalDensity.current) { PixelSize(PREVIEW_WIDTH.dp.roundToPx(), PREVIEW_HEIGHT.dp.roundToPx()) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = (PREVIEW_WIDTH + SPACING).dp),
@@ -58,7 +61,7 @@ fun PagePreviews(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.height(PREVIEW_HEIGHT.dp).border(FRAME.dp, frame), contentAlignment = Alignment.Center) {
-                    PageImage(pages, PageRequest(page, cropMargins, zoomScale = 1f), box)
+                    PageImage(pages, PageRequest(page, cropMargins, zoomScale = 1f), box, Modifier.paper(paper))
                 }
                 Text(page.pageNumber.toString(), style = MaterialTheme.typography.labelMedium)
             }

@@ -27,6 +27,7 @@ import com.simplebookreader.app.common.BookPanel
 import com.simplebookreader.app.common.BookScaffold
 import com.simplebookreader.app.common.BookmarkList
 import com.simplebookreader.app.common.ContentsList
+import com.simplebookreader.app.common.LocalPaper
 import com.simplebookreader.app.common.PanelTab
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.app.common.SearchTab
@@ -185,6 +186,8 @@ private fun PagesWithProgress(
 @Composable
 private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (EpubLocation) -> Unit) {
     val latestTypography by rememberUpdatedState(typography)
+    val paper = LocalPaper.current
+    val latestPaper by rememberUpdatedState(paper)
     var container by remember { mutableStateOf<View?>(null) }
     DisposableEffect(session) {
         onDispose {
@@ -194,13 +197,17 @@ private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (Ep
     }
     LaunchedEffect(session) { session.location.collect(onMoved) }
     LaunchedEffect(session, typography) { session.apply(typography) }
+    LaunchedEffect(session, paper) { session.paper = paper }
     AndroidView(
         factory = { context -> FrameLayout(context).apply { id = View.generateViewId() }.also { container = it } },
         modifier = Modifier.fillMaxSize().testTag(EpubTags.PAGES),
     )
     container?.let { view ->
         LifecycleStartEffect(session, view) {
-            view.doOnAttach { session.show(view, latestTypography) }
+            view.doOnAttach {
+                session.paper = latestPaper
+                session.show(view, latestTypography)
+            }
             onStopOrDispose { session.hide() }
         }
     }

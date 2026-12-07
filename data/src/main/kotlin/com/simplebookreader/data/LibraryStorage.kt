@@ -11,6 +11,7 @@ import com.simplebookreader.domain.reading.Bookmarks
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.reading.ReadingPositions
+import com.simplebookreader.domain.reading.ThemeSettings
 import com.simplebookreader.domain.reading.TypographySettings
 import kotlinx.coroutines.Dispatchers
 import java.io.Closeable
@@ -29,6 +30,7 @@ class LibraryStorage private constructor(
     val annotationJournal: AnnotationJournal = RoomAnnotationJournal(database.pendingAnnotations())
     val epubHighlights: EpubHighlights = RoomEpubHighlights(database.epubHighlights())
     val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
+    val theme: ThemeSettings = RoomThemeSettings(database.settings())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()
