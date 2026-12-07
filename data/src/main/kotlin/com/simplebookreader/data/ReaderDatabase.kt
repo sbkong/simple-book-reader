@@ -6,9 +6,12 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -106,6 +109,26 @@ internal data class BookmarkRow(
     val createdAt: Long,
 )
 
+/** One annotation waiting to be written into its book's file. Rows are read back in the order they were added. */
+@Entity(
+    tableName = "pending_annotations",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("bookId")],
+)
+internal data class PendingAnnotationRow(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val bookId: String,
+    val page: Int,
+    val payload: String,
+)
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -134,6 +157,25 @@ internal interface ReadingLayoutDao {
 
     @Query("SELECT * FROM reading_layouts WHERE bookId = :bookId")
     suspend fun find(bookId: String): ReadingLayoutRow?
+}
+
+@Dao
+internal interface PendingAnnotationDao {
+    @Query("SELECT * FROM pending_annotations WHERE bookId = :bookId ORDER BY id")
+    suspend fun of(bookId: String): List<PendingAnnotationRow>
+
+    @Query("DELETE FROM pending_annotations WHERE bookId = :bookId")
+    suspend fun clear(bookId: String)
+
+    @Insert
+    suspend fun add(rows: List<PendingAnnotationRow>)
+
+    /** Swaps the whole waiting list in one step, so it is never seen half replaced. */
+    @Transaction
+    suspend fun replace(bookId: String, rows: List<PendingAnnotationRow>) {
+        clear(bookId)
+        add(rows)
+    }
 }
 
 @Dao
@@ -171,14 +213,16 @@ internal interface EpubDao {
         EpubLocationRow::class,
         EpubTypographyRow::class,
         BookmarkRow::class,
+        PendingAnnotationRow::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -191,4 +235,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun epub(): EpubDao
 
     abstract fun bookmarks(): BookmarkDao
+
+    abstract fun pendingAnnotations(): PendingAnnotationDao
 }

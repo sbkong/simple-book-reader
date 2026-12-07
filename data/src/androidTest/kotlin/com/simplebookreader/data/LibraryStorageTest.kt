@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.InkColor
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.PenKind
+import com.simplebookreader.domain.annotation.Stroke
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -156,6 +161,27 @@ class LibraryStorageTest {
         storage.bookmarks.remove(onPage(4, at = 2L))
         storage.bookmarks.remove(onPage(4, at = 2L))
         assertEquals(emptyList<Bookmark>(), storage.bookmarks.of(older.id).first())
+    }
+
+    @Test
+    fun annotationsWaitingToBeSavedAreKeptPerBookInTheOrderDrawnAndReplacedTogether() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val line = PageAnnotation.Ink(
+            PageIndex(3),
+            Stroke(listOf(PagePoint(0.1f, 0.2f), PagePoint(0.4f, 0.2f)), InkColor(-65536), 0.004f, PenKind.PEN),
+        )
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "메모 | note")
+
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+        storage.annotationJournal.replace(older.id, listOf(line, note))
+        assertEquals(listOf(line, note), storage.annotationJournal.waiting(older.id))
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(newer.id))
+
+        storage.annotationJournal.replace(older.id, listOf(note))
+        assertEquals(listOf(note), storage.annotationJournal.waiting(older.id))
+        storage.annotationJournal.replace(older.id, emptyList())
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
     }
 
     @Test
