@@ -45,6 +45,9 @@ fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, onExport: () ->
         MenuChoice(R.string.view_sliding, checked = mode == ViewMode.SlidingSpread) {
             pick { choices.show(ViewMode.SlidingSpread) }
         }
+        MenuChoice(R.string.view_continuous, checked = mode == ViewMode.Continuous) {
+            pick { choices.show(ViewMode.Continuous) }
+        }
         HorizontalDivider()
         MenuChoice(R.string.view_cover_alone, checked = coverAlone == true, enabled = coverAlone != null) {
             pick { choices.show(ViewMode.Spread(coverAlone = coverAlone == false)) }

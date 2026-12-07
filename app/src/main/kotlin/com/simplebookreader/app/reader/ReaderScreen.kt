@@ -86,7 +86,7 @@ private fun OpenBook(
     var annotating by rememberSaveable { mutableStateOf(false) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
-    val turning = PageTurning(viewModel::previous, viewModel::next)
+    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo)
     val finish: () -> Unit = {
         annotating = false
         desk.pick(Tool.NONE)

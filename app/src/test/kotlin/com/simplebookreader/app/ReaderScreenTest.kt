@@ -20,11 +20,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.simplebookreader.app.annotate.AnnotateTags
 import com.simplebookreader.app.annotate.AnnotationDesk
@@ -183,6 +185,59 @@ class ReaderScreenTest {
         page().performTouchInput { swipeLeft() }
 
         indicator().assertTextEquals("2-3 / 10")
+    }
+
+    @Test
+    fun continuousScrollShowsThePagesInOneColumnAndThePageAtTheTopIsTheOneBeingRead() {
+        show(of = tenPages)
+
+        choose(R.string.view_continuous)
+        indicator().assertTextEquals("1 / 10")
+        compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).assertIsDisplayed()
+
+        page().performScrollToIndex(4)
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("5 / 10")
+        compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(4))).assertIsDisplayed()
+        assertEquals(PageIndex(4), positions.pages[tenPages.id])
+        assertEquals(ViewMode.Continuous, layouts.layouts[tenPages.id]?.mode)
+    }
+
+    @Test
+    fun aBookLeftInContinuousScrollReopensAtItsPageAndEveryPageIsAsWideAsTheScreen() {
+        layouts.layouts[tenPages.id] = ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT)
+        positions.pages[tenPages.id] = PageIndex(6)
+        val pages = FakePages()
+        show(pages, of = tenPages)
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("7 / 10")
+        val shown = compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(6))).fetchSemanticsNode().boundsInRoot
+        val screen = page().fetchSemanticsNode().boundsInRoot
+        assertEquals(screen.width, shown.width, 1f)
+        assertEquals(shown.top, screen.top, 1f)
+    }
+
+    @Test
+    fun inContinuousScrollAPageChosenElsewhereIsScrolledToAndAToolHoldsTheColumnStill() {
+        layouts.layouts[tenPages.id] = ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT)
+        show(of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.annotate_next_page))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        indicator().assertTextEquals("2 / 10")
+        compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(1))).assertIsDisplayed()
+
+        page().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("2 / 10")
+        assertEquals(PageIndex(1), waiting().single().page)
     }
 
     @Test

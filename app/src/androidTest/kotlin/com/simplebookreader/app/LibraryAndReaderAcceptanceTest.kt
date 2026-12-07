@@ -2,6 +2,7 @@ package com.simplebookreader.app
 
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -13,10 +14,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,6 +106,33 @@ class LibraryAndReaderAcceptanceTest {
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Spread").performClick()
             indicator().assertTextEquals("2-3 / 5")
+        }
+    }
+
+    @Test
+    fun aLongBookScrollsAsOneColumnInADarkLookAndReopensAtThePageReached() {
+        import(pdfWithPages(30, "Long.pdf"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary("Long").performClick()
+            compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+            compose.onNodeWithText(context.getString(R.string.view_continuous)).performClick()
+            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.onNodeWithText(context.getString(R.string.theme_dark)).performClick()
+            indicator().assertTextEquals("1 / 30")
+
+            repeat(3) { compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeUp() } }
+            compose.waitForIdle()
+            val reached = indicator().fetchSemanticsNode().config[SemanticsProperties.Text].first().text
+            assertTrue("scrolling moved past the first page: $reached", reached != "1 / 30")
+
+            compose.onNodeWithTag(ReaderTags.PAGE).performScrollToIndex(20)
+            indicator().assertTextEquals("21 / 30")
+            compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(20))).assertIsDisplayed()
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            bookInLibrary("Long").performClick()
+            indicator().assertTextEquals("21 / 30")
         }
     }
 
