@@ -82,6 +82,30 @@ internal data class EpubTypographyRow(
     val lineSpacing: String,
 )
 
+/**
+ * One bookmark. [place] identifies it within the book; [position] orders the book's bookmarks from
+ * front to back (a page index, or the progress through an EPUB); [locator] is set for EPUBs only.
+ */
+@Entity(
+    tableName = "bookmarks",
+    primaryKeys = ["bookId", "place"],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class BookmarkRow(
+    val bookId: String,
+    val place: String,
+    val position: Float,
+    val locator: String?,
+    val createdAt: Long,
+)
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -113,6 +137,18 @@ internal interface ReadingLayoutDao {
 }
 
 @Dao
+internal interface BookmarkDao {
+    @Upsert
+    suspend fun upsert(bookmark: BookmarkRow)
+
+    @Query("DELETE FROM bookmarks WHERE bookId = :bookId AND place = :place")
+    suspend fun delete(bookId: String, place: String)
+
+    @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY position")
+    fun of(bookId: String): Flow<List<BookmarkRow>>
+}
+
+@Dao
 internal interface EpubDao {
     @Upsert
     suspend fun upsert(location: EpubLocationRow)
@@ -134,13 +170,15 @@ internal interface EpubDao {
         ReadingLayoutRow::class,
         EpubLocationRow::class,
         EpubTypographyRow::class,
+        BookmarkRow::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -151,4 +189,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun readingLayouts(): ReadingLayoutDao
 
     abstract fun epub(): EpubDao
+
+    abstract fun bookmarks(): BookmarkDao
 }

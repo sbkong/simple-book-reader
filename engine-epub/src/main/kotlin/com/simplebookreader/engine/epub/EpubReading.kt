@@ -83,8 +83,10 @@ class EpubReading internal constructor(
         if (link != null) navigator.value?.go(link, animated = false)
     }
 
-    private fun flatten(links: List<Link>, depth: Int): List<Pair<TocEntry<String>, Link>> = links.flatMap { link ->
-        listOf(TocEntry(link.title.orEmpty(), depth, link.href.toString()) to link) + flatten(link.children, depth + 1)
+    /** Jumps to a place the reader was at before, such as a bookmark. An address that does not parse is ignored. */
+    fun goTo(place: EpubLocation) {
+        val locator = place.toLocator() ?: return
+        navigator.value?.go(locator, animated = false)
     }
 
     fun apply(typography: EpubTypography) {
@@ -99,6 +101,11 @@ class EpubReading internal constructor(
     private companion object {
         const val TAG = "epub-reading"
     }
+}
+
+/** A nested table of contents as a flat list in reading order, each entry with the link it came from. */
+private fun flatten(links: List<Link>, depth: Int): List<Pair<TocEntry<String>, Link>> = links.flatMap { link ->
+    listOf(TocEntry(link.title.orEmpty(), depth, link.href.toString()) to link) + flatten(link.children, depth + 1)
 }
 
 private fun Locator.toLocation() = EpubLocation(

@@ -113,6 +113,23 @@ class EpubReadingTest {
     }
 
     @Test
+    fun aPlaceVisitedBeforeCanBeReturnedTo() {
+        val reading = read()
+        val start = reading.place()
+        onScreen { repeat(5) { reading.next() } }
+        val marked = reading.placeAfter(start.progress)
+        onScreen { reading.goTo(checkNotNull(reading.tableOfContents().first().target)) }
+        runBlocking { withTimeout(TIMEOUT_MILLIS) { reading.location.first { it.progress < marked.progress } } }
+
+        onScreen { reading.goTo(marked) }
+
+        val back = runBlocking {
+            withTimeout(TIMEOUT_MILLIS) { reading.location.first { it.progress >= marked.progress - 0.01f } }
+        }
+        assertEquals(marked.progress, back.progress, 0.02f)
+    }
+
+    @Test
     fun anUnknownTargetIsIgnored() {
         val reading = read()
         val start = reading.place()
