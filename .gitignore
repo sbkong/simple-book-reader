@@ -9,3 +9,5 @@ captures/
 .cxx/
 *.keystore
 *.jks
+# PDFium prebuilt binaries are downloaded, not committed.
+engine-pdf/src/main/cpp/pdfium/
