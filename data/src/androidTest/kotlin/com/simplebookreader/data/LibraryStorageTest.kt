@@ -9,6 +9,9 @@ import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.ImportCandidate
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageTurnDirection
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -68,6 +71,25 @@ class LibraryStorageTest {
 
         assertEquals(PageIndex(7), storage.readingPositions.pageOf(older.id))
         assertNull(storage.readingPositions.pageOf(newer.id))
+    }
+
+    @Test
+    fun everyLayoutIsRememberedPerBookAndTheLatestWins() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val layouts = listOf(
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT),
+            ReadingLayout(ViewMode.Spread(coverAlone = true), PageTurnDirection.RIGHT_TO_LEFT),
+            ReadingLayout(ViewMode.Spread(coverAlone = false), PageTurnDirection.LEFT_TO_RIGHT),
+            ReadingLayout(ViewMode.SlidingSpread, PageTurnDirection.RIGHT_TO_LEFT),
+        )
+
+        assertNull(storage.readingLayouts.layoutOf(older.id))
+        layouts.forEach { layout ->
+            storage.readingLayouts.save(older.id, layout)
+            assertEquals(layout, storage.readingLayouts.layoutOf(older.id))
+        }
+        assertNull(storage.readingLayouts.layoutOf(newer.id))
     }
 
     @Test

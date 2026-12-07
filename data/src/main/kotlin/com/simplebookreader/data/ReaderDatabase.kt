@@ -1,5 +1,6 @@
 package com.simplebookreader.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -35,6 +36,23 @@ internal data class ReadingPositionRow(
     val page: Int,
 )
 
+@Entity(
+    tableName = "reading_layouts",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class ReadingLayoutRow(
+    @PrimaryKey val bookId: String,
+    val mode: String,
+    val direction: String,
+)
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -56,9 +74,24 @@ internal interface ReadingPositionDao {
     suspend fun pageOf(bookId: String): Int?
 }
 
-@Database(entities = [BookRow::class, ReadingPositionRow::class], version = 1)
+@Dao
+internal interface ReadingLayoutDao {
+    @Upsert
+    suspend fun upsert(layout: ReadingLayoutRow)
+
+    @Query("SELECT * FROM reading_layouts WHERE bookId = :bookId")
+    suspend fun find(bookId: String): ReadingLayoutRow?
+}
+
+@Database(
+    entities = [BookRow::class, ReadingPositionRow::class, ReadingLayoutRow::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 
     abstract fun readingPositions(): ReadingPositionDao
+
+    abstract fun readingLayouts(): ReadingLayoutDao
 }
