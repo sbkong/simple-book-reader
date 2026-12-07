@@ -31,4 +31,7 @@
     <string name="epub_spacing_normal">줄 간격 보통</string>
     <string name="epub_spacing_wide">줄 간격 넓게</string>
     <string name="epub_cannot_open">이 책을 열 수 없어요.</string>
+    <string name="book_contents">목차</string>
+    <string name="contents_empty">목차가 없는 책이에요.</string>
+    <string name="contents_untitled">(제목 없음)</string>
 </resources>

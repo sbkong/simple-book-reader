@@ -12,6 +12,7 @@ import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.TypographySettings
 import com.simplebookreader.domain.reading.ReadingLayout
 import com.simplebookreader.domain.reading.ReadingLayouts
@@ -67,7 +68,11 @@ class NoCovers : BookCovers {
  * Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. A page is as
  * tall as the box it is asked to fit and [widthShare] of the box wide.
  */
-class FakePages(private val drawable: Boolean = true, private val widthShare: Float = 1f) : PageSource {
+class FakePages(
+    private val drawable: Boolean = true,
+    private val widthShare: Float = 1f,
+    private val contents: List<TocEntry<PageIndex>> = emptyList(),
+) : PageSource {
     var closed = false
 
     /** Whether the most recent page was asked for with its margins cropped. */
@@ -81,6 +86,8 @@ class FakePages(private val drawable: Boolean = true, private val widthShare: Fl
         val width = (box.width * widthShare).toInt().coerceAtLeast(1)
         return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
     }
+
+    override suspend fun outline(): List<TocEntry<PageIndex>> = contents
 
     override fun close() {
         closed = true
@@ -115,7 +122,8 @@ class InMemoryTypography : TypographySettings {
 }
 
 /** An EPUB that shows nothing; tests move the reader by sending places to [moves]. */
-class FakeEpubSession : EpubSession {
+class FakeEpubSession(private val contents: List<TocEntry<String>> = emptyList()) : EpubSession {
+    val wentTo = mutableListOf<String>()
     val moves = MutableSharedFlow<EpubLocation>(extraBufferCapacity = 8)
     val applied = mutableListOf<EpubTypography>()
     var shownWith: EpubTypography? = null
@@ -134,6 +142,12 @@ class FakeEpubSession : EpubSession {
 
     override fun apply(typography: EpubTypography) {
         applied += typography
+    }
+
+    override fun tableOfContents(): List<TocEntry<String>> = contents
+
+    override fun goTo(target: String) {
+        wentTo += target
     }
 
     override fun close() {

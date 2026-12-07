@@ -3,6 +3,7 @@ package com.simplebookreader.app.epub
 import android.view.View
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
+import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.flow.Flow
 import java.io.Closeable
 
@@ -21,4 +22,9 @@ interface EpubSession : Closeable {
     fun hide()
 
     fun apply(typography: EpubTypography)
+
+    /** The book's table of contents. Each target can be given to [goTo]. */
+    fun tableOfContents(): List<TocEntry<String>>
+
+    fun goTo(target: String)
 }

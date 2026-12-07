@@ -1,0 +1,6 @@
+package com.simplebookreader.app.common
+
+/** Names UI tests use to find the parts every open book shares. */
+object BookTags {
+    const val CONTENTS = "book-contents"
+}

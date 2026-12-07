@@ -53,6 +53,9 @@ class ReaderViewModel(
 
     fun previous() = turn { previousAnchor(it.page, it.book.pageCount, it.layout.mode) }
 
+    /** Jumps to the view that shows [page]. */
+    fun goTo(page: PageIndex) = turn { anchorOf(page, it.book.pageCount, it.layout.mode) }
+
     /** Changes how many pages are on screen, keeping the page being read visible. */
     override fun show(mode: ViewMode) = change { reading ->
         reading.copy(

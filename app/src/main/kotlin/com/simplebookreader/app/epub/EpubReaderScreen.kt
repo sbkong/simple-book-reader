@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import com.simplebookreader.app.R
 import com.simplebookreader.app.common.BookScaffold
+import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PlaceLabel
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.reading.EpubLocation
@@ -44,29 +45,29 @@ fun EpubReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading = state as? EpubReaderState.Reading
+    val opened = reading?.let { openedEpub(it, openSession) }
     BookScaffold(
         title = reading?.book?.title.orEmpty(),
         onClose = onClose,
+        contents = { close -> if (opened is OpenedEpub.Ready) Contents(opened.session, close) },
         options = { if (reading != null) TextOptionsMenu(reading.typography, viewModel) },
     ) {
-        when (val current = state) {
-            EpubReaderState.Loading -> Unit
-            EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
-            is EpubReaderState.Reading -> OpenBook(current, openSession, viewModel::moved)
+        when {
+            state == EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
+            opened == OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
+            reading != null && opened is OpenedEpub.Ready ->
+                PagesWithProgress(opened.session, reading, viewModel::moved)
         }
     }
 }
 
 @Composable
-private fun OpenBook(
-    reading: EpubReaderState.Reading,
-    openSession: suspend (Book, EpubLocation?) -> EpubSession?,
-    onMoved: (EpubLocation) -> Unit,
-) {
-    when (val opened = openedEpub(reading, openSession)) {
-        OpenedEpub.Opening -> Unit
-        OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
-        is OpenedEpub.Ready -> PagesWithProgress(opened.session, reading, onMoved)
+private fun Contents(session: EpubSession, close: () -> Unit) {
+    val entries = remember(session) { session.tableOfContents() }
+    // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
+    ContentsList(entries, beingRead = null) { target ->
+        session.goTo(target)
+        close()
     }
 }
 

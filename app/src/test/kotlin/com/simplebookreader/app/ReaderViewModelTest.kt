@@ -163,6 +163,18 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `going to a page shows it in the current view and remembers it`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+        viewModel.show(ViewMode.Spread(coverAlone = true))
+
+        viewModel.goTo(PageIndex.ofPageNumber(7))
+
+        assertEquals(listOf(6, 7), shown(viewModel))
+        assertEquals(PageIndex.ofPageNumber(6), positions.pages[tenPages.id])
+    }
+
+    @Test
     fun `a book that is no longer in the library cannot be read`() = runTest {
         assertEquals(ReaderState.Missing, reader().state.value)
 

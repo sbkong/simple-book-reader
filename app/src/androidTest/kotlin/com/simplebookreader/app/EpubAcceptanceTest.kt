@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubTags
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.BookFormat
@@ -92,6 +93,21 @@ class EpubAcceptanceTest {
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             openFromLibrary("A Sample Novel")
             assertEquals("reopens where reading stopped", left, progress())
+        }
+    }
+
+    @Test
+    fun choosingAChapterInTheContentsGoesThere() {
+        import(SampleEpub.withChapters(6, name = "Chapters.epub"))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Chapters")
+            assertEquals("0%", progress())
+
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText("Chapter 4").performClick()
+
+            waitFor("progress to reach chapter 4") { (progress()?.removeSuffix("%")?.toIntOrNull() ?: 0) >= 40 }
         }
     }
 

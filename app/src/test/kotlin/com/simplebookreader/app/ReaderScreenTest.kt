@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.reader.ReaderScreen
 import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.app.reader.ReaderViewModel
@@ -30,6 +33,7 @@ import com.simplebookreader.domain.library.PageCount
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.PageTurnDirection
 import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -236,6 +240,47 @@ class ReaderScreenTest {
         choose(R.string.view_fit_page)
         compose.waitForIdle()
         assertEquals("100%", zoomPercent())
+    }
+
+    private val chapters = listOf(
+        TocEntry("Chapter 1", 0, PageIndex.ofPageNumber(1)),
+        TocEntry("Section 1.1", 1, PageIndex.ofPageNumber(2)),
+        TocEntry("Chapter 2", 0, PageIndex.ofPageNumber(6)),
+        TocEntry("", 0, null),
+    )
+
+    @Test
+    fun theContentsListTheBooksChaptersAndChoosingOneGoesThere() {
+        show(FakePages(contents = chapters), of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText("Section 1.1").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.contents_untitled)).assertIsDisplayed()
+        compose.onNodeWithText("Chapter 2").performClick()
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("6 / 10")
+        assertEquals(PageIndex.ofPageNumber(6), positions.pages[tenPages.id])
+    }
+
+    @Test
+    fun theChapterBeingReadIsMarkedInTheContents() {
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(4)
+        show(FakePages(contents = chapters), of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+
+        compose.onNodeWithText("Section 1.1").assertIsSelected()
+        compose.onNodeWithText("Chapter 2").assertIsNotSelected()
+    }
+
+    @Test
+    fun aBookWithoutContentsSaysSo() {
+        show(of = tenPages)
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+
+        compose.onNodeWithText(context.getString(R.string.contents_empty)).assertIsDisplayed()
     }
 
     @Test

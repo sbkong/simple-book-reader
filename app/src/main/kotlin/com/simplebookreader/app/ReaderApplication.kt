@@ -21,6 +21,7 @@ import com.simplebookreader.domain.library.ImportStorage
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.engine.epub.EpubBooks
 import com.simplebookreader.engine.epub.EpubReading
 import com.simplebookreader.engine.pdf.PdfPageRenderer
@@ -74,6 +75,8 @@ private class PdfPages(path: String) : PageSource {
     override suspend fun render(page: PageIndex, box: PixelSize, cropMargins: Boolean): Bitmap? =
         renderer.render(page, box, cropMargins)
 
+    override suspend fun outline(): List<TocEntry<PageIndex>> = renderer.outline()
+
     override fun close() = renderer.close()
 }
 
@@ -94,6 +97,10 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     }
 
     override fun apply(typography: EpubTypography) = reading.apply(typography)
+
+    override fun tableOfContents(): List<TocEntry<String>> = reading.tableOfContents()
+
+    override fun goTo(target: String) = reading.goTo(target)
 
     override fun close() = reading.close()
 }

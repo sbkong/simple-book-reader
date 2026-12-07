@@ -6,45 +6,55 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplebookreader.app.R
 import com.simplebookreader.app.common.BookScaffold
+import com.simplebookreader.app.common.ContentsList
 import com.simplebookreader.app.common.PlaceLabel
+import com.simplebookreader.domain.PageIndex
 import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.reading.TocEntry
+import com.simplebookreader.domain.reading.entryBeingRead
 
 @Composable
 fun ReaderScreen(viewModel: ReaderViewModel, openPages: (Book) -> PageSource, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading = state as? ReaderState.Reading
+    val pages = reading?.let { openedPages(it.book, openPages) }
     BookScaffold(
         title = reading?.book?.title.orEmpty(),
         onClose = onClose,
+        contents = { close -> if (reading != null && pages != null) Contents(reading, pages, viewModel::goTo, close) },
         options = { if (reading != null) ViewOptionsMenu(reading.layout, viewModel) },
     ) {
-        when (val current = state) {
-            ReaderState.Loading -> Unit
-            ReaderState.Missing -> Text(stringResource(R.string.reader_missing))
-            is ReaderState.Reading -> Pages(current, openPages, viewModel::previous, viewModel::next)
+        when {
+            state == ReaderState.Missing -> Text(stringResource(R.string.reader_missing))
+            reading != null && pages != null -> Box(Modifier.fillMaxSize()) {
+                BookPages(reading, pages, viewModel::previous, viewModel::next)
+                PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
+            }
         }
     }
 }
 
+/** The book's pages, opened once for as long as the book is on screen. */
 @Composable
-private fun Pages(
-    reading: ReaderState.Reading,
-    openPages: (Book) -> PageSource,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    val book = reading.book
+private fun openedPages(book: Book, openPages: (Book) -> PageSource): PageSource {
     val pages = remember(book.id) { openPages(book) }
     DisposableEffect(pages) { onDispose { pages.close() } }
-    Box(Modifier.fillMaxSize()) {
-        BookPages(reading, pages, onPrevious, onNext)
-        PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
+    return pages
+}
+
+@Composable
+private fun Contents(reading: ReaderState.Reading, pages: PageSource, onPick: (PageIndex) -> Unit, close: () -> Unit) {
+    val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
+    ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { page ->
+        onPick(page)
+        close()
     }
 }
 

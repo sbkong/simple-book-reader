@@ -37,4 +37,7 @@
     <string name="epub_spacing_normal">Normal lines</string>
     <string name="epub_spacing_wide">Wide lines</string>
     <string name="epub_cannot_open">This book cannot be opened.</string>
+    <string name="book_contents">Contents</string>
+    <string name="contents_empty">This book has no table of contents.</string>
+    <string name="contents_untitled">(untitled)</string>
 </resources>

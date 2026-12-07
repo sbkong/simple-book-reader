@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubReaderScreen
 import com.simplebookreader.app.epub.EpubReaderViewModel
 import com.simplebookreader.app.epub.EpubTags
@@ -23,6 +24,7 @@ import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import com.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +44,9 @@ class EpubReaderScreenTest {
     private val places = InMemoryEpubLocations()
     private val typography = InMemoryTypography()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
-    private val session = FakeEpubSession()
+    private val session = FakeEpubSession(
+        contents = listOf(TocEntry("Chapter 1", 0, "c1.xhtml"), TocEntry("Chapter 2", 0, "c2.xhtml")),
+    )
     private val halfway = EpubLocation("{\"href\":\"c4.xhtml\"}", 0.5f)
     private val openedFrom = mutableListOf<EpubLocation?>()
     private var closes = 0
@@ -107,6 +111,17 @@ class EpubReaderScreenTest {
         val chosen = EpubTypography(110, EpubFont.SERIF, LineSpacing.WIDE)
         assertEquals(chosen, typography.current.value)
         assertEquals(chosen, session.applied.last())
+    }
+
+    @Test
+    fun theContentsListTheBooksChaptersAndChoosingOneGoesThere() {
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText("Chapter 2").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("c2.xhtml"), session.wentTo)
     }
 
     @Test
