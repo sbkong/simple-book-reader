@@ -41,6 +41,24 @@ object SamplePdf {
         return file
     }
 
+    /** A PDF with one page per element of [pages]; each page shows its lines of text, one under another. */
+    fun withText(pages: List<List<String>>, name: String = "text-${pages.size}.pdf"): File {
+        val file = File(context.filesDir, name)
+        val document = PdfDocument()
+        val paint = Paint().apply {
+            color = Color.BLACK
+            textSize = TEXT_SIZE
+        }
+        pages.forEachIndexed { index, lines ->
+            val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create())
+            lines.forEachIndexed { line, text -> page.canvas.drawText(text, TEXT_LEFT, FIRST_LINE + line * LINE_STEP, paint) }
+            document.finishPage(page)
+        }
+        file.outputStream().use { document.writeTo(it) }
+        document.close()
+        return file
+    }
+
     fun garbage(): File = File(context.filesDir, "garbage.pdf").apply { writeText("this is not a pdf") }
 
     fun passwordProtected(): File {
@@ -51,6 +69,10 @@ object SamplePdf {
         return file
     }
 
+    const val TEXT_SIZE = 20f
+    const val TEXT_LEFT = 40f
+    const val FIRST_LINE = 100f
+    const val LINE_STEP = 40f
     private const val SQUARE_START = 100f
     private const val SQUARE_END = 200f
 }
