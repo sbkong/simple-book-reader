@@ -1,6 +1,7 @@
 package com.simplebookreader.domain.library
 
 import kotlinx.coroutines.flow.Flow
+import java.io.OutputStream
 
 /** A file the reader picked, not yet in the library. [source] is an opaque address the file layer understands. */
 data class ImportCandidate(val fileName: String, val source: String)
@@ -26,8 +27,23 @@ interface BookFiles {
     /** Removes the copy. Deleting a copy that does not exist is not an error. */
     suspend fun delete(id: BookId)
 
+    /**
+     * Copies the library's copy of the book, annotations and all, to a place the reader chose.
+     * False when it cannot be written.
+     */
+    suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean
+
     /** Where the library keeps (or would keep) the copy of this book. */
     fun locate(id: BookId, format: BookFormat): StoredBookFile
+}
+
+/** Files outside the library, at places the reader chose with the system's file picker. */
+interface OutsideFiles {
+    /** Lets [content] write the file at [target]. False when the place cannot be written. */
+    suspend fun write(target: String, content: (OutputStream) -> Unit): Boolean
+
+    /** The text of the file at [source], or null when it cannot be read. */
+    suspend fun textOf(source: String): String?
 }
 
 /** The image file shown for a book in the library. It may not exist. */

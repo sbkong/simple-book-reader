@@ -19,6 +19,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simplebookreader.app.common.BookTags
 import com.simplebookreader.app.epub.EpubTags
+import com.simplebookreader.app.epub.NotesExport
+import com.simplebookreader.app.epub.NotesRequest
+import com.simplebookreader.app.epub.NotesResult
+import com.simplebookreader.app.epub.NotesShelf
+import com.simplebookreader.domain.annotation.HighlightColor
+import com.simplebookreader.domain.annotation.SetStamp
+import com.simplebookreader.domain.annotation.SharedBook
+import com.simplebookreader.domain.annotation.SharedHighlight
+import com.simplebookreader.domain.annotation.SharedPassage
+import com.simplebookreader.domain.annotation.decodeAnnotationSet
+import com.simplebookreader.domain.annotation.encodeAnnotationSet
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.ImportCandidate
@@ -158,6 +169,67 @@ class EpubAcceptanceTest {
     @Test
     fun aFileThatIsNotAnEpubIsRefused() {
         assertEquals(ImportResult.Corrupted, import(SampleEpub.garbage()))
+    }
+
+    private fun carriedOut(request: NotesRequest, file: File): NotesResult {
+        val results = java.util.concurrent.LinkedBlockingQueue<NotesResult>()
+        container.epubNotes.answered(request, Uri.fromFile(file).toString()) { results.put(it) }
+        return results.poll(TIMEOUT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            ?: throw AssertionError("the request never finished")
+    }
+
+    @Test
+    fun highlightsFromAnotherReaderAreImportedListedAndGoBackOutInEveryForm() {
+        val result = import(SampleEpub.withChapters(6, name = "Shared Notes.epub"))
+        val book = (result as? ImportResult.Imported)?.book ?: throw AssertionError("expected an import, got $result")
+        val theirs = SharedHighlight(
+            "from-thorium",
+            SharedPassage("OEBPS/chapter3.xhtml", "quick brown fox", "The ", " jumps", 0.5f),
+            HighlightColor.GREEN,
+            "noted on a PC",
+            null,
+            7L,
+        )
+        val picked = File(context.cacheDir, "theirs.annotation")
+        picked.writeText(encodeAnnotationSet(SharedBook("Shared Notes", null), listOf(theirs), SetStamp("s", 0)))
+        val session = runBlocking { checkNotNull(container.openEpub(book, null)) }
+
+        val imported = carriedOut(NotesRequest.Import(NotesShelf(book, emptyList(), session.sharing)), picked)
+
+        assertEquals(NotesResult.Imported(1), imported)
+        val kept = runBlocking { storage.epubHighlights.of(book.id).first() }
+        assertEquals("Chapter 3", kept.single().chapter)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Shared Notes")
+            compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+            compose.onNodeWithText(context.getString(R.string.book_annotations)).performClick()
+            waitFor("the imported highlight in the list") {
+                compose.onAllNodes(hasText("42% · quick brown fox")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("42% · quick brown fox").performClick()
+            waitFor("the pages to go to the highlight") { (progress()?.removeSuffix("%")?.toIntOrNull() ?: 0) >= 33 }
+        }
+
+        val shelf = NotesShelf(book, kept, session.sharing)
+        val annotationFile = File(context.cacheDir, "out.annotation")
+        assertEquals(NotesResult.Exported(true), carriedOut(NotesRequest.Export(NotesExport.ANNOTATION_FILE, shelf), annotationFile))
+        val written = checkNotNull(decodeAnnotationSet(annotationFile.readText())).single()
+        assertEquals(theirs.passage, written.passage)
+        assertEquals("noted on a PC", written.note)
+
+        val copy = File(context.cacheDir, "Shared Notes with notes.epub")
+        assertEquals(NotesResult.Exported(true), carriedOut(NotesRequest.Export(NotesExport.EPUB_WITH_NOTES, shelf), copy))
+        java.util.zip.ZipFile(copy).use { zip ->
+            val inside = zip.getInputStream(zip.getEntry("META-INF/annotations.annotation")).readBytes().toString(Charsets.UTF_8)
+            assertEquals(listOf("from-thorium"), decodeAnnotationSet(inside)?.map { it.id })
+        }
+        assertTrue("the copy is still a book that can be added", import(copy) is ImportResult.Imported)
+
+        val page = File(context.cacheDir, "notes.html")
+        assertEquals(NotesResult.Exported(true), carriedOut(NotesRequest.Export(NotesExport.WEB_PAGE, shelf), page))
+        assertTrue(page.readText().contains("<blockquote>quick brown fox</blockquote>"))
+        session.close()
     }
 
     private companion object {

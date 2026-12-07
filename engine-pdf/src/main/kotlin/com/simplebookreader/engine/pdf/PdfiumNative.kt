@@ -40,14 +40,6 @@ internal object PdfiumNative {
     @JvmStatic
     external fun contentBounds(handle: Long, index: Int, out: FloatArray): Boolean
 
-    /** The page's text; positions in it can be passed to [textBoxes]. Null when the page cannot be read. */
-    @JvmStatic
-    external fun pageText(handle: Long, index: Int): String?
-
-    /** Boxes around [count] characters from [start]: left, top, right, bottom fractions of the page, four per box. */
-    @JvmStatic
-    external fun textBoxes(handle: Long, index: Int, start: Int, count: Int): FloatArray
-
     /** Reports every outline entry in reading order to [sink]. */
     @JvmStatic
     external fun outline(handle: Long, sink: OutlineSink)

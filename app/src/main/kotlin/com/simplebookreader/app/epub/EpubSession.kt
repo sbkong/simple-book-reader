@@ -1,6 +1,10 @@
 package com.simplebookreader.app.epub
 
 import android.view.View
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.MarkedText
+import com.simplebookreader.domain.annotation.SharedBook
+import com.simplebookreader.domain.annotation.SharedHighlight
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.SearchHit
@@ -37,4 +41,28 @@ interface EpubSession : Closeable {
 
     /** Jumps to a place the reader was at before, such as a bookmark. */
     fun returnTo(place: EpubLocation)
+
+    /** Words the reader selected and chose to highlight or write a note about. */
+    val marked: Flow<MarkedText>
+
+    /** The id of a highlight the reader tapped. */
+    val tapped: Flow<String>
+
+    /** Draws these highlights over the text, replacing the ones drawn before. */
+    fun show(highlights: List<EpubHighlight>)
+
+    /** Turns this book's highlights into the form other readers exchange, and back. */
+    val sharing: EpubSharing
+}
+
+/** What is needed to exchange one book's highlights with other EPUB readers. */
+interface EpubSharing {
+    /** What an annotation file should say about the book. */
+    fun about(): SharedBook
+
+    /** Null when the highlight's place can no longer be read. */
+    fun shared(highlight: EpubHighlight): SharedHighlight?
+
+    /** Null when the book has no file the highlight could be in. */
+    fun received(shared: SharedHighlight): EpubHighlight?
 }

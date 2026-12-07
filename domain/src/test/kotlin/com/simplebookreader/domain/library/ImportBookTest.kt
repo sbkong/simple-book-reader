@@ -129,6 +129,8 @@ private class FakeBookFiles : BookFiles {
         stored -= id
     }
 
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String) = true
+
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}")
 }
 

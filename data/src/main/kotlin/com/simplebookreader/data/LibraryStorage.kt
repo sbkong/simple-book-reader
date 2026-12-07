@@ -2,8 +2,11 @@ package com.simplebookreader.data
 
 import android.content.Context
 import androidx.room.Room
+import com.simplebookreader.domain.annotation.AnnotationJournal
+import com.simplebookreader.domain.annotation.EpubHighlights
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.Library
+import com.simplebookreader.domain.library.OutsideFiles
 import com.simplebookreader.domain.reading.Bookmarks
 import com.simplebookreader.domain.reading.EpubLocations
 import com.simplebookreader.domain.reading.ReadingLayouts
@@ -23,6 +26,9 @@ class LibraryStorage private constructor(
     val epubLocations: EpubLocations = RoomEpubLocations(database.epub())
     val typography: TypographySettings = RoomTypographySettings(database.epub())
     val bookmarks: Bookmarks = RoomBookmarks(database.bookmarks())
+    val annotationJournal: AnnotationJournal = RoomAnnotationJournal(database.pendingAnnotations())
+    val epubHighlights: EpubHighlights = RoomEpubHighlights(database.epubHighlights())
+    val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()

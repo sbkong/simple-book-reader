@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.PagePoint
 import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.CropPlan
 import com.simplebookreader.domain.reading.PixelSize
@@ -26,16 +27,17 @@ import java.io.Closeable
 
 /**
  * Draws pages of one PDF file as bitmaps that fit a given box. The file is opened on first use.
- * Safe to close while a page is being drawn; a closed renderer draws nothing.
+ * Safe to close while a page is being drawn; a closed renderer draws nothing. The crop plan is
+ * only touched while the file is in use, which keeps it to one caller at a time.
  */
-class PdfPageRenderer(
-    private val path: String,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+class PdfPageRenderer internal constructor(
+    private val file: OpenPdf,
+    private val dispatcher: CoroutineDispatcher,
 ) : Closeable {
-    private val lock = Any()
-    private var document: PdfiumDocument? = null
-    private var closed = false
     private var cropPlan: CropPlan? = null
+
+    /** Opens the file for drawing only. To annotate it as well, open a [PdfBook]. */
+    constructor(path: String, dispatcher: CoroutineDispatcher = Dispatchers.Default) : this(OpenPdf(path), dispatcher)
 
     /**
      * Returns the page scaled to fit inside [box], or null when it cannot be drawn. With
@@ -50,8 +52,8 @@ class PdfPageRenderer(
     ): Bitmap? {
         if (box.width < 1 || box.height < 1) return null
         return withContext(dispatcher) {
-            synchronized(lock) {
-                openDocument()
+            file.use { document ->
+                document
                     ?.takeIf { page.value < it.pageCount.value }
                     ?.let { open ->
                         val part = if (cropMargins) cropOf(open, page) else ContentBounds.WHOLE_PAGE
@@ -65,7 +67,7 @@ class PdfPageRenderer(
 
     /** The text on a page; empty when the page has none or cannot be read. */
     suspend fun text(page: PageIndex): String = withContext(dispatcher) {
-        synchronized(lock) { openDocument()?.takeIf { page.value < it.pageCount.value }?.text(page).orEmpty() }
+        file.use { open -> open?.takeIf { page.value < it.pageCount.value }?.text(page).orEmpty() }
     }
 
     /**
@@ -74,7 +76,7 @@ class PdfPageRenderer(
      */
     fun search(query: String, limit: Int = MAX_HITS): Flow<SearchHit<PageIndex>> = flow {
         if (query.isBlank()) return@flow
-        val pages = withContext(dispatcher) { synchronized(lock) { openDocument()?.pageCount?.value ?: 0 } }
+        val pages = withContext(dispatcher) { file.use { it?.pageCount?.value ?: 0 } }
         var found = 0
         for (index in 0 until pages) {
             val page = PageIndex(index)
@@ -86,23 +88,28 @@ class PdfPageRenderer(
         }
     }
 
-    /** The book's table of contents; empty when it has none or the file cannot be opened. */
-    suspend fun outline(): List<TocEntry<PageIndex>> = withContext(dispatcher) {
-        synchronized(lock) { openDocument()?.outline().orEmpty() }
-    }
-
-    override fun close() {
-        synchronized(lock) {
-            closed = true
-            document?.close()
-            document = null
+    /** The part of the page that [render] shows: the whole page, or its content when margins are cropped. */
+    suspend fun partShown(page: PageIndex, cropMargins: Boolean): ContentBounds = withContext(dispatcher) {
+        file.use { open ->
+            open?.takeIf { cropMargins && page.value < it.pageCount.value }?.let { cropOf(it, page) }
+                ?: ContentBounds.WHOLE_PAGE
         }
     }
 
-    private fun openDocument(): PdfiumDocument? {
-        if (closed) return null
-        return document ?: (PdfiumDocument.open(path) as? PdfOpenResult.Opened)?.document.also { document = it }
+    /** The boxes around the text between two points on the page, for marking it with a highlighter. */
+    suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds> =
+        withContext(dispatcher) {
+            file.use { open ->
+                open?.takeIf { page.value < it.pageCount.value }?.textBoxesBetween(page, from, to).orEmpty()
+            }
+        }
+
+    /** The book's table of contents; empty when it has none or the file cannot be opened. */
+    suspend fun outline(): List<TocEntry<PageIndex>> = withContext(dispatcher) {
+        file.use { it?.outline().orEmpty() }
     }
+
+    override fun close() = file.close()
 
     private fun draw(open: PdfiumDocument, page: PageIndex, box: PixelSize, part: ContentBounds): Bitmap {
         val pageSize = open.pageSize(page)

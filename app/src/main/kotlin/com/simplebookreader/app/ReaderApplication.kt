@@ -5,12 +5,22 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import androidx.fragment.app.FragmentManager
+import com.simplebookreader.app.annotate.AnnotationDesk
+import com.simplebookreader.app.annotate.BookExporter
+import com.simplebookreader.app.epub.EpubNotes
 import com.simplebookreader.app.epub.EpubSession
+import com.simplebookreader.app.epub.EpubSharing
+import com.simplebookreader.app.epub.NotesPlaces
 import com.simplebookreader.app.reader.PageSource
 import com.simplebookreader.data.CoverFiles
 import com.simplebookreader.data.CoverImageSource
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.AnnotationFile
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.MarkedText
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.SharedHighlight
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.BookFormat
@@ -26,9 +36,12 @@ import com.simplebookreader.domain.reading.TextRange
 import com.simplebookreader.domain.reading.TocEntry
 import com.simplebookreader.engine.epub.EpubBooks
 import com.simplebookreader.engine.epub.EpubReading
-import com.simplebookreader.engine.pdf.PdfPageRenderer
+import com.simplebookreader.engine.pdf.PdfBook
 import com.simplebookreader.engine.pdf.PdfiumBookProbe
 import com.simplebookreader.engine.pdf.pdfCoverImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -40,6 +53,19 @@ class AppContainer(
     val openPages: (Book) -> PageSource,
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
 ) {
+    /** Saves started as a screen closes must be able to finish, so desks do their work in this scope. */
+    private val longLived = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Copies books out of the library for the reader. */
+    val exporter = BookExporter(storage.files, longLived)
+
+    /** Takes EPUB highlights and notes out of the app and brings others in. */
+    val epubNotes = EpubNotes(NotesPlaces(storage.outside, storage.files, storage.epubHighlights), longLived)
+
+    /** The place where one book is annotated; [file] is that book's open file. */
+    fun deskFor(book: Book, file: AnnotationFile) =
+        AnnotationDesk(book.id, storage.annotationJournal, file, longLived)
+
     val importBook = ImportBook(
         storage = ImportStorage(storage.library, storage.files, covers),
         probe = probe,
@@ -72,20 +98,26 @@ class AppContainer(
 }
 
 private class PdfPages(path: String) : PageSource {
-    private val renderer = PdfPageRenderer(path)
+    private val book = PdfBook(path)
+    override val annotations: AnnotationFile = book.annotations
 
     override suspend fun render(
         page: PageIndex,
         box: PixelSize,
         cropMargins: Boolean,
         highlight: TextRange?,
-    ): Bitmap? = renderer.render(page, box, cropMargins, highlight)
+    ): Bitmap? = book.pages.render(page, box, cropMargins, highlight)
 
-    override fun search(query: String): Flow<SearchHit<PageIndex>> = renderer.search(query)
+    override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = book.pages.partShown(page, cropMargins)
 
-    override suspend fun outline(): List<TocEntry<PageIndex>> = renderer.outline()
+    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) =
+        book.pages.textBoxesBetween(page, from, to)
 
-    override fun close() = renderer.close()
+    override fun search(query: String): Flow<SearchHit<PageIndex>> = book.pages.search(query)
+
+    override suspend fun outline(): List<TocEntry<PageIndex>> = book.pages.outline()
+
+    override fun close() = book.close()
 }
 
 /** Shows a Readium EPUB in whatever screen the container view belongs to. */
@@ -115,6 +147,19 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun goTo(target: String) = reading.goTo(target)
 
     override fun returnTo(place: EpubLocation) = reading.goTo(place)
+
+    override val marked: Flow<MarkedText> = reading.marks.marked
+    override val tapped: Flow<String> = reading.marks.tapped
+
+    override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
+
+    override val sharing = object : EpubSharing {
+        override fun about() = reading.content.about()
+
+        override fun shared(highlight: EpubHighlight) = reading.content.shared(highlight)
+
+        override fun received(shared: SharedHighlight) = reading.content.received(shared)
+    }
 
     override fun close() = reading.close()
 }

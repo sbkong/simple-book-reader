@@ -109,6 +109,45 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeAnnotationsKeepsItsBookmarksAndGainsTheWaitingList() {
+        helper.createDatabase(NAME, 6).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL(
+                "INSERT INTO bookmarks (bookId, place, position, locator, createdAt) VALUES ('b1', 'p:3', 3, NULL, 9)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 7, true).use { migrated ->
+            migrated.query("SELECT place FROM bookmarks WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("p:3", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM pending_annotations").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun aLibraryFromBeforeEpubHighlightsKeepsItsBooksAndGainsTheHighlightTable() {
+        helper.createDatabase(NAME, 7).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'EPUB', 1, 5)")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true).use { migrated ->
+            migrated.query("SELECT title FROM books WHERE id = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("Kept", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM epub_highlights").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

@@ -21,7 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.simplebookreader.app.R
+import com.simplebookreader.app.annotate.InkLayer
+import com.simplebookreader.app.annotate.PageInk
+import com.simplebookreader.app.annotate.Tool
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.reading.ContentBounds
 import com.simplebookreader.domain.reading.PageFit
 import com.simplebookreader.domain.reading.Pinch
 import com.simplebookreader.domain.reading.PixelSize
@@ -44,6 +48,7 @@ fun BookPages(
     pages: PageSource,
     found: SearchHit<PageIndex>?,
     turning: PageTurning,
+    ink: InkLayer,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val layout = reading.layout
@@ -74,7 +79,8 @@ fun BookPages(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .readerGestures(gestures)
+                // While a tool is in hand the finger draws; pages are turned from the toolbar.
+                .then(if (ink.state.tool == Tool.NONE) Modifier.readerGestures(gestures) else Modifier)
                 .semantics { stateDescription = percent }
                 .testTag(ReaderTags.PAGE),
             contentAlignment = Alignment.Center,
@@ -91,20 +97,29 @@ fun BookPages(
                     },
             ) {
                 shown.forEach { page ->
-                    PageImage(
-                        pages = pages,
-                        request = PageRequest(
-                            page = page,
-                            cropMargins = layout.cropMargins,
-                            zoomScale = settledScale,
-                            highlight = found?.takeIf { it.target == page }?.range,
-                        ),
-                        box = pageBox,
-                        modifier = Modifier.testTag(ReaderTags.pageImage(page)),
+                    val request = PageRequest(
+                        page = page,
+                        cropMargins = layout.cropMargins,
+                        zoomScale = settledScale,
+                        highlight = found?.takeIf { it.target == page }?.range,
+                        fileRevision = ink.state.fileRevision,
                     )
+                    AnnotatedPage(pages, request, pageBox, ink)
                 }
             }
         }
+    }
+}
+
+/** One page's picture with the unsaved annotations and the reader's finger on top of it. */
+@Composable
+private fun AnnotatedPage(pages: PageSource, request: PageRequest, box: PixelSize, ink: InkLayer) {
+    val part by produceState(ContentBounds.WHOLE_PAGE, pages, request.page, request.cropMargins) {
+        value = pages.partShown(request.page, request.cropMargins)
+    }
+    Box(Modifier.testTag(ReaderTags.pageImage(request.page))) {
+        PageImage(pages, request, box)
+        PageInk(request.page, part, ink, Modifier.matchParentSize())
     }
 }
 

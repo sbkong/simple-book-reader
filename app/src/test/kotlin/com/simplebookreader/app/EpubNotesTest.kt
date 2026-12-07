@@ -1,0 +1,221 @@
+package com.simplebookreader.app
+
+import com.simplebookreader.app.epub.EMBEDDED_ANNOTATIONS
+import com.simplebookreader.app.epub.EpubNotes
+import com.simplebookreader.app.epub.NotesExport
+import com.simplebookreader.app.epub.NotesPlaces
+import com.simplebookreader.app.epub.NotesRequest
+import com.simplebookreader.app.epub.NotesResult
+import com.simplebookreader.app.epub.NotesShelf
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.HighlightColor
+import com.simplebookreader.domain.annotation.SetStamp
+import com.simplebookreader.domain.annotation.SharedBook
+import com.simplebookreader.domain.annotation.SharedHighlight
+import com.simplebookreader.domain.annotation.SharedPassage
+import com.simplebookreader.domain.annotation.decodeAnnotationSet
+import com.simplebookreader.domain.annotation.encodeAnnotationSet
+import com.simplebookreader.domain.library.Book
+import com.simplebookreader.domain.library.BookFiles
+import com.simplebookreader.domain.library.BookFormat
+import com.simplebookreader.domain.library.BookId
+import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.library.StoredBookFile
+import com.simplebookreader.domain.reading.EpubLocation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EpubNotesTest {
+    @TempDir
+    lateinit var folder: File
+
+    private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
+    private val outside = FakeOutsideFiles()
+    private val kept = InMemoryEpubHighlights()
+    private val first = marked("a", "c1.xhtml", 0.1f, "early words").copy(note = "a note", chapter = "One")
+    private val second = marked("b", "c2.xhtml", 0.8f, "later words").copy(chapter = "Two")
+    private val lost = marked("c", "gone.xhtml", 0.9f, "words in a lost file")
+    private val shelf = NotesShelf(book, listOf(first, second, lost), FakeSharing())
+    private val results = mutableListOf<NotesResult>()
+
+    private fun marked(id: String, file: String, progress: Float, words: String) =
+        EpubHighlight(id, EpubLocation(file, progress), words, HighlightColor.PINK, null, null, 5L)
+
+    private fun received(id: String, file: String, words: String, note: String?) =
+        SharedHighlight(id, SharedPassage(file, words, "", "", 0.5f), HighlightColor.GREEN, note, null, 9L)
+
+    private fun notes(files: BookFiles = InMemoryBookFiles(), outside: FakeOutsideFiles = this.outside) = EpubNotes(
+        places = NotesPlaces(outside, files, kept),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
+        stamp = { SetStamp("set", 1_000L) },
+    )
+
+    private fun export(kind: NotesExport, notes: EpubNotes = notes()): String {
+        notes.answered(NotesRequest.Export(kind, shelf), "content://chosen") { results += it }
+        return outside.written["content://chosen"]?.toString(Charsets.UTF_8).orEmpty()
+    }
+
+    private fun sampleEpub(vararg extra: Pair<String, String>): File {
+        val file = File(folder, "e1.epub")
+        ZipOutputStream(file.outputStream()).use { zip ->
+            val mimetype = "application/epub+zip".toByteArray()
+            val stored = ZipEntry("mimetype").apply {
+                method = ZipEntry.STORED
+                size = mimetype.size.toLong()
+                compressedSize = mimetype.size.toLong()
+                crc = CRC32().apply { update(mimetype) }.value
+            }
+            zip.putNextEntry(stored)
+            zip.write(mimetype)
+            zip.closeEntry()
+            (listOf("OEBPS/c1.xhtml" to "<p>chapter one</p>") + extra).forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return file
+    }
+
+    private fun filesKeeping(epub: File) = object : BookFiles by InMemoryBookFiles() {
+        override fun locate(id: BookId, format: BookFormat) = StoredBookFile(epub.path)
+    }
+
+    private fun entriesOf(zip: ByteArray): List<Triple<String, Int, String>> {
+        val entries = mutableListOf<Triple<String, Int, String>>()
+        ZipInputStream(ByteArrayInputStream(zip)).use { input ->
+            var entry = input.nextEntry
+            while (entry != null) {
+                entries += Triple(entry.name, entry.method, input.readBytes().toString(Charsets.UTF_8))
+                entry = input.nextEntry
+            }
+        }
+        return entries
+    }
+
+    @Test
+    fun `the annotation file holds every highlight that still has a place, under the book's own title`() {
+        val written = export(NotesExport.ANNOTATION_FILE)
+
+        assertEquals(listOf<NotesResult>(NotesResult.Exported(true)), results)
+        assertEquals(listOf("a", "b"), decodeAnnotationSet(written)?.map { it.id })
+        val titled = written.contains("\"dc:title\":\"A Novel\"")
+        assertTrue(titled, "a book with no title of its own is named as in the library")
+        assertTrue(written.contains("urn:uuid:set"), written)
+        assertEquals("A Novel.annotation", NotesRequest.Export(NotesExport.ANNOTATION_FILE, shelf).fileName)
+    }
+
+    @Test
+    fun `a book's own title is used when it has one`() {
+        val titled = NotesShelf(book, listOf(first), FakeSharing(title = "The Real Title"))
+
+        notes().answered(NotesRequest.Export(NotesExport.ANNOTATION_FILE, titled), "content://chosen") { results += it }
+
+        val written = outside.written.getValue("content://chosen").toString(Charsets.UTF_8)
+        assertTrue(written.contains("\"dc:title\":\"The Real Title\""), written)
+    }
+
+    @Test
+    fun `the notes go out as a web page or as markdown`() {
+        val page = export(NotesExport.WEB_PAGE)
+        assertTrue(page.startsWith("<!DOCTYPE html>"), page)
+        assertTrue(page.contains("<blockquote>early words</blockquote>"), page)
+
+        val markdown = export(NotesExport.MARKDOWN)
+        assertTrue(markdown.startsWith("# A Novel\n"), markdown)
+        assertTrue(markdown.contains("> later words"), markdown)
+        assertEquals("A Novel.md", NotesRequest.Export(NotesExport.MARKDOWN, shelf).fileName)
+    }
+
+    @Test
+    fun `a copy of the book carries the annotation file inside and is otherwise the same book`() {
+        val epub = sampleEpub()
+        val before = epub.readBytes()
+
+        notes(filesKeeping(epub)).answered(NotesRequest.Export(NotesExport.EPUB_WITH_NOTES, shelf), "content://copy") {
+            results += it
+        }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Exported(true)), results)
+        val entries = entriesOf(outside.written.getValue("content://copy"))
+        assertEquals(listOf("mimetype", "OEBPS/c1.xhtml", EMBEDDED_ANNOTATIONS), entries.map { it.first })
+        assertEquals(ZipEntry.STORED, entries.first().second, "the first entry must stay uncompressed")
+        assertEquals("application/epub+zip", entries.first().third)
+        assertEquals("<p>chapter one</p>", entries[1].third)
+        assertEquals(listOf("a", "b"), decodeAnnotationSet(entries.last().third)?.map { it.id })
+        assertArrayEquals(before, epub.readBytes(), "the library's copy is not touched")
+    }
+
+    @Test
+    fun `annotations already inside the book are replaced, not doubled`() {
+        val epub = sampleEpub(EMBEDDED_ANNOTATIONS to "old annotations")
+
+        notes(filesKeeping(epub)).answered(NotesRequest.Export(NotesExport.EPUB_WITH_NOTES, shelf), "content://copy") {}
+
+        val inside = entriesOf(outside.written.getValue("content://copy")).filter { it.first == EMBEDDED_ANNOTATIONS }
+        assertEquals(1, inside.size)
+        assertEquals(listOf("a", "b"), decodeAnnotationSet(inside.single().third)?.map { it.id })
+    }
+
+    @Test
+    fun `an export that cannot be written, or of a book whose file is gone, is reported`() {
+        val nowhere = FakeOutsideFiles(writable = false)
+        val asMarkdown = NotesRequest.Export(NotesExport.MARKDOWN, shelf)
+        notes(outside = nowhere).answered(asMarkdown, "content://x") { results += it }
+        notes().answered(NotesRequest.Export(NotesExport.EPUB_WITH_NOTES, shelf), "content://y") { results += it }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Exported(false), NotesResult.Exported(false)), results)
+        assertTrue(outside.written.isEmpty())
+    }
+
+    @Test
+    fun `highlights made elsewhere are added when they belong to this book`() {
+        val fromElsewhere = listOf(
+            received("x", "c2.xhtml", "their words", "theirs"),
+            received("y", "another-book.xhtml", "other", null),
+        )
+        val file = encodeAnnotationSet(SharedBook("A Novel", null), fromElsewhere, SetStamp("s", 0))
+        outside.texts["content://picked"] = file
+
+        notes().answered(NotesRequest.Import(shelf), "content://picked") { results += it }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Imported(1)), results)
+        val added = kept.kept(book.id).single()
+        assertEquals("their words", added.text)
+        assertEquals("theirs", added.note)
+        assertEquals(HighlightColor.GREEN, added.color)
+    }
+
+    @Test
+    fun `a file that is not an annotation file, or cannot be read, adds nothing`() {
+        outside.texts["content://picked"] = "just some text"
+
+        notes().answered(NotesRequest.Import(shelf), "content://picked") { results += it }
+        notes().answered(NotesRequest.Import(shelf), "content://missing") { results += it }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Imported(null), NotesResult.Imported(null)), results)
+        assertTrue(kept.kept(book.id).isEmpty())
+    }
+
+    @Test
+    fun `nothing happens when the reader backs out of choosing a place or nothing was asked for`() {
+        notes().answered(NotesRequest.Export(NotesExport.MARKDOWN, shelf), place = null) { results += it }
+        notes().answered(null, place = "content://chosen") { results += it }
+
+        assertTrue(results.isEmpty())
+        assertTrue(outside.written.isEmpty())
+    }
+}

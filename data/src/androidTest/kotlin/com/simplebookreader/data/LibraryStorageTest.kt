@@ -4,6 +4,13 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.EpubHighlight
+import com.simplebookreader.domain.annotation.HighlightColor
+import com.simplebookreader.domain.annotation.InkColor
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.domain.annotation.PagePoint
+import com.simplebookreader.domain.annotation.PenKind
+import com.simplebookreader.domain.annotation.Stroke
 import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -159,6 +166,27 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun annotationsWaitingToBeSavedAreKeptPerBookInTheOrderDrawnAndReplacedTogether() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val line = PageAnnotation.Ink(
+            PageIndex(3),
+            Stroke(listOf(PagePoint(0.1f, 0.2f), PagePoint(0.4f, 0.2f)), InkColor(-65536), 0.004f, PenKind.PEN),
+        )
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "메모 | note")
+
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+        storage.annotationJournal.replace(older.id, listOf(line, note))
+        assertEquals(listOf(line, note), storage.annotationJournal.waiting(older.id))
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(newer.id))
+
+        storage.annotationJournal.replace(older.id, listOf(note))
+        assertEquals(listOf(note), storage.annotationJournal.waiting(older.id))
+        storage.annotationJournal.replace(older.id, emptyList())
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+    }
+
+    @Test
     fun aPickedFileIsCopiedIntoTheLibraryAndTheOriginalIsLeftAlone() = runTest {
         val original = File(context.cacheDir, "picked.pdf").apply { writeText("original bytes") }
         val candidate = ImportCandidate("picked.pdf", Uri.fromFile(original).toString())
@@ -182,6 +210,51 @@ class LibraryStorageTest {
         storage.files.delete(BookId("a"))
 
         assertFalse(File(checkNotNull(stored).path).exists())
+    }
+
+    @Test
+    fun aBookIsCopiedOutToWhereTheReaderChoseAndAPlaceThatCannotBeWrittenIsReported() = runTest {
+        val original = File(context.cacheDir, "picked.pdf").apply { writeText("the book") }
+        storage.files.copyIn(ImportCandidate("picked.pdf", Uri.fromFile(original).toString()), BookId("a"), BookFormat.PDF)
+        val chosen = File(context.cacheDir, "exported.pdf")
+
+        assertTrue(storage.files.copyOut(BookId("a"), BookFormat.PDF, Uri.fromFile(chosen).toString()))
+        assertEquals("the book", chosen.readText())
+
+        val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/exported.pdf")).toString()
+        assertFalse(storage.files.copyOut(BookId("a"), BookFormat.PDF, nowhere))
+        assertFalse(storage.files.copyOut(BookId("missing"), BookFormat.PDF, Uri.fromFile(chosen).toString()))
+    }
+
+    @Test
+    fun epubHighlightsAreKeptFrontToBackAndChangedOrRemovedById() = runTest {
+        storage.library.add(newer)
+        val late = EpubHighlight("late", EpubLocation("{\"l\":2}", 0.8f), "끝 무렵", HighlightColor.BLUE, "메모", "2장", 3L)
+        val early = EpubHighlight("early", EpubLocation("{\"l\":1}", 0.1f), "first words", HighlightColor.PINK, null, null, 4L)
+
+        storage.epubHighlights.add(newer.id, late)
+        storage.epubHighlights.add(newer.id, early)
+        assertEquals(listOf(early, late), storage.epubHighlights.of(newer.id).first())
+
+        storage.epubHighlights.add(newer.id, early.copy(note = "added later", color = HighlightColor.GREEN))
+        assertEquals("added later", storage.epubHighlights.of(newer.id).first().first().note)
+        assertEquals(HighlightColor.GREEN, storage.epubHighlights.of(newer.id).first().first().color)
+
+        storage.epubHighlights.remove(newer.id, "early")
+        assertEquals(listOf(late), storage.epubHighlights.of(newer.id).first())
+        assertTrue(storage.epubHighlights.of(older.id).first().isEmpty())
+    }
+
+    @Test
+    fun aFileIsWrittenWhereTheReaderChoseAndReadBack() = runTest {
+        val chosen = Uri.fromFile(File(context.cacheDir, "notes.annotation")).toString()
+
+        assertTrue(storage.outside.write(chosen) { it.write("형광펜 notes".toByteArray()) })
+        assertEquals("형광펜 notes", storage.outside.textOf(chosen))
+
+        val nowhere = Uri.fromFile(File(context.cacheDir, "no-such-folder/notes.annotation")).toString()
+        assertFalse(storage.outside.write(nowhere) { it.write(1) })
+        assertNull(storage.outside.textOf(nowhere))
     }
 
     @Test

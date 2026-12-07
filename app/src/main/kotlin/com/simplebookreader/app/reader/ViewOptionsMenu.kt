@@ -24,7 +24,7 @@ import com.simplebookreader.domain.reading.ViewMode
 
 /** The top-bar button and menu where the reader picks how the book is laid out. */
 @Composable
-fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices) {
+fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, onExport: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val pick: (() -> Unit) -> Unit = { action ->
         action()
@@ -62,6 +62,8 @@ fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices) {
         MenuChoice(R.string.view_fit_width, checked = layout.fit == PageFit.WIDTH) {
             pick { choices.fit(PageFit.WIDTH) }
         }
+        HorizontalDivider()
+        MenuChoice(R.string.export_annotated) { pick(onExport) }
     }
 }
 

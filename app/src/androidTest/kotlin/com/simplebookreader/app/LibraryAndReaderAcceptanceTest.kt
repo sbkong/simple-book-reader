@@ -12,13 +12,21 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.geometry.Offset
+import com.simplebookreader.app.annotate.AnnotateTags
+import com.simplebookreader.app.annotate.Tool
 import com.simplebookreader.app.common.BookTags
+import com.simplebookreader.domain.PageIndex
+import com.simplebookreader.domain.annotation.PageAnnotation
+import com.simplebookreader.engine.pdf.PdfBook
 import com.simplebookreader.app.reader.ReaderTags
 import com.simplebookreader.data.LibraryStorage
 import com.simplebookreader.domain.library.ImportCandidate
@@ -139,6 +147,36 @@ class LibraryAndReaderAcceptanceTest {
             indicator().assertTextEquals("3 / 4")
         }
     }
+
+    @Test
+    fun aLineDrawnWithThePenIsInsideTheBooksFileAfterPressingDoneAndStillThereOnReopening() {
+        val book = (import(pdfWithPages(2, "Drawn.pdf")) as ImportResult.Imported).book
+        val file = container.storage.files.locate(book.id, book.format).path
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary("Drawn").performClick()
+            compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
+            compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
+                swipe(Offset(width * 0.2f, height * 0.4f), Offset(width * 0.8f, height * 0.4f))
+            }
+            compose.onNodeWithTag(AnnotateTags.DONE).performScrollTo().performClick()
+
+            compose.waitUntil(TIMEOUT_MILLIS) { inFile(file).isNotEmpty() }
+            val line = (inFile(file).single().annotation as PageAnnotation.Ink).stroke
+            assertEquals(0.2f, line.points.first().x, 0.03f)
+            assertEquals(0.8f, line.points.last().x, 0.03f)
+            assertEquals(0.4f, line.points.last().y, 0.03f)
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            bookInLibrary("Drawn").performClick()
+            indicator().assertTextEquals("1 / 2")
+            assertEquals("nothing is written twice on reopening", 1, inFile(file).size)
+        }
+    }
+
+    /** What is inside the book's file right now, read with a fresh look at the file. */
+    private fun inFile(path: String) = runBlocking { PdfBook(path).use { it.annotations.on(PageIndex(0)) } }
 
     @Test
     fun aCorruptedFileIsRefusedAndTheLibraryStaysEmpty() {

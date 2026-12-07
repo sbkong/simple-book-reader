@@ -12,6 +12,8 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    // Only the JSON tree types are used, to read and write the annotation files other readers exchange.
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

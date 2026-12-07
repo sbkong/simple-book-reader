@@ -3,14 +3,19 @@ package com.simplebookreader.engine.epub
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simplebookreader.domain.annotation.HighlightColor
+import com.simplebookreader.domain.annotation.SharedHighlight
+import com.simplebookreader.domain.annotation.SharedPassage
 import com.simplebookreader.domain.reading.EpubFont
 import com.simplebookreader.domain.reading.EpubLocation
 import com.simplebookreader.domain.reading.EpubTypography
 import com.simplebookreader.domain.reading.LineSpacing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -172,6 +177,92 @@ class EpubReadingTest {
         assertTrue("at or before the match: ${there.progress}", there.progress <= fourth.target.progress)
     }
 
+    private fun fromAnotherReader(file: String, progression: Float? = 0f) = SharedHighlight(
+        "h1",
+        SharedPassage(file, "quick brown fox", "The ", " jumps", progression),
+        HighlightColor.GREEN,
+        "a note",
+        null,
+        5L,
+    )
+
+    private fun EpubReading.inPage(javascript: String): String =
+        runBlocking(Dispatchers.Main) { marks.script(javascript) }.orEmpty().trim('"')
+
+    private fun EpubReading.drawnMarks(): String = inPage(
+        "Array.from(document.querySelectorAll('[data-group=marks] [class^=r2-highlight]'))" +
+            ".map(d => d.style.backgroundColor).join(';')",
+    )
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
+        while (!condition()) {
+            assertTrue("timed out waiting for $what", System.currentTimeMillis() < deadline)
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
+    @Test
+    fun aHighlightFromAnotherReaderIsPlacedInTheFileItNamesAndGoesBackOutTheSame() {
+        val reading = read()
+
+        val third = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f)))
+
+        assertEquals("quick brown fox", third.text)
+        assertEquals("Chapter 3", third.chapter)
+        assertEquals("a note", third.note)
+        assertEquals("half way through the third of six files", 2.5f / 6, third.location.progress, 0.001f)
+        // The book's own contents supplied the chapter title the other reader left out.
+        assertEquals(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f).copy(chapter = "Chapter 3"), reading.content.shared(third))
+        val first = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter1.xhtml", null)))
+        assertEquals(0f, first.location.progress)
+        assertNull(reading.content.received(fromAnotherReader("OEBPS/no-such-file.xhtml")))
+        assertNull(reading.content.shared(third.copy(location = EpubLocation("not an address", 0f))))
+        assertEquals(SampleEpub.TITLE, reading.content.about().title)
+        assertEquals("urn:uuid:11111111-2222-3333-4444-555555555555", reading.content.about().identifier)
+    }
+
+    @Test
+    fun highlightsAreDrawnOverTheirWordsInTheirColourAndReplacedWhenTheListChanges() {
+        val reading = read()
+        reading.place()
+        val green = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter1.xhtml")))
+
+        onScreen { reading.marks.show(listOf(green)) }
+        waitFor("the highlight to be drawn") { reading.drawnMarks().isNotEmpty() }
+        assertTrue(reading.drawnMarks(), reading.drawnMarks().contains("174, 213, 129"))
+
+        onScreen { reading.marks.show(listOf(green.copy(color = HighlightColor.BLUE))) }
+        waitFor("the highlight to turn blue") { reading.drawnMarks().contains("100, 181, 246") }
+
+        onScreen { reading.marks.show(emptyList()) }
+        waitFor("the highlight to go") { reading.drawnMarks().isEmpty() }
+    }
+
+    @Test
+    fun selectedWordsBecomeAMarkWithTheirChapterAndCopyingMarksNothing() {
+        val reading = read()
+        reading.place()
+        val select = "(function(){var t=document.querySelector('p').firstChild;var r=document.createRange();" +
+            "r.setStart(t,0);r.setEnd(t,9);var s=window.getSelection();s.removeAllRanges();s.addRange(r);" +
+            "return s.toString();})()"
+
+        assertTrue(reading.inPage(select).contains("Chapter 1"))
+        onScreen { reading.marks.selectionChosen(SelectionChoice.NOTE) }
+        val marked = runBlocking { withTimeout(TIMEOUT_MILLIS) { reading.marks.marked.first() } }
+
+        assertEquals("Chapter 1", marked.text)
+        assertEquals("Chapter 1", marked.chapter)
+        assertTrue(marked.wantsNote)
+        assertTrue(marked.location.locator, marked.location.locator.contains("chapter1.xhtml"))
+        waitFor("the selection to be cleared") { reading.inPage("window.getSelection().toString()").isEmpty() }
+
+        reading.inPage(select)
+        onScreen { reading.marks.selectionChosen(SelectionChoice.COPY) }
+        val afterCopy = runBlocking { withTimeoutOrNull(SHORT_MILLIS) { reading.marks.marked.first() } }
+        assertNull("copying marks nothing", afterCopy)
+    }
+
     @Test
     fun anUnknownTargetIsIgnored() {
         val reading = read()
@@ -189,5 +280,7 @@ class EpubReadingTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 15_000L
+        const val POLL_MILLIS = 100L
+        const val SHORT_MILLIS = 1_500L
     }
 }
