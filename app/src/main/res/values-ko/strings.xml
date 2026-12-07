@@ -11,4 +11,10 @@
     <string name="reader_back">서재로 돌아가기</string>
     <string name="reader_missing">이 책은 서재에 없어요.</string>
     <string name="reader_cannot_draw">이 쪽을 표시할 수 없어요.</string>
+    <string name="reader_view_options">보기 설정</string>
+    <string name="view_single">한 쪽 보기</string>
+    <string name="view_spread">두 쪽 보기</string>
+    <string name="view_sliding">두 쪽 보기 (한 쪽씩 넘기기)</string>
+    <string name="view_cover_alone">표지는 한 쪽으로</string>
+    <string name="view_right_to_left">오른쪽에서 왼쪽으로 넘기기</string>
 </resources>

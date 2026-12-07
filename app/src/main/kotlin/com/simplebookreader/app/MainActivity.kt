@@ -51,7 +51,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
         )
     } else {
         val reader: ReaderViewModel = viewModel(key = open) {
-            ReaderViewModel(BookId(open), storage.library, storage.readingPositions)
+            ReaderViewModel(BookId(open), storage.library, storage.readingPositions, storage.readingLayouts)
         }
         ReaderScreen(reader, container.openPages, onClose = { openBookId = null })
     }

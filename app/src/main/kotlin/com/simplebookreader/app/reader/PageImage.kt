@@ -25,8 +25,13 @@ private sealed interface DrawnPage {
 
 /** Shows one page, scaled to fit the space it is given. */
 @Composable
-fun PageImage(pages: PageSource, page: PageIndex, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+fun PageImage(
+    pages: PageSource,
+    page: PageIndex,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = alignment) {
         val box = PixelSize(constraints.maxWidth, constraints.maxHeight)
         val drawn by produceState<DrawnPage>(DrawnPage.Drawing, pages, page, box) {
             value = pages.render(page, box)?.let { DrawnPage.Done(it) } ?: DrawnPage.Failed

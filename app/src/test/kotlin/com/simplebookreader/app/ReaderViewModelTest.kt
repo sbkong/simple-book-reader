@@ -7,6 +7,9 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageTurnDirection
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -22,6 +25,8 @@ import org.junit.jupiter.api.Test
 class ReaderViewModelTest {
     private val library = InMemoryLibrary()
     private val positions = InMemoryReadingPositions()
+    private val layouts = InMemoryReadingLayouts()
+    private val tenPages = Book(BookId("b10"), "Ten", BookFormat.PDF, PageCount(10), addedAt = 2L)
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), addedAt = 1L)
 
     @BeforeEach
@@ -30,7 +35,10 @@ class ReaderViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun reader() = ReaderViewModel(book.id, library, positions)
+    private fun reader(of: Book = book) = ReaderViewModel(of.id, library, positions, layouts)
+
+    private fun shown(viewModel: ReaderViewModel): List<Int> =
+        (viewModel.state.value as ReaderState.Reading).visible.map { it.pageNumber }
 
     private fun pageOf(viewModel: ReaderViewModel): PageIndex =
         (viewModel.state.value as ReaderState.Reading).page
@@ -39,7 +47,7 @@ class ReaderViewModelTest {
     fun `a book never read opens on its first page`() = runTest {
         library.add(book)
 
-        assertEquals(ReaderState.Reading(book, PageIndex(0)), reader().state.value)
+        assertEquals(ReaderState.Reading(book, PageIndex(0), ReadingLayout.DEFAULT), reader().state.value)
     }
 
     @Test
@@ -77,10 +85,67 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `a book reopens in the layout the reader chose for it`() = runTest {
+        library.add(tenPages)
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(5)
+        layouts.layouts[tenPages.id] =
+            ReadingLayout(ViewMode.Spread(coverAlone = true), PageTurnDirection.RIGHT_TO_LEFT)
+
+        val viewModel = reader(tenPages)
+
+        assertEquals(listOf(4, 5), shown(viewModel))
+        assertEquals(PageTurnDirection.RIGHT_TO_LEFT, (viewModel.state.value as ReaderState.Reading).layout.direction)
+    }
+
+    @Test
+    fun `switching to two pages keeps the page being read on screen and is remembered`() = runTest {
+        library.add(tenPages)
+        positions.pages[tenPages.id] = PageIndex.ofPageNumber(5)
+        val viewModel = reader(tenPages)
+
+        viewModel.show(ViewMode.Spread(coverAlone = true))
+
+        assertEquals(listOf(4, 5), shown(viewModel))
+        assertEquals(ViewMode.Spread(coverAlone = true), layouts.layouts[tenPages.id]?.mode)
+        assertEquals(PageIndex.ofPageNumber(4), positions.pages[tenPages.id])
+    }
+
+    @Test
+    fun `two pages turn together or one at a time depending on the view`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+
+        viewModel.show(ViewMode.Spread(coverAlone = true))
+        viewModel.next()
+        viewModel.next()
+        assertEquals(listOf(4, 5), shown(viewModel))
+
+        viewModel.show(ViewMode.SlidingSpread)
+        viewModel.next()
+        assertEquals(listOf(5, 6), shown(viewModel))
+        viewModel.previous()
+        assertEquals(listOf(4, 5), shown(viewModel))
+    }
+
+    @Test
+    fun `the reading direction is remembered`() = runTest {
+        library.add(tenPages)
+        val viewModel = reader(tenPages)
+
+        viewModel.read(PageTurnDirection.RIGHT_TO_LEFT)
+
+        assertEquals(PageTurnDirection.RIGHT_TO_LEFT, layouts.layouts[tenPages.id]?.direction)
+        assertEquals(PageTurnDirection.RIGHT_TO_LEFT, (viewModel.state.value as ReaderState.Reading).layout.direction)
+    }
+
+    @Test
     fun `a book that is no longer in the library cannot be read`() = runTest {
         assertEquals(ReaderState.Missing, reader().state.value)
 
         reader().next()
+        reader().show(ViewMode.SlidingSpread)
+        reader().read(PageTurnDirection.RIGHT_TO_LEFT)
+        assertEquals(emptyMap<BookId, ReadingLayout>(), layouts.layouts)
         assertEquals(emptyMap<BookId, PageIndex>(), positions.pages)
     }
 }

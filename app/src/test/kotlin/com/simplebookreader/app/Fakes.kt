@@ -7,6 +7,8 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookCovers
 import com.simplebookreader.domain.library.StoredCover
 import com.simplebookreader.domain.reading.PixelSize
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ReadingLayouts
 import com.simplebookreader.domain.library.BookFiles
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
@@ -62,5 +64,14 @@ class FakePages(private val drawable: Boolean = true) : PageSource {
 
     override fun close() {
         closed = true
+    }
+}
+
+class InMemoryReadingLayouts : ReadingLayouts {
+    val layouts = mutableMapOf<BookId, ReadingLayout>()
+    override suspend fun layoutOf(book: BookId): ReadingLayout? = layouts[book]
+
+    override suspend fun save(book: BookId, layout: ReadingLayout) {
+        layouts[book] = layout
     }
 }

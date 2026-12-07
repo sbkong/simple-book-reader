@@ -25,6 +25,9 @@ import com.simplebookreader.domain.library.Book
 import com.simplebookreader.domain.library.BookFormat
 import com.simplebookreader.domain.library.BookId
 import com.simplebookreader.domain.library.PageCount
+import com.simplebookreader.domain.reading.PageTurnDirection
+import com.simplebookreader.domain.reading.ReadingLayout
+import com.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,11 +45,14 @@ class ReaderScreenTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val library = InMemoryLibrary()
     private val positions = InMemoryReadingPositions()
+    private val layouts = InMemoryReadingLayouts()
+    private val tenPages = Book(BookId("b10"), "Ten", BookFormat.PDF, PageCount(10), 2L)
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
     private var closes = 0
 
-    private fun show(pages: FakePages = FakePages()) {
-        val viewModel = ReaderViewModel(book.id, library, positions)
+    private fun show(pages: FakePages = FakePages(), of: Book = book, inLibrary: Boolean = true) {
+        if (inLibrary) runBlocking { library.add(of) }
+        val viewModel = ReaderViewModel(of.id, library, positions, layouts)
         compose.setContent { ReaderScreen(viewModel, openPages = { pages }, onClose = { closes++ }) }
     }
 
@@ -56,7 +62,6 @@ class ReaderScreenTest {
 
     @Test
     fun aBookOpensWithItsTitleOnThePageWhereReadingStopped() {
-        runBlocking { library.add(book) }
         positions.pages[book.id] = PageIndex(1)
         show()
 
@@ -66,7 +71,6 @@ class ReaderScreenTest {
 
     @Test
     fun swipingTurnsPagesLikeABook() {
-        runBlocking { library.add(book) }
         show()
 
         page().performTouchInput { swipeLeft() }
@@ -78,7 +82,6 @@ class ReaderScreenTest {
 
     @Test
     fun tappingTheSidesTurnsPagesAndTheMiddleDoesNot() {
-        runBlocking { library.add(book) }
         show()
 
         page().performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
@@ -89,9 +92,67 @@ class ReaderScreenTest {
         indicator().assertTextEquals("1 / 3")
     }
 
+    private fun choose(option: Int) {
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.onNodeWithText(context.getString(option)).performClick()
+    }
+
+    private fun leftEdgeOf(pageNumber: Int): Float =
+        compose.onNodeWithTag(ReaderTags.pageImage(PageIndex.ofPageNumber(pageNumber)))
+            .fetchSemanticsNode().boundsInRoot.left
+
+    @Test
+    fun choosingTwoPagesShowsFacingPagesWithTheCoverAlone() {
+        show(of = tenPages)
+
+        choose(R.string.view_spread)
+        indicator().assertTextEquals("1 / 10")
+        page().performTouchInput { swipeLeft() }
+
+        indicator().assertTextEquals("2-3 / 10")
+        assertTrue("page 2 is left of page 3", leftEdgeOf(2) < leftEdgeOf(3))
+        assertEquals(ViewMode.Spread(coverAlone = true), layouts.layouts[tenPages.id]?.mode)
+    }
+
+    @Test
+    fun theCoverCanJoinTheFirstSpread() {
+        show(of = tenPages)
+
+        choose(R.string.view_spread)
+        choose(R.string.view_cover_alone)
+
+        indicator().assertTextEquals("1-2 / 10")
+    }
+
+    @Test
+    fun twoPagesCanAdvanceOnePageAtATime() {
+        show(of = tenPages)
+
+        choose(R.string.view_sliding)
+        indicator().assertTextEquals("1-2 / 10")
+        page().performTouchInput { swipeLeft() }
+
+        indicator().assertTextEquals("2-3 / 10")
+    }
+
+    @Test
+    fun inARightToLeftBookTheGesturesAndThePagesAreMirrored() {
+        layouts.layouts[tenPages.id] = ReadingLayout(ViewMode.SlidingSpread, PageTurnDirection.LEFT_TO_RIGHT)
+        show(of = tenPages)
+
+        choose(R.string.view_right_to_left)
+        page().performTouchInput { swipeRight() }
+        indicator().assertTextEquals("2-3 / 10")
+        assertTrue("page 3 is left of page 2", leftEdgeOf(3) < leftEdgeOf(2))
+
+        page().performTouchInput { click(Offset(width * 0.1f, height / 2f)) }
+        indicator().assertTextEquals("3-4 / 10")
+        page().performTouchInput { swipeLeft() }
+        indicator().assertTextEquals("2-3 / 10")
+    }
+
     @Test
     fun aPageThatCannotBeDrawnSaysSo() {
-        runBlocking { library.add(book) }
         show(FakePages(drawable = false))
 
         compose.onNodeWithText(context.getString(R.string.reader_cannot_draw)).assertIsDisplayed()
@@ -99,7 +160,7 @@ class ReaderScreenTest {
 
     @Test
     fun aBookThatIsGoneSaysSo() {
-        show()
+        show(inLibrary = false)
 
         compose.onNodeWithText(context.getString(R.string.reader_missing)).assertIsDisplayed()
     }
@@ -109,7 +170,7 @@ class ReaderScreenTest {
         runBlocking { library.add(book) }
         val pages = FakePages()
         var showing by mutableStateOf(true)
-        val viewModel = ReaderViewModel(book.id, library, positions)
+        val viewModel = ReaderViewModel(book.id, library, positions, layouts)
         compose.setContent {
             if (showing) ReaderScreen(viewModel, { pages }, onClose = { closes++ })
         }
