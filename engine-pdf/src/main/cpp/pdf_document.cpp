@@ -2,6 +2,7 @@
 // PDFium is not thread-safe: the Kotlin side serialises every call into this file.
 #include <jni.h>
 #include <android/bitmap.h>
+#include <algorithm>
 #include "fpdfview.h"
 
 namespace {
@@ -54,7 +55,9 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_pageSize(JNIEnv* env, jclass, 
 
 JNIEXPORT jboolean JNICALL
 Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jlong handle, jint index,
-                                                         jobject bitmap) {
+                                                         jobject bitmap, jintArray layout) {
+    jint placed[4] = {0, 0, 0, 0};
+    env->GetIntArrayRegion(layout, 0, 4, placed);
     AndroidBitmapInfo info{};
     if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
         info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
@@ -70,7 +73,10 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jl
         FPDF_BITMAP target = FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, pixels, static_cast<int>(info.stride));
         if (target) {
             FPDFBitmap_FillRect(target, 0, 0, width, height, 0xFFFFFFFF);
-            FPDF_RenderPageBitmap(target, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+            // The page is laid out placed[2] by placed[3] with its corner at (placed[0], placed[1]);
+            // the bitmap shows a window of it.
+            FPDF_RenderPageBitmap(target, page, placed[0], placed[1], placed[2], placed[3], 0,
+                                  FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
             FPDFBitmap_Destroy(target);
             drawn = true;
         }
@@ -78,6 +84,53 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jl
     }
     FPDF_ClosePage(page);
     return drawn ? JNI_TRUE : JNI_FALSE;
+}
+
+// Finds the box around everything that is not white paper, as fractions of the page.
+// The page is drawn small: the result is accurate to about half a percent of the page.
+JNIEXPORT jboolean JNICALL
+Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jclass, jlong handle, jint index,
+                                                                jfloatArray out) {
+    constexpr float kLongestSide = 200.0f;
+    constexpr int kPaperLevel = 235;
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return JNI_FALSE;
+    const float page_width = FPDF_GetPageWidthF(page);
+    const float page_height = FPDF_GetPageHeightF(page);
+    const float scale = kLongestSide / std::max(page_width, page_height);
+    const int width = std::max(1, static_cast<int>(page_width * scale));
+    const int height = std::max(1, static_cast<int>(page_height * scale));
+    int left = width, top = height, right = -1, bottom = -1;
+    FPDF_BITMAP bitmap = FPDFBitmap_Create(width, height, 0);
+    if (bitmap) {
+        FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
+        FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, FPDF_ANNOT);
+        const auto* pixels = static_cast<const unsigned char*>(FPDFBitmap_GetBuffer(bitmap));
+        const int stride = FPDFBitmap_GetStride(bitmap);
+        for (int y = 0; y < height; ++y) {
+            const unsigned char* row = pixels + y * stride;
+            for (int x = 0; x < width; ++x) {
+                const unsigned char* pixel = row + x * 4;
+                if (std::min({pixel[0], pixel[1], pixel[2]}) < kPaperLevel) {
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    top = std::min(top, y);
+                    bottom = std::max(bottom, y);
+                }
+            }
+        }
+        FPDFBitmap_Destroy(bitmap);
+    }
+    FPDF_ClosePage(page);
+    if (right < 0) return JNI_FALSE;
+    const jfloat values[] = {
+        static_cast<float>(left) / width,
+        static_cast<float>(top) / height,
+        static_cast<float>(right + 1) / width,
+        static_cast<float>(bottom + 1) / height,
+    };
+    env->SetFloatArrayRegion(out, 0, 4, values);
+    return JNI_TRUE;
 }
 
 JNIEXPORT void JNICALL
