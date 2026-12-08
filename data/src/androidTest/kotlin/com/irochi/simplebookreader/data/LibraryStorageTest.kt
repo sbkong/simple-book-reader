@@ -291,6 +291,30 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun removingABookTakesEverythingKeptAboutItAndNothingOfAnotherBook() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        storage.readingPositions.save(older.id, PageIndex(4))
+        storage.bookmarks.add(Bookmark(older.id, BookmarkPlace.Page(PageIndex(2)), 1L))
+        storage.fingerprints.save(older.id, "print-of-older")
+        storage.readingLayouts.save(older.id, ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT))
+        storage.epubLocations.save(newer.id, EpubLocation("{}", 0.4f))
+        storage.fingerprints.save(newer.id, "print-of-newer")
+
+        storage.library.remove(older.id)
+        storage.library.remove(BookId("never-there"))
+
+        assertEquals(listOf(newer), storage.library.books().first())
+        assertNull(storage.library.find(older.id))
+        assertNull(storage.readingPositions.pageOf(older.id))
+        assertNull(storage.readingLayouts.layoutOf(older.id))
+        assertNull(storage.fingerprints.of(older.id))
+        assertTrue(storage.bookmarks.of(older.id).first().isEmpty())
+        assertEquals("print-of-newer", storage.fingerprints.of(newer.id))
+        assertEquals(0.4f, checkNotNull(storage.epubLocations.locationOf(newer.id)).progress)
+    }
+
+    @Test
     fun aPickedFileThatCannotBeReadIsNotCopied() = runTest {
         val missing = Uri.fromFile(File(context.cacheDir, "never-existed.pdf")).toString()
 

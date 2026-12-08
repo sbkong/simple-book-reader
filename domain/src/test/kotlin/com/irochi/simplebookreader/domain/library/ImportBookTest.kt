@@ -131,6 +131,34 @@ class ImportBookTest {
     }
 
     @Test
+    fun `deleting a book removes its record, its copy and its cover and leaves other books alone`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "one"
+        files.contents["content://picked/2"] = "two"
+        val gone = (importBook(ImportCandidate("Gone.pdf", "content://picked/1")) as ImportResult.Imported).book
+        val kept = (importBook(ImportCandidate("Kept.pdf", "content://picked/2")) as ImportResult.Imported).book
+
+        DeleteBook(ImportStorage(library, files, covers, fingerprints))(gone)
+
+        assertEquals(listOf(kept), library.books)
+        assertEquals(listOf(kept.id), files.stored)
+        assertEquals(listOf(gone.id), covers.deleted)
+    }
+
+    @Test
+    fun `a deleted book can be added again as if for the first time`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "one"
+        val first = (importBook(ImportCandidate("Novel.pdf", "content://picked/1")) as ImportResult.Imported).book
+        DeleteBook(ImportStorage(library, files, covers, fingerprints))(first)
+
+        val again = importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+
+        assertTrue(again is ImportResult.Imported, "the fingerprint of a book that is gone does not count")
+        assertEquals(1, library.books.size)
+    }
+
+    @Test
     fun `a corrupted file is refused and leaves nothing behind`() = runTest {
         probe.result = ProbeResult.Corrupted
 
@@ -201,6 +229,11 @@ private class FakeLibrary : Library {
 
     override suspend fun find(id: BookId): Book? = books.firstOrNull { it.id == id }
 
+    override suspend fun remove(id: BookId) {
+        yield()
+        books.removeAll { it.id == id }
+    }
+
     override fun books(): Flow<List<Book>> = flowOf(books.toList())
 }
 
@@ -255,7 +288,11 @@ private class FakeCovers : BookCovers {
         return succeeds
     }
 
-    override suspend fun delete(id: BookId) = Unit
+    val deleted = mutableListOf<BookId>()
+
+    override suspend fun delete(id: BookId) {
+        deleted += id
+    }
 
     override fun locate(id: BookId) = StoredCover("/covers/${id.value}")
 }

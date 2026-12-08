@@ -60,6 +60,10 @@ class InMemoryLibrary : Library {
 
     override suspend fun find(id: BookId): Book? = all.value.firstOrNull { it.id == id }
 
+    override suspend fun remove(id: BookId) {
+        all.value = all.value.filterNot { it.id == id }
+    }
+
     override fun books(): Flow<List<Book>> = all
 }
 

@@ -16,6 +16,8 @@ internal class RoomLibrary(private val dao: BookDao) : Library {
 
     override suspend fun find(id: BookId): Book? = dao.find(id.value)?.toBook()
 
+    override suspend fun remove(id: BookId) = dao.delete(id.value)
+
     override fun books(): Flow<List<Book>> = dao.all().map { rows -> rows.map { it.toBook() } }
 }
 

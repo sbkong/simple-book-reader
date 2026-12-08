@@ -17,6 +17,12 @@ interface Library {
 
     suspend fun find(id: BookId): Book?
 
+    /**
+     * Takes the book out of the library together with everything kept about it: the place reached,
+     * layout, bookmarks, highlights and notes. Removing a book that is not there is not an error.
+     */
+    suspend fun remove(id: BookId)
+
     /** Every book, most recently added first. Emits again whenever the library changes. */
     fun books(): Flow<List<Book>>
 }

@@ -111,4 +111,8 @@
     <string name="duplicate_name">Name for the second copy</string>
     <string name="duplicate_add">Add</string>
     <string name="duplicate_cancel">Cancel</string>
+    <string name="book_delete">Delete this book</string>
+    <string name="delete_title">Delete “%1$s”?</string>
+    <string name="delete_message">Its place, bookmarks, highlights and notes go with it, and so does the library\'s copy with the annotations written into it. Files you exported and the file you first picked stay where they are.</string>
+    <string name="delete_confirm">Delete</string>
 </resources>
