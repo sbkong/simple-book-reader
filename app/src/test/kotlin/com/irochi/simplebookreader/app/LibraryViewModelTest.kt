@@ -40,6 +40,7 @@ class LibraryViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private var made = 0
+    private val folders = InMemoryFolders()
 
     private suspend fun twoBooks(viewModel: LibraryViewModel): List<Book> {
         viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
@@ -85,6 +86,18 @@ class LibraryViewModelTest {
         assertEquals(Picked(), picking.state.value)
         assertEquals(listOf("Other"), library.books().first().map { it.title })
         assertEquals(setOf("Deep Learning", "Third"), told.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `every book can be ticked at once, keeping what was ticked before`() = runTest {
+        val viewModel = viewModel()
+        val books = twoBooks(viewModel)
+        val picking = viewModel.picking
+        picking.toggle(named(books, "Other"))
+
+        picking.pickAll(books.filterNot { it.title == "Other" })
+
+        assertEquals(books.map { it.id }.toSet(), picking.state.value.ids)
     }
 
     @Test
@@ -173,7 +186,7 @@ class LibraryViewModelTest {
             { 5L },
             setOf(BookFormat.PDF),
         )
-        return LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves)))
+        return LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders))
     }
 
     @Test

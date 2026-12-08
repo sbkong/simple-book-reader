@@ -14,6 +14,8 @@ import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.StoredBookFile
@@ -312,6 +314,50 @@ class LibraryStorageTest {
         assertTrue(storage.bookmarks.of(older.id).first().isEmpty())
         assertEquals("print-of-newer", storage.fingerprints.of(newer.id))
         assertEquals(0.4f, checkNotNull(storage.epubLocations.locationOf(newer.id)).progress)
+    }
+
+    @Test
+    fun foldersAreKeptOldestFirstAndBooksMoveBetweenThemAndOut() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val study = Folder(FolderId("f1"), "공부", 1L)
+        val novels = Folder(FolderId("f2"), "Novels", 2L)
+        storage.folders.save(novels)
+        storage.folders.save(study)
+        assertEquals(listOf(study, novels), storage.folders.shelving().first().folders)
+
+        storage.folders.move(setOf(older.id, newer.id), study.id)
+        assertEquals(mapOf(older.id to study.id, newer.id to study.id), storage.folders.shelving().first().places)
+
+        storage.folders.move(setOf(newer.id), novels.id)
+        storage.folders.save(study.copy(name = "Study"))
+        val arranged = storage.folders.shelving().first()
+        assertEquals(mapOf(older.id to study.id, newer.id to novels.id), arranged.places)
+        assertEquals("Study", arranged.folders.first().name)
+
+        storage.folders.move(setOf(older.id), null)
+        assertEquals(mapOf(newer.id to novels.id), storage.folders.shelving().first().places)
+    }
+
+    @Test
+    fun removingAFolderKeepsItsBooksAndRemovingABookTakesItOutOfItsFolder() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val study = Folder(FolderId("f1"), "Study", 1L)
+        val novels = Folder(FolderId("f2"), "Novels", 2L)
+        storage.folders.save(study)
+        storage.folders.save(novels)
+        storage.folders.move(setOf(older.id), study.id)
+        storage.folders.move(setOf(newer.id), novels.id)
+
+        storage.folders.remove(study.id)
+        assertEquals(listOf(novels), storage.folders.shelving().first().folders)
+        assertEquals(mapOf(newer.id to novels.id), storage.folders.shelving().first().places)
+        assertEquals(2, storage.library.books().first().size)
+
+        storage.library.remove(newer.id)
+        assertTrue(storage.folders.shelving().first().places.isEmpty())
+        assertEquals(listOf(novels), storage.folders.shelving().first().folders)
     }
 
     @Test

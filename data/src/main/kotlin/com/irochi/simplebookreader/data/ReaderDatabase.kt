@@ -208,6 +208,58 @@ internal interface BookFingerprintDao {
     suspend fun of(bookId: String): String?
 }
 
+@Entity(tableName = "folders")
+internal data class FolderRow(
+    @PrimaryKey val id: String,
+    val name: String,
+    val createdAt: Long,
+)
+
+/** The one folder a book is in. A book in no folder has no row; the row goes when its book or its folder does. */
+@Entity(
+    tableName = "book_folders",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = FolderRow::class,
+            parentColumns = ["id"],
+            childColumns = ["folderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("folderId")],
+)
+internal data class BookFolderRow(
+    @PrimaryKey val bookId: String,
+    val folderId: String,
+)
+
+@Dao
+internal interface FolderDao {
+    @Query("SELECT * FROM folders ORDER BY createdAt, id")
+    fun folders(): Flow<List<FolderRow>>
+
+    @Query("SELECT * FROM book_folders")
+    fun places(): Flow<List<BookFolderRow>>
+
+    @Upsert
+    suspend fun upsert(folder: FolderRow)
+
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Upsert
+    suspend fun put(places: List<BookFolderRow>)
+
+    @Query("DELETE FROM book_folders WHERE bookId IN (:bookIds)")
+    suspend fun takeOut(bookIds: List<String>)
+}
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -300,8 +352,10 @@ internal interface EpubDao {
         EpubHighlightRow::class,
         SettingRow::class,
         BookFingerprintRow::class,
+        FolderRow::class,
+        BookFolderRow::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -312,6 +366,7 @@ internal interface EpubDao {
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -332,4 +387,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun settings(): SettingDao
 
     abstract fun bookFingerprints(): BookFingerprintDao
+
+    abstract fun folders(): FolderDao
 }

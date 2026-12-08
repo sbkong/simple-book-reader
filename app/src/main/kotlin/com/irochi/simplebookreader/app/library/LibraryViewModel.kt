@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.DeleteBook
+import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
@@ -22,13 +23,16 @@ data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: Str
 enum class ImportNotice { UNSUPPORTED, UNREADABLE, PASSWORD_PROTECTED, CORRUPTED }
 
 /** What the library screen can do to the library besides showing it. */
-class LibraryActions(val importBook: ImportBook, val deleteBook: DeleteBook)
+class LibraryActions(val importBook: ImportBook, val deleteBook: DeleteBook, val folders: Folders)
 
 class LibraryViewModel(library: Library, private val actions: LibraryActions) : ViewModel() {
     private val importBook get() = actions.importBook
 
     /** Ticking books and deleting the ticked ones. */
     val picking = BookPicking(viewModelScope, actions.deleteBook)
+
+    /** The folders, and which shelf is on screen. */
+    val shelves = Shelves(viewModelScope, actions.folders)
 
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())

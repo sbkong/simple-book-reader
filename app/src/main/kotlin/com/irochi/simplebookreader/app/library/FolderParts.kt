@@ -1,0 +1,173 @@
+package com.irochi.simplebookreader.app.library
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderName
+import com.irochi.simplebookreader.domain.library.Shelf
+
+/** One choice among the shelves: its name, how many books it holds, and the shelf it shows. */
+class ShelfChoice(val label: String, val shelf: Shelf, val chosen: Boolean, val tag: String)
+
+/** What the row or column of shelves can do. */
+class ShelfChoiceActions(val onShow: (Shelf) -> Unit, val onNewFolder: () -> Unit)
+
+/**
+ * Puts the shelves beside the books where there is room for an open book (a tablet held sideways)
+ * and above them anywhere else.
+ */
+@Composable
+fun WithShelves(modifier: Modifier, choices: @Composable (sideways: Boolean) -> Unit, books: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth >= WIDE.dp) {
+            Row {
+                Column(Modifier.width(RAIL.dp).verticalScroll(rememberScrollState()).padding(12.dp)) { choices(false) }
+                books()
+            }
+        } else {
+            Column {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                    choices(true)
+                }
+                books()
+            }
+        }
+    }
+}
+
+/** Every shelf as a chip: all books, each folder, and a chip that makes a new folder. */
+@Composable
+fun ShelfChips(choices: List<ShelfChoice>, actions: ShelfChoiceActions, sideways: Boolean) {
+    val gap = if (sideways) Modifier.padding(end = 8.dp) else Modifier
+    choices.forEach { choice ->
+        FilterChip(
+            selected = choice.chosen,
+            onClick = { actions.onShow(choice.shelf) },
+            label = { Text(choice.label) },
+            modifier = gap.testTag(choice.tag),
+        )
+    }
+    AssistChip(
+        onClick = actions.onNewFolder,
+        label = { Text(stringResource(R.string.folder_new)) },
+        modifier = gap.testTag(LibraryTags.NEW_FOLDER),
+    )
+}
+
+/**
+ * Asks for a folder's name. [onSubmit] says whether the name could be used; when it could not, the
+ * reason is shown and the dialog stays.
+ */
+@Composable
+fun FolderNameDialog(title: Int, initial: String, onSubmit: (String) -> FolderName, onDone: () -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    var problem by remember { mutableStateOf<FolderName?>(null) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.testTag(LibraryTags.FOLDER_NAME),
+                label = { Text(stringResource(R.string.folder_name)) },
+                supportingText = { problemOf(problem)?.let { Text(stringResource(it)) } },
+                isError = problem != null,
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val answer = onSubmit(name)
+                    if (answer is FolderName.Usable) onDone() else problem = answer
+                },
+            ) { Text(stringResource(R.string.folder_save)) }
+        },
+        dismissButton = { TextButton(onDone) { Text(stringResource(R.string.duplicate_cancel)) } },
+    )
+}
+
+/** Why a typed folder name cannot be used, as a message; null when there is nothing to say. */
+internal fun problemOf(answer: FolderName?): Int? = when (answer) {
+    FolderName.Blank -> R.string.folder_name_blank
+    FolderName.Taken -> R.string.folder_name_taken
+    else -> null
+}
+
+/** Asks before removing a folder, and says its books stay. */
+@Composable
+fun RemoveFolderDialog(folder: Folder, onRemove: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.folder_remove_title, folder.name)) },
+        text = { Text(stringResource(R.string.folder_remove_message)) },
+        confirmButton = { TextButton(onRemove) { Text(stringResource(R.string.folder_remove_confirm)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.duplicate_cancel)) } },
+    )
+}
+
+/** What choosing a destination for the ticked books does. */
+class MoveActions(val onMove: (FolderId?) -> Unit, val onNewFolder: () -> Unit, val onCancel: () -> Unit)
+
+/** Asks where the ticked books should go: out of their folder, into one of the folders, or into a new one. */
+@Composable
+fun MoveDialog(folders: List<Folder>, actions: MoveActions) {
+    AlertDialog(
+        onDismissRequest = actions.onCancel,
+        title = { Text(stringResource(R.string.move_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Destination(stringResource(R.string.move_out), LibraryTags.MOVE_OUT) { actions.onMove(null) }
+                folders.forEach { folder ->
+                    Destination(folder.name, LibraryTags.moveTo(folder.id)) { actions.onMove(folder.id) }
+                }
+                HorizontalDivider()
+                Destination(stringResource(R.string.move_to_new), LibraryTags.MOVE_TO_NEW, actions.onNewFolder)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(actions.onCancel) { Text(stringResource(R.string.duplicate_cancel)) } },
+    )
+}
+
+@Composable
+private fun Destination(name: String, tag: String, onPick: () -> Unit) {
+    Text(
+        text = name,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onPick).padding(vertical = 12.dp).testTag(tag),
+    )
+}
+
+private const val WIDE = 840
+private const val RAIL = 220
