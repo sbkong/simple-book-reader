@@ -4,6 +4,8 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PenSettings
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import android.graphics.Bitmap
@@ -140,6 +142,16 @@ class InMemoryHistory : ReadingHistory {
 
     override suspend fun opened(book: BookId, at: Long) {
         reads.value = reads.value + (book to at)
+    }
+}
+
+class InMemoryPens : PenSettings {
+    val kept = MutableStateFlow(Pens())
+
+    override fun pens(): Flow<Pens> = kept
+
+    override suspend fun save(pens: Pens) {
+        kept.value = pens
     }
 }
 

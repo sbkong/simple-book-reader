@@ -94,13 +94,14 @@ class ReaderScreenTest {
     private val journal = InMemoryJournal()
     private val exported = mutableListOf<Book>()
     private var desk: AnnotationDesk? = null
+    private val pens = InMemoryPens()
 
     /** The desk is made the way the app makes it, but with a journal the test can read. */
     private fun toolsFor(pages: FakePages) = ReaderTools(
         openPages = { pages },
         onExport = { book, _ -> exported += book },
         deskFor = { book, file ->
-            AnnotationDesk(book.id, journal, file, CoroutineScope(Dispatchers.Unconfined)).also { desk = it }
+            AnnotationDesk(book.id, journal, file, CoroutineScope(Dispatchers.Unconfined), pens).also { desk = it }
         },
     )
 

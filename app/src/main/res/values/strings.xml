@@ -148,4 +148,9 @@
     <string name="folder_move_into_itself">A folder cannot go inside itself.</string>
     <string name="library_recent">Recently read</string>
     <string name="library_recent_book">Recently read: %1$s</string>
+    <string name="color_black">Black</string>
+    <string name="color_red">Red</string>
+    <string name="width_thin">Thin</string>
+    <string name="width_medium">Medium</string>
+    <string name="width_thick">Thick</string>
 </resources>

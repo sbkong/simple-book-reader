@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /**
@@ -38,13 +39,14 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
     var live by remember { mutableStateOf(emptyList<Offset>()) }
     val tool = ink.state.tool
     val place = PagePlacement(part)
-    val finger = FingerOn(page, place, ink.actions)
+    val pens = ink.state.pens
+    val finger = FingerOn(page, place, ink.actions, pens)
     val lineTool = lastLineTool(tool)
     // Asked on every pass, not only when a line tool is down, so it sees the tool being picked up.
     val lingering = lingersAfter(tool.drawsLines)
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines || lingering })
     Box(modifier) {
-        DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)))
+        DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)), pens)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, lineTool, finger, place) }
     }
@@ -100,7 +102,7 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     val paper = LocalPaper.current
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
-            val style = styleOf(tool, place.pageWidth(picture))
+            val style = styleOf(tool, finger.pens, place.pageWidth(picture))
             val line = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, tool == Tool.PEN)
             wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
         }
@@ -142,24 +144,31 @@ private fun BoxScope.FingerArea(
 private class Dry(val waiting: List<PageAnnotation>, val place: PagePlacement, val live: Pair<List<Offset>, Tool>?)
 
 @Composable
-private fun BoxScope.DryInk(dry: Dry) {
+private fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     Canvas(Modifier.matchParentSize()) {
         dry.waiting.forEach { draw(it, dry.place) }
-        drawLive(dry.live, dry.place)
+        drawLive(dry.live, pens, dry.place)
     }
 }
 
 private val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER
 
 /** Turns what a finger does on one page's picture into requests about that page. */
-private class FingerOn(private val page: PageIndex, private val place: PagePlacement, private val actions: InkActions) {
+private class FingerOn(
+    private val page: PageIndex,
+    private val place: PagePlacement,
+    private val actions: InkActions,
+    val pens: Pens,
+) {
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
     fun erase(spot: Offset, picture: IntSize) =
         actions.eraseAt(page, place.onPage(spot, picture), place.aspect(picture))
 
-    fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) =
-        finish(tool, LinePoints(page, drawn.spots.map { place.onPage(it, picture) }, drawn.pressures), actions)
+    fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
+        val line = LinePoints(page, drawn.spots.map { place.onPage(it, picture) }, drawn.pressures)
+        finish(tool, line, Drawing(actions, pens))
+    }
 }
 
 /**
@@ -187,16 +196,20 @@ private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove:
     return down
 }
 
+/** Where a finished line is reported, and the pens it was drawn with. */
+private class Drawing(val actions: InkActions, val pens: Pens)
+
 /** A finished line in page terms: where it ran and how hard the pen pressed along it. */
 private class LinePoints(val page: PageIndex, val points: List<PagePoint>, val pressures: List<Float>)
 
 /** What lifting the finger does with the line it drew. */
-private fun finish(tool: Tool, line: LinePoints, actions: InkActions) {
+private fun finish(tool: Tool, line: LinePoints, with: Drawing) {
     val points = line.points
+    val actions = with.actions
     if (points.size < 2) return
     when (tool) {
-        Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, PenStyles.pen(points, line.pressures)))
-        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(line.page, PenStyles.highlighter(points)))
+        Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, with.pens.pen(points, line.pressures)))
+        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(line.page, with.pens.highlighter(points)))
         Tool.TEXT_HIGHLIGHTER -> actions.markText(line.page, points.first(), points.last())
         else -> Unit
     }
