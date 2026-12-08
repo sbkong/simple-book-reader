@@ -133,4 +133,8 @@
     <string name="move_title">어디로 옮길까요?</string>
     <string name="move_out">폴더에서 꺼내기</string>
     <string name="move_to_new">새 폴더로…</string>
+    <string name="folder_move_title">「%1$s」 폴더를 어디로 옮길까요?</string>
+    <string name="folder_move_top">맨 위로 (폴더 밖)</string>
+    <string name="folder_move_name_taken">그곳에 같은 이름의 폴더가 이미 있어요.</string>
+    <string name="folder_move_into_itself">폴더를 자기 안으로 넣을 수는 없어요.</string>
 </resources>

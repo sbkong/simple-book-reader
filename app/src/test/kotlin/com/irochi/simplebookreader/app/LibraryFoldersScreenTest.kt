@@ -255,6 +255,38 @@ class LibraryFoldersScreenTest {
         assertTrue(boundsOf(LibraryTags.folder(maths.id)).top >= boundsOf(LibraryTags.folder(study.id)).bottom - 1f)
     }
 
+    private val novels = Folder(FolderId("f7"), "Novels", 7L)
+
+    @Test
+    fun aFolderIsMovedIntoAnotherFromItsOwnBarAndBackToTheTop() {
+        show(study, novels)
+        tap(LibraryTags.folder(novels.id))
+
+        tap(LibraryTags.MOVE_FOLDER)
+        compose.onNodeWithTag(LibraryTags.moveTo(novels.id)).assertDoesNotExist()
+        tap(LibraryTags.moveTo(study.id))
+
+        assertEquals(study.id, folders.kept.value.folders.first { it.id == novels.id }.parent)
+        compose.onNodeWithText("Study › Novels (0)").assertIsDisplayed()
+
+        tap(LibraryTags.MOVE_FOLDER)
+        tap(LibraryTags.MOVE_OUT)
+        assertEquals(null, folders.kept.value.folders.first { it.id == novels.id }.parent)
+    }
+
+    @Test
+    fun aFolderCannotBeMovedWhereItsNameIsTakenAndTheDialogSaysSo() {
+        val innerNovels = Folder(FolderId("f8"), "novels", 8L, parent = study.id)
+        show(study, novels, innerNovels)
+        tap(LibraryTags.folder(novels.id))
+
+        tap(LibraryTags.MOVE_FOLDER)
+        tap(LibraryTags.moveTo(study.id))
+
+        compose.onNodeWithText(text(R.string.folder_move_name_taken)).assertIsDisplayed()
+        assertEquals(null, folders.kept.value.folders.first { it.id == novels.id }.parent)
+    }
+
     private fun boundsOf(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     @Test

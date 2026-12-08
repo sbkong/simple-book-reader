@@ -32,7 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
-import com.irochi.simplebookreader.domain.library.tree
 
 /** What the reader does from the library: add a book, open one, and what follows a deletion. */
 class ShelfActions(val onAdd: () -> Unit, val onOpen: (Book) -> Unit, val onDeleted: (Book) -> Unit = {})
@@ -58,7 +57,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
     Notices(viewModel, snackbars)
     DuplicateQuestion(viewModel)
     DeleteQuestion(picking.asked(books, shelf.onDeleted))
-    FolderQuestions(answers.questionFor(asking), shelves.shelving.tree(), answers)
+    FolderQuestions(answers.questionFor(asking), shelves.shelving, answers)
     // Back leaves picking before it leaves the app.
     BackHandler(enabled = picked.picking, onBack = picking::clear)
     Scaffold(

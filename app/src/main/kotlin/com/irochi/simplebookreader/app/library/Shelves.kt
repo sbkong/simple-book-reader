@@ -3,12 +3,14 @@ package com.irochi.simplebookreader.app.library
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.NamePlace
 import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.Shelving
 import com.irochi.simplebookreader.domain.library.folderName
+import com.irochi.simplebookreader.domain.library.moveFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +63,16 @@ class Shelves(
         val checked = folderName(typed, mutableState.value.shelving.folders, place)
         if (checked is FolderName.Usable) scope.launch { folders.save(folder.copy(name = checked.name)) }
         return checked
+    }
+
+    /**
+     * Puts the folder inside another, or at the top when [into] is null, with everything inside
+     * it. The answer says whether it could be done.
+     */
+    fun moveFolder(folder: Folder, into: FolderId?): FolderMove {
+        val answer = mutableState.value.shelving.moveFolder(folder, into)
+        if (answer is FolderMove.Allowed) scope.launch { folders.save(answer.moved) }
+        return answer
     }
 
     /** Removes the folder and the folders inside it. Their books stay in the library. */

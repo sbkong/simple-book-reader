@@ -374,6 +374,14 @@ class LibraryStorageTest {
 
         assertEquals(listOf(study, maths, algebra, novels), storage.folders.shelving().first().folders)
 
+        // A folder moved somewhere else keeps its books and the folders inside it.
+        storage.folders.save(maths.copy(parent = novels.id))
+        val moved = storage.folders.shelving().first()
+        assertEquals(novels.id, moved.folders.first { it.id == maths.id }.parent)
+        assertEquals(maths.id, moved.folders.first { it.id == algebra.id }.parent)
+        assertEquals(algebra.id, moved.places[older.id])
+        storage.folders.save(maths)
+
         storage.folders.remove(study.id)
 
         val left = storage.folders.shelving().first()

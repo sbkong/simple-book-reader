@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app
 import com.irochi.simplebookreader.app.library.FolderStamp
 import com.irochi.simplebookreader.app.library.Shelves
 import com.irochi.simplebookreader.app.library.ShelvesState
+import com.irochi.simplebookreader.app.library.moveProblemOf
 import com.irochi.simplebookreader.app.library.problemOf
 import com.irochi.simplebookreader.app.library.shelfChoices
 import com.irochi.simplebookreader.domain.library.Book
@@ -10,6 +11,7 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.Shelf
@@ -172,6 +174,40 @@ class ShelvesTest {
         assertTrue(state().shelving.folders.isEmpty())
         assertTrue(state().shelving.places.isEmpty())
         assertEquals(Shelf.Everything, state().shown)
+    }
+
+    @Test
+    fun `a folder is moved into another with its books and back to the top`() {
+        shelves.create("Study")
+        shelves.create("Novels")
+        shelves.move(setOf(a.id), folder("Novels").id)
+
+        val intoStudy = FolderMove.Allowed(folder("Novels").copy(parent = folder("Study").id))
+        assertEquals(intoStudy, shelves.moveFolder(folder("Novels"), folder("Study").id))
+        assertEquals(folder("Study").id, folder("Novels").parent)
+        assertEquals(mapOf(a.id to folder("Novels").id), state().shelving.places)
+
+        shelves.moveFolder(folder("Novels"), null)
+        assertNull(folder("Novels").parent)
+    }
+
+    @Test
+    fun `a folder that cannot be moved stays where it is and the reason is given`() {
+        shelves.create("Study")
+        shelves.create("Maths")
+        shelves.show(Shelf.InFolder(folder("Study").id))
+        shelves.create("Maths")
+        val inner = state().shelving.folders.first { it.name == "Maths" && it.parent != null }
+
+        assertEquals(FolderMove.IntoItself, shelves.moveFolder(folder("Study"), inner.id))
+        assertEquals(FolderMove.NameTaken, shelves.moveFolder(inner, null))
+
+        assertNull(folder("Study").parent)
+        assertEquals(folder("Study").id, state().shelving.folders.first { it.id == inner.id }.parent)
+        assertEquals(R.string.folder_move_name_taken, moveProblemOf(FolderMove.NameTaken))
+        assertEquals(R.string.folder_move_into_itself, moveProblemOf(FolderMove.IntoItself))
+        assertNull(moveProblemOf(null))
+        assertNull(moveProblemOf(FolderMove.Allowed(inner)))
     }
 
     @Test
