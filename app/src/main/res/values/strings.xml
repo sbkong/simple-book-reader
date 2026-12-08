@@ -137,7 +137,7 @@
     <string name="folder_name_taken">There is already a folder with this name.</string>
     <string name="folder_empty">There are no books in this folder.</string>
     <string name="folder_remove_title">Remove the folder “%1$s”?</string>
-    <string name="folder_remove_message">Only the folder goes. The books in it stay in your library.</string>
+    <string name="folder_remove_message">The folder goes, and so do the folders inside it. The books in them stay in your library.</string>
     <string name="folder_remove_confirm">Remove</string>
     <string name="move_title">Move to</string>
     <string name="move_out">No folder</string>

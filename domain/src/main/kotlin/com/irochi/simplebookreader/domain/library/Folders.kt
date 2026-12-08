@@ -9,8 +9,11 @@ value class FolderId(val value: String) {
     }
 }
 
-/** A named place in the library that books are put in. Folders are one level: none is inside another. */
-data class Folder(val id: FolderId, val name: String, val createdAt: Long) {
+/**
+ * A named place in the library that books are put in. A folder may be inside another one:
+ * [parent] is the folder it is in, or null for a folder at the top.
+ */
+data class Folder(val id: FolderId, val name: String, val createdAt: Long, val parent: FolderId? = null) {
     init {
         require(name.isNotBlank()) { "A folder has a name" }
     }
@@ -46,6 +49,24 @@ data class Shelving(val folders: List<Folder> = emptyList(), val places: Map<Boo
     fun countIn(folder: FolderId, books: List<Book>): Int = books.count { places[it.id] == folder }
 }
 
+/** A folder with where it sits among the others: how deep, and the names from the top down to it. */
+data class FolderInTree(val folder: Folder, val depth: Int, val path: List<String>)
+
+/**
+ * Every folder, each followed at once by the folders inside it, oldest first at every level. A
+ * folder whose parent is no longer there is shown at the top rather than lost.
+ */
+fun Shelving.tree(): List<FolderInTree> {
+    val known = folders.map { it.id }.toSet()
+    val inside = folders.sortedBy { it.createdAt }.groupBy { folder -> folder.parent?.takeIf { it in known } }
+    fun under(parent: FolderId?, depth: Int, path: List<String>): List<FolderInTree> =
+        inside[parent].orEmpty().flatMap { folder ->
+            val here = FolderInTree(folder, depth, path + folder.name)
+            listOf(here) + under(folder.id, depth + 1, here.path)
+        }
+    return under(parent = null, depth = 0, path = emptyList())
+}
+
 /** What became of a name the reader typed for a folder. */
 sealed interface FolderName {
     /** The name as it will be kept: without the spaces around it. */
@@ -53,16 +74,21 @@ sealed interface FolderName {
 
     data object Blank : FolderName
 
-    /** Another folder already has this name; capital letters do not make a name different. */
+    /** Another folder in the same place already has this name; capital letters do not make a name different. */
     data object Taken : FolderName
 }
 
+/** Where a folder's name is being decided: inside [parent] (null for the top), and [renaming] which folder, if any. */
+data class NamePlace(val parent: FolderId? = null, val renaming: FolderId? = null)
+
 /**
- * Checks a name for a new folder, or for [renaming] an existing one (which may keep its own name).
+ * Checks a name for a new folder, or for one being renamed (which may keep its own name). Two
+ * folders may share a name when they are inside different folders.
  */
-fun folderName(typed: String, existing: List<Folder>, renaming: FolderId? = null): FolderName {
+fun folderName(typed: String, existing: List<Folder>, place: NamePlace = NamePlace()): FolderName {
     val name = typed.trim()
-    val taken = existing.any { it.id != renaming && it.name.equals(name, ignoreCase = true) }
+    val beside = existing.filter { it.parent == place.parent && it.id != place.renaming }
+    val taken = beside.any { it.name.equals(name, ignoreCase = true) }
     return when {
         name.isEmpty() -> FolderName.Blank
         taken -> FolderName.Taken
@@ -78,7 +104,7 @@ interface Folders {
     /** Adds the folder, or renames the one with the same id. */
     suspend fun save(folder: Folder)
 
-    /** Removes the folder. Its books stay in the library, in no folder. */
+    /** Removes the folder and every folder inside it. Their books stay in the library, in no folder. */
     suspend fun remove(id: FolderId)
 
     /** Puts the books in the folder, taking them out of whichever they were in; null means in no folder. */

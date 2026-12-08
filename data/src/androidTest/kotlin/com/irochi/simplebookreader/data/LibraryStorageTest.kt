@@ -361,6 +361,28 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun aFolderInsideAnotherIsKeptWithItsParentAndGoesWhenTheParentDoesWhileBooksStay() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val study = Folder(FolderId("f1"), "Study", 1L)
+        val maths = Folder(FolderId("f2"), "Maths", 2L, parent = study.id)
+        val algebra = Folder(FolderId("f3"), "Algebra", 3L, parent = maths.id)
+        val novels = Folder(FolderId("f4"), "Novels", 4L)
+        listOf(study, maths, algebra, novels).forEach { storage.folders.save(it) }
+        storage.folders.move(setOf(older.id), algebra.id)
+        storage.folders.move(setOf(newer.id), novels.id)
+
+        assertEquals(listOf(study, maths, algebra, novels), storage.folders.shelving().first().folders)
+
+        storage.folders.remove(study.id)
+
+        val left = storage.folders.shelving().first()
+        assertEquals(listOf(novels), left.folders)
+        assertEquals(mapOf(newer.id to novels.id), left.places)
+        assertEquals(2, storage.library.books().first().size)
+    }
+
+    @Test
     fun aPickedFileThatCannotBeReadIsNotCopied() = runTest {
         val missing = Uri.fromFile(File(context.cacheDir, "never-existed.pdf")).toString()
 
