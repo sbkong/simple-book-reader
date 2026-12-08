@@ -20,7 +20,7 @@ android {
     defaultConfig {
         // Chosen by the owner on 2026-12-08. It can never change once the app is in the store.
         // Code packages (com.simplebookreader.*) do not depend on it.
-        applicationId = "com.sbk.simplebookreader"
+        applicationId = "com.irochi.simplebookreader"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
