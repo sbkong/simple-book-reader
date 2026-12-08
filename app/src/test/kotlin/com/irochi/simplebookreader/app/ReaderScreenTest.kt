@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -55,6 +57,7 @@ import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.Snippet
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
@@ -489,6 +492,29 @@ class ReaderScreenTest {
         compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput(words)
         compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun wordsAreSearchedAsTypedUnlessTheReaderTurnsExactMatchingOff() {
+        val pages = FakePages(hits = foxes)
+        show(pages, of = tenPages)
+
+        searchFor("fox")
+        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertIsOn()
+        compose.onNodeWithText(context.getString(R.string.search_exact)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.search_exact_hint)).assertIsDisplayed()
+        assertEquals(listOf(Spacing.AS_TYPED), pages.spacings)
+
+        compose.onNodeWithTag(BookTags.SEARCH_EXACT).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertIsOff()
+        assertEquals("the same words are searched again the other way", Spacing.IGNORED, pages.spacings.last())
+        compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
+
+        compose.onNodeWithTag(BookTags.SEARCH_EXACT).performClick()
+        compose.waitForIdle()
+        assertEquals(Spacing.AS_TYPED, pages.spacings.last())
     }
 
     @Test

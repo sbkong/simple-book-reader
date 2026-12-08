@@ -11,6 +11,7 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.CropPlan
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.cropPlan
@@ -74,14 +75,18 @@ class PdfPageRenderer internal constructor(
      * Every place [query] appears, from the front of the book to the back, found page by page as the
      * flow is collected. Stops after [limit] matches.
      */
-    fun search(query: String, limit: Int = MAX_HITS): Flow<SearchHit<PageIndex>> = flow {
+    fun search(
+        query: String,
+        limit: Int = MAX_HITS,
+        spacing: Spacing = Spacing.AS_TYPED,
+    ): Flow<SearchHit<PageIndex>> = flow {
         if (query.isBlank()) return@flow
         val pages = withContext(dispatcher) { file.use { it?.pageCount?.value ?: 0 } }
         var found = 0
         for (index in 0 until pages) {
             val page = PageIndex(index)
             val text = text(page)
-            for (match in findMatches(text, query)) {
+            for (match in findMatches(text, query, spacing)) {
                 if (found++ >= limit) return@flow
                 emit(SearchHit(page, match, snippetAround(text, match, SNIPPET_CONTEXT)))
             }

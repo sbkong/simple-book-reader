@@ -72,7 +72,10 @@ class TextSearchTest {
         assertEquals("match", snippet.text.substring(snippet.match.start, snippet.match.end))
     }
 
-    private fun found(text: String, query: String) = findMatches(text, query).map { text.substring(it.start, it.end) }
+    private fun found(text: String, query: String, spacing: Spacing = Spacing.AS_TYPED) =
+        findMatches(text, query, spacing).map { text.substring(it.start, it.end) }
+
+    private fun loosely(text: String, query: String) = found(text, query, Spacing.IGNORED)
 
     @Test
     fun `a word cut where the line ends is found and the match holds the line break`() {
@@ -85,16 +88,51 @@ class TextSearchTest {
     }
 
     @Test
-    fun `words are found however they are spaced in the book or in the search`() {
-        assertEquals(listOf("deep\r\n  learning"), found("about deep\r\n  learning today", "deep learning"))
-        assertEquals(listOf("밑바닥부터 시작"), found("밑바닥부터 시작하는", "밑바닥 부터시작"))
-        assertEquals(listOf("딥 러 닝"), found("제목: 딥 러 닝 입문", "딥러닝"))
+    fun `a space counts where it was typed and a missing one is not made up`() {
+        assertEquals(listOf("강화 학습"), found("이번 장은 강화 학습을 다룬다", "강화 학습"))
+        assertEquals(emptyList<String>(), found("이번 장은 강화 학습을 다룬다", "강화학습"))
+        assertEquals(emptyList<String>(), found("a therapist", "the rapist"))
+        assertEquals(listOf("the rapist"), found("the rapist", "The Rapist"))
+        assertEquals(emptyList<String>(), found("딥러닝", "딥 러닝"))
+    }
+
+    @Test
+    fun `several spaces in the book or in the search are one space`() {
         assertEquals(listOf("quick\tbrown"), found("the quick\tbrown fox", " quick  brown "))
+        assertEquals(listOf("quick   brown"), found("the quick   brown fox", "quick brown"))
+    }
+
+    @Test
+    fun `a line end is a space where the search has one and nothing where it has none`() {
+        assertEquals(listOf("deep\r\n  learning"), found("about deep\r\n  learning today", "deep learning"))
+        assertEquals(listOf("강화\n학습"), found("이번 장은 강화\n학습을 다룬다", "강화 학습"))
+        assertEquals(listOf("강화\n학습"), found("이번 장은 강화\n학습을 다룬다", "강화학습"))
+        assertEquals(listOf("lear\nning"), found("deep lear\nning is fun", "learning"))
+        assertEquals(emptyList<String>(), found("deep\nlearning", "deep  x"))
+    }
+
+    @Test
+    fun `a match neither starts nor ends on a line end and the next match follows it`() {
+        assertEquals(listOf(TextRange(2, 1), TextRange(4, 1)), findMatches("a\nb\nb", "b"))
+        assertEquals(listOf(TextRange(0, 3)), findMatches("a\nb\n", "ab"))
+        assertEquals(listOf(TextRange(0, 3), TextRange(4, 3)), findMatches("a b a b", "a b"))
+        assertEquals(emptyList<TextRange>(), findMatches("ab", "abc"))
+        assertEquals(emptyList<TextRange>(), findMatches("a\n", "a b"))
+    }
+
+    @Test
+    fun `with spacing ignored words are found however they are spaced in the book or in the search`() {
+        assertEquals(listOf("deep\r\n  learning"), loosely("about deep\r\n  learning today", "deep learning"))
+        assertEquals(listOf("밑바닥부터 시작"), loosely("밑바닥부터 시작하는", "밑바닥 부터시작"))
+        assertEquals(listOf("딥 러 닝"), loosely("제목: 딥 러 닝 입문", "딥러닝"))
+        assertEquals(listOf("therapist"), loosely("a therapist", "the rapist"))
+        assertEquals(listOf(TextRange(0, 3), TextRange(4, 3)), findMatches("a a a a", "aa", Spacing.IGNORED))
     }
 
     @Test
     fun `a search made only of spaces finds nothing`() {
         assertEquals(emptyList<TextRange>(), findMatches("a b c", " \n\t "))
+        assertEquals(emptyList<TextRange>(), findMatches("a b c", " \n\t ", Spacing.IGNORED))
     }
 
     @Test
@@ -117,13 +155,14 @@ class TextSearchTest {
     fun `characters made of two halves keep their places`() {
         val page = "\uD83D\uDCD6 책 \uD83D\uDCD6 읽기"
 
-        assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6읽기"))
+        assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6 읽기"))
+        assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6읽기", Spacing.IGNORED))
         assertEquals(2, findMatches(page, "\uD83D\uDCD6").size)
     }
 
     @Test
-    fun `matches do not overlap when spaces lie between them and one at the very end is found`() {
-        assertEquals(listOf(TextRange(0, 3), TextRange(4, 3)), findMatches("a a a a", "aa"))
+    fun `matches do not overlap and one at the very end is found`() {
+        assertEquals(listOf(TextRange(0, 2), TextRange(2, 2)), findMatches("aaaaa", "aa"))
         assertEquals(listOf(TextRange(4, 3)), findMatches("the end", "END"))
         assertEquals(listOf(TextRange(0, 1)), findMatches("x", "x"))
     }

@@ -21,27 +21,42 @@ data class Snippet(val text: String, val match: TextRange)
 /** One place the searched words were found. [target] says where, in whatever form the book's engine uses. */
 data class SearchHit<out T>(val target: T, val range: TextRange, val snippet: Snippet)
 
-/**
- * Every place [query] appears in [text]. Matches do not overlap.
- *
- * Text taken out of a book rarely reads the way it was typed: a word is cut where the line ends,
- * spaces are missing or doubled, and Korean syllables may come as separate letters. So both sides
- * are compared without their spaces and line breaks, with letters joined into whole characters,
- * and whatever the letter case. A match is reported as it lies in [text], line break and all.
- */
-fun findMatches(text: String, query: String): List<TextRange> {
-    val words = fold(query).letters
-    if (words.isEmpty()) return emptyList()
-    val folded = fold(text)
-    val starts = generateSequence(folded.letters.indexOf(words, ignoreCase = true)) { last ->
-        folded.letters.indexOf(words, last + words.length, ignoreCase = true)
-    }
-    return starts.takeWhile { it >= 0 }.map { folded.inText(it, words.length) }.toList()
+/** How much the spaces in the search words count. */
+enum class Spacing {
+    /** A space must be where one was typed, and nowhere else. */
+    AS_TYPED,
+
+    /** Spaces are not looked at: the words are found however they are spaced. */
+    IGNORED,
 }
 
 /**
- * A text as it is compared: [letters] holds no spaces and each letter is whole. For every letter,
- * [starts] and [ends] say which stretch of the text it was made from.
+ * Every place [query] appears in [text], whatever the letter case. Matches do not overlap.
+ *
+ * Text taken out of a book does not read the way it was typed: a line ends wherever the page is
+ * full, in the middle of a word as readily as between two, and Korean syllables may come as
+ * separate letters. So letters are joined into whole characters, and a line break counts as a
+ * space where the search has one and as nothing where it has none. With [Spacing.IGNORED] no
+ * space counts at all. A match is reported as it lies in [text], line break included.
+ */
+fun findMatches(text: String, query: String, spacing: Spacing = Spacing.AS_TYPED): List<TextRange> {
+    val words = fold(query, spacing).letters.replace(LINE_END, SPACE).trim()
+    if (words.isEmpty()) return emptyList()
+    val folded = fold(text, spacing)
+    val found = mutableListOf<TextRange>()
+    var at = 0
+    while (at < folded.letters.length) {
+        val taken = folded.lettersTakenBy(words, at)
+        if (taken > 0) found += folded.inText(at, taken)
+        at += maxOf(taken, 1)
+    }
+    return found
+}
+
+/**
+ * A text as it is compared: each of its [letters] is whole, a run of spaces is one space and a
+ * run that holds a line break is one [LINE_END]; with spacing ignored there are neither. For
+ * every letter, [starts] and [ends] say which stretch of the text it was made from.
  */
 private class Folded(val letters: String, private val starts: List<Int>, private val ends: List<Int>) {
     /** Where [length] letters from [at] lie in the text. */
@@ -49,27 +64,69 @@ private class Folded(val letters: String, private val starts: List<Int>, private
         val start = starts[at]
         return TextRange(start, ends[at + length - 1] - start)
     }
+
+    /** How many letters from [at] make up [words], or none when the words are not there. */
+    fun lettersTakenBy(words: String, at: Int): Int {
+        var here = at
+        var wanted = 0
+        // A match does not start on a line end.
+        var fits = letters[at] != LINE_END
+        while (fits && wanted < words.length && here < letters.length) {
+            val step = step(letters[here], words[wanted])
+            fits = step != null
+            here++
+            wanted += step ?: 0
+        }
+        return if (fits && wanted == words.length) here - at else 0
+    }
 }
 
-private fun fold(text: String): Folded {
+/**
+ * Whether the letter [inText] can stand where the search has [wanted]: 1 when it is that letter,
+ * 0 when it is a line end inside a word, which is passed over, and null when it does not fit.
+ */
+private fun step(inText: Char, wanted: Char): Int? = when {
+    inText == LINE_END -> if (wanted == SPACE) 1 else 0
+    inText.equals(wanted, ignoreCase = true) -> 1
+    else -> null
+}
+
+private fun fold(text: String, spacing: Spacing): Folded {
     val letters = StringBuilder()
     val starts = mutableListOf<Int>()
     val ends = mutableListOf<Int>()
     var at = 0
     while (at < text.length) {
-        val end = endOfLetter(text, at)
-        if (!text[at].isWhitespace()) {
-            val whole = Normalizer.normalize(text.substring(at, end), Normalizer.Form.NFC)
-            letters.append(whole)
-            repeat(whole.length) {
-                starts += at
-                ends += end
-            }
+        val gap = text[at].isWhitespace()
+        val end = if (gap) endOfGap(text, at) else endOfLetter(text, at)
+        val made = if (gap) gapAs(text.substring(at, end), spacing) else wholeLetter(text.substring(at, end))
+        letters.append(made)
+        repeat(made.length) {
+            starts += at
+            ends += end
         }
         at = end
     }
     return Folded(letters.toString(), starts, ends)
 }
+
+private fun wholeLetter(parts: String): String = Normalizer.normalize(parts, Normalizer.Form.NFC)
+
+/** What a run of spaces counts as: nothing when spacing is ignored, else a line end or one space. */
+private fun gapAs(gap: String, spacing: Spacing): String = when {
+    spacing == Spacing.IGNORED -> ""
+    gap.any { it == '\n' || it == '\r' } -> LINE_END.toString()
+    else -> SPACE.toString()
+}
+
+private fun endOfGap(text: String, start: Int): Int {
+    var end = start + 1
+    while (end < text.length && text[end].isWhitespace()) end++
+    return end
+}
+
+private const val SPACE = ' '
+private const val LINE_END = '\n'
 
 /** Where the letter starting at [start] ends: it takes the parts written after it that belong to it. */
 private fun endOfLetter(text: String, start: Int): Int {

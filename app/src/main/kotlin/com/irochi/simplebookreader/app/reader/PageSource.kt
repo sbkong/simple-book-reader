@@ -7,6 +7,7 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import kotlinx.coroutines.flow.Flow
@@ -43,5 +44,5 @@ interface PageSource : Closeable {
     suspend fun unlock(password: String): Boolean
 
     /** Every place [query] appears, from the front of the book to the back, as it is found. */
-    fun search(query: String): Flow<SearchHit<PageIndex>>
+    fun search(query: String, spacing: Spacing): Flow<SearchHit<PageIndex>>
 }
