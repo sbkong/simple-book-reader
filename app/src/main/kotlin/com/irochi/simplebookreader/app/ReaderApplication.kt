@@ -7,6 +7,7 @@ import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.BookExporter
+import com.irochi.simplebookreader.app.annotate.DrawnLine
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
@@ -39,6 +40,7 @@ import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubBooks
 import com.irochi.simplebookreader.engine.epub.EpubReading
 import com.irochi.simplebookreader.engine.ink.LowLatencyInk
+import com.irochi.simplebookreader.engine.ink.PalmGuard
 import com.irochi.simplebookreader.engine.ink.WetBrush
 import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.engine.pdf.PdfiumBookProbe
@@ -84,6 +86,8 @@ class AppContainer(
         /** The real thing: PDFium and Readium read the books kept in [storage]. */
         fun withEngines(context: Context, storage: LibraryStorage): AppContainer {
             val epubs = EpubBooks(context)
+            // One for the whole app, so a pen just used on one page is known on the next.
+            val hands = PalmGuard()
             return AppContainer(
                 storage = storage,
                 covers = CoverFiles(
@@ -99,7 +103,8 @@ class AppContainer(
                     epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
                 },
                 wetInk = { line, modifier, onStroke ->
-                    LowLatencyInk(WetBrush(line.argb, line.widthPx, line.seeThrough), modifier, onStroke)
+                    val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure)
+                    LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
                 },
             )
         }
