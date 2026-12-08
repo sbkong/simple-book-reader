@@ -106,4 +106,9 @@
     <string name="theme_sepia">Sepia</string>
     <string name="view_continuous">Continuous scroll</string>
     <string name="reader_page_slider">Go to page</string>
+    <string name="duplicate_title">Already in your library</string>
+    <string name="duplicate_message">This is the same file as “%1$s”. Add it once more under another name?</string>
+    <string name="duplicate_name">Name for the second copy</string>
+    <string name="duplicate_add">Add</string>
+    <string name="duplicate_cancel">Cancel</string>
 </resources>

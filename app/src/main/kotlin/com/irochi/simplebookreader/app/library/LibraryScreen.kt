@@ -53,6 +53,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> 
             viewModel.noticeShown()
         }
     }
+    val duplicate by viewModel.duplicate.collectAsStateWithLifecycle()
+    duplicate?.let { DuplicateDialog(it, viewModel::addDuplicateAs, viewModel::dismissDuplicate) }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.library_title)) }, actions = { ThemeMenu() })

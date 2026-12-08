@@ -16,6 +16,7 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubFont
@@ -268,6 +269,25 @@ class LibraryStorageTest {
 
         storage.theme.save(ReaderTheme.DARK)
         assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
+    }
+
+    @Test
+    fun filesWithTheSameContentsShareAFingerprintAndItIsKeptPerBook() = runTest {
+        val one = File(context.cacheDir, "one.pdf").apply { writeText("the same book") }
+        val two = File(context.cacheDir, "two.pdf").apply { writeText("the same book") }
+        val other = File(context.cacheDir, "other.pdf").apply { writeText("another book") }
+
+        val print = storage.files.fingerprintOf(StoredBookFile(one.path))
+        assertEquals(64, checkNotNull(print).length)
+        assertEquals(print, storage.files.fingerprintOf(StoredBookFile(two.path)))
+        assertFalse(print == storage.files.fingerprintOf(StoredBookFile(other.path)))
+        assertNull(storage.files.fingerprintOf(StoredBookFile(File(context.cacheDir, "missing.pdf").path)))
+
+        storage.library.add(older)
+        assertNull(storage.fingerprints.of(older.id))
+        storage.fingerprints.save(older.id, print)
+        assertEquals(print, storage.fingerprints.of(older.id))
+        assertNull(storage.fingerprints.of(newer.id))
     }
 
     @Test

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 
 /** Keeps the library's copies of book files in a folder of the app's private storage. */
 internal class AppBookFiles(
@@ -57,9 +58,29 @@ internal class AppBookFiles(
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile(fileOf(id, format).path)
 
+    /** The SHA-256 of the file's contents, read a piece at a time so a large book does not fill memory. */
+    override suspend fun fingerprintOf(file: StoredBookFile): String? = withContext(dispatcher) {
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            File(file.path).inputStream().use { input ->
+                val piece = ByteArray(PIECE_BYTES)
+                var read = input.read(piece)
+                while (read >= 0) {
+                    digest.update(piece, 0, read)
+                    read = input.read(piece)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (unreadable: IOException) {
+            Log.w(TAG, "Could not fingerprint a book file", unreadable)
+            null
+        }
+    }
+
     private fun fileOf(id: BookId, format: BookFormat) = File(folder, "${id.value}.${format.extension}")
 
     private companion object {
         const val TAG = "AppBookFiles"
+        const val PIECE_BYTES = 64 * 1024
     }
 }

@@ -2,10 +2,13 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryTags
@@ -19,6 +22,7 @@ import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportStorage
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.ProbeResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,18 +40,65 @@ class LibraryScreenTest {
     private val covers = NoCovers()
     private var probeResult: ProbeResult = ProbeResult.Corrupted
     private val importBook = ImportBook(
-        ImportStorage(library, InMemoryBookFiles(), covers),
+        ImportStorage(library, InMemoryBookFiles(), covers, InMemoryFingerprints()),
         BookProbe { _, _ -> probeResult },
-        { BookId("imported") },
+        { BookId("imported-${++made}") },
         { 9L },
         setOf(BookFormat.PDF),
     )
     private val viewModel = LibraryViewModel(library, importBook)
     private var adds = 0
+    private var made = 0
     private val opened = mutableListOf<Book>()
 
     private fun show() = compose.setContent {
         LibraryScreen(viewModel, covers, onAdd = { adds++ }, onOpen = { opened += it })
+    }
+
+    private fun text(id: Int) = context.getString(id)
+
+    private fun pickTheSameFileTwice() {
+        probeResult = ProbeResult.Readable(PageCount(3))
+        show()
+        viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
+        viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun pickingAFileThatIsAlreadyThereSaysSoAndOffersANameForASecondCopy() {
+        pickTheSameFileTwice()
+
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.duplicate_message, "Deep Learning")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.DUPLICATE_NAME).assertTextContains("Deep Learning (2)")
+        assertEquals(1, runBlocking { library.books().first() }.size)
+    }
+
+    @Test
+    fun addingTheSecondCopyPutsItInTheLibraryUnderTheNameTyped() {
+        pickTheSameFileTwice()
+
+        compose.onNodeWithTag(LibraryTags.DUPLICATE_NAME).performTextClearance()
+        compose.onNodeWithTag(LibraryTags.DUPLICATE_NAME).performTextInput("For notes")
+        compose.onNodeWithText(text(R.string.duplicate_add)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertDoesNotExist()
+        // On this small screen the second card may be below the fold, so the library itself is asked.
+        val titles = runBlocking { library.books().first() }.map { it.title }.sorted()
+        assertEquals(listOf("Deep Learning", "For notes"), titles)
+    }
+
+    @Test
+    fun cancellingKeepsOneBook() {
+        pickTheSameFileTwice()
+
+        compose.onNodeWithText(text(R.string.duplicate_cancel)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertDoesNotExist()
+        assertEquals(listOf("Deep Learning"), runBlocking { library.books().first() }.map { it.title })
     }
 
     @Test

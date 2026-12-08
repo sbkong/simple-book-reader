@@ -99,4 +99,9 @@
     <string name="theme_sepia">세피아</string>
     <string name="view_continuous">연속 스크롤</string>
     <string name="reader_page_slider">쪽 이동</string>
+    <string name="duplicate_title">이미 서재에 있는 책이에요</string>
+    <string name="duplicate_message">「%1$s」와 같은 파일이에요. 다른 이름으로 한 권 더 추가할까요?</string>
+    <string name="duplicate_name">새로 추가할 책의 이름</string>
+    <string name="duplicate_add">추가</string>
+    <string name="duplicate_cancel">취소</string>
 </resources>

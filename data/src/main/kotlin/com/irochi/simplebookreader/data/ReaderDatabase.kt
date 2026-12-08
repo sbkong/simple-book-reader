@@ -182,6 +182,32 @@ internal interface SettingDao {
     fun valueOf(name: String): Flow<String?>
 }
 
+/** What a book's file was when it was added, as a short text that identical files share. */
+@Entity(
+    tableName = "book_fingerprints",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class BookFingerprintRow(
+    @PrimaryKey val bookId: String,
+    val fingerprint: String,
+)
+
+@Dao
+internal interface BookFingerprintDao {
+    @Upsert
+    suspend fun upsert(row: BookFingerprintRow)
+
+    @Query("SELECT fingerprint FROM book_fingerprints WHERE bookId = :bookId")
+    suspend fun of(bookId: String): String?
+}
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -269,8 +295,9 @@ internal interface EpubDao {
         PendingAnnotationRow::class,
         EpubHighlightRow::class,
         SettingRow::class,
+        BookFingerprintRow::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -280,6 +307,7 @@ internal interface EpubDao {
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {
@@ -298,4 +326,6 @@ internal abstract class ReaderDatabase : RoomDatabase() {
     abstract fun epubHighlights(): EpubHighlightDao
 
     abstract fun settings(): SettingDao
+
+    abstract fun bookFingerprints(): BookFingerprintDao
 }

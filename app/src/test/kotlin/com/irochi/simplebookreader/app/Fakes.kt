@@ -39,6 +39,7 @@ import com.irochi.simplebookreader.domain.reading.TypographySettings
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.library.BookFiles
+import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
@@ -73,7 +74,7 @@ class InMemoryReadingPositions : ReadingPositions {
 
 class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
     override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? =
-        if (readable) locate(id, format) else null
+        (if (readable) locate(id, format) else null).also { remember(candidate, it) }
 
     /** Where books were copied out to. */
     val copiedOut = mutableListOf<String>()
@@ -86,6 +87,24 @@ class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
     override suspend fun delete(id: BookId) = Unit
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}.${format.extension}")
+
+    /** What each copy was made from: two copies of the same picked file share a fingerprint. */
+    private val madeFrom = mutableMapOf<String, String>()
+
+    override suspend fun fingerprintOf(file: StoredBookFile): String? = madeFrom[file.path]
+
+    fun remember(candidate: ImportCandidate, stored: StoredBookFile?) {
+        if (stored != null) madeFrom[stored.path] = candidate.source
+    }
+}
+
+class InMemoryFingerprints : BookFingerprints {
+    private val saved = mutableMapOf<BookId, String>()
+    override suspend fun of(book: BookId): String? = saved[book]
+
+    override suspend fun save(book: BookId, fingerprint: String) {
+        saved[book] = fingerprint
+    }
 }
 
 class NoCovers : BookCovers {
