@@ -23,7 +23,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -114,13 +113,15 @@ private fun ThemedApp(settings: ThemeSettings, content: @Composable () -> Unit) 
 
 @Composable
 private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCandidate) {
-    var tabs by rememberSaveable(stateSaver = OpenTabsSaver) { mutableStateOf(OpenTabs()) }
+    val open: TabsViewModel = hiltViewModel()
+    // Nothing is drawn for the moment it takes to read which books were open last time.
+    val tabs = open.tabs ?: return
     val library: LibraryViewModel = hiltViewModel()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))
     }
-    val change: (OpenTabs) -> Unit = { tabs = it }
-    val toLibrary = { tabs = tabs.library() }
+    val change: (OpenTabs) -> Unit = open::change
+    val toLibrary = { open.change(tabs.library()) }
     val shown = tabs.shown
     Column {
         OpenBooksRow(tabs, container.keys, change)
@@ -149,19 +150,6 @@ private fun OpenBook(tab: OpenTab, container: AppContainer, toLibrary: () -> Uni
 @Composable
 private fun insetsTakenBy(tabs: OpenTabs): WindowInsets =
     if (tabs.tabs.isEmpty()) WindowInsets(0) else WindowInsets.statusBars
-
-/** Keeps the open books across a rotation or the system reclaiming the app: id, format and title of each. */
-internal val OpenTabsSaver = listSaver<OpenTabs, String>(
-    save = { tabs ->
-        listOf(tabs.current?.value.orEmpty()) + tabs.tabs.flatMap { listOf(it.book.value, it.format.name, it.title) }
-    },
-    restore = { saved ->
-        val open = saved.drop(1).chunked(TAB_FIELDS).map { (id, format, title) ->
-            OpenTab(BookId(id), BookFormat.valueOf(format), title)
-        }
-        OpenTabs(open, saved.first().takeIf { it.isNotEmpty() }?.let(::BookId))
-    },
-)
 
 @Composable
 private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit) {
@@ -231,7 +219,6 @@ internal fun exportMessage(written: Boolean): Int = if (written) R.string.export
 
 private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"
-private const val TAB_FIELDS = 3
 private const val ANY_FILE = "*/*"
 private const val MARKS_KEY = "marks-"
 private val BOOK_MIME_TYPES = arrayOf(PDF_MIME_TYPE, "application/epub+zip")

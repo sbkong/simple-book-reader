@@ -19,6 +19,7 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.RememberedTabs
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
@@ -418,6 +419,21 @@ class LibraryStorageTest {
         storage.theme.save(ReaderTheme.DARK)
 
         assertEquals(chosen, storage.pens.pens().first())
+        assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
+    }
+
+    @Test
+    fun theOpenBooksAreRememberedAndNothingIsRememberedAtFirst() = runTest {
+        assertEquals(RememberedTabs(), storage.tabs.remembered())
+
+        val open = RememberedTabs(listOf(BookId("b1"), BookId("e1")), current = BookId("e1"))
+        storage.tabs.remember(open)
+        storage.theme.save(ReaderTheme.DARK)
+
+        assertEquals(open, storage.tabs.remembered())
+
+        storage.tabs.remember(RememberedTabs())
+        assertEquals(RememberedTabs(), storage.tabs.remembered())
         assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
     }
 
