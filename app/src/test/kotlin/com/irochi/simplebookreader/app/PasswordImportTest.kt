@@ -18,6 +18,9 @@ import com.irochi.simplebookreader.app.library.PasswordAsked
 import com.irochi.simplebookreader.app.library.ShelfActions
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.BookKey
+import com.irochi.simplebookreader.domain.library.BookUnlocker
+import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.library.BookProbe
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
@@ -58,11 +61,19 @@ class PasswordImportTest {
         { BookId("imported-${++made}") },
         { 9L },
         setOf(BookFormat.PDF),
-        unlocker = { _, password ->
-            tried += password
-            (password == PASSWORD).also { if (it) protected = false }
+        unlocker = object : BookUnlocker {
+            override suspend fun unlock(file: StoredBookFile, password: String): Boolean {
+                tried += password
+                return (password == PASSWORD).also { if (it) protected = false }
+            }
+
+            override suspend fun pagesWith(file: StoredBookFile, password: String): PageCount? {
+                looked += password
+                return PageCount(7).takeIf { password == PASSWORD }
+            }
         },
     )
+    private val looked = mutableListOf<String>()
     private val actions = LibraryActions(importBook, DeleteBook(shelves), InMemoryFolders(), InMemoryHistory())
     private val viewModel = LibraryViewModel(library, actions)
     private val secret = ImportCandidate("Contract.pdf", "content://secret")
@@ -73,9 +84,9 @@ class PasswordImportTest {
         compose.waitForIdle()
     }
 
-    private fun type(password: String) {
+    private fun type(password: String, then: String = LibraryTags.PASSWORD_REMOVE) {
         compose.onNodeWithTag(LibraryTags.PASSWORD).performTextInput(password)
-        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).performClick()
+        compose.onNodeWithTag(then).performClick()
         compose.waitForIdle()
     }
 
@@ -84,19 +95,22 @@ class PasswordImportTest {
     private fun text(id: Int) = context.getString(id)
 
     @Test
-    fun aProtectedFileAsksForItsPasswordAndSaysTheLibraryCopyWillOpenWithoutOne() {
+    fun aProtectedFileAsksForItsPasswordAndWhetherToRemoveIt() {
         pickTheProtectedFile()
 
         compose.onNodeWithText(text(R.string.password_title)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.password_message, "Contract.pdf")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.password_wrong)).assertDoesNotExist()
-        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.password_question)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.password_note)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_REMOVE).assertIsNotEnabled()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_KEEP).assertIsNotEnabled()
         assertEquals(emptyList<String>(), titles())
         assertNull("no notice besides the question", viewModel.notice.value)
     }
 
     @Test
-    fun theRightPasswordAddsTheBookAndTheQuestionGoesAway() {
+    fun removingThePasswordAddsTheBookWithItsProtectionTakenOff() {
         pickTheProtectedFile()
 
         type(PASSWORD)
@@ -104,6 +118,29 @@ class PasswordImportTest {
         compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()
         assertEquals(listOf("Contract"), titles())
         assertEquals(listOf(PASSWORD), tried)
+        assertEquals(emptyList<String>(), looked)
+    }
+
+    @Test
+    fun keepingThePasswordAddsTheBookAndLeavesItsCopyProtected() {
+        pickTheProtectedFile()
+
+        type(PASSWORD, then = LibraryTags.PASSWORD_KEEP)
+
+        compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()
+        assertEquals(listOf("Contract"), titles())
+        assertEquals("the copy is not rewritten", emptyList<String>(), tried)
+        assertEquals(listOf(PASSWORD), looked)
+    }
+
+    @Test
+    fun aWrongPasswordIsRefusedWhenKeepingTheProtectionToo() {
+        pickTheProtectedFile()
+
+        type("a guess", then = LibraryTags.PASSWORD_KEEP)
+
+        compose.onNodeWithText(text(R.string.password_wrong)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), titles())
     }
 
     @Test
@@ -113,12 +150,12 @@ class PasswordImportTest {
         type("a guess")
 
         compose.onNodeWithText(text(R.string.password_wrong)).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsNotEnabled()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_REMOVE).assertIsNotEnabled()
         assertEquals(emptyList<String>(), titles())
 
         type(PASSWORD)
 
-        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_REMOVE).assertDoesNotExist()
         assertEquals(listOf("Contract"), titles())
         assertEquals(listOf("a guess", PASSWORD), tried)
     }
@@ -127,11 +164,11 @@ class PasswordImportTest {
     fun cancellingAddsNothingAndALaterPasswordGoesNowhere() {
         pickTheProtectedFile()
         compose.onNodeWithTag(LibraryTags.PASSWORD).performTextInput("half typed")
-        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsEnabled()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_KEEP).assertIsEnabled()
 
         compose.onNodeWithTag(LibraryTags.PASSWORD_CANCEL).performClick()
         compose.waitForIdle()
-        viewModel.unlockWith(PASSWORD)
+        viewModel.unlockWith(BookKey(PASSWORD, removeProtection = true))
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()

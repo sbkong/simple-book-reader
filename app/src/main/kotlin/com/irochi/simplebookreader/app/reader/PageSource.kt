@@ -36,6 +36,12 @@ interface PageSource : Closeable {
     /** Whether the book is digitally signed, so that saving annotations into it makes the signature invalid. */
     suspend fun signed(): Boolean
 
+    /** Whether the book stays shut until [unlock] is given its password. */
+    suspend fun needsPassword(): Boolean
+
+    /** Opens a protected book. False when the password is wrong. */
+    suspend fun unlock(password: String): Boolean
+
     /** Every place [query] appears, from the front of the book to the back, as it is found. */
     fun search(query: String): Flow<SearchHit<PageIndex>>
 }

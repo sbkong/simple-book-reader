@@ -13,6 +13,7 @@ import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
 import com.irochi.simplebookreader.app.epub.NotesPlaces
+import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.data.CoverFiles
 import com.irochi.simplebookreader.data.CoverImageSource
@@ -29,6 +30,7 @@ import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookUnlocker
+import com.irochi.simplebookreader.domain.library.NoUnlocker
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
@@ -57,7 +59,12 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 /** What a picked file is checked with before it becomes a book, and what takes a password off it. */
-class BookChecks(val probe: ProbeByFormat, val unlocker: BookUnlocker = BookUnlocker { _, _ -> false })
+class BookChecks(
+    val probe: ProbeByFormat,
+    val unlocker: BookUnlocker = NoUnlocker,
+    /** The passwords of protected books while they are open. */
+    val keys: OpenKeys = OpenKeys(),
+)
 
 /** The app's long-lived objects, built once and handed to the screens. Tests pass fakes for the engine parts. */
 class AppContainer(
@@ -69,6 +76,9 @@ class AppContainer(
     /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
     val wetInk: WetInk? = null,
 ) {
+    /** The passwords of the protected books that are open; a closed book's is to be forgotten. */
+    val keys: OpenKeys = checks.keys
+
     /** Saves started as a screen closes must be able to finish, so desks do their work in this scope. */
     private val longLived = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -104,6 +114,7 @@ class AppContainer(
             val epubs = EpubBooks(context)
             // One for the whole app, so a pen just used on one page is known on the next.
             val hands = PalmGuard()
+            val keys = OpenKeys()
             return AppContainer(
                 storage = storage,
                 covers = CoverFiles(
@@ -116,8 +127,9 @@ class AppContainer(
                 checks = BookChecks(
                     ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe(), BookFormat.EPUB to epubs)),
                     PdfiumUnlocker(),
+                    keys,
                 ),
-                openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
+                openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path, book.id, keys) },
                 openEpub = { book, from ->
                     epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
                 },
@@ -130,8 +142,17 @@ class AppContainer(
     }
 }
 
-private class PdfPages(path: String) : PageSource {
-    private val book = PdfBook(path)
+private class PdfPages(path: String, private val id: BookId, private val keys: OpenKeys) : PageSource {
+    private val book = PdfBook(path, password = keys.of(id))
+
+    override suspend fun needsPassword(): Boolean = book.needsPassword()
+
+    /**
+     * The password that opened the book is kept while the book stays open, so
+     * turning the screen does not ask again.
+     */
+    override suspend fun unlock(password: String): Boolean =
+        book.unlock(password).also { opened -> if (opened) keys.keep(id, password) }
     override val annotations: AnnotationFile = book.annotations
 
     override suspend fun signed(): Boolean = book.annotations.signed()

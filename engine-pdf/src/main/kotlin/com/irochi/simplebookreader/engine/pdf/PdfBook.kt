@@ -14,10 +14,11 @@ import java.io.File
  * One PDF file, opened on first use and shared by everything that works on it, so what is written
  * into it is what is drawn. Safe to close while it is in use; afterwards it does nothing.
  */
-internal class OpenPdf(val path: String) {
+internal class OpenPdf(val path: String, private var password: String? = null) {
     private val lock = Any()
     private var document: PdfiumDocument? = null
     private var closed = false
+    private var askedForPassword = false
 
     /** Runs [work] with the open document, or with null when the file cannot be opened or is closed. */
     fun <T> use(work: (PdfiumDocument?) -> T): T = synchronized(lock) { work(open()) }
@@ -30,15 +31,42 @@ internal class OpenPdf(val path: String) {
         }
     }
 
+    /** Whether the file stays shut until [unlock] is given its password. */
+    fun needsPassword(): Boolean = synchronized(lock) { open() == null && askedForPassword }
+
+    /** Opens the file with [key] and keeps using it. False when it does not open the file. */
+    fun unlock(key: String): Boolean = synchronized(lock) {
+        password = key
+        open() != null
+    }
+
     private fun open(): PdfiumDocument? {
         if (closed) return null
-        return document ?: (PdfiumDocument.open(path) as? PdfOpenResult.Opened)?.document.also { document = it }
+        return document ?: when (val result = PdfiumDocument.open(path, password)) {
+            is PdfOpenResult.Opened -> result.document.also { document = it }
+            PdfOpenResult.PasswordProtected -> null.also { askedForPassword = true }
+            PdfOpenResult.Corrupted -> null
+        }
     }
 }
 
-/** A PDF open for reading and annotating. Close it when done. */
-class PdfBook(path: String, dispatcher: CoroutineDispatcher = Dispatchers.Default) : Closeable {
-    private val file = OpenPdf(path)
+/**
+ * A PDF open for reading and annotating. Close it when done. A file that opens only with a
+ * password is given it as [password], or later through [unlock]; the password lives only as long
+ * as this object.
+ */
+class PdfBook(
+    path: String,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    password: String? = null,
+) : Closeable {
+    private val file = OpenPdf(path, password)
+
+    /** Whether nothing can be read until [unlock] is given the file's password. */
+    suspend fun needsPassword(): Boolean = withContext(dispatcher) { file.needsPassword() }
+
+    /** Opens the file with its password. False when the password is wrong. */
+    suspend fun unlock(password: String): Boolean = withContext(dispatcher) { file.unlock(password) }
 
     /** Draws, measures and searches the pages. */
     val pages = PdfPageRenderer(file, dispatcher)

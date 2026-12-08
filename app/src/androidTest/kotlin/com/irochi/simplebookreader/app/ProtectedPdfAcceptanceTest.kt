@@ -4,12 +4,14 @@ import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
@@ -21,6 +23,7 @@ import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
 import com.irochi.simplebookreader.engine.pdf.PdfBook
@@ -85,6 +88,44 @@ class ProtectedPdfAcceptanceTest {
     }
 
     @Test
+    fun aPdfKeptProtectedAsksForItsPasswordEachTimeItIsOpenedAndSavesNotesWithoutLosingIt() {
+        val picked = fromAssets("password-protected.pdf")
+        assertEquals(ImportResult.WrongPassword, import(picked, "a guess", remove = false))
+
+        val book = (import(picked, PASSWORD, remove = false) as ImportResult.Imported).book
+        val copy = container.storage.files.locate(book.id, book.format).path
+
+        assertEquals("the library's copy is still protected", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
+        assertEquals("no cover is made of a protected book", 0L, File(container.covers.locate(book.id).path).length())
+        val before = inFile(copy, PASSWORD)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary(book.title).performClick()
+            waitFor(context.getString(R.string.locked_title)).assertIsDisplayed()
+            compose.onNodeWithTag(AnnotateTags.TOGGLE).assertDoesNotExist()
+
+            typePassword("a guess")
+            waitFor(context.getString(R.string.password_wrong)).assertIsDisplayed()
+
+            typePassword(PASSWORD)
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasTestTag(AnnotateTags.TOGGLE)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+            drawALineAndFinish()
+            compose.waitUntil(TIMEOUT_MILLIS) { inFile(copy, PASSWORD) == before + 1 }
+            assertEquals(PASSWORD, container.keys.of(book.id))
+        }
+        assertEquals("saving notes does not take the password off", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
+        assertEquals(book, (import(picked, null) as ImportResult.AlreadyInLibrary).existing)
+    }
+
+    private fun typePassword(password: String) {
+        compose.onNodeWithTag(ReaderTags.PASSWORD).performTextInput(password)
+        compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).performClick()
+    }
+
+    @Test
     fun aSignedPdfWarnsBeforeAnnotatingAndNothingIsWrittenUnlessTheReaderAgrees() {
         val book = (import(fromAssets("signed.pdf"), null) as ImportResult.Imported).book
         val copy = container.storage.files.locate(book.id, book.format).path
@@ -110,7 +151,7 @@ class ProtectedPdfAcceptanceTest {
 
     private fun drawALineAndFinish() {
         compose.waitUntil(TIMEOUT_MILLIS) {
-            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(AnnotateTags.tool(Tool.PEN))).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag(AnnotateTags.tool(Tool.PEN))).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
         compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
@@ -125,7 +166,8 @@ class ProtectedPdfAcceptanceTest {
         (PdfiumDocument.open(path) as? PdfOpenResult.Opened)?.document?.use { true } ?: false
 
     /** How many annotations are on the first page of the file right now. */
-    private fun inFile(path: String): Int = runBlocking { PdfBook(path).use { it.annotations.on(PageIndex(0)).size } }
+    private fun inFile(path: String, password: String? = null): Int =
+        runBlocking { PdfBook(path, password = password).use { it.annotations.on(PageIndex(0)).size } }
 
     private fun waitFor(text: String): SemanticsNodeInteraction {
         compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -134,8 +176,9 @@ class ProtectedPdfAcceptanceTest {
 
     private fun bookInLibrary(title: String): SemanticsNodeInteraction = waitFor(title)
 
-    private fun import(file: File, password: String?): ImportResult = runBlocking {
-        container.importBook(ImportCandidate(file.name, Uri.fromFile(file).toString()), password = password)
+    private fun import(file: File, password: String?, remove: Boolean = true): ImportResult = runBlocking {
+        val key = password?.let { BookKey(it, removeProtection = remove) }
+        container.importBook(ImportCandidate(file.name, Uri.fromFile(file).toString()), key = key)
     }
 
     private fun fromAssets(name: String): File {

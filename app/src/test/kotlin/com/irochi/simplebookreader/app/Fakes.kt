@@ -212,6 +212,19 @@ class FakePages(
 
     override suspend fun signed() = isSigned
 
+    /** The password the book is kept shut with; null for an ordinary book. */
+    var password: String? = null
+
+    /** Every password that was tried on the book. */
+    val tried = mutableListOf<String>()
+
+    override suspend fun needsPassword() = password != null
+
+    override suspend fun unlock(password: String): Boolean {
+        tried += password
+        return (password == this.password).also { if (it) this.password = null }
+    }
+
     /** The part of every page that is on screen; tests change it to act as cropped margins. */
     var part = ContentBounds.WHOLE_PAGE
 

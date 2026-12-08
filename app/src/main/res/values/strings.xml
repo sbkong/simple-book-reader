@@ -153,13 +153,19 @@
     <string name="width_medium">Medium</string>
     <string name="width_thick">Thick</string>
     <string name="password_title">This PDF has a password</string>
-    <string name="password_message">Type the password to open “%1$s”. Your library keeps a copy that opens without the password. The file you picked is not changed.</string>
     <string name="password_field">Password</string>
     <string name="password_wrong">That password does not open it. Try again.</string>
-    <string name="password_open">Open</string>
     <string name="password_cancel">Cancel</string>
     <string name="signed_title">This PDF is digitally signed</string>
     <string name="signed_message">Saving annotations makes the signature of the copy in your library invalid. The file you first picked is not changed.</string>
     <string name="signed_continue">Annotate anyway</string>
     <string name="signed_cancel">Cancel</string>
+    <string name="password_message">Type the password to open “%1$s”.</string>
+    <string name="password_question">Remove the password?</string>
+    <string name="password_note">* If you do not remove it, you type the password every time you open the book. If you remove it, the copy in your library and any copy you export have no password. The file you picked is not changed either way.</string>
+    <string name="password_remove">Remove and add</string>
+    <string name="password_keep">Add without removing</string>
+    <string name="locked_title">This book has a password</string>
+    <string name="locked_message">It was added without removing its password. Type the password to open it.</string>
+    <string name="locked_open">Open</string>
 </resources>
