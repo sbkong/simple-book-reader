@@ -14,6 +14,7 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.library.OutsideFiles
@@ -311,6 +312,15 @@ class FakeSharing(
     }
 
     private fun inThisBook(highlight: EpubHighlight) = highlight.location.locator in files
+
+    override fun shared(bookmark: Bookmark): SharedBookmark? {
+        val place = (bookmark.place as? BookmarkPlace.Epub)?.location?.takeIf { it.locator in files }
+        val id = "bm-${place?.locator}-${place?.progress}"
+        return place?.let { SharedBookmark(id, it.locator, it.progress, null, bookmark.createdAt) }
+    }
+
+    override fun placeOf(shared: SharedBookmark): EpubLocation? =
+        shared.takeIf { it.source in files }?.let { EpubLocation(it.source, it.progression ?: 0f) }
 
     override fun received(shared: SharedHighlight): EpubHighlight? = shared.takeIf { it.passage.source in files }?.let {
         val place = EpubLocation(it.passage.source, it.passage.progression ?: 0f)
