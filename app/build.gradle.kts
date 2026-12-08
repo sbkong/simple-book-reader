@@ -18,8 +18,9 @@ android {
         }
     }
     defaultConfig {
-        // The store id is decided before the first release; code packages do not depend on it.
-        applicationId = "com.simplebookreader"
+        // Chosen by the owner on 2026-12-08. It can never change once the app is in the store.
+        // Code packages (com.simplebookreader.*) do not depend on it.
+        applicationId = "com.sbk.simplebookreader"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
