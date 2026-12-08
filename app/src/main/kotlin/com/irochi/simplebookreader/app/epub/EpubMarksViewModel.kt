@@ -1,5 +1,10 @@
 package com.irochi.simplebookreader.app.epub
 
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import com.irochi.simplebookreader.app.AppContainer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
@@ -28,11 +33,22 @@ class MarkStamp(
 )
 
 /** The highlights and notes of one open EPUB. */
+@HiltViewModel(assistedFactory = EpubMarksViewModel.Factory::class)
 class EpubMarksViewModel(
     private val bookId: BookId,
     private val store: EpubHighlights,
     private val stamp: MarkStamp = MarkStamp(),
 ) : ViewModel() {
+    /** How the app makes it: the book comes from the screen, the rest from what Hilt built. */
+    @AssistedInject
+    constructor(@Assisted bookId: String, container: AppContainer) :
+        this(BookId(bookId), container.storage.epubHighlights)
+
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: String): EpubMarksViewModel
+    }
+
     private val mutableState = MutableStateFlow(MarksState())
     val state: StateFlow<MarksState> = mutableState.asStateFlow()
 

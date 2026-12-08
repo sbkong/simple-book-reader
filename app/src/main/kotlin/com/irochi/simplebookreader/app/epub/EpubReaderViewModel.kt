@@ -1,5 +1,10 @@
 package com.irochi.simplebookreader.app.epub
 
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import com.irochi.simplebookreader.app.AppContainer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.library.Book
@@ -68,11 +73,21 @@ class EpubStorage(
     }
 }
 
+@HiltViewModel(assistedFactory = EpubReaderViewModel.Factory::class)
 class EpubReaderViewModel(
     private val bookId: BookId,
     private val storage: EpubStorage,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), TextChoices {
+    /** How the app makes it: the book comes from the screen, the rest from what Hilt built. */
+    @AssistedInject
+    constructor(@Assisted bookId: String, container: AppContainer) : this(BookId(bookId), container.epubStorage)
+
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: String): EpubReaderViewModel
+    }
+
     private val mutableState = MutableStateFlow<EpubReaderState>(EpubReaderState.Loading)
     val state: StateFlow<EpubReaderState> = mutableState.asStateFlow()
 

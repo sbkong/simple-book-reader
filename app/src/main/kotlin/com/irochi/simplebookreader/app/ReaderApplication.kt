@@ -1,5 +1,12 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.epub.EpubStorage
+import com.irochi.simplebookreader.app.library.LibraryActions
+import com.irochi.simplebookreader.app.reader.ReaderStorage
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import javax.inject.Singleton
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
@@ -66,16 +73,26 @@ class BookChecks(
     val keys: OpenKeys = OpenKeys(),
 )
 
-/** The app's long-lived objects, built once and handed to the screens. Tests pass fakes for the engine parts. */
-class AppContainer(
-    val storage: LibraryStorage,
-    val covers: BookCovers,
-    checks: BookChecks,
+/** What reads the books: tests pass fakes, since the PDF engine only runs on a device. */
+class Engines(
     val openPages: (Book) -> PageSource,
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
     /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
     val wetInk: WetInk? = null,
+)
+
+/** The app's long-lived objects. Hilt builds them once and hands them to the screens. */
+@Singleton
+class AppContainer @Inject constructor(
+    val storage: LibraryStorage,
+    val covers: BookCovers,
+    checks: BookChecks,
+    engines: Engines,
 ) {
+    val openPages: (Book) -> PageSource = engines.openPages
+    val openEpub: suspend (Book, EpubLocation?) -> EpubSession? = engines.openEpub
+    val wetInk: WetInk? = engines.wetInk
+
     /** The passwords of the protected books that are open; a closed book's is to be forgotten. */
     val keys: OpenKeys = checks.keys
 
@@ -108,41 +125,23 @@ class AppContainer(
         unlocker = checks.unlocker,
     )
 
-    companion object {
-        /** The real thing: PDFium and Readium read the books kept in [storage]. */
-        fun withEngines(context: Context, storage: LibraryStorage): AppContainer {
-            val epubs = EpubBooks(context)
-            // One for the whole app, so a pen just used on one page is known on the next.
-            val hands = PalmGuard()
-            val keys = OpenKeys()
-            return AppContainer(
-                storage = storage,
-                covers = CoverFiles(
-                    folder = context.filesDir.resolve("covers"),
-                    sources = mapOf(
-                        BookFormat.PDF to CoverImageSource { file, box -> pdfCoverImage(file.path, box) },
-                        BookFormat.EPUB to CoverImageSource(epubs::coverImage),
-                    ),
-                ),
-                checks = BookChecks(
-                    ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe(), BookFormat.EPUB to epubs)),
-                    PdfiumUnlocker(),
-                    keys,
-                ),
-                openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path, book.id, keys) },
-                openEpub = { book, from ->
-                    epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
-                },
-                wetInk = { line, modifier, onStroke ->
-                    val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure)
-                    LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
-                },
-            )
-        }
-    }
+    /** What the library screen does to the library. */
+    val libraryActions = LibraryActions(importBook, deleteBook, storage.folders, storage.history)
+
+    /** Where a paged book's place and layout are kept; [startingLayout] is for a book never opened before. */
+    fun readerStorage(startingLayout: ReadingLayout) = ReaderStorage(
+        storage.library,
+        storage.readingPositions,
+        storage.readingLayouts,
+        storage.bookmarks,
+        startingLayout,
+    )
+
+    /** Where an EPUB's place and the text setting are kept. */
+    val epubStorage = EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks)
 }
 
-private class PdfPages(path: String, private val id: BookId, private val keys: OpenKeys) : PageSource {
+internal class PdfPages(path: String, private val id: BookId, private val keys: OpenKeys) : PageSource {
     private val book = PdfBook(path, password = keys.of(id))
 
     override suspend fun needsPassword(): Boolean = book.needsPassword()
@@ -177,7 +176,7 @@ private class PdfPages(path: String, private val id: BookId, private val keys: O
 }
 
 /** Shows a Readium EPUB in whatever screen the container view belongs to. */
-private class ReadiumSession(private val reading: EpubReading) : EpubSession {
+internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     private var shownIn: FragmentManager? = null
     override val location: Flow<EpubLocation> = reading.location
 
@@ -226,14 +225,6 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun close() = reading.close()
 }
 
-class ReaderApplication : Application() {
-    private val onDevice by lazy { AppContainer.withEngines(this, LibraryStorage.onDevice(this)) }
-    private var replacement: AppContainer? = null
-
-    val container: AppContainer get() = replacement ?: onDevice
-
-    /** Tests swap in a container backed by throwaway storage before any screen starts. */
-    fun replaceContainer(container: AppContainer) {
-        replacement = container
-    }
-}
+/** Hilt builds the app's objects from here; see [StorageModule] and [EnginesModule]. */
+@HiltAndroidApp
+class ReaderApplication : Application()
