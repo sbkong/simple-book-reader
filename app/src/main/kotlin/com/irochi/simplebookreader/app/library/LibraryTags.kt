@@ -25,6 +25,9 @@ object LibraryTags {
     fun moveTo(id: FolderId) = "library-move-to-${id.value}"
 
     const val DUPLICATE_NAME = "library-duplicate-name"
+    const val PASSWORD = "library-password"
+    const val PASSWORD_OPEN = "library-password-open"
+    const val PASSWORD_CANCEL = "library-password-cancel"
     const val STOP_PICKING = "library-stop-picking"
     const val DELETE_PICKED = "library-delete-picked"
     const val ADD = "library-add"

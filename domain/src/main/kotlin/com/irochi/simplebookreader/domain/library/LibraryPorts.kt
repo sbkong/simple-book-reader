@@ -112,3 +112,12 @@ sealed interface ProbeResult {
 fun interface BookProbe {
     suspend fun probe(file: StoredBookFile, format: BookFormat): ProbeResult
 }
+
+/**
+ * Takes the password protection off the library's copy of a book, so the copy opens like any
+ * other book from then on. The file the reader picked is never touched.
+ */
+fun interface BookUnlocker {
+    /** False when the password is wrong or the copy cannot be rewritten; the copy is then as it was. */
+    suspend fun unlock(file: StoredBookFile, password: String): Boolean
+}

@@ -64,6 +64,9 @@ class PdfAnnotations internal constructor(
         file.use { open -> open != null && annotations.all(open::add) && saveInPlace(open) }
     }
 
+    /** Whether the file is digitally signed, so that saving anything into it makes the signature invalid. */
+    suspend fun signed(): Boolean = withContext(dispatcher) { file.use { open -> open?.isSigned == true } }
+
     /** Takes an annotation out of the file. True when it was removed and the file was saved. */
     override suspend fun erase(saved: SavedAnnotation): Boolean = withContext(dispatcher) {
         file.use { open -> open != null && open.remove(saved) && saveInPlace(open) }

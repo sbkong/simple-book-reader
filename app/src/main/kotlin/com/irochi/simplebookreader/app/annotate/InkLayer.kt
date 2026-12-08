@@ -79,6 +79,8 @@ object AnnotateTags {
     const val REDO = "annotate-redo"
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
+    const val SIGNED_CONTINUE = "annotate-signed-continue"
+    const val SIGNED_CANCEL = "annotate-signed-cancel"
 
     fun tool(tool: Tool) = "annotate-tool-${tool.name}"
 

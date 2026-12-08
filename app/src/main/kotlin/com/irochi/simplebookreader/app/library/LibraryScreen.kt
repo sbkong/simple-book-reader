@@ -62,6 +62,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
     val snackbars = remember { SnackbarHostState() }
     Notices(viewModel, snackbars)
     DuplicateQuestion(viewModel)
+    PasswordQuestion(viewModel)
     DeleteQuestion(picking.asked(books, shelf.onDeleted))
     FolderQuestions(answers.questionFor(asking), shelves.shelving, answers)
     // Back leaves picking before it leaves the app.
@@ -110,6 +111,13 @@ private fun DuplicateQuestion(viewModel: LibraryViewModel) {
     duplicate?.let { DuplicateDialog(it, viewModel::addDuplicateAs, viewModel::dismissDuplicate) }
 }
 
+/** Asked when the reader picks a PDF that opens only with a password. */
+@Composable
+private fun PasswordQuestion(viewModel: LibraryViewModel) {
+    val asked by viewModel.password.collectAsStateWithLifecycle()
+    asked?.let { PasswordDialog(it, viewModel::unlockWith, viewModel::dismissPassword) }
+}
+
 /** Asked before the ticked books are deleted. */
 @Composable
 private fun DeleteQuestion(asked: DeleteAsked?) {
@@ -152,6 +160,5 @@ private const val ABOVE = "above-the-books"
 private fun ImportNotice.message(): Int = when (this) {
     ImportNotice.UNSUPPORTED -> R.string.import_unsupported
     ImportNotice.UNREADABLE -> R.string.import_unreadable
-    ImportNotice.PASSWORD_PROTECTED -> R.string.import_password_protected
     ImportNotice.CORRUPTED -> R.string.import_corrupted
 }

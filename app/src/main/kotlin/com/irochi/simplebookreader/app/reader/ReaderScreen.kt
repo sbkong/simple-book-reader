@@ -32,6 +32,8 @@ import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.PenStyles
+import com.irochi.simplebookreader.app.annotate.SignatureQuestion
+import com.irochi.simplebookreader.app.annotate.SignatureWarning
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
 import com.irochi.simplebookreader.app.common.AnnotationList
@@ -87,6 +89,7 @@ private fun OpenBook(
     var annotating by rememberSaveable { mutableStateOf(false) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
+    val signature = remember(pages) { SignatureWarning() }
     val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo)
     val finish: () -> Unit = {
         annotating = false
@@ -103,7 +106,8 @@ private fun OpenBook(
             }
         },
         options = {
-            val toggle: () -> Unit = { if (annotating) finish() else annotating = true }
+            val begin: () -> Unit = { scope.launch { annotating = signature.allows(pages.signed()) } }
+            val toggle: () -> Unit = { if (annotating) finish() else begin() }
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
@@ -123,15 +127,21 @@ private fun OpenBook(
             PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
     }
-    noteAt?.let { (page, at) ->
-        NoteDialog(
-            onSave = { text ->
-                desk.drew(PageAnnotation.Note(page, at, text))
-                noteAt = null
-            },
-            onDismiss = { noteAt = null },
-        )
-    }
+    SignatureQuestion(signature) { annotating = true }
+    NoteQuestion(noteAt, desk) { noteAt = null }
+}
+
+/** Asks for the text of the note the reader is pinning at [place], if they are pinning one. */
+@Composable
+private fun NoteQuestion(place: Pair<PageIndex, PagePoint>?, desk: AnnotationDesk, onAnswered: () -> Unit) {
+    val (page, at) = place ?: return
+    NoteDialog(
+        onSave = { text ->
+            desk.drew(PageAnnotation.Note(page, at, text))
+            onAnswered()
+        },
+        onDismiss = onAnswered,
+    )
 }
 
 /** What drawing on a page does: most of it goes straight to the desk. */

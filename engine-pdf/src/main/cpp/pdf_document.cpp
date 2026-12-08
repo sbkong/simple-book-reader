@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "fpdf_doc.h"
+#include "fpdf_signature.h"
 #include "fpdf_text.h"
 #include "fpdfview.h"
 
@@ -80,6 +81,12 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_open(JNIEnv* env, jclas
 JNIEXPORT jboolean JNICALL
 Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_lastOpenNeededPassword(JNIEnv*, jclass) {
     return g_last_open_error == FPDF_ERR_PASSWORD ? JNI_TRUE : JNI_FALSE;
+}
+
+// How many digital signatures the document carries; none when it cannot be told.
+JNIEXPORT jint JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_signatureCount(JNIEnv*, jclass, jlong handle) {
+    return std::max(FPDF_GetSignatureCount(AsDocument(handle)), 0);
 }
 
 JNIEXPORT jint JNICALL

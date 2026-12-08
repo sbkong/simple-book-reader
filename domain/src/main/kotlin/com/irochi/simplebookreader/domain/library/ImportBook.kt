@@ -9,7 +9,11 @@ sealed interface ImportResult {
 
     data object Unreadable : ImportResult
 
+    /** The file opens only with a password, and none was given. Nothing was added. */
     data object PasswordProtected : ImportResult
+
+    /** The password given does not open the file. Nothing was added; the reader may try another. */
+    data object WrongPassword : ImportResult
 
     data object Corrupted : ImportResult
 
@@ -31,20 +35,30 @@ class ImportBook(
     private val newId: () -> BookId,
     private val now: () -> Long,
     private val supported: Set<BookFormat>,
+    private val unlocker: BookUnlocker = BookUnlocker { _, _ -> false },
 ) {
     /**
      * Adds the picked file as a book named after the file. A file that is already in the library
      * is not added again unless [underTitle] is given: that is the reader saying they want a
-     * second copy, and what to call it.
+     * second copy, and what to call it. A file that opens only with a password is added when
+     * [password] opens it; the library's copy is then kept without the protection.
      */
-    suspend operator fun invoke(candidate: ImportCandidate, underTitle: String? = null): ImportResult {
+    suspend operator fun invoke(
+        candidate: ImportCandidate,
+        underTitle: String? = null,
+        password: String? = null,
+    ): ImportResult {
         val format = BookFormat.ofFileName(candidate.fileName)?.takeIf { it in supported }
-        return if (format == null) ImportResult.Unsupported else importAs(format, Picked(candidate, underTitle))
+        val picked = Picked(candidate, underTitle, password)
+        return if (format == null) ImportResult.Unsupported else importAs(format, picked)
     }
 
-    /** What the reader picked, and the name they chose for it if they were asked. */
-    private class Picked(val candidate: ImportCandidate, val underTitle: String?) {
+    /** What the reader picked, and what they answered if they were asked for a name or a password. */
+    private class Picked(val candidate: ImportCandidate, val underTitle: String?, val password: String?) {
         val title: String get() = underTitle ?: candidate.fileName.substringBeforeLast('.')
+
+        /** The same pick once its password has been used. */
+        fun unlocked() = Picked(candidate, underTitle, null)
     }
 
     private suspend fun importAs(format: BookFormat, picked: Picked): ImportResult {
@@ -68,9 +82,16 @@ class ImportBook(
                 file.fingerprint?.let { storage.fingerprints.save(file.id, it) }
                 ImportResult.Imported(book)
             }
-            ProbeResult.PasswordProtected -> refuse(file.id, ImportResult.PasswordProtected)
+            ProbeResult.PasswordProtected -> unlock(file, picked)
             ProbeResult.Corrupted -> refuse(file.id, ImportResult.Corrupted)
         }
+
+    /** Takes the protection off the copy with the reader's password and adds what is left. */
+    private suspend fun unlock(file: NewFile, picked: Picked): ImportResult {
+        val password = picked.password ?: return refuse(file.id, ImportResult.PasswordProtected)
+        val opened = unlocker.unlock(file.stored, password)
+        return if (opened) add(file, picked.unlocked()) else refuse(file.id, ImportResult.WrongPassword)
+    }
 
     private suspend fun alreadyHere(twin: Book): ImportResult {
         val titles = storage.library.books().first().map { it.title }

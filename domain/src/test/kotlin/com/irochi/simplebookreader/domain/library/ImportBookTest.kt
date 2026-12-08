@@ -20,7 +20,13 @@ class ImportBookTest {
         newId = { BookId("book-${library.books.size + 1}") },
         now = { 1_000L },
         supported = setOf(BookFormat.PDF),
+        unlocker = { file, password ->
+            unlockTries += file to password
+            (password == RIGHT_PASSWORD).also { if (it) probe.result = behindThePassword }
+        },
     )
+    private val unlockTries = mutableListOf<Pair<StoredBookFile, String>>()
+    private var behindThePassword: ProbeResult = ProbeResult.Readable(PageCount(12))
 
     @Test
     fun `importing a readable PDF puts it in the library under its file name`() = runTest {
@@ -182,13 +188,94 @@ class ImportBookTest {
     }
 
     @Test
-    fun `a password protected file is refused for now and leaves nothing behind`() = runTest {
+    fun `a password protected file picked without a password is not added and leaves nothing behind`() = runTest {
         probe.result = ProbeResult.PasswordProtected
 
         val result = importBook(ImportCandidate("secret.pdf", "content://picked/3"))
 
         assertEquals(ImportResult.PasswordProtected, result)
         assertTrue(library.books.isEmpty())
+        assertTrue(files.stored.isEmpty())
+        assertTrue(unlockTries.isEmpty(), "no password was given, so none is tried")
+    }
+
+    @Test
+    fun `the right password takes the protection off the copy and the book is added`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+
+        val result = importBook(ImportCandidate("secret.pdf", "content://picked/3"), password = RIGHT_PASSWORD)
+
+        val expected = Book(BookId("book-1"), "secret", BookFormat.PDF, PageCount(12), addedAt = 1_000L)
+        assertEquals(ImportResult.Imported(expected), result)
+        assertEquals(listOf(expected), library.books)
+        assertEquals(listOf(StoredBookFile("/books/book-1") to RIGHT_PASSWORD), unlockTries)
+        assertEquals(listOf(BookId("book-1") to StoredBookFile("/books/book-1")), covers.made)
+    }
+
+    @Test
+    fun `a wrong password adds nothing and leaves nothing behind`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+
+        val result = importBook(ImportCandidate("secret.pdf", "content://picked/3"), password = "a guess")
+
+        assertEquals(ImportResult.WrongPassword, result)
+        assertTrue(library.books.isEmpty())
+        assertTrue(files.stored.isEmpty())
+        assertTrue(covers.made.isEmpty())
+    }
+
+    @Test
+    fun `a copy that still asks for a password after unlocking is not added`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+        behindThePassword = ProbeResult.PasswordProtected
+
+        val result = importBook(ImportCandidate("secret.pdf", "content://picked/3"), password = RIGHT_PASSWORD)
+
+        assertEquals(ImportResult.PasswordProtected, result)
+        assertEquals(1, unlockTries.size, "the password is tried once, not again and again")
+        assertTrue(files.stored.isEmpty())
+    }
+
+    @Test
+    fun `an unlocked book is recognised when its protected file is picked again`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+        files.contents["content://picked/3"] = "locked bytes"
+        val candidate = ImportCandidate("secret.pdf", "content://picked/3")
+        val first = (importBook(candidate, password = RIGHT_PASSWORD) as ImportResult.Imported).book
+        probe.result = ProbeResult.PasswordProtected
+
+        val again = importBook(candidate)
+
+        assertEquals(ImportResult.AlreadyInLibrary(first, "secret (2)"), again)
+        assertEquals(1, unlockTries.size)
+    }
+
+    @Test
+    fun `a second copy of a protected file takes both the new name and the password`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+        files.contents["content://picked/3"] = "locked bytes"
+        val candidate = ImportCandidate("secret.pdf", "content://picked/3")
+        importBook(candidate, password = RIGHT_PASSWORD)
+        probe.result = ProbeResult.PasswordProtected
+
+        val second = importBook(candidate, underTitle = "secret (2)", password = RIGHT_PASSWORD)
+
+        assertEquals("secret (2)", (second as ImportResult.Imported).book.title)
+        assertEquals(2, library.books.size)
+    }
+
+    @Test
+    fun `without an unlocker no password opens a protected file`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+        val plain = ImportBook(
+            ImportStorage(library, files, covers, fingerprints),
+            probe,
+            { BookId("book-9") },
+            { 1L },
+            setOf(BookFormat.PDF),
+        )
+
+        assertEquals(ImportResult.WrongPassword, plain(ImportCandidate("secret.pdf", "content://x"), password = "any"))
         assertTrue(files.stored.isEmpty())
     }
 
@@ -296,6 +383,8 @@ private class FakeCovers : BookCovers {
 
     override fun locate(id: BookId) = StoredCover("/covers/${id.value}")
 }
+
+private const val RIGHT_PASSWORD = "reader"
 
 private class FakeProbe : BookProbe {
     var result: ProbeResult = ProbeResult.Corrupted

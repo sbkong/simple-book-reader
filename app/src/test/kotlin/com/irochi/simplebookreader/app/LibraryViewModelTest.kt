@@ -4,6 +4,7 @@ import com.irochi.simplebookreader.app.library.DuplicateFound
 import com.irochi.simplebookreader.app.library.ImportNotice
 import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.library.LibraryViewModel
+import com.irochi.simplebookreader.app.library.PasswordAsked
 import com.irochi.simplebookreader.app.library.Picked
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookProbe
@@ -245,11 +246,13 @@ class LibraryViewModelTest {
         viewModel.import(ImportCandidate("novel.epub", "content://3"))
         assertEquals(ImportNotice.UNSUPPORTED, viewModel.notice.value)
 
-        probeResult = ProbeResult.PasswordProtected
-        viewModel.import(ImportCandidate("secret.pdf", "content://4"))
-        assertEquals(ImportNotice.PASSWORD_PROTECTED, viewModel.notice.value)
-
         viewModel.noticeShown()
         assertNull(viewModel.notice.value)
+
+        probeResult = ProbeResult.PasswordProtected
+        viewModel.import(ImportCandidate("secret.pdf", "content://4"))
+        assertNull(viewModel.notice.value, "a protected file is answered with a question, not a notice")
+        val secret = ImportCandidate("secret.pdf", "content://4")
+        assertEquals(PasswordAsked(secret, null, wrong = false), viewModel.password.value)
     }
 }

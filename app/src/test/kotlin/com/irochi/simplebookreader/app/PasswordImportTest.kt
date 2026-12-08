@@ -1,0 +1,164 @@
+package com.irochi.simplebookreader.app
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.library.LibraryActions
+import com.irochi.simplebookreader.app.library.LibraryScreen
+import com.irochi.simplebookreader.app.library.LibraryTags
+import com.irochi.simplebookreader.app.library.LibraryViewModel
+import com.irochi.simplebookreader.app.library.PasswordAsked
+import com.irochi.simplebookreader.app.library.ShelfActions
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.BookProbe
+import com.irochi.simplebookreader.domain.library.DeleteBook
+import com.irochi.simplebookreader.domain.library.ImportBook
+import com.irochi.simplebookreader.domain.library.ImportCandidate
+import com.irochi.simplebookreader.domain.library.ImportStorage
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.ProbeResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Adding a PDF that opens only with a password: the reader is asked for it, again if it is wrong. */
+@Config(qualifiers = "w800dp-h1200dp")
+@RunWith(RobolectricTestRunner::class)
+class PasswordImportTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val library = InMemoryLibrary()
+    private val covers = NoCovers()
+    private val files = InMemoryBookFiles()
+    private val shelves = ImportStorage(library, files, covers, InMemoryFingerprints())
+    private var made = 0
+    private val tried = mutableListOf<String>()
+
+    /** Files are protected until the right password has been used on them. */
+    private var protected = true
+    private val importBook = ImportBook(
+        shelves,
+        BookProbe { _, _ -> if (protected) ProbeResult.PasswordProtected else ProbeResult.Readable(PageCount(7)) },
+        { BookId("imported-${++made}") },
+        { 9L },
+        setOf(BookFormat.PDF),
+        unlocker = { _, password ->
+            tried += password
+            (password == PASSWORD).also { if (it) protected = false }
+        },
+    )
+    private val actions = LibraryActions(importBook, DeleteBook(shelves), InMemoryFolders(), InMemoryHistory())
+    private val viewModel = LibraryViewModel(library, actions)
+    private val secret = ImportCandidate("Contract.pdf", "content://secret")
+
+    private fun pickTheProtectedFile() {
+        compose.setContent { LibraryScreen(viewModel, covers, ShelfActions({}, {}, {})) }
+        viewModel.import(secret)
+        compose.waitForIdle()
+    }
+
+    private fun type(password: String) {
+        compose.onNodeWithTag(LibraryTags.PASSWORD).performTextInput(password)
+        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun titles() = runBlocking { library.books().first() }.map { it.title }
+
+    private fun text(id: Int) = context.getString(id)
+
+    @Test
+    fun aProtectedFileAsksForItsPasswordAndSaysTheLibraryCopyWillOpenWithoutOne() {
+        pickTheProtectedFile()
+
+        compose.onNodeWithText(text(R.string.password_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.password_message, "Contract.pdf")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.password_wrong)).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsNotEnabled()
+        assertEquals(emptyList<String>(), titles())
+        assertNull("no notice besides the question", viewModel.notice.value)
+    }
+
+    @Test
+    fun theRightPasswordAddsTheBookAndTheQuestionGoesAway() {
+        pickTheProtectedFile()
+
+        type(PASSWORD)
+
+        compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()
+        assertEquals(listOf("Contract"), titles())
+        assertEquals(listOf(PASSWORD), tried)
+    }
+
+    @Test
+    fun aWrongPasswordSaysSoAndAsksAgainWithAnEmptyField() {
+        pickTheProtectedFile()
+
+        type("a guess")
+
+        compose.onNodeWithText(text(R.string.password_wrong)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsNotEnabled()
+        assertEquals(emptyList<String>(), titles())
+
+        type(PASSWORD)
+
+        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertDoesNotExist()
+        assertEquals(listOf("Contract"), titles())
+        assertEquals(listOf("a guess", PASSWORD), tried)
+    }
+
+    @Test
+    fun cancellingAddsNothingAndALaterPasswordGoesNowhere() {
+        pickTheProtectedFile()
+        compose.onNodeWithTag(LibraryTags.PASSWORD).performTextInput("half typed")
+        compose.onNodeWithTag(LibraryTags.PASSWORD_OPEN).assertIsEnabled()
+
+        compose.onNodeWithTag(LibraryTags.PASSWORD_CANCEL).performClick()
+        compose.waitForIdle()
+        viewModel.unlockWith(PASSWORD)
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()
+        assertEquals(emptyList<String>(), titles())
+        assertEquals(emptyList<String>(), tried)
+    }
+
+    @Test
+    fun aSecondCopyOfAProtectedBookKeepsTheNameChosenThroughThePasswordQuestion() {
+        pickTheProtectedFile()
+        type(PASSWORD)
+        protected = true
+
+        viewModel.import(secret)
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertIsDisplayed()
+        viewModel.addDuplicateAs("Contract for notes")
+        compose.waitForIdle()
+
+        assertEquals(PasswordAsked(secret, "Contract for notes", wrong = false), viewModel.password.value)
+        type(PASSWORD)
+
+        assertEquals(listOf("Contract", "Contract for notes"), titles().sorted())
+        assertNull(viewModel.password.value)
+    }
+
+    private companion object {
+        const val PASSWORD = "reader"
+    }
+}
