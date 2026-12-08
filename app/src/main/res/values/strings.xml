@@ -7,7 +7,6 @@
     <string name="book_pages">%1$d pages</string>
     <string name="import_unsupported">This kind of file is not supported yet.</string>
     <string name="import_unreadable">The file could not be read.</string>
-    <string name="import_password_protected">Password-protected PDFs are not supported yet.</string>
     <string name="import_corrupted">This file cannot be opened. It may be damaged.</string>
     <string name="reader_back">Back to library</string>
     <string name="reader_missing">This book is no longer in the library.</string>
@@ -153,4 +152,14 @@
     <string name="width_thin">Thin</string>
     <string name="width_medium">Medium</string>
     <string name="width_thick">Thick</string>
+    <string name="password_title">This PDF has a password</string>
+    <string name="password_message">Type the password to open “%1$s”. Your library keeps a copy that opens without the password. The file you picked is not changed.</string>
+    <string name="password_field">Password</string>
+    <string name="password_wrong">That password does not open it. Try again.</string>
+    <string name="password_open">Open</string>
+    <string name="password_cancel">Cancel</string>
+    <string name="signed_title">This PDF is digitally signed</string>
+    <string name="signed_message">Saving annotations makes the signature of the copy in your library invalid. The file you first picked is not changed.</string>
+    <string name="signed_continue">Annotate anyway</string>
+    <string name="signed_cancel">Cancel</string>
 </resources>

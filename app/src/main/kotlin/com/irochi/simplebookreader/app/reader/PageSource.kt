@@ -33,6 +33,9 @@ interface PageSource : Closeable {
     /** The annotations kept inside this book's file. */
     val annotations: AnnotationFile
 
+    /** Whether the book is digitally signed, so that saving annotations into it makes the signature invalid. */
+    suspend fun signed(): Boolean
+
     /** Every place [query] appears, from the front of the book to the back, as it is found. */
     fun search(query: String): Flow<SearchHit<PageIndex>>
 }

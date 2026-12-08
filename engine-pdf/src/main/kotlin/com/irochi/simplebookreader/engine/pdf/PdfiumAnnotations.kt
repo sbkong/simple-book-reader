@@ -70,6 +70,13 @@ internal fun PdfiumDocument.textBoxesBetween(page: PageIndex, from: PagePoint, t
 /** Writes the whole document, with what was added to it, to a new file at [path]. */
 internal fun PdfiumDocument.saveTo(path: String): Boolean = locked { PdfiumAnnotationNative.save(it, path) }
 
+/** Writes the whole document to a new file at [path] that opens without a password. */
+internal fun PdfiumDocument.saveUnprotectedTo(path: String): Boolean =
+    locked { PdfiumAnnotationNative.saveUnprotected(it, path) }
+
+/** Whether the document carries a digital signature. Writing to a signed file makes the signature invalid. */
+val PdfiumDocument.isSigned: Boolean get() = locked { PdfiumNative.signatureCount(it) > 0 }
+
 // What a file holds is not ours to trust: anything that does not make a valid annotation is skipped.
 
 private fun inkFrom(page: PageIndex, color: InkColor, width: Float, geometry: List<Float>): PageAnnotation? {

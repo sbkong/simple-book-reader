@@ -124,6 +124,19 @@ int WriteBlock(FPDF_FILEWRITE* self, const void* data, unsigned long size) {
 
 }  // namespace
 
+static jboolean SaveCopy(JNIEnv* env, jlong handle, jstring path, FPDF_DWORD flags) {
+    const char* path_chars = env->GetStringUTFChars(path, nullptr);
+    FileWriter writer{};
+    writer.version = 1;
+    writer.WriteBlock = WriteBlock;
+    writer.file = fopen(path_chars, "wb");
+    env->ReleaseStringUTFChars(path, path_chars);
+    if (!writer.file) return JNI_FALSE;
+    const bool saved = FPDF_SaveAsCopy(AsDocument(handle), &writer, flags);
+    const bool closed = fclose(writer.file) == 0;
+    return saved && closed ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" {
 
 // points: x, y fractions of the page, two numbers per point. width: fraction of the page width.
@@ -342,16 +355,14 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_remove(JNIEnv
 // Writes the whole document, with everything added to it, to a new file.
 JNIEXPORT jboolean JNICALL
 Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_save(JNIEnv* env, jclass, jlong handle, jstring path) {
-    const char* path_chars = env->GetStringUTFChars(path, nullptr);
-    FileWriter writer{};
-    writer.version = 1;
-    writer.WriteBlock = WriteBlock;
-    writer.file = fopen(path_chars, "wb");
-    env->ReleaseStringUTFChars(path, path_chars);
-    if (!writer.file) return JNI_FALSE;
-    const bool saved = FPDF_SaveAsCopy(AsDocument(handle), &writer, 0);
-    const bool closed = fclose(writer.file) == 0;
-    return saved && closed ? JNI_TRUE : JNI_FALSE;
+    return SaveCopy(env, handle, path, 0);
+}
+
+// Writes the whole document to a new file that opens without the password this one needed.
+JNIEXPORT jboolean JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_saveUnprotected(JNIEnv* env, jclass, jlong handle,
+                                                                            jstring path) {
+    return SaveCopy(env, handle, path, FPDF_REMOVE_SECURITY);
 }
 
 }  // extern "C"

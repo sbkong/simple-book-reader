@@ -28,6 +28,7 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.BookUnlocker
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
@@ -47,6 +48,7 @@ import com.irochi.simplebookreader.engine.ink.PalmGuard
 import com.irochi.simplebookreader.engine.ink.WetBrush
 import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.engine.pdf.PdfiumBookProbe
+import com.irochi.simplebookreader.engine.pdf.PdfiumUnlocker
 import com.irochi.simplebookreader.engine.pdf.pdfCoverImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,11 +56,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
+/** What a picked file is checked with before it becomes a book, and what takes a password off it. */
+class BookChecks(val probe: ProbeByFormat, val unlocker: BookUnlocker = BookUnlocker { _, _ -> false })
+
 /** The app's long-lived objects, built once and handed to the screens. Tests pass fakes for the engine parts. */
 class AppContainer(
     val storage: LibraryStorage,
     val covers: BookCovers,
-    probe: ProbeByFormat,
+    checks: BookChecks,
     val openPages: (Book) -> PageSource,
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
     /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
@@ -86,10 +91,11 @@ class AppContainer(
 
     val importBook = ImportBook(
         storage = shelves,
-        probe = probe,
+        probe = checks.probe,
         newId = { BookId(UUID.randomUUID().toString()) },
         now = System::currentTimeMillis,
-        supported = probe.formats,
+        supported = checks.probe.formats,
+        unlocker = checks.unlocker,
     )
 
     companion object {
@@ -107,7 +113,10 @@ class AppContainer(
                         BookFormat.EPUB to CoverImageSource(epubs::coverImage),
                     ),
                 ),
-                probe = ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe(), BookFormat.EPUB to epubs)),
+                checks = BookChecks(
+                    ProbeByFormat(mapOf(BookFormat.PDF to PdfiumBookProbe(), BookFormat.EPUB to epubs)),
+                    PdfiumUnlocker(),
+                ),
                 openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
                 openEpub = { book, from ->
                     epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
@@ -124,6 +133,8 @@ class AppContainer(
 private class PdfPages(path: String) : PageSource {
     private val book = PdfBook(path)
     override val annotations: AnnotationFile = book.annotations
+
+    override suspend fun signed(): Boolean = book.annotations.signed()
 
     override suspend fun render(
         page: PageIndex,

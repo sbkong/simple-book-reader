@@ -207,6 +207,11 @@ class FakePages(
 
     override val annotations = FakeAnnotationFile()
 
+    /** Whether the book says it is digitally signed. */
+    var isSigned = false
+
+    override suspend fun signed() = isSigned
+
     /** The part of every page that is on screen; tests change it to act as cropped margins. */
     var part = ContentBounds.WHOLE_PAGE
 

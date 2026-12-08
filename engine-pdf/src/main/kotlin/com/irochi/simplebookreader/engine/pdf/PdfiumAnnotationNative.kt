@@ -41,4 +41,8 @@ internal object PdfiumAnnotationNative {
 
     @JvmStatic
     external fun save(handle: Long, path: String): Boolean
+
+    /** Like [save], but the new file opens without the password this document needed. */
+    @JvmStatic
+    external fun saveUnprotected(handle: Long, path: String): Boolean
 }

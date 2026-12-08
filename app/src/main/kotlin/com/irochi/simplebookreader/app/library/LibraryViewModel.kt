@@ -22,8 +22,14 @@ import kotlinx.coroutines.launch
 /** The picked file, the title of the book it matches, and a name that is free for a second copy. */
 data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: String, val suggestedTitle: String)
 
+/**
+ * A picked file that opens only with a password, waiting for the reader to type it. [underTitle]
+ * is the name they chose if it is a second copy, and [wrong] says the last password did not open it.
+ */
+data class PasswordAsked(val candidate: ImportCandidate, val underTitle: String?, val wrong: Boolean)
+
 /** Why the last import did not add a book. */
-enum class ImportNotice { UNSUPPORTED, UNREADABLE, PASSWORD_PROTECTED, CORRUPTED }
+enum class ImportNotice { UNSUPPORTED, UNREADABLE, CORRUPTED }
 
 /** What the library screen can do to the library besides showing it. */
 class LibraryActions(
@@ -66,8 +72,25 @@ class LibraryViewModel(
     /** A picked file that is already in the library, waiting for the reader to say what to do. */
     val duplicate: StateFlow<DuplicateFound?> = mutableDuplicate.asStateFlow()
 
+    private val mutablePassword = MutableStateFlow<PasswordAsked?>(null)
+
+    /** A picked file that needs its password before it can be added. */
+    val password: StateFlow<PasswordAsked?> = mutablePassword.asStateFlow()
+
     fun import(candidate: ImportCandidate) {
-        viewModelScope.launch { took(candidate, importBook(candidate)) }
+        viewModelScope.launch { took(Asked(candidate, null), importBook(candidate)) }
+    }
+
+    /** The reader typed the password for the file that is waiting. The question stays until it is checked. */
+    fun unlockWith(password: String) {
+        val waiting = mutablePassword.value ?: return
+        val asked = Asked(waiting.candidate, waiting.underTitle)
+        viewModelScope.launch { took(asked, importBook(asked.candidate, asked.underTitle, password)) }
+    }
+
+    /** The reader does not want to open the protected file after all. */
+    fun dismissPassword() {
+        mutablePassword.value = null
     }
 
     /** The reader wants the file once more, under [title]. An empty name falls back to the suggested one. */
@@ -75,7 +98,7 @@ class LibraryViewModel(
         val found = mutableDuplicate.value ?: return
         mutableDuplicate.value = null
         val name = title.trim().ifEmpty { found.suggestedTitle }
-        viewModelScope.launch { took(found.candidate, importBook(found.candidate, underTitle = name)) }
+        viewModelScope.launch { took(Asked(found.candidate, name), importBook(found.candidate, underTitle = name)) }
     }
 
     /** The reader does not want a second copy. */
@@ -83,12 +106,23 @@ class LibraryViewModel(
         mutableDuplicate.value = null
     }
 
-    private fun took(candidate: ImportCandidate, result: ImportResult) {
+    /** What was asked for: the file, and the name chosen for it when it is a second copy. */
+    private class Asked(val candidate: ImportCandidate, val underTitle: String?)
+
+    private fun took(asked: Asked, result: ImportResult) {
+        mutablePassword.value = passwordQuestion(asked, result)
         if (result is ImportResult.AlreadyInLibrary) {
-            mutableDuplicate.value = DuplicateFound(candidate, result.existing.title, result.suggestedTitle)
+            mutableDuplicate.value = DuplicateFound(asked.candidate, result.existing.title, result.suggestedTitle)
         } else {
             mutableNotice.value = noticeFor(result)
         }
+    }
+
+    /** The question to ask when the file needs a password, or needs another one; otherwise none. */
+    private fun passwordQuestion(asked: Asked, result: ImportResult): PasswordAsked? = when (result) {
+        ImportResult.PasswordProtected -> PasswordAsked(asked.candidate, asked.underTitle, wrong = false)
+        ImportResult.WrongPassword -> PasswordAsked(asked.candidate, asked.underTitle, wrong = true)
+        else -> null
     }
 
     fun noticeShown() {
@@ -96,11 +130,11 @@ class LibraryViewModel(
     }
 
     private fun noticeFor(result: ImportResult): ImportNotice? = when (result) {
-        is ImportResult.Imported, is ImportResult.AlreadyInLibrary -> null
         ImportResult.Unsupported -> ImportNotice.UNSUPPORTED
         ImportResult.Unreadable -> ImportNotice.UNREADABLE
-        ImportResult.PasswordProtected -> ImportNotice.PASSWORD_PROTECTED
         ImportResult.Corrupted -> ImportNotice.CORRUPTED
+        // These are answered with a question or with the book itself, not with a notice.
+        else -> null
     }
 
     private companion object {

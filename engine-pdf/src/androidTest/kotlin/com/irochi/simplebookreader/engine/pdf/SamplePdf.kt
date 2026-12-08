@@ -61,9 +61,14 @@ object SamplePdf {
 
     fun garbage(): File = File(context.filesDir, "garbage.pdf").apply { writeText("this is not a pdf") }
 
-    fun passwordProtected(): File {
-        val file = File(context.filesDir, "password-protected.pdf")
-        InstrumentationRegistry.getInstrumentation().context.assets.open("password-protected.pdf").use { input ->
+    fun passwordProtected(): File = fromAssets("password-protected.pdf")
+
+    /** A one-page PDF carrying a signature field. The signature does not verify; it is only there. */
+    fun signed(): File = fromAssets("signed.pdf")
+
+    private fun fromAssets(name: String): File {
+        val file = File(context.filesDir, name)
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
             file.outputStream().use { input.copyTo(it) }
         }
         return file

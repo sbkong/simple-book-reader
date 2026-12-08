@@ -6,7 +6,6 @@
     <string name="book_pages">%1$d쪽</string>
     <string name="import_unsupported">아직 지원하지 않는 형식이에요.</string>
     <string name="import_unreadable">파일을 읽을 수 없어요.</string>
-    <string name="import_password_protected">암호가 걸린 PDF는 아직 지원하지 않아요.</string>
     <string name="import_corrupted">열 수 없는 파일이에요. 손상되었을 수 있어요.</string>
     <string name="reader_back">서재로 돌아가기</string>
     <string name="reader_missing">이 책은 서재에 없어요.</string>
@@ -144,4 +143,14 @@
     <string name="width_thin">가늘게</string>
     <string name="width_medium">보통</string>
     <string name="width_thick">굵게</string>
+    <string name="password_title">암호가 걸린 PDF예요</string>
+    <string name="password_message">「%1$s」을(를) 열 암호를 입력해 주세요. 서재에는 암호 없이 열리는 사본을 저장해요. 고른 원본 파일은 바뀌지 않아요.</string>
+    <string name="password_field">암호</string>
+    <string name="password_wrong">암호가 맞지 않아요. 다시 입력해 주세요.</string>
+    <string name="password_open">열기</string>
+    <string name="password_cancel">취소</string>
+    <string name="signed_title">전자 서명된 PDF예요</string>
+    <string name="signed_message">필기를 저장하면 서재에 있는 사본의 전자 서명이 무효가 돼요. 처음 고른 원본 파일은 바뀌지 않아요.</string>
+    <string name="signed_continue">그래도 필기하기</string>
+    <string name="signed_cancel">취소</string>
 </resources>

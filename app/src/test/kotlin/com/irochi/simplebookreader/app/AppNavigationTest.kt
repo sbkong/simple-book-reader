@@ -55,7 +55,7 @@ class AppNavigationTest {
     @Before
     fun useFakeEngine() {
         val noEngines = ProbeByFormat(emptyMap())
-        val container = AppContainer(storage, NoCovers(), noEngines, { FakePages() }, { _, _ -> epub })
+        val container = AppContainer(storage, NoCovers(), BookChecks(noEngines), { FakePages() }, { _, _ -> epub })
         (context as ReaderApplication).replaceContainer(container)
         runBlocking {
             storage.library.add(Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(2), 1L))

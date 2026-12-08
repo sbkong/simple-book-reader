@@ -26,6 +26,10 @@ internal object PdfiumNative {
     @JvmStatic
     external fun pageCount(handle: Long): Int
 
+    /** How many digital signatures the document carries. */
+    @JvmStatic
+    external fun signatureCount(handle: Long): Int
+
     @JvmStatic
     external fun pageSize(handle: Long, index: Int, out: FloatArray): Boolean
 
