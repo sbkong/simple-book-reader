@@ -216,6 +216,10 @@ internal interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun find(id: String): BookRow?
 
+    /** Everything kept about the book is in tables that follow it out. */
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query("SELECT * FROM books ORDER BY addedAt DESC")
     fun all(): Flow<List<BookRow>>
 }

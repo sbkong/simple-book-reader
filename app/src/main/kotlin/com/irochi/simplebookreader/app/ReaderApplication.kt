@@ -28,6 +28,7 @@ import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
+import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportStorage
 import com.irochi.simplebookreader.domain.reading.EpubLocation
@@ -74,8 +75,12 @@ class AppContainer(
     fun deskFor(book: Book, file: AnnotationFile) =
         AnnotationDesk(book.id, storage.annotationJournal, file, longLived)
 
+    private val shelves = ImportStorage(storage.library, storage.files, covers, storage.fingerprints)
+
+    val deleteBook = DeleteBook(shelves)
+
     val importBook = ImportBook(
-        storage = ImportStorage(storage.library, storage.files, covers, storage.fingerprints),
+        storage = shelves,
         probe = probe,
         newId = { BookId(UUID.randomUUID().toString()) },
         now = System::currentTimeMillis,

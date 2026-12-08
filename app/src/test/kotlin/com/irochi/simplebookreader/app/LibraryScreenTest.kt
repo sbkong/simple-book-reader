@@ -6,17 +6,22 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryTags
 import com.irochi.simplebookreader.app.library.LibraryViewModel
+import com.irochi.simplebookreader.app.library.ShelfActions
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookProbe
+import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportStorage
@@ -25,6 +30,7 @@ import com.irochi.simplebookreader.domain.library.ProbeResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,20 +45,22 @@ class LibraryScreenTest {
     private val library = InMemoryLibrary()
     private val covers = NoCovers()
     private var probeResult: ProbeResult = ProbeResult.Corrupted
+    private val shelves = ImportStorage(library, InMemoryBookFiles(), covers, InMemoryFingerprints())
     private val importBook = ImportBook(
-        ImportStorage(library, InMemoryBookFiles(), covers, InMemoryFingerprints()),
+        shelves,
         BookProbe { _, _ -> probeResult },
         { BookId("imported-${++made}") },
         { 9L },
         setOf(BookFormat.PDF),
     )
-    private val viewModel = LibraryViewModel(library, importBook)
+    private val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves)))
+    private val deleted = mutableListOf<Book>()
     private var adds = 0
     private var made = 0
     private val opened = mutableListOf<Book>()
 
     private fun show() = compose.setContent {
-        LibraryScreen(viewModel, covers, onAdd = { adds++ }, onOpen = { opened += it })
+        LibraryScreen(viewModel, covers, ShelfActions({ adds++ }, { opened += it }, { deleted += it }))
     }
 
     private fun text(id: Int) = context.getString(id)
@@ -99,6 +107,54 @@ class LibraryScreenTest {
 
         compose.onNodeWithText(text(R.string.duplicate_title)).assertDoesNotExist()
         assertEquals(listOf("Deep Learning"), runBlocking { library.books().first() }.map { it.title })
+    }
+
+    private fun showOneBook(): Book {
+        val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
+        runBlocking { library.add(book) }
+        show()
+        compose.waitForIdle()
+        return book
+    }
+
+    @Test
+    fun aLongPressAsksBeforeDeletingAndSaysWhatGoesAndWhatStays() {
+        showOneBook()
+
+        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText(context.getString(R.string.delete_title, "Deep Learning")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.delete_message)).assertIsDisplayed()
+        assertEquals(1, runBlocking { library.books().first() }.size)
+        assertTrue("a long press does not open the book", opened.isEmpty())
+    }
+
+    @Test
+    fun confirmingDeletesTheBookAndTellsWhoeverKeepsItOpen() {
+        val book = showOneBook()
+        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+
+        compose.onNodeWithText(text(R.string.delete_confirm)).performClick()
+        compose.waitForIdle()
+
+        assertTrue(runBlocking { library.books().first() }.isEmpty())
+        assertEquals(listOf(book), deleted)
+        compose.onNodeWithText(text(R.string.library_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun cancellingADeletionKeepsTheBook() {
+        val book = showOneBook()
+        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+
+        compose.onNodeWithText(text(R.string.duplicate_cancel)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(book), runBlocking { library.books().first() })
+        assertTrue(deleted.isEmpty())
+        compose.onNodeWithText("Deep Learning").performClick()
+        assertEquals(listOf(book), opened)
     }
 
     @Test

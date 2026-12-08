@@ -1,6 +1,6 @@
 package com.irochi.simplebookreader.app.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +42,9 @@ import com.irochi.simplebookreader.domain.library.BookCovers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> Unit, onOpen: (Book) -> Unit) {
+fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfActions) {
+    val onAdd = shelf.onAdd
+    val onOpen = shelf.onOpen
     val books by viewModel.books.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -55,6 +57,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> 
     }
     val duplicate by viewModel.duplicate.collectAsStateWithLifecycle()
     duplicate?.let { DuplicateDialog(it, viewModel::addDuplicateAs, viewModel::dismissDuplicate) }
+    val deleting by viewModel.deleting.collectAsStateWithLifecycle()
+    deleting?.let { DeleteDialog(it, { viewModel.confirmDelete(shelf.onDeleted) }, viewModel::cancelDelete) }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.library_title)) }, actions = { ThemeMenu() })
@@ -78,15 +82,27 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, onAdd: () -> 
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(books, key = { it.id.value }) { book -> BookCard(book, covers) { onOpen(book) } }
+                items(books, key = { it.id.value }) { book ->
+                    BookCard(book, covers, CardActions({ onOpen(book) }, { viewModel.askToDelete(book) }))
+                }
             }
         }
     }
 }
 
+/** What the reader does from the library: add a book, open one, and what follows a deletion. */
+class ShelfActions(val onAdd: () -> Unit, val onOpen: (Book) -> Unit, val onDeleted: (Book) -> Unit = {})
+
+private class CardActions(val onOpen: () -> Unit, val onAskDelete: () -> Unit)
+
+/** A touch opens the book; a long press asks to delete it. */
 @Composable
-private fun BookCard(book: Book, covers: BookCovers, onOpen: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+private fun BookCard(book: Book, covers: BookCovers, actions: CardActions) {
+    val delete = stringResource(R.string.book_delete)
+    val card = Modifier
+        .fillMaxWidth()
+        .combinedClickable(onLongClick = actions.onAskDelete, onLongClickLabel = delete, onClick = actions.onOpen)
+    Card(modifier = card) {
         Column {
             CoverImage(
                 cover = covers.locate(book.id),

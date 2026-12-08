@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
@@ -20,7 +21,35 @@ data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: Str
 /** Why the last import did not add a book. */
 enum class ImportNotice { UNSUPPORTED, UNREADABLE, PASSWORD_PROTECTED, CORRUPTED }
 
-class LibraryViewModel(library: Library, private val importBook: ImportBook) : ViewModel() {
+/** What the library screen can do to the library besides showing it. */
+class LibraryActions(val importBook: ImportBook, val deleteBook: DeleteBook)
+
+class LibraryViewModel(library: Library, private val actions: LibraryActions) : ViewModel() {
+    private val importBook get() = actions.importBook
+
+    private val mutableDeleting = MutableStateFlow<Book?>(null)
+
+    /** The book the reader asked to delete, until they confirm or back out. */
+    val deleting: StateFlow<Book?> = mutableDeleting.asStateFlow()
+
+    fun askToDelete(book: Book) {
+        mutableDeleting.value = book
+    }
+
+    fun cancelDelete() {
+        mutableDeleting.value = null
+    }
+
+    /** Deletes the book the reader was asked about, then tells [onDeleted] so its open tab can be closed. */
+    fun confirmDelete(onDeleted: (Book) -> Unit) {
+        val book = mutableDeleting.value ?: return
+        mutableDeleting.value = null
+        viewModelScope.launch {
+            actions.deleteBook(book)
+            onDeleted(book)
+        }
+    }
+
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
