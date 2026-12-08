@@ -35,7 +35,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// A tablet-sized screen, so several books fit in the grid without scrolling.
+@Config(qualifiers = "w800dp-h1200dp")
 @RunWith(RobolectricTestRunner::class)
 class LibraryScreenTest {
     @get:Rule
@@ -109,52 +112,102 @@ class LibraryScreenTest {
         assertEquals(listOf("Deep Learning"), runBlocking { library.books().first() }.map { it.title })
     }
 
-    private fun showOneBook(): Book {
-        val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
-        runBlocking { library.add(book) }
+    private val first = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 2L)
+    private val second = Book(BookId("b2"), "A Novel", BookFormat.PDF, PageCount(9), 1L)
+
+    private fun showTwoBooks() {
+        runBlocking {
+            library.add(first)
+            library.add(second)
+        }
         show()
         compose.waitForIdle()
-        return book
     }
 
-    @Test
-    fun aLongPressAsksBeforeDeletingAndSaysWhatGoesAndWhatStays() {
-        showOneBook()
+    private fun longPress(title: String) {
+        compose.onNodeWithText(title).performTouchInput { longClick() }
+        compose.waitForIdle()
+    }
 
-        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+    private fun titles() = runBlocking { library.books().first() }.map { it.title }
+
+    @Test
+    fun aLongPressStartsPickingAndTouchesThenTickBooksInsteadOfOpeningThem() {
+        showTwoBooks()
+
+        longPress("Deep Learning")
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.ADD).assertDoesNotExist()
+
+        compose.onNodeWithText("A Novel").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(context.getString(R.string.delete_title, "Deep Learning")).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.delete_message)).assertIsDisplayed()
-        assertEquals(1, runBlocking { library.books().first() }.size)
-        assertTrue("a long press does not open the book", opened.isEmpty())
+        compose.onNodeWithText("2 selected").assertIsDisplayed()
+        assertTrue("picking does not open books", opened.isEmpty())
     }
 
     @Test
-    fun confirmingDeletesTheBookAndTellsWhoeverKeepsItOpen() {
-        val book = showOneBook()
-        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+    fun tickedBooksAreDeletedTogetherAfterConfirmingAndWhoeverKeepsThemOpenIsTold() {
+        showTwoBooks()
+        longPress("Deep Learning")
+        compose.onNodeWithText("A Novel").performClick()
+
+        compose.onNodeWithTag(LibraryTags.DELETE_PICKED).performClick()
+        compose.onNodeWithText("Delete 2 books?").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.delete_message)).assertIsDisplayed()
+        assertEquals(2, titles().size)
 
         compose.onNodeWithText(text(R.string.delete_confirm)).performClick()
         compose.waitForIdle()
 
-        assertTrue(runBlocking { library.books().first() }.isEmpty())
-        assertEquals(listOf(book), deleted)
+        assertTrue(titles().isEmpty())
+        assertEquals(setOf(first, second), deleted.toSet())
         compose.onNodeWithText(text(R.string.library_empty)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.ADD).assertIsDisplayed()
     }
 
     @Test
-    fun cancellingADeletionKeepsTheBook() {
-        val book = showOneBook()
-        compose.onNodeWithText("Deep Learning").performTouchInput { longClick() }
+    fun oneTickedBookIsAskedAboutByName() {
+        showTwoBooks()
+        longPress("A Novel")
+
+        compose.onNodeWithTag(LibraryTags.DELETE_PICKED).performClick()
+
+        compose.onNodeWithText(context.getString(R.string.delete_title, "A Novel")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.delete_confirm)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("Deep Learning"), titles())
+    }
+
+    @Test
+    fun cancellingADeletionKeepsTheBooksTickedAndStoppingPickingGoesBackToOpening() {
+        showTwoBooks()
+        longPress("Deep Learning")
+        compose.onNodeWithTag(LibraryTags.DELETE_PICKED).performClick()
 
         compose.onNodeWithText(text(R.string.duplicate_cancel)).performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        assertEquals(2, titles().size)
 
-        assertEquals(listOf(book), runBlocking { library.books().first() })
-        assertTrue(deleted.isEmpty())
+        compose.onNodeWithTag(LibraryTags.STOP_PICKING).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.library_title)).assertIsDisplayed()
         compose.onNodeWithText("Deep Learning").performClick()
-        assertEquals(listOf(book), opened)
+        assertEquals(listOf(first), opened)
+        assertTrue(deleted.isEmpty())
+    }
+
+    @Test
+    fun untickingTheLastBookEndsPicking() {
+        showTwoBooks()
+        longPress("Deep Learning")
+
+        compose.onNodeWithText("Deep Learning").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.library_title)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.DELETE_PICKED).assertDoesNotExist()
     }
 
     @Test
