@@ -27,28 +27,8 @@ class LibraryActions(val importBook: ImportBook, val deleteBook: DeleteBook)
 class LibraryViewModel(library: Library, private val actions: LibraryActions) : ViewModel() {
     private val importBook get() = actions.importBook
 
-    private val mutableDeleting = MutableStateFlow<Book?>(null)
-
-    /** The book the reader asked to delete, until they confirm or back out. */
-    val deleting: StateFlow<Book?> = mutableDeleting.asStateFlow()
-
-    fun askToDelete(book: Book) {
-        mutableDeleting.value = book
-    }
-
-    fun cancelDelete() {
-        mutableDeleting.value = null
-    }
-
-    /** Deletes the book the reader was asked about, then tells [onDeleted] so its open tab can be closed. */
-    fun confirmDelete(onDeleted: (Book) -> Unit) {
-        val book = mutableDeleting.value ?: return
-        mutableDeleting.value = null
-        viewModelScope.launch {
-            actions.deleteBook(book)
-            onDeleted(book)
-        }
-    }
+    /** Ticking books and deleting the ticked ones. */
+    val picking = BookPicking(viewModelScope, actions.deleteBook)
 
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())

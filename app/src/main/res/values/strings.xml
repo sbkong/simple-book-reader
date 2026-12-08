@@ -111,8 +111,18 @@
     <string name="duplicate_name">Name for the second copy</string>
     <string name="duplicate_add">Add</string>
     <string name="duplicate_cancel">Cancel</string>
-    <string name="book_delete">Delete this book</string>
+    <string name="library_pick">Select</string>
+    <string name="library_stop_picking">Stop selecting</string>
+    <string name="library_delete_picked">Delete the selected books</string>
+    <plurals name="library_picked">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="delete_title_many">
+        <item quantity="one">Delete %1$d book?</item>
+        <item quantity="other">Delete %1$d books?</item>
+    </plurals>
     <string name="delete_title">Delete “%1$s”?</string>
-    <string name="delete_message">Its place, bookmarks, highlights and notes go with it, and so does the library\'s copy with the annotations written into it. Files you exported and the file you first picked stay where they are.</string>
+    <string name="delete_message">Their places, bookmarks, highlights and notes go with them, and so do the library\'s copies with the annotations written into them. Files you exported and the file you first picked stay where they are.</string>
     <string name="delete_confirm">Delete</string>
 </resources>

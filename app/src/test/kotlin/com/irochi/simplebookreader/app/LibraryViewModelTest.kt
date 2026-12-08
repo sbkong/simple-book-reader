@@ -4,6 +4,7 @@ import com.irochi.simplebookreader.app.library.DuplicateFound
 import com.irochi.simplebookreader.app.library.ImportNotice
 import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.library.LibraryViewModel
+import com.irochi.simplebookreader.app.library.Picked
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookProbe
 import com.irochi.simplebookreader.domain.library.Book
@@ -40,37 +41,82 @@ class LibraryViewModelTest {
 
     private var made = 0
 
-    @Test
-    fun `a book is deleted only after the reader confirms and whoever asked is told which`() = runTest {
-        val viewModel = viewModel()
+    private suspend fun twoBooks(viewModel: LibraryViewModel): List<Book> {
         viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
         viewModel.import(ImportCandidate("Other.pdf", "content://2"))
-        val doomed = library.books().first().first { it.title == "Deep Learning" }
-        val told = mutableListOf<Book>()
+        viewModel.import(ImportCandidate("Third.pdf", "content://3"))
+        return library.books().first()
+    }
 
-        viewModel.askToDelete(doomed)
-        assertEquals(doomed, viewModel.deleting.value)
-        assertEquals(2, library.books().first().size)
+    private fun named(books: List<Book>, title: String) = books.first { it.title == title }
 
-        viewModel.confirmDelete { told += it }
+    @Test
+    fun `ticking a book starts picking and unticking the last one ends it`() = runTest {
+        val viewModel = viewModel()
+        val books = twoBooks(viewModel)
+        val picking = viewModel.picking
 
-        assertNull(viewModel.deleting.value)
-        assertEquals(listOf("Other"), library.books().first().map { it.title })
-        assertEquals(listOf(doomed), told)
+        picking.toggle(named(books, "Deep Learning"))
+        picking.toggle(named(books, "Other"))
+        assertEquals(setOf(named(books, "Deep Learning").id, named(books, "Other").id), picking.state.value.ids)
+        assertEquals(true, picking.state.value.picking)
+
+        picking.toggle(named(books, "Deep Learning"))
+        picking.toggle(named(books, "Other"))
+        assertEquals(Picked(), picking.state.value)
+        assertEquals(false, picking.state.value.picking)
     }
 
     @Test
-    fun `backing out deletes nothing and a stray confirmation does nothing`() = runTest {
+    fun `the ticked books are deleted only after the reader confirms and whoever asked is told which`() = runTest {
         val viewModel = viewModel()
-        viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
-        val book = library.books().first().single()
+        val books = twoBooks(viewModel)
+        val picking = viewModel.picking
+        val told = mutableListOf<Book>()
+        picking.toggle(named(books, "Deep Learning"))
+        picking.toggle(named(books, "Third"))
 
-        viewModel.askToDelete(book)
-        viewModel.cancelDelete()
-        viewModel.confirmDelete { error("nothing was asked") }
+        picking.askToDelete()
+        assertEquals(true, picking.state.value.confirming)
+        assertEquals(3, library.books().first().size)
 
-        assertNull(viewModel.deleting.value)
-        assertEquals(listOf(book), library.books().first())
+        picking.confirmDelete(books) { told += it }
+
+        assertEquals(Picked(), picking.state.value)
+        assertEquals(listOf("Other"), library.books().first().map { it.title })
+        assertEquals(setOf("Deep Learning", "Third"), told.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `backing out of deleting keeps the books and keeps them ticked`() = runTest {
+        val viewModel = viewModel()
+        val books = twoBooks(viewModel)
+        val picking = viewModel.picking
+        picking.toggle(named(books, "Other"))
+
+        picking.askToDelete()
+        picking.cancelDelete()
+        picking.confirmDelete(books) { error("the reader backed out") }
+
+        assertEquals(Picked(setOf(named(books, "Other").id)), picking.state.value)
+        assertEquals(3, library.books().first().size)
+    }
+
+    @Test
+    fun `there is nothing to confirm with nothing ticked and stopping deletes nothing`() = runTest {
+        val viewModel = viewModel()
+        val books = twoBooks(viewModel)
+        val picking = viewModel.picking
+
+        picking.askToDelete()
+        assertEquals(false, picking.state.value.confirming)
+
+        picking.toggle(named(books, "Other"))
+        picking.clear()
+        picking.confirmDelete(books) { error("nothing was asked") }
+
+        assertEquals(Picked(), picking.state.value)
+        assertEquals(3, library.books().first().size)
     }
 
     @Test
