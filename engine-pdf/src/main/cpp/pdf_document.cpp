@@ -67,7 +67,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM*, void*) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_open(JNIEnv* env, jclass, jstring path, jstring password) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_open(JNIEnv* env, jclass, jstring path, jstring password) {
     const char* path_chars = env->GetStringUTFChars(path, nullptr);
     const char* password_chars = password ? env->GetStringUTFChars(password, nullptr) : nullptr;
     FPDF_DOCUMENT document = FPDF_LoadDocument(path_chars, password_chars);
@@ -78,17 +78,17 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_open(JNIEnv* env, jclass, jstr
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_lastOpenNeededPassword(JNIEnv*, jclass) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_lastOpenNeededPassword(JNIEnv*, jclass) {
     return g_last_open_error == FPDF_ERR_PASSWORD ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_pageCount(JNIEnv*, jclass, jlong handle) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_pageCount(JNIEnv*, jclass, jlong handle) {
     return FPDF_GetPageCount(AsDocument(handle));
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_pageSize(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_pageSize(JNIEnv* env, jclass, jlong handle, jint index,
                                                            jfloatArray out) {
     FS_SIZEF size{};
     if (!FPDF_GetPageSizeByIndexF(AsDocument(handle), index, &size)) return JNI_FALSE;
@@ -98,7 +98,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_pageSize(JNIEnv* env, jclass, 
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jlong handle, jint index,
                                                          jobject bitmap, jintArray layout) {
     jint placed[4] = {0, 0, 0, 0};
     env->GetIntArrayRegion(layout, 0, 4, placed);
@@ -133,7 +133,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_render(JNIEnv* env, jclass, jl
 // Finds the box around everything that is not white paper, as fractions of the page.
 // The page is drawn small: the result is accurate to about half a percent of the page.
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jclass, jlong handle, jint index,
                                                                 jfloatArray out) {
     constexpr float kLongestSide = 200.0f;
     constexpr int kPaperLevel = 235;
@@ -179,7 +179,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_contentBounds(JNIEnv* env, jcl
 
 // The page's text, one UTF-16 unit per PDFium character, so positions in it can be passed to textBoxes.
 JNIEXPORT jstring JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumTextNative_pageText(JNIEnv* env, jclass, jlong handle, jint index) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumTextNative_pageText(JNIEnv* env, jclass, jlong handle, jint index) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return nullptr;
     jstring text = nullptr;
@@ -199,7 +199,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumTextNative_pageText(JNIEnv* env, jcla
 // The position in the page's text of the character at a point given as fractions of the displayed
 // page, or -1 when there is no character near it.
 JNIEXPORT jint JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumTextNative_charIndexAt(JNIEnv*, jclass, jlong handle, jint index, jfloat x,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumTextNative_charIndexAt(JNIEnv*, jclass, jlong handle, jint index, jfloat x,
                                                               jfloat y) {
     constexpr int kGrid = 100000;
     constexpr double kTolerance = 8.0;  // points
@@ -221,7 +221,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumTextNative_charIndexAt(JNIEnv*, jclas
 // The boxes around `count` characters starting at `start`, as left, top, right, bottom fractions of
 // the page as displayed (rotation and crop box applied), four numbers per box.
 JNIEXPORT jfloatArray JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumTextNative_textBoxes(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumTextNative_textBoxes(JNIEnv* env, jclass, jlong handle, jint index,
                                                             jint start, jint count) {
     constexpr int kGrid = 100000;
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
@@ -251,7 +251,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumTextNative_textBoxes(JNIEnv* env, jcl
 
 // Reports every outline entry, depth first, to sink.add(title, depth, pageIndex); pageIndex is -1 when it leads nowhere.
 JNIEXPORT void JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jclass, jlong handle, jobject sink) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jclass, jlong handle, jobject sink) {
     jmethodID add = env->GetMethodID(env->GetObjectClass(sink), "add", "(Ljava/lang/String;II)V");
     if (!add) return;
     OutlineSink out{env, sink, add, kMaxOutlineEntries};
@@ -259,7 +259,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jclass, j
 }
 
 JNIEXPORT void JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumNative_close(JNIEnv*, jclass, jlong handle) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_close(JNIEnv*, jclass, jlong handle) {
     FPDF_CloseDocument(AsDocument(handle));
 }
 

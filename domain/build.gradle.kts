@@ -41,8 +41,8 @@ detekt {
 pitest {
     pitestVersion.set(libs.versions.pitest.get())
     junit5PluginVersion.set(libs.versions.pitestJunit5.get())
-    targetClasses.set(setOf("com.simplebookreader.domain.*"))
-    excludedTestClasses.set(setOf("com.simplebookreader.domain.ArchitectureTest"))
+    targetClasses.set(setOf("com.irochi.simplebookreader.domain.*"))
+    excludedTestClasses.set(setOf("com.irochi.simplebookreader.domain.ArchitectureTest"))
     avoidCallsTo.set(setOf("kotlin.jvm.internal", "kotlinx.coroutines"))
     excludedMethods.set(setOf("component*", "copy", "copy\$default", "equals", "hashCode", "toString"))
     mutationThreshold.set(70)

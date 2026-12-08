@@ -13,7 +13,7 @@ val pdfiumAbis = mapOf("arm64-v8a" to "arm64")
 val pdfiumSha256 = mapOf("arm64" to libs.versions.pdfiumArm64Sha256.get())
 
 android {
-    namespace = "com.simplebookreader.engine.pdf"
+    namespace = "com.irochi.simplebookreader.engine.pdf"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()

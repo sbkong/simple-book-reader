@@ -1,0 +1,110 @@
+package com.irochi.simplebookreader.app.common
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.ReaderTheme
+
+/** Null where the look cannot be chosen, such as a screen shown on its own in a test. */
+val LocalThemeChoice = staticCompositionLocalOf<ThemeChoice?> { null }
+
+/** The look in effect, for the parts that draw pages themselves. */
+val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
+
+/** Gives everything inside it the chosen look. */
+@Composable
+fun AppTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
+    val paper = choice.theme.paper(isSystemInDarkTheme())
+    MaterialTheme(colorScheme = colorsFor(paper)) {
+        CompositionLocalProvider(LocalThemeChoice provides choice, LocalPaper provides paper, content = content)
+    }
+}
+
+internal fun colorsFor(paper: Paper): ColorScheme = when (paper) {
+    Paper.LIGHT -> lightColorScheme()
+    Paper.DARK -> darkColorScheme()
+    Paper.SEPIA -> lightColorScheme(
+        background = SEPIA_PAPER,
+        surface = SEPIA_PAPER,
+        surfaceContainer = SEPIA_SHADE,
+        surfaceContainerLow = SEPIA_SHADE,
+        surfaceContainerHigh = SEPIA_SHADE,
+        onBackground = SEPIA_INK,
+        onSurface = SEPIA_INK,
+    )
+}
+
+/**
+ * A PDF page is drawn as dark ink on white paper. This shows it in the chosen look instead: light
+ * on dark, or on the warm tone of old paper. Anything drawn on top of the page changes with it.
+ */
+fun Modifier.paper(paper: Paper): Modifier = when (paper) {
+    Paper.LIGHT -> this
+    Paper.DARK -> graphicsLayer { colorFilter = ColorFilter.colorMatrix(ColorMatrix(INVERTED)) }
+    Paper.SEPIA -> graphicsLayer { colorFilter = ColorFilter.tint(SEPIA_PAPER, BlendMode.Multiply) }
+}
+
+/** The top-bar button and menu for choosing the look. It is absent where no choice is offered. */
+@Composable
+fun ThemeMenu() {
+    val choice = LocalThemeChoice.current ?: return
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
+        Icon(Icons.Filled.Settings, stringResource(R.string.theme_menu))
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        THEMES.forEach { (theme, label) ->
+            MenuChoice(label, checked = choice.theme == theme) {
+                open = false
+                choice.onChoose(theme)
+            }
+        }
+    }
+}
+
+private val THEMES = listOf(
+    ReaderTheme.SYSTEM to R.string.theme_system,
+    ReaderTheme.LIGHT to R.string.theme_light,
+    ReaderTheme.DARK to R.string.theme_dark,
+    ReaderTheme.SEPIA to R.string.theme_sepia,
+)
+
+private const val SEPIA_PAPER_ARGB = 0xFFF4ECD8
+private const val SEPIA_SHADE_ARGB = 0xFFEADFC6
+private const val SEPIA_INK_ARGB = 0xFF3B2F20
+private val SEPIA_PAPER = Color(SEPIA_PAPER_ARGB)
+private val SEPIA_SHADE = Color(SEPIA_SHADE_ARGB)
+private val SEPIA_INK = Color(SEPIA_INK_ARGB)
+private const val FULL = 255f
+
+/** Turns every colour into its opposite and leaves transparency alone. */
+private val INVERTED = floatArrayOf(
+    -1f, 0f, 0f, 0f, FULL,
+    0f, -1f, 0f, 0f, FULL,
+    0f, 0f, -1f, 0f, FULL,
+    0f, 0f, 0f, 1f, 0f,
+)
