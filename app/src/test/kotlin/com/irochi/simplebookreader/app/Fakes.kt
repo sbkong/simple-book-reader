@@ -1,0 +1,347 @@
+package com.irochi.simplebookreader.app
+
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.AnnotationFile
+import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
+import android.graphics.Bitmap
+import android.view.View
+import com.irochi.simplebookreader.app.epub.EpubSession
+import com.irochi.simplebookreader.app.epub.EpubSharing
+import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.EpubHighlights
+import com.irochi.simplebookreader.domain.annotation.MarkedText
+import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedHighlight
+import com.irochi.simplebookreader.domain.annotation.SharedPassage
+import com.irochi.simplebookreader.domain.library.OutsideFiles
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import com.irochi.simplebookreader.app.reader.PageSource
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookCovers
+import com.irochi.simplebookreader.domain.library.StoredCover
+import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.BookmarkPlace
+import com.irochi.simplebookreader.domain.reading.Bookmarks
+import com.irochi.simplebookreader.domain.reading.ContentBounds
+import com.irochi.simplebookreader.domain.reading.EpubLocation
+import com.irochi.simplebookreader.domain.reading.EpubLocations
+import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.PixelSize
+import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.TextRange
+import com.irochi.simplebookreader.domain.reading.TocEntry
+import com.irochi.simplebookreader.domain.reading.TypographySettings
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
+import com.irochi.simplebookreader.domain.reading.ReadingLayouts
+import com.irochi.simplebookreader.domain.library.BookFiles
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.ImportCandidate
+import com.irochi.simplebookreader.domain.library.Library
+import com.irochi.simplebookreader.domain.library.StoredBookFile
+import com.irochi.simplebookreader.domain.reading.ReadingPositions
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+class InMemoryLibrary : Library {
+    private val all = MutableStateFlow(emptyList<Book>())
+    override suspend fun add(book: Book) {
+        all.value = (all.value.filterNot { it.id == book.id } + book).sortedByDescending { it.addedAt }
+    }
+
+    override suspend fun find(id: BookId): Book? = all.value.firstOrNull { it.id == id }
+
+    override fun books(): Flow<List<Book>> = all
+}
+
+class InMemoryReadingPositions : ReadingPositions {
+    val pages = mutableMapOf<BookId, PageIndex>()
+    override suspend fun pageOf(book: BookId): PageIndex? = pages[book]
+
+    override suspend fun save(book: BookId, page: PageIndex) {
+        pages[book] = page
+    }
+}
+
+class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
+    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? =
+        if (readable) locate(id, format) else null
+
+    /** Where books were copied out to. */
+    val copiedOut = mutableListOf<String>()
+
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean {
+        copiedOut += target
+        return readable
+    }
+
+    override suspend fun delete(id: BookId) = Unit
+
+    override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}.${format.extension}")
+}
+
+class NoCovers : BookCovers {
+    override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat) = false
+
+    override suspend fun delete(id: BookId) = Unit
+
+    override fun locate(id: BookId) = StoredCover("/covers/${id.value}.jpg")
+}
+
+/**
+ * Pages that draw instantly as blank bitmaps, or not at all when [drawable] is false. A page is as
+ * tall as the box it is asked to fit and [widthShare] of the box wide.
+ */
+class FakePages(
+    private val drawable: Boolean = true,
+    private val widthShare: Float = 1f,
+    private val contents: List<TocEntry<PageIndex>> = emptyList(),
+    private val hits: List<SearchHit<PageIndex>> = emptyList(),
+) : PageSource {
+    var closed = false
+
+    /** Whether the most recent page was asked for with its margins cropped. */
+    var lastCropped: Boolean? = null
+
+    /** Every box a page was asked to fit, in order. */
+    val boxes = mutableListOf<PixelSize>()
+    /** The highlight each page was most recently drawn with. */
+    val highlights = mutableMapOf<PageIndex, TextRange?>()
+
+    override suspend fun render(
+        page: PageIndex,
+        box: PixelSize,
+        cropMargins: Boolean,
+        highlight: TextRange?,
+    ): Bitmap? {
+        lastCropped = cropMargins
+        highlights[page] = highlight
+        boxes += box
+        val width = (box.width * widthShare).toInt().coerceAtLeast(1)
+        return if (drawable) Bitmap.createBitmap(width, box.height, Bitmap.Config.ARGB_8888) else null
+    }
+
+    override val annotations = FakeAnnotationFile()
+
+    /** The part of every page that is on screen; tests change it to act as cropped margins. */
+    var part = ContentBounds.WHOLE_PAGE
+
+    /** What a drag between two points finds to highlight. */
+    var textBoxes = emptyList<ContentBounds>()
+
+    override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = part
+
+    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) = textBoxes
+
+    override suspend fun outline(): List<TocEntry<PageIndex>> = contents
+
+    /** Finds the prepared hits whose snippet holds the query. */
+    override fun search(query: String): Flow<SearchHit<PageIndex>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+
+    override fun close() {
+        closed = true
+    }
+}
+
+class InMemoryReadingLayouts : ReadingLayouts {
+    val layouts = mutableMapOf<BookId, ReadingLayout>()
+    override suspend fun layoutOf(book: BookId): ReadingLayout? = layouts[book]
+
+    override suspend fun save(book: BookId, layout: ReadingLayout) {
+        layouts[book] = layout
+    }
+}
+
+class InMemoryEpubLocations : EpubLocations {
+    val places = mutableMapOf<BookId, EpubLocation>()
+    override suspend fun locationOf(book: BookId): EpubLocation? = places[book]
+
+    override suspend fun save(book: BookId, location: EpubLocation) {
+        places[book] = location
+    }
+}
+
+class InMemoryTypography : TypographySettings {
+    val current = MutableStateFlow(EpubTypography.DEFAULT)
+    override fun typography(): Flow<EpubTypography> = current
+
+    override suspend fun save(typography: EpubTypography) {
+        current.value = typography
+    }
+}
+
+/** An EPUB that shows nothing; tests move the reader by sending places to [moves]. */
+class FakeEpubSession(
+    private val contents: List<TocEntry<String>> = emptyList(),
+    private val hits: List<SearchHit<EpubLocation>> = emptyList(),
+) : EpubSession {
+    val shownFound = mutableListOf<EpubLocation>()
+    val wentTo = mutableListOf<String>()
+    val moves = MutableSharedFlow<EpubLocation>(extraBufferCapacity = 8)
+    val applied = mutableListOf<EpubTypography>()
+    var shownWith: EpubTypography? = null
+    var showing = false
+    var closed = false
+    override val location: Flow<EpubLocation> = moves
+
+    override fun show(container: View, typography: EpubTypography) {
+        showing = true
+        shownWith = typography
+    }
+
+    override fun hide() {
+        showing = false
+    }
+
+    override fun apply(typography: EpubTypography) {
+        applied += typography
+    }
+
+    /** The look the pages were most recently asked to take. */
+    override var paper: Paper = Paper.LIGHT
+
+    override fun tableOfContents(): List<TocEntry<String>> = contents
+
+    override fun goTo(target: String) {
+        wentTo += target
+    }
+
+    override fun search(query: String): Flow<SearchHit<EpubLocation>> =
+        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+
+    override fun showFound(place: EpubLocation) {
+        shownFound += place
+    }
+
+    val returnedTo = mutableListOf<EpubLocation>()
+
+    override fun returnTo(place: EpubLocation) {
+        returnedTo += place
+    }
+
+    override fun close() {
+        closed = true
+    }
+
+    val marks = MutableSharedFlow<MarkedText>(extraBufferCapacity = 8)
+    val taps = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Every list of highlights the pages were asked to draw, oldest first. */
+    val drawn = mutableListOf<List<EpubHighlight>>()
+    override val marked: Flow<MarkedText> = marks
+    override val tapped: Flow<String> = taps
+
+    override fun show(highlights: List<EpubHighlight>) {
+        drawn += highlights
+    }
+
+    override val sharing: EpubSharing = FakeSharing()
+}
+
+/**
+ * A book made of the files [files]. A highlight's address is simply the name of the file it is in,
+ * so one that is shared and received again comes back the same.
+ */
+class FakeSharing(
+    private val files: Set<String> = setOf("c1.xhtml", "c2.xhtml"),
+    private val title: String = "",
+) : EpubSharing {
+    override fun about() = SharedBook(title, "urn:isbn:1")
+
+    override fun shared(highlight: EpubHighlight): SharedHighlight? = highlight.takeIf(::inThisBook)?.let {
+        val passage = SharedPassage(it.location.locator, it.text, "", "", it.location.progress)
+        SharedHighlight(it.id, passage, it.color, it.note, it.chapter, it.createdAt)
+    }
+
+    private fun inThisBook(highlight: EpubHighlight) = highlight.location.locator in files
+
+    override fun received(shared: SharedHighlight): EpubHighlight? = shared.takeIf { it.passage.source in files }?.let {
+        val place = EpubLocation(it.passage.source, it.passage.progression ?: 0f)
+        EpubHighlight(it.id, place, it.passage.exact, it.color, it.note, it.chapter, it.createdAt)
+    }
+}
+
+class InMemoryEpubHighlights : EpubHighlights {
+    val all = MutableStateFlow(emptyMap<BookId, List<EpubHighlight>>())
+
+    fun kept(book: BookId): List<EpubHighlight> = all.value[book].orEmpty()
+
+    override fun of(book: BookId): Flow<List<EpubHighlight>> =
+        all.map { kept -> kept[book].orEmpty().sortedBy { it.location.progress } }
+
+    override suspend fun add(book: BookId, highlight: EpubHighlight) {
+        all.value = all.value + (book to kept(book).filterNot { it.id == highlight.id } + highlight)
+    }
+
+    override suspend fun remove(book: BookId, id: String) {
+        all.value = all.value + (book to kept(book).filterNot { it.id == id })
+    }
+}
+
+/** Places the reader picked. [texts] are files that can be read; [written] is what was written where. */
+class FakeOutsideFiles(private val writable: Boolean = true) : OutsideFiles {
+    val texts = mutableMapOf<String, String>()
+    val written = mutableMapOf<String, ByteArray>()
+
+    override suspend fun write(target: String, content: (OutputStream) -> Unit): Boolean {
+        if (!writable) return false
+        val bytes = ByteArrayOutputStream().also(content).toByteArray()
+        written[target] = bytes
+        return true
+    }
+
+    override suspend fun textOf(source: String): String? = texts[source]
+}
+
+class InMemoryBookmarks : Bookmarks {
+    val all = MutableStateFlow(emptyList<Bookmark>())
+    override fun of(book: BookId): Flow<List<Bookmark>> =
+        all.map { list -> list.filter { it.book == book }.sortedBy(::position) }
+
+    override suspend fun add(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place } + bookmark
+    }
+
+    override suspend fun remove(bookmark: Bookmark) {
+        all.value = all.value.filterNot { it.book == bookmark.book && it.place == bookmark.place }
+    }
+
+    private fun position(bookmark: Bookmark): Float = when (val place = bookmark.place) {
+        is BookmarkPlace.Page -> place.page.value.toFloat()
+        is BookmarkPlace.Epub -> place.location.progress
+    }
+}
+
+class InMemoryJournal : AnnotationJournal {
+    val kept = mutableMapOf<BookId, List<PageAnnotation>>()
+    override suspend fun waiting(book: BookId): List<PageAnnotation> = kept[book].orEmpty()
+
+    override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) {
+        kept[book] = waiting
+    }
+}
+
+/** A book file that remembers what was written into it and can be made to refuse writing. */
+class FakeAnnotationFile : AnnotationFile {
+    val inFile = mutableListOf<PageAnnotation>()
+    var writable = true
+
+    override suspend fun on(page: PageIndex): List<SavedAnnotation> =
+        inFile.filter { it.page == page }.mapIndexed(::SavedAnnotation)
+
+    override suspend fun write(annotations: List<PageAnnotation>): Boolean {
+        if (writable) inFile += annotations
+        return writable
+    }
+
+    override suspend fun erase(saved: SavedAnnotation): Boolean = inFile.remove(saved.annotation)
+}

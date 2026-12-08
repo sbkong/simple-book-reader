@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.simplebookreader.data"
+    namespace = "com.irochi.simplebookreader.data"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()

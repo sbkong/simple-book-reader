@@ -1,0 +1,72 @@
+package com.irochi.simplebookreader.app.epub
+
+import android.view.View
+import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.MarkedText
+import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedHighlight
+import com.irochi.simplebookreader.domain.reading.EpubLocation
+import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.TocEntry
+import kotlinx.coroutines.flow.Flow
+import java.io.Closeable
+
+/**
+ * One EPUB open for reading. The real one is backed by the EPUB engine, which draws the pages and
+ * handles page turning itself; tests use a fake.
+ */
+interface EpubSession : Closeable {
+    /** Where the reader is now, and every later place. */
+    val location: Flow<EpubLocation>
+
+    /** Puts the book's pages into [container], which must already be on screen. */
+    fun show(container: View, typography: EpubTypography)
+
+    /** Takes the pages off the screen. The book stays open and comes back at the same place. */
+    fun hide()
+
+    fun apply(typography: EpubTypography)
+
+    /** Whether the pages are light, dark or sepia. It can be set before the pages are on screen. */
+    var paper: Paper
+
+    /** The book's table of contents. Each target can be given to [goTo]. */
+    fun tableOfContents(): List<TocEntry<String>>
+
+    fun goTo(target: String)
+
+    /** Every place [query] appears, from the front of the book to the back, as it is found. */
+    fun search(query: String): Flow<SearchHit<EpubLocation>>
+
+    /** Goes to a place from [search] and marks the found words there. */
+    fun showFound(place: EpubLocation)
+
+    /** Jumps to a place the reader was at before, such as a bookmark. */
+    fun returnTo(place: EpubLocation)
+
+    /** Words the reader selected and chose to highlight or write a note about. */
+    val marked: Flow<MarkedText>
+
+    /** The id of a highlight the reader tapped. */
+    val tapped: Flow<String>
+
+    /** Draws these highlights over the text, replacing the ones drawn before. */
+    fun show(highlights: List<EpubHighlight>)
+
+    /** Turns this book's highlights into the form other readers exchange, and back. */
+    val sharing: EpubSharing
+}
+
+/** What is needed to exchange one book's highlights with other EPUB readers. */
+interface EpubSharing {
+    /** What an annotation file should say about the book. */
+    fun about(): SharedBook
+
+    /** Null when the highlight's place can no longer be read. */
+    fun shared(highlight: EpubHighlight): SharedHighlight?
+
+    /** Null when the book has no file the highlight could be in. */
+    fun received(shared: SharedHighlight): EpubHighlight?
+}

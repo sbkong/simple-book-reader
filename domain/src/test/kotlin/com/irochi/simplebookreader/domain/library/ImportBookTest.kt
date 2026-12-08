@@ -1,0 +1,159 @@
+package com.irochi.simplebookreader.domain.library
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ImportBookTest {
+    private val library = FakeLibrary()
+    private val files = FakeBookFiles()
+    private val probe = FakeProbe()
+    private val covers = FakeCovers()
+    private val importBook = ImportBook(
+        storage = ImportStorage(library, files, covers),
+        probe = probe,
+        newId = { BookId("book-${library.books.size + 1}") },
+        now = { 1_000L },
+        supported = setOf(BookFormat.PDF),
+    )
+
+    @Test
+    fun `importing a readable PDF puts it in the library under its file name`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(373))
+
+        val result = importBook(ImportCandidate("밑바닥부터 시작하는 딥러닝4.pdf", "content://picked/1"))
+
+        val expected = Book(BookId("book-1"), "밑바닥부터 시작하는 딥러닝4", BookFormat.PDF, PageCount(373), addedAt = 1_000L)
+        assertEquals(ImportResult.Imported(expected), result)
+        assertEquals(listOf(expected), library.books)
+        assertEquals(listOf(BookId("book-1")), files.stored)
+        assertEquals("/books/book-1", probe.probedFile?.path)
+        assertEquals("content://picked/1", files.lastSource)
+        assertEquals(listOf(BookId("book-1") to StoredBookFile("/books/book-1")), covers.made)
+    }
+
+    @Test
+    fun `a corrupted file is refused and leaves nothing behind`() = runTest {
+        probe.result = ProbeResult.Corrupted
+
+        val result = importBook(ImportCandidate("broken.pdf", "content://picked/2"))
+
+        assertEquals(ImportResult.Corrupted, result)
+        assertTrue(covers.made.isEmpty())
+        assertTrue(library.books.isEmpty())
+        assertTrue(files.stored.isEmpty())
+    }
+
+    @Test
+    fun `a book whose cover cannot be made is still imported`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(2))
+        covers.succeeds = false
+
+        val result = importBook(ImportCandidate("plain.pdf", "content://picked/7"))
+
+        assertTrue(result is ImportResult.Imported)
+        assertEquals(1, library.books.size)
+    }
+
+    @Test
+    fun `a password protected file is refused for now and leaves nothing behind`() = runTest {
+        probe.result = ProbeResult.PasswordProtected
+
+        val result = importBook(ImportCandidate("secret.pdf", "content://picked/3"))
+
+        assertEquals(ImportResult.PasswordProtected, result)
+        assertTrue(library.books.isEmpty())
+        assertTrue(files.stored.isEmpty())
+    }
+
+    @Test
+    fun `a book format the app cannot read yet is refused without being copied`() = runTest {
+        val result = importBook(ImportCandidate("novel.epub", "content://picked/5"))
+
+        assertEquals(ImportResult.Unsupported, result)
+        assertEquals(0, files.copies)
+    }
+
+    @Test
+    fun `a picked file that cannot be read is refused`() = runTest {
+        files.readable = false
+
+        val result = importBook(ImportCandidate("gone.pdf", "content://picked/6"))
+
+        assertEquals(ImportResult.Unreadable, result)
+        assertTrue(library.books.isEmpty())
+    }
+
+    @Test
+    fun `a file that is not a book is refused without being copied`() = runTest {
+        val result = importBook(ImportCandidate("photo.jpg", "content://picked/4"))
+
+        assertEquals(ImportResult.Unsupported, result)
+        assertEquals(0, files.copies)
+        assertTrue(library.books.isEmpty())
+    }
+}
+
+private class FakeLibrary : Library {
+    val books = mutableListOf<Book>()
+    override suspend fun add(book: Book) {
+        yield()
+        books += book
+    }
+
+    override suspend fun find(id: BookId): Book? = books.firstOrNull { it.id == id }
+
+    override fun books(): Flow<List<Book>> = flowOf(books.toList())
+}
+
+private class FakeBookFiles : BookFiles {
+    val stored = mutableListOf<BookId>()
+    var copies = 0
+    var lastSource: String? = null
+    var readable = true
+    override suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile? {
+        yield()
+        if (!readable) return null
+        copies++
+        stored += id
+        lastSource = candidate.source
+        return StoredBookFile("/books/${id.value}")
+    }
+
+    override suspend fun delete(id: BookId) {
+        yield()
+        stored -= id
+    }
+
+    override suspend fun copyOut(id: BookId, format: BookFormat, target: String) = true
+
+    override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}")
+}
+
+private class FakeCovers : BookCovers {
+    val made = mutableListOf<Pair<BookId, StoredBookFile>>()
+    var succeeds = true
+    override suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean {
+        yield()
+        if (succeeds) made += id to file
+        return succeeds
+    }
+
+    override suspend fun delete(id: BookId) = Unit
+
+    override fun locate(id: BookId) = StoredCover("/covers/${id.value}")
+}
+
+private class FakeProbe : BookProbe {
+    var result: ProbeResult = ProbeResult.Corrupted
+    var probedFile: StoredBookFile? = null
+    override suspend fun probe(file: StoredBookFile, format: BookFormat): ProbeResult {
+        yield()
+        probedFile = file
+        return result
+    }
+}

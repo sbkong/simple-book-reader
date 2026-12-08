@@ -11,7 +11,7 @@ val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.
 }
 
 android {
-    namespace = "com.simplebookreader.app"
+    namespace = "com.irochi.simplebookreader.app"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
@@ -19,7 +19,7 @@ android {
     }
     defaultConfig {
         // Chosen by the owner on 2026-12-08. It can never change once the app is in the store.
-        // Code packages (com.simplebookreader.*) do not depend on it.
+        // Code packages use the same name.
         applicationId = "com.irochi.simplebookreader"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()

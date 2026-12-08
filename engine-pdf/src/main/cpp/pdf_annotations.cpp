@@ -128,7 +128,7 @@ extern "C" {
 
 // points: x, y fractions of the page, two numbers per point. width: fraction of the page width.
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv* env, jclass, jlong handle, jint index,
                                                                    jfloatArray points, jint argb, jfloat width) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return JNI_FALSE;
@@ -168,7 +168,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv* env, 
 
 // boxes: left, top, right, bottom fractions of the page, four numbers per box.
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addHighlight(JNIEnv* env, jclass, jlong handle,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addHighlight(JNIEnv* env, jclass, jlong handle,
                                                                          jint index, jfloatArray boxes, jint argb) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return JNI_FALSE;
@@ -207,7 +207,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addHighlight(JNIEnv*
 
 // x, y: where the note is pinned, as fractions of the page.
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addNote(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addNote(JNIEnv* env, jclass, jlong handle, jint index,
                                                                     jfloat x, jfloat y, jstring text) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return JNI_FALSE;
@@ -241,7 +241,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_addNote(JNIEnv* env,
 // page width, 0 when it has none) followed by the geometry. An ink annotation with several lines
 // is reported once per line with the same index.
 JNIEXPORT void JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_list(JNIEnv* env, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_list(JNIEnv* env, jclass, jlong handle, jint index,
                                                                  jobject sink) {
     jmethodID add = env->GetMethodID(env->GetObjectClass(sink), "add", "(III[FLjava/lang/String;)V");
     FPDF_PAGE page = add ? FPDF_LoadPage(AsDocument(handle), index) : nullptr;
@@ -310,7 +310,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_list(JNIEnv* env, jc
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_remove(JNIEnv*, jclass, jlong handle, jint index,
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_remove(JNIEnv*, jclass, jlong handle, jint index,
                                                                    jint annotation) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return JNI_FALSE;
@@ -321,7 +321,7 @@ Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_remove(JNIEnv*, jcla
 
 // Writes the whole document, with everything added to it, to a new file.
 JNIEXPORT jboolean JNICALL
-Java_com_simplebookreader_engine_pdf_PdfiumAnnotationNative_save(JNIEnv* env, jclass, jlong handle, jstring path) {
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_save(JNIEnv* env, jclass, jlong handle, jstring path) {
     const char* path_chars = env->GetStringUTFChars(path, nullptr);
     FileWriter writer{};
     writer.version = 1;

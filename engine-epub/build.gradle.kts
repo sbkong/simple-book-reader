@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.simplebookreader.engine.epub"
+    namespace = "com.irochi.simplebookreader.engine.epub"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()

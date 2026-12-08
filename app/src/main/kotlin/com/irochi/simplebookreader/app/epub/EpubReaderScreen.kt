@@ -1,0 +1,214 @@
+package com.irochi.simplebookreader.app.epub
+
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.doOnAttach
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.testTag
+import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.BookBar
+import com.irochi.simplebookreader.app.common.BookPanel
+import com.irochi.simplebookreader.app.common.BookScaffold
+import com.irochi.simplebookreader.app.common.BookmarkList
+import com.irochi.simplebookreader.app.common.ContentsList
+import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.PanelTab
+import com.irochi.simplebookreader.app.common.PlaceLabel
+import com.irochi.simplebookreader.app.common.SearchTab
+import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.BookmarkPlace
+import com.irochi.simplebookreader.domain.reading.EpubLocation
+import com.irochi.simplebookreader.domain.reading.EpubTypography
+
+private sealed interface OpenedEpub {
+    data object Opening : OpenedEpub
+
+    data object Failed : OpenedEpub
+
+    data class Ready(val session: EpubSession) : OpenedEpub
+}
+
+/**
+ * What the screen needs besides the book's own state: how to open the book, its highlights, and
+ * how to ask the reader where notes should go or come from.
+ */
+class EpubTools(
+    val openSession: suspend (Book, EpubLocation?) -> EpubSession?,
+    val marks: EpubMarksViewModel,
+    val onShare: (NotesRequest) -> Unit,
+)
+
+@Composable
+fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val marks by tools.marks.state.collectAsStateWithLifecycle()
+    val reading = state as? EpubReaderState.Reading
+    val opened = reading?.let { openedEpub(it, tools.openSession) }
+    val open = openBook(reading, opened, marks)
+    BookScaffold(
+        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
+        options = {
+            reading?.let { TextOptionsMenu(it.typography, viewModel) }
+            open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
+        },
+    ) {
+        Body(state, opened, viewModel::moved)
+        open?.let { Marks(it.session, marks, tools.marks) }
+    }
+}
+
+/** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */
+private fun openBook(reading: EpubReaderState.Reading?, opened: OpenedEpub?, marks: MarksState): OpenBook? =
+    if (reading != null && opened is OpenedEpub.Ready) OpenBook(reading, opened.session, marks) else null
+
+/** A book that is open and on screen, with its highlights. */
+private class OpenBook(val reading: EpubReaderState.Reading, val session: EpubSession, val marks: MarksState) {
+    private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing)
+
+    fun export(kind: NotesExport): NotesRequest = NotesRequest.Export(kind, shelf)
+
+    fun import(): NotesRequest = NotesRequest.Import(shelf)
+}
+
+private class PanelActions(
+    val onRemoveBookmark: (Bookmark) -> Unit,
+    val onRemoveHighlight: (EpubHighlight) -> Unit,
+    val close: () -> Unit,
+)
+
+/** What fills the screen under the top bar: the pages, or why there are none. */
+@Composable
+private fun Body(state: EpubReaderState, opened: OpenedEpub?, onMoved: (EpubLocation) -> Unit) {
+    when {
+        state == EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
+        opened == OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
+        state is EpubReaderState.Reading && opened is OpenedEpub.Ready ->
+            PagesWithProgress(opened.session, state, onMoved)
+    }
+}
+
+@Composable
+private fun Panel(open: OpenBook, actions: PanelActions) {
+    val session = open.session
+    val close = actions.close
+    BookPanel(
+        listOf(
+            PanelTab(R.string.book_contents) {
+                val entries = remember(session) { session.tableOfContents() }
+                // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
+                ContentsList(entries, beingRead = null) { target ->
+                    session.goTo(target)
+                    close()
+                }
+            },
+            PanelTab(R.string.book_bookmarks) {
+                BookmarkList(
+                    bookmarks = open.reading.bookmarks,
+                    onPick = { bookmark ->
+                        (bookmark.place as? BookmarkPlace.Epub)?.let { session.returnTo(it.location) }
+                        close()
+                    },
+                    onRemove = actions.onRemoveBookmark,
+                )
+            },
+            PanelTab(R.string.book_annotations) {
+                HighlightList(
+                    highlights = open.marks.highlights,
+                    onPick = { highlight ->
+                        session.returnTo(highlight.location)
+                        close()
+                    },
+                    onRemove = actions.onRemoveHighlight,
+                )
+            },
+            PanelTab(R.string.book_search) {
+                SearchTab(
+                    search = session::search,
+                    place = { stringResource(R.string.epub_progress, it.percent) },
+                    onPick = { hit ->
+                        session.showFound(hit.target)
+                        close()
+                    },
+                )
+            },
+        ),
+    )
+}
+
+/** Opens the book once per book, at the latest place known, which is also right when it is closed and opened again. */
+@Composable
+private fun openedEpub(
+    reading: EpubReaderState.Reading,
+    openSession: suspend (Book, EpubLocation?) -> EpubSession?,
+): OpenedEpub {
+    val opened by produceState<OpenedEpub>(OpenedEpub.Opening, reading.book.id) {
+        value = openSession(reading.book, reading.place)?.let { OpenedEpub.Ready(it) } ?: OpenedEpub.Failed
+    }
+    return opened
+}
+
+@Composable
+private fun PagesWithProgress(
+    session: EpubSession,
+    reading: EpubReaderState.Reading,
+    onMoved: (EpubLocation) -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Pages(session, reading.typography, onMoved)
+        PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
+    }
+}
+
+/**
+ * The engine draws the pages into an ordinary view. They are on screen only while the app is
+ * visible: taking them off when it stops keeps the engine's screen parts out of saved state, which
+ * could not be restored without the open book.
+ */
+@Composable
+private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (EpubLocation) -> Unit) {
+    val latestTypography by rememberUpdatedState(typography)
+    val paper = LocalPaper.current
+    val latestPaper by rememberUpdatedState(paper)
+    var container by remember { mutableStateOf<View?>(null) }
+    DisposableEffect(session) {
+        onDispose {
+            session.hide()
+            session.close()
+        }
+    }
+    LaunchedEffect(session) { session.location.collect(onMoved) }
+    LaunchedEffect(session, typography) { session.apply(typography) }
+    LaunchedEffect(session, paper) { session.paper = paper }
+    AndroidView(
+        factory = { context -> FrameLayout(context).apply { id = View.generateViewId() }.also { container = it } },
+        modifier = Modifier.fillMaxSize().testTag(EpubTags.PAGES),
+    )
+    container?.let { view ->
+        LifecycleStartEffect(session, view) {
+            view.doOnAttach {
+                session.paper = latestPaper
+                session.show(view, latestTypography)
+            }
+            onStopOrDispose { session.hide() }
+        }
+    }
+}

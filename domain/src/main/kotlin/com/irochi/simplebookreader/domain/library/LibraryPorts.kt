@@ -1,0 +1,76 @@
+package com.irochi.simplebookreader.domain.library
+
+import kotlinx.coroutines.flow.Flow
+import java.io.OutputStream
+
+/** A file the reader picked, not yet in the library. [source] is an opaque address the file layer understands. */
+data class ImportCandidate(val fileName: String, val source: String)
+
+/** The library's own copy of a book file. Annotations are written to this copy, never to the original. */
+@JvmInline
+value class StoredBookFile(val path: String)
+
+interface Library {
+    /** Adds the book, or replaces the one with the same id. */
+    suspend fun add(book: Book)
+
+    suspend fun find(id: BookId): Book?
+
+    /** Every book, most recently added first. Emits again whenever the library changes. */
+    fun books(): Flow<List<Book>>
+}
+
+interface BookFiles {
+    /** Copies the picked file into the library, or returns null when it cannot be read. */
+    suspend fun copyIn(candidate: ImportCandidate, id: BookId, format: BookFormat): StoredBookFile?
+
+    /** Removes the copy. Deleting a copy that does not exist is not an error. */
+    suspend fun delete(id: BookId)
+
+    /**
+     * Copies the library's copy of the book, annotations and all, to a place the reader chose.
+     * False when it cannot be written.
+     */
+    suspend fun copyOut(id: BookId, format: BookFormat, target: String): Boolean
+
+    /** Where the library keeps (or would keep) the copy of this book. */
+    fun locate(id: BookId, format: BookFormat): StoredBookFile
+}
+
+/** Files outside the library, at places the reader chose with the system's file picker. */
+interface OutsideFiles {
+    /** Lets [content] write the file at [target]. False when the place cannot be written. */
+    suspend fun write(target: String, content: (OutputStream) -> Unit): Boolean
+
+    /** The text of the file at [source], or null when it cannot be read. */
+    suspend fun textOf(source: String): String?
+}
+
+/** The image file shown for a book in the library. It may not exist. */
+@JvmInline
+value class StoredCover(val path: String)
+
+/** Makes each book's cover once, when the book is added, so the library never has to open the book to show it. */
+interface BookCovers {
+    /** Saves a cover image for the stored book. Returns false when no cover could be made. */
+    suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean
+
+    suspend fun delete(id: BookId)
+
+    fun locate(id: BookId): StoredCover
+}
+
+/** Where an import puts what it produces: the book record, the file copy and the cover. */
+class ImportStorage(val library: Library, val files: BookFiles, val covers: BookCovers)
+
+sealed interface ProbeResult {
+    data class Readable(val pageCount: PageCount) : ProbeResult
+
+    data object PasswordProtected : ProbeResult
+
+    data object Corrupted : ProbeResult
+}
+
+fun interface BookProbe {
+    suspend fun probe(file: StoredBookFile, format: BookFormat): ProbeResult
+}

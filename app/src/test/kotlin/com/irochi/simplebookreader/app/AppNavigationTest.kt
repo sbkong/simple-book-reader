@@ -1,0 +1,210 @@
+package com.irochi.simplebookreader.app
+
+import android.content.Context
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.epub.EpubTags
+import com.irochi.simplebookreader.app.reader.ReaderTags
+import com.irochi.simplebookreader.data.LibraryStorage
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.OpenTab
+import com.irochi.simplebookreader.domain.library.OpenTabs
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.ProbeByFormat
+import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The two screens wired together as the app wires them, with the PDF engine replaced by fakes. */
+// A tablet-sized screen, so both books fit in the library grid without scrolling.
+@Config(qualifiers = "w800dp-h1200dp")
+@RunWith(RobolectricTestRunner::class)
+class AppNavigationTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val storage = LibraryStorage.inMemory(context)
+    private val epub = FakeEpubSession()
+
+    @Before
+    fun useFakeEngine() {
+        val noEngines = ProbeByFormat(emptyMap())
+        val container = AppContainer(storage, NoCovers(), noEngines, { FakePages() }, { _, _ -> epub })
+        (context as ReaderApplication).replaceContainer(container)
+        runBlocking {
+            storage.library.add(Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(2), 1L))
+            storage.library.add(Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 2L))
+        }
+    }
+
+    @After
+    fun tearDown() = storage.close()
+
+    @Test
+    fun anEpubOpensInTheEpubReaderAndAPdfInThePageReader() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasText("A Novel")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("A Novel").performClick()
+            awaitTag(EpubTags.PROGRESS).assertTextEquals("0%")
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasText("Deep Learning")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Deep Learning").performClick()
+            awaitTag(ReaderTags.PAGE_INDICATOR).assertTextEquals("1 / 2")
+        }
+    }
+
+    private fun openFromLibrary(title: String) {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(title).performClick()
+    }
+
+    private fun description(id: Int, title: String) = context.getString(id, title)
+
+    @Test
+    fun booksStayOpenAsTabsAndTheReaderSwitchesBetweenThemAndTheLibrary() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag(BookTags.TAB_STRIP).assertDoesNotExist()
+
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithContentDescription(description(R.string.tab_book, "A Novel")).assertIsSelected()
+
+            compose.onNodeWithTag(BookTags.TAB_LIBRARY).performClick()
+            compose.onNodeWithTag(BookTags.TAB_LIBRARY).assertIsSelected()
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR).assertTextEquals("1 / 2")
+            compose.onNodeWithContentDescription(description(R.string.tab_book, "Deep Learning")).assertIsSelected()
+
+            compose.onNodeWithContentDescription(description(R.string.tab_book, "A Novel")).performClick()
+            awaitTag(EpubTags.PROGRESS).assertTextEquals("0%")
+            compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun closingTheTabOnScreenShowsTheNextOpenBookAndClosingTheLastShowsTheLibrary() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithTag(BookTags.TAB_LIBRARY).performClick()
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+
+            compose.onNodeWithContentDescription(description(R.string.tab_close, "Deep Learning")).performClick()
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithTag(BookTags.TAB + "b1").assertDoesNotExist()
+
+            compose.onNodeWithContentDescription(description(R.string.tab_close, "A Novel")).performClick()
+            compose.onNodeWithText(context.getString(R.string.library_title)).assertIsDisplayed()
+            compose.onNodeWithTag(BookTags.TAB_STRIP).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun goingBackFromABookKeepsItsTabAndOpeningItAgainDoesNotAddAnother() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+
+            compose.onNodeWithText(context.getString(R.string.library_title)).assertIsDisplayed()
+            compose.onNodeWithTag(BookTags.TAB + "b1").assertIsDisplayed()
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+
+            compose.onAllNodes(hasTestTag(BookTags.TAB + "b1")).assertCountEquals(1)
+        }
+    }
+
+    @Test
+    fun openBooksAreRememberedExactlyWhenTheScreenIsRebuilt() {
+        val tabs = OpenTabs()
+            .opened(OpenTab(BookId("b1"), BookFormat.PDF, "Deep Learning"))
+            .opened(OpenTab(BookId("e1"), BookFormat.EPUB, "A Novel, with a comma"))
+        val scope = SaverScope { true }
+
+        with(OpenTabsSaver) {
+            assertEquals(tabs, restore(checkNotNull(scope.save(tabs))))
+            assertEquals(tabs.library(), restore(checkNotNull(scope.save(tabs.library()))))
+            assertEquals(OpenTabs(), restore(checkNotNull(scope.save(OpenTabs()))))
+        }
+    }
+
+    private fun chooseTheme(label: Int) {
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.onNodeWithText(context.getString(label)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theLookChosenInTheLibraryIsKeptAndReachesTheBooks() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            chooseTheme(R.string.theme_dark)
+            compose.waitUntil(TIMEOUT_MILLIS) { runBlocking { storage.theme.theme().first() } == ReaderTheme.DARK }
+
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+            assertEquals(Paper.DARK, epub.paper)
+
+            chooseTheme(R.string.theme_sepia)
+            compose.waitUntil(TIMEOUT_MILLIS) { epub.paper == Paper.SEPIA }
+            assertEquals(ReaderTheme.SEPIA, runBlocking { storage.theme.theme().first() })
+        }
+    }
+
+    /** Screens load their book from storage after they appear, so wait for the part to show up. */
+    private fun awaitTag(tag: String): SemanticsNodeInteraction {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onNodeWithTag(tag)
+    }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 5_000L
+    }
+
+    @Test
+    fun tappingABookOpensItAndGoingBackReturnsToTheLibrary() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(context.getString(R.string.library_title)).assertIsDisplayed()
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasText("Deep Learning")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Deep Learning").performClick()
+            awaitTag(ReaderTags.PAGE_INDICATOR).assertTextEquals("1 / 2")
+
+            compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
+            compose.onNodeWithText(context.getString(R.string.library_title)).assertIsDisplayed()
+        }
+    }
+}
