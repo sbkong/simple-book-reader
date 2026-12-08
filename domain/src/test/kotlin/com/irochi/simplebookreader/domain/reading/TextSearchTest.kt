@@ -71,4 +71,60 @@ class TextSearchTest {
         assertEquals("…line second line with the match here", snippet.text)
         assertEquals("match", snippet.text.substring(snippet.match.start, snippet.match.end))
     }
+
+    private fun found(text: String, query: String) = findMatches(text, query).map { text.substring(it.start, it.end) }
+
+    @Test
+    fun `a word cut where the line ends is found and the match holds the line break`() {
+        val page = "밑바닥부터 시작하는 딥러\n닝을 배운다. 딥러닝은 재미있다."
+
+        val matches = findMatches(page, "딥러닝")
+
+        assertEquals(listOf(TextRange(11, 4), TextRange(22, 3)), matches)
+        assertEquals(listOf("딥러\n닝", "딥러닝"), found(page, "딥러닝"))
+    }
+
+    @Test
+    fun `words are found however they are spaced in the book or in the search`() {
+        assertEquals(listOf("deep\r\n  learning"), found("about deep\r\n  learning today", "deep learning"))
+        assertEquals(listOf("밑바닥부터 시작"), found("밑바닥부터 시작하는", "밑바닥 부터시작"))
+        assertEquals(listOf("딥 러 닝"), found("제목: 딥 러 닝 입문", "딥러닝"))
+        assertEquals(listOf("quick\tbrown"), found("the quick\tbrown fox", " quick  brown "))
+    }
+
+    @Test
+    fun `a search made only of spaces finds nothing`() {
+        assertEquals(emptyList<TextRange>(), findMatches("a b c", " \n\t "))
+    }
+
+    @Test
+    fun `korean written as separate letters is found by whole syllables and the other way round`() {
+        val apart = "\u1112\u1161\u11AB\u1100\u1173\u11AF" // 한글, each syllable as three letters
+
+        assertEquals(listOf(TextRange(3, apart.length)), findMatches("책: $apart 입문", "한글"))
+        assertEquals(listOf(TextRange(0, 3)), findMatches(apart, "한"))
+        assertEquals(listOf("한글"), found("한글 입문", apart))
+    }
+
+    @Test
+    fun `an accent written after its letter belongs to that letter`() {
+        assertEquals(listOf("cafe\u0301"), found("at the cafe\u0301 today", "café"))
+        assertEquals(emptyList<String>(), found("at the cafe\u0301 today", "cafe "))
+        assertEquals(listOf("café"), found("at the café", "cafe\u0301"))
+    }
+
+    @Test
+    fun `characters made of two halves keep their places`() {
+        val page = "\uD83D\uDCD6 책 \uD83D\uDCD6 읽기"
+
+        assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6읽기"))
+        assertEquals(2, findMatches(page, "\uD83D\uDCD6").size)
+    }
+
+    @Test
+    fun `matches do not overlap when spaces lie between them and one at the very end is found`() {
+        assertEquals(listOf(TextRange(0, 3), TextRange(4, 3)), findMatches("a a a a", "aa"))
+        assertEquals(listOf(TextRange(4, 3)), findMatches("the end", "END"))
+        assertEquals(listOf(TextRange(0, 1)), findMatches("x", "x"))
+    }
 }
