@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -218,6 +219,40 @@ class LibraryFoldersScreenTest {
         assertTrue(folders.kept.value.folders.isEmpty())
         compose.onNodeWithText("All books (3)").assertIsDisplayed()
         compose.onNodeWithText("Deep Learning").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFolderMadeWhileLookingIntoAnotherAppearsInsideItAndBooksCanBeMovedThere() {
+        show(study)
+        tap(LibraryTags.folder(study.id))
+
+        tap(LibraryTags.NEW_FOLDER)
+        typeFolderName("Maths")
+
+        val maths = folders.kept.value.folders.first { it.name == "Maths" }
+        assertEquals(study.id, maths.parent)
+        compose.onNodeWithText("Study › Maths (0)").assertIsDisplayed()
+
+        tap(LibraryTags.ALL_BOOKS)
+        longPress("Third Book")
+        tap(LibraryTags.MOVE_PICKED)
+        compose.onNodeWithTag(LibraryTags.moveTo(maths.id)).assertTextEquals("Study › Maths")
+        tap(LibraryTags.moveTo(maths.id))
+
+        assertEquals(mapOf(third.id to maths.id), places())
+        compose.onNodeWithText("Study › Maths (1)").assertIsDisplayed()
+        compose.onNodeWithText("Study (0)").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun onATabletHeldSidewaysAFolderInsideAnotherIsSteppedInUnderIt() {
+        val maths = Folder(FolderId("f2"), "Maths", 2L, parent = study.id)
+        show(study, maths)
+
+        compose.onNodeWithText("Maths (0)").assertIsDisplayed()
+        assertTrue(boundsOf(LibraryTags.folder(maths.id)).left > boundsOf(LibraryTags.folder(study.id)).left)
+        assertTrue(boundsOf(LibraryTags.folder(maths.id)).top >= boundsOf(LibraryTags.folder(study.id)).bottom - 1f)
     }
 
     private fun boundsOf(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot

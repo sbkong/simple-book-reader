@@ -208,11 +208,24 @@ internal interface BookFingerprintDao {
     suspend fun of(bookId: String): String?
 }
 
-@Entity(tableName = "folders")
+/** A folder. [parentId] is the folder it is inside, or null at the top; it goes when its parent does. */
+@Entity(
+    tableName = "folders",
+    foreignKeys = [
+        ForeignKey(
+            entity = FolderRow::class,
+            parentColumns = ["id"],
+            childColumns = ["parentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("parentId")],
+)
 internal data class FolderRow(
     @PrimaryKey val id: String,
     val name: String,
     val createdAt: Long,
+    val parentId: String? = null,
 )
 
 /** The one folder a book is in. A book in no folder has no row; the row goes when its book or its folder does. */
@@ -355,7 +368,7 @@ internal interface EpubDao {
         FolderRow::class,
         BookFolderRow::class,
     ],
-    version = 11,
+    version = 12,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -367,6 +380,7 @@ internal interface EpubDao {
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

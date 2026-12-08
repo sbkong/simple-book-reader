@@ -32,11 +32,23 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderInTree
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Shelf
 
-/** One choice among the shelves: its name, how many books it holds, and the shelf it shows. */
-class ShelfChoice(val label: String, val shelf: Shelf, val chosen: Boolean, val tag: String)
+/**
+ * One choice among the shelves: the shelf it shows, how many books it holds, and where it sits.
+ * [path] is the names from the top down to it; [depth] is how many folders it is inside.
+ */
+class ShelfChoice(val path: List<String>, val count: Int, val shelf: Shelf, val chosen: Boolean, val tag: String) {
+    val depth: Int get() = path.size - 1
+
+    /** In a column the folders are stepped in under their parents, so the name alone is enough. */
+    val nameWithCount: String get() = "${path.last()} ($count)"
+
+    /** In a row there is no stepping in, so the whole way down is spelled out. */
+    val pathWithCount: String get() = "${path.joinToString(PATH_SEPARATOR)} ($count)"
+}
 
 /** What the row or column of shelves can do. */
 class ShelfChoiceActions(val onShow: (Shelf) -> Unit, val onNewFolder: () -> Unit)
@@ -69,11 +81,12 @@ fun WithShelves(modifier: Modifier, choices: @Composable (sideways: Boolean) -> 
 fun ShelfChips(choices: List<ShelfChoice>, actions: ShelfChoiceActions, sideways: Boolean) {
     val gap = if (sideways) Modifier.padding(end = 8.dp) else Modifier
     choices.forEach { choice ->
+        val place = if (sideways) gap else Modifier.padding(start = (choice.depth * STEP_IN).dp)
         FilterChip(
             selected = choice.chosen,
             onClick = { actions.onShow(choice.shelf) },
-            label = { Text(choice.label) },
-            modifier = gap.testTag(choice.tag),
+            label = { Text(if (sideways) choice.pathWithCount else choice.nameWithCount) },
+            modifier = place.testTag(choice.tag),
         )
     }
     AssistChip(
@@ -141,15 +154,16 @@ class MoveActions(val onMove: (FolderId?) -> Unit, val onNewFolder: () -> Unit, 
 
 /** Asks where the ticked books should go: out of their folder, into one of the folders, or into a new one. */
 @Composable
-fun MoveDialog(folders: List<Folder>, actions: MoveActions) {
+fun MoveDialog(folders: List<FolderInTree>, actions: MoveActions) {
     AlertDialog(
         onDismissRequest = actions.onCancel,
         title = { Text(stringResource(R.string.move_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Destination(stringResource(R.string.move_out), LibraryTags.MOVE_OUT) { actions.onMove(null) }
-                folders.forEach { folder ->
-                    Destination(folder.name, LibraryTags.moveTo(folder.id)) { actions.onMove(folder.id) }
+                folders.forEach { place ->
+                    val id = place.folder.id
+                    Destination(place.path.joinToString(PATH_SEPARATOR), LibraryTags.moveTo(id)) { actions.onMove(id) }
                 }
                 HorizontalDivider()
                 Destination(stringResource(R.string.move_to_new), LibraryTags.MOVE_TO_NEW, actions.onNewFolder)
@@ -170,4 +184,6 @@ private fun Destination(name: String, tag: String, onPick: () -> Unit) {
 }
 
 private const val WIDE = 840
+private const val STEP_IN = 16
+internal const val PATH_SEPARATOR = " › "
 private const val RAIL = 220

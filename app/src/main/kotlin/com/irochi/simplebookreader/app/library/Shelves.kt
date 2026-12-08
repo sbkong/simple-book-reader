@@ -5,6 +5,7 @@ import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Folders
+import com.irochi.simplebookreader.domain.library.NamePlace
 import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.Shelving
 import com.irochi.simplebookreader.domain.library.folderName
@@ -46,19 +47,23 @@ class Shelves(
 
     fun show(shelf: Shelf) = mutableState.update { it.copy(shelf = shelf) }
 
-    /** Makes a folder with the name typed, when the name can be used. The answer says whether it could. */
+    /**
+     * Makes a folder with the name typed, when the name can be used; the answer says whether it
+     * could. The folder is made inside the one on screen, or at the top when every book is shown.
+     */
     fun create(typed: String): FolderName = createThen(typed) {}
 
     /** Makes a folder and puts the books in it. Nothing moves when the name cannot be used. */
     fun moveToNew(books: Set<BookId>, typed: String): FolderName = createThen(typed) { made -> move(books, made) }
 
     fun rename(folder: Folder, typed: String): FolderName {
-        val checked = folderName(typed, mutableState.value.shelving.folders, renaming = folder.id)
+        val place = NamePlace(parent = folder.parent, renaming = folder.id)
+        val checked = folderName(typed, mutableState.value.shelving.folders, place)
         if (checked is FolderName.Usable) scope.launch { folders.save(folder.copy(name = checked.name)) }
         return checked
     }
 
-    /** Removes the folder. Its books stay in the library. */
+    /** Removes the folder and the folders inside it. Their books stay in the library. */
     fun remove(folder: Folder) {
         scope.launch { folders.remove(folder.id) }
     }
@@ -69,9 +74,10 @@ class Shelves(
     }
 
     private fun createThen(typed: String, then: (FolderId) -> Unit): FolderName {
-        val checked = folderName(typed, mutableState.value.shelving.folders)
+        val inside = mutableState.value.folder?.id
+        val checked = folderName(typed, mutableState.value.shelving.folders, NamePlace(parent = inside))
         if (checked is FolderName.Usable) {
-            val folder = Folder(FolderId(stamp.newId()), checked.name, stamp.now())
+            val folder = Folder(FolderId(stamp.newId()), checked.name, stamp.now(), inside)
             scope.launch {
                 folders.save(folder)
                 then(folder.id)

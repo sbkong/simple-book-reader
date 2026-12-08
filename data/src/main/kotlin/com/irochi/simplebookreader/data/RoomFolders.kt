@@ -11,12 +11,13 @@ import kotlinx.coroutines.flow.combine
 internal class RoomFolders(private val dao: FolderDao) : Folders {
     override fun shelving(): Flow<Shelving> = combine(dao.folders(), dao.places()) { folders, places ->
         Shelving(
-            folders = folders.map { Folder(FolderId(it.id), it.name, it.createdAt) },
+            folders = folders.map { Folder(FolderId(it.id), it.name, it.createdAt, it.parentId?.let(::FolderId)) },
             places = places.associate { BookId(it.bookId) to FolderId(it.folderId) },
         )
     }
 
-    override suspend fun save(folder: Folder) = dao.upsert(FolderRow(folder.id.value, folder.name, folder.createdAt))
+    override suspend fun save(folder: Folder) =
+        dao.upsert(FolderRow(folder.id.value, folder.name, folder.createdAt, folder.parent?.value))
 
     override suspend fun remove(id: FolderId) = dao.delete(id.value)
 

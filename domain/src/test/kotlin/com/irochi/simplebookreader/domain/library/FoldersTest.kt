@@ -60,8 +60,54 @@ class FoldersTest {
 
     @Test
     fun `a folder being renamed may keep its own name but not take another's`() {
-        assertEquals(FolderName.Usable("STUDY"), folderName("STUDY", listOf(study, novels), renaming = study.id))
-        assertEquals(FolderName.Taken, folderName("Novels", listOf(study, novels), renaming = study.id))
+        val renamingStudy = NamePlace(renaming = study.id)
+        assertEquals(FolderName.Usable("STUDY"), folderName("STUDY", listOf(study, novels), renamingStudy))
+        assertEquals(FolderName.Taken, folderName("Novels", listOf(study, novels), renamingStudy))
+    }
+
+    private val maths = Folder(FolderId("f3"), "Maths", 3L, parent = study.id)
+    private val algebra = Folder(FolderId("f4"), "Algebra", 4L, parent = maths.id)
+    private val history = Folder(FolderId("f5"), "History", 5L, parent = study.id)
+
+    @Test
+    fun `folders inside folders are listed under the folder they are in, oldest first at every level`() {
+        val nested = Shelving(listOf(novels, algebra, history, study, maths))
+
+        val tree = nested.tree()
+
+        assertEquals(listOf("Study", "Maths", "Algebra", "History", "Novels"), tree.map { it.folder.name })
+        assertEquals(listOf(0, 1, 2, 1, 0), tree.map { it.depth })
+        assertEquals(listOf("Study", "Maths", "Algebra"), tree[2].path)
+        assertEquals(listOf("Novels"), tree.last().path)
+    }
+
+    @Test
+    fun `a folder whose parent is gone is shown at the top and nothing is listed twice`() {
+        val orphaned = Shelving(listOf(study, algebra))
+
+        assertEquals(listOf("Study" to 0, "Algebra" to 0), orphaned.tree().map { it.folder.name to it.depth })
+        assertEquals(emptyList<FolderInTree>(), Shelving().tree())
+    }
+
+    @Test
+    fun `two folders may share a name only when they are inside different folders`() {
+        val existing = listOf(study, novels, maths)
+
+        assertEquals(FolderName.Usable("Maths"), folderName("Maths", existing), "the top has no Maths")
+        assertEquals(FolderName.Taken, folderName("maths", existing, NamePlace(parent = study.id)))
+        assertEquals(FolderName.Usable("Maths"), folderName("Maths", existing, NamePlace(parent = novels.id)))
+        val renamingMaths = NamePlace(study.id, renaming = maths.id)
+        assertEquals(FolderName.Usable("Maths"), folderName("Maths", existing, renamingMaths))
+        assertEquals(FolderName.Taken, folderName("Study", existing), "Study is taken at the top")
+    }
+
+    @Test
+    fun `a folder inside another shows only the books put in it`() {
+        val nested = Shelving(listOf(study, maths), mapOf(a.id to study.id, b.id to maths.id))
+
+        assertEquals(listOf(a), nested.booksOn(Shelf.InFolder(study.id), listOf(a, b, c)))
+        assertEquals(listOf(b), nested.booksOn(Shelf.InFolder(maths.id), listOf(a, b, c)))
+        assertEquals(1, nested.countIn(study.id, listOf(a, b, c)))
     }
 
     @Test

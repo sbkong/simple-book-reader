@@ -117,9 +117,13 @@ class InMemoryFolders : Folders {
         kept.value = kept.value.copy(folders = (others + folder).sortedBy { it.createdAt })
     }
 
+    /** The folder goes with every folder inside it, as in the real storage. */
     override suspend fun remove(id: FolderId) {
         val now = kept.value
-        kept.value = Shelving(now.folders.filterNot { it.id == id }, now.places.filterValues { it != id })
+        val gone = mutableSetOf(id)
+        var found = true
+        while (found) found = now.folders.any { it.parent in gone && gone.add(it.id) }
+        kept.value = Shelving(now.folders.filterNot { it.id in gone }, now.places.filterValues { it !in gone })
     }
 
     override suspend fun move(books: Set<BookId>, to: FolderId?) {

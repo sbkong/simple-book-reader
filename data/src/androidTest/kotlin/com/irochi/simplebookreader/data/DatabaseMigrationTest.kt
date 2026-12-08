@@ -208,6 +208,27 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun foldersMadeBeforeFoldersCouldNestStayAtTheTopWithTheirBooks() {
+        helper.createDatabase(NAME, 11).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO folders (id, name, createdAt) VALUES ('f1', 'Study', 7)")
+            old.execSQL("INSERT INTO book_folders (bookId, folderId) VALUES ('b1', 'f1')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 12, true).use { migrated ->
+            migrated.query("SELECT name, parentId FROM folders WHERE id = 'f1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("Study", rows.getString(0))
+                assertTrue(rows.isNull(1))
+            }
+            migrated.query("SELECT folderId FROM book_folders WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("f1", rows.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

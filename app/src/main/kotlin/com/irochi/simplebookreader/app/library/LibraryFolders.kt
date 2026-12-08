@@ -21,6 +21,8 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderInTree
+import com.irochi.simplebookreader.domain.library.tree
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Shelf
 
@@ -98,7 +100,7 @@ internal fun FolderAnswers.questionFor(asking: FolderAsk?): FolderQuestion? = wh
 
 /** Shows whichever folder question is open. */
 @Composable
-internal fun FolderQuestions(question: FolderQuestion?, folders: List<Folder>, answers: FolderAnswers) {
+internal fun FolderQuestions(question: FolderQuestion?, folders: List<FolderInTree>, answers: FolderAnswers) {
     when (question) {
         null -> Unit
         is FolderQuestion.Name -> NameQuestion(question, answers)
@@ -120,15 +122,16 @@ private fun RemoveQuestion(folder: Folder, answers: FolderAnswers) {
 /** Every shelf the reader can look at, with how many books each holds. */
 internal fun shelfChoices(state: ShelvesState, books: List<Book>, allBooks: String): List<ShelfChoice> {
     val everything = ShelfChoice(
-        label = "$allBooks (${books.size})",
+        path = listOf(allBooks),
+        count = books.size,
         shelf = Shelf.Everything,
         chosen = state.shown == Shelf.Everything,
         tag = LibraryTags.ALL_BOOKS,
     )
-    return listOf(everything) + state.shelving.folders.map { folder ->
-        val shelf = Shelf.InFolder(folder.id)
-        val count = state.shelving.countIn(folder.id, books)
-        ShelfChoice("${folder.name} ($count)", shelf, state.shown == shelf, LibraryTags.folder(folder.id))
+    return listOf(everything) + state.shelving.tree().map { place ->
+        val id = place.folder.id
+        val shelf = Shelf.InFolder(id)
+        ShelfChoice(place.path, state.shelving.countIn(id, books), shelf, state.shown == shelf, LibraryTags.folder(id))
     }
 }
 

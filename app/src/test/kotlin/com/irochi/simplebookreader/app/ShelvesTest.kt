@@ -119,6 +119,62 @@ class ShelvesTest {
     }
 
     @Test
+    fun `a folder made while looking into another goes inside it and may reuse a name from elsewhere`() {
+        shelves.create("Study")
+        shelves.create("Notes")
+        shelves.show(Shelf.InFolder(folder("Study").id))
+
+        assertEquals(FolderName.Usable("Maths"), shelves.create("Maths"))
+        assertEquals(FolderName.Usable("Notes"), shelves.create("Notes"), "the top's Notes is a different place")
+        assertEquals(FolderName.Taken, shelves.create("maths"))
+
+        val inside = state().shelving.folders.filter { it.parent == folder("Study").id }
+        assertEquals(listOf("Maths", "Notes"), inside.map { it.name })
+    }
+
+    @Test
+    fun `folders inside folders are offered stepped in for a column and spelled out for a row`() {
+        shelves.create("Study")
+        shelves.show(Shelf.InFolder(folder("Study").id))
+        shelves.create("Maths")
+        shelves.move(setOf(a.id), folder("Maths").id)
+
+        val choices = shelfChoices(state(), listOf(a, b), "All books")
+
+        assertEquals(listOf("All books (2)", "Study (0)", "Study › Maths (1)"), choices.map { it.pathWithCount })
+        assertEquals(listOf("All books (2)", "Study (0)", "Maths (1)"), choices.map { it.nameWithCount })
+        assertEquals(listOf(0, 0, 1), choices.map { it.depth })
+    }
+
+    @Test
+    fun `a folder inside another is renamed among its own neighbours`() {
+        shelves.create("Study")
+        shelves.create("Notes")
+        shelves.show(Shelf.InFolder(folder("Study").id))
+        shelves.create("Maths")
+        val maths = folder("Maths")
+
+        assertEquals(FolderName.Usable("Notes"), shelves.rename(maths, "Notes"))
+
+        assertEquals(folder("Study").id, state().shelving.folders.first { it.id == maths.id }.parent)
+    }
+
+    @Test
+    fun `removing a folder removes the folders inside it and leaves their books in the library`() {
+        shelves.create("Study")
+        shelves.show(Shelf.InFolder(folder("Study").id))
+        shelves.create("Maths")
+        shelves.move(setOf(a.id), folder("Maths").id)
+        shelves.show(Shelf.InFolder(folder("Maths").id))
+
+        shelves.remove(folder("Study"))
+
+        assertTrue(state().shelving.folders.isEmpty())
+        assertTrue(state().shelving.places.isEmpty())
+        assertEquals(Shelf.Everything, state().shown)
+    }
+
+    @Test
     fun `each shelf is offered with how many books it holds and the one on screen is marked`() {
         shelves.create("Study")
         shelves.create("Novels")
@@ -127,7 +183,7 @@ class ShelvesTest {
 
         val choices = shelfChoices(state(), listOf(a, b), "All books")
 
-        assertEquals(listOf("All books (2)", "Study (1)", "Novels (0)"), choices.map { it.label })
+        assertEquals(listOf("All books (2)", "Study (1)", "Novels (0)"), choices.map { it.pathWithCount })
         assertEquals(listOf(false, true, false), choices.map { it.chosen })
         assertEquals(Shelf.Everything, choices.first().shelf)
         assertEquals(Shelf.InFolder(folder("Novels").id), choices.last().shelf)
