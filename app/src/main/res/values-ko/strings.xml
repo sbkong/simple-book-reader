@@ -159,4 +159,6 @@
     <string name="locked_title">암호가 걸린 책이에요</string>
     <string name="locked_message">암호를 해제하지 않고 추가한 책이에요. 열려면 암호를 입력해 주세요.</string>
     <string name="locked_open">열기</string>
+    <string name="search_exact">정확히 일치</string>
+    <string name="search_exact_hint">끄면 띄어쓰기가 달라도 찾아요.</string>
 </resources>

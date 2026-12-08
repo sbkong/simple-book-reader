@@ -168,4 +168,6 @@
     <string name="locked_title">This book has a password</string>
     <string name="locked_message">It was added without removing its password. Type the password to open it.</string>
     <string name="locked_open">Open</string>
+    <string name="search_exact">Match exactly</string>
+    <string name="search_exact_hint">Off: found however the words are spaced.</string>
 </resources>

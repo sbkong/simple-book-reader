@@ -25,6 +25,7 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
+import com.irochi.simplebookreader.app.common.BookSearch
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -142,7 +143,8 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
             },
             PanelTab(R.string.book_search) {
                 SearchTab(
-                    search = session::search,
+                    // The EPUB engine searches its own way, so there is nothing to choose.
+                    search = BookSearch({ words, _ -> session.search(words) }, choosesSpacing = false),
                     place = { stringResource(R.string.epub_progress, it.percent) },
                     onPick = { hit ->
                         session.showFound(hit.target)

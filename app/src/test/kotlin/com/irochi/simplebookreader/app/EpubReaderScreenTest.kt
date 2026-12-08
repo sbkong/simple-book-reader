@@ -188,6 +188,8 @@ class EpubReaderScreenTest {
         compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("fox")
         compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
         compose.waitForIdle()
+        // The EPUB engine searches its own way, so exact matching is not offered.
+        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertDoesNotExist()
         compose.onNodeWithText("62%").assertIsDisplayed()
         compose.onNodeWithText("The quick brown fox").performClick()
         compose.waitForIdle()
