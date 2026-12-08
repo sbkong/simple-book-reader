@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -120,6 +119,7 @@ class AppNavigationTest {
     @Test
     fun booksStayOpenAsTabsAndTheReaderSwitchesBetweenThemAndTheLibrary() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary()
             compose.onNodeWithTag(BookTags.TAB_STRIP).assertDoesNotExist()
 
             openFromLibrary("A Novel")
@@ -174,16 +174,38 @@ class AppNavigationTest {
     }
 
     @Test
-    fun openBooksAreRememberedExactlyWhenTheScreenIsRebuilt() {
-        val tabs = OpenTabs()
-            .opened(OpenTab(BookId("b1"), BookFormat.PDF, "Deep Learning"))
-            .opened(OpenTab(BookId("e1"), BookFormat.EPUB, "A Novel, with a comma"))
-        val scope = SaverScope { true }
+    fun theBooksThatWereOpenComeBackWhenTheAppIsStartedAgainWithTheSameOneOnScreen() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+            compose.onNodeWithContentDescription(context.getString(R.string.tab_library)).performClick()
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+        }
 
-        with(OpenTabsSaver) {
-            assertEquals(tabs, restore(checkNotNull(scope.save(tabs))))
-            assertEquals(tabs.library(), restore(checkNotNull(scope.save(tabs.library()))))
-            assertEquals(OpenTabs(), restore(checkNotNull(scope.save(OpenTabs()))))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithTag(BookTags.TAB + "b1").assertIsDisplayed()
+            compose.onNodeWithTag(BookTags.TAB + "e1").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun aBookClosedOrDeletedMeanwhileDoesNotComeBack() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+            compose.onNodeWithContentDescription(context.getString(R.string.tab_library)).performClick()
+            openFromLibrary("A Novel")
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithContentDescription(description(R.string.tab_close, "A Novel")).performClick()
+            awaitTag(ReaderTags.PAGE_INDICATOR)
+        }
+        runBlocking { storage.library.remove(BookId("b1")) }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary()
+            compose.onNodeWithTag(BookTags.TAB_STRIP).assertDoesNotExist()
         }
     }
 
@@ -196,6 +218,7 @@ class AppNavigationTest {
     @Test
     fun theLookChosenInTheLibraryIsKeptAndReachesTheBooks() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary()
             chooseTheme(R.string.theme_dark)
             compose.waitUntil(TIMEOUT_MILLIS) { runBlocking { storage.theme.theme().first() } == ReaderTheme.DARK }
 
@@ -207,6 +230,13 @@ class AppNavigationTest {
             compose.waitUntil(TIMEOUT_MILLIS) { epub.paper == Paper.SEPIA }
             assertEquals(ReaderTheme.SEPIA, runBlocking { storage.theme.theme().first() })
         }
+    }
+
+    /** The app first reads which books were open last time, so the library appears a moment after it starts. */
+    private fun awaitLibrary(): SemanticsNodeInteraction {
+        val title = hasText(context.getString(R.string.library_title))
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onNodeWithText(context.getString(R.string.library_title))
     }
 
     /** Screens load their book from storage after they appear, so wait for the part to show up. */
@@ -222,7 +252,7 @@ class AppNavigationTest {
     @Test
     fun tappingABookOpensItAndGoingBackReturnsToTheLibrary() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText(context.getString(R.string.library_title)).assertIsDisplayed()
+            awaitLibrary().assertIsDisplayed()
             compose.waitUntil(TIMEOUT_MILLIS) {
                 compose.onAllNodes(hasText("Deep Learning")).fetchSemanticsNodes().isNotEmpty()
             }

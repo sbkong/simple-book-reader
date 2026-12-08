@@ -11,6 +11,7 @@ import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.OutsideFiles
 import com.irochi.simplebookreader.domain.library.ReadingHistory
+import com.irochi.simplebookreader.domain.library.TabMemory
 import com.irochi.simplebookreader.domain.reading.Bookmarks
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
@@ -39,6 +40,7 @@ class LibraryStorage private constructor(
     val history: ReadingHistory = RoomReadingHistory(database.books())
     val pens: PenSettings = RoomPenSettings(database.settings())
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
+    val tabs: TabMemory = RoomTabMemory(database.settings())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()

@@ -1,0 +1,119 @@
+package com.irochi.simplebookreader.app
+
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.OpenTab
+import com.irochi.simplebookreader.domain.library.OpenTabs
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.RememberedTabs
+import com.irochi.simplebookreader.domain.library.TabMemory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TabsViewModelTest {
+    private val library = InMemoryLibrary()
+    private val pdf = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
+    private val epub = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 2L)
+
+    /** Remembers the open books; reading them can be held back to see what happens meanwhile. */
+    private class Memory(var kept: RememberedTabs = RememberedTabs()) : TabMemory {
+        val reading = CompletableDeferred(Unit)
+        val written = mutableListOf<RememberedTabs>()
+
+        override suspend fun remembered(): RememberedTabs {
+            reading.await()
+            return kept
+        }
+
+        override suspend fun remember(tabs: RememberedTabs) {
+            written += tabs
+            kept = tabs
+        }
+    }
+
+    private fun tabOf(book: Book) = OpenTab(book.id, book.format, book.title)
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `the first time no book is open`() = runTest {
+        library.add(pdf)
+
+        assertEquals(OpenTabs(), TabsViewModel(Memory(), library).tabs)
+    }
+
+    @Test
+    fun `the books that were open come back with the one that was on screen`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val memory = Memory(RememberedTabs(listOf(pdf.id, epub.id), current = pdf.id))
+
+        val tabs = TabsViewModel(memory, library).tabs
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf), tabOf(epub)), pdf.id), tabs)
+    }
+
+    @Test
+    fun `a remembered book that is no longer in the library is left out`() = runTest {
+        library.add(epub)
+        val memory = Memory(RememberedTabs(listOf(pdf.id, epub.id), current = pdf.id))
+
+        val tabs = TabsViewModel(memory, library).tabs
+
+        assertEquals(OpenTabs(listOf(tabOf(epub)), null), tabs)
+        assertEquals(RememberedTabs(listOf(epub.id)), memory.kept, "what is remembered loses the book too")
+    }
+
+    @Test
+    fun `every change is remembered and the last one is what stays`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val memory = Memory()
+        val viewModel = TabsViewModel(memory, library)
+
+        viewModel.change(OpenTabs().opened(tabOf(pdf)))
+        viewModel.change(OpenTabs().opened(tabOf(pdf)).opened(tabOf(epub)))
+        viewModel.change(OpenTabs().opened(tabOf(pdf)).opened(tabOf(epub)).closed(pdf.id))
+
+        assertEquals(RememberedTabs(listOf(epub.id), current = epub.id), memory.kept)
+        assertEquals(memory.kept.among(listOf(pdf, epub)), TabsViewModel(memory, library).tabs)
+    }
+
+    @Test
+    fun `nothing is shown and nothing is written until what was open has been read`() = runTest {
+        library.add(pdf)
+        val memory = Memory(RememberedTabs(listOf(pdf.id), current = pdf.id))
+        val held = CompletableDeferred<Unit>()
+        val slow = object : TabMemory by memory {
+            override suspend fun remembered(): RememberedTabs {
+                held.await()
+                return memory.kept
+            }
+        }
+
+        val viewModel = TabsViewModel(slow, library)
+
+        assertNull(viewModel.tabs)
+        assertEquals(emptyList<RememberedTabs>(), memory.written)
+
+        held.complete(Unit)
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf)), pdf.id), viewModel.tabs)
+    }
+}
