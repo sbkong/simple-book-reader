@@ -7,6 +7,7 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.ReadingHistory
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,13 @@ internal class RoomBookFingerprints(private val dao: BookFingerprintDao) : BookF
 
     override suspend fun save(book: BookId, fingerprint: String) =
         dao.upsert(BookFingerprintRow(book.value, fingerprint))
+}
+
+internal class RoomReadingHistory(private val dao: BookDao) : ReadingHistory {
+    override fun lastReads(): Flow<Map<BookId, Long>> =
+        dao.reads().map { rows -> rows.associate { BookId(it.bookId) to it.lastReadAt } }
+
+    override suspend fun opened(book: BookId, at: Long) = dao.upsert(BookReadRow(book.value, at))
 }
 
 internal class RoomReadingPositions(private val dao: ReadingPositionDao) : ReadingPositions {

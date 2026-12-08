@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.longClick
@@ -57,7 +58,8 @@ class LibraryScreenTest {
         setOf(BookFormat.PDF),
     )
     private val folders = InMemoryFolders()
-    private val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders))
+    private val history = InMemoryHistory()
+    private val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders, history))
     private val deleted = mutableListOf<Book>()
     private var adds = 0
     private var made = 0
@@ -209,6 +211,51 @@ class LibraryScreenTest {
 
         compose.onNodeWithText(text(R.string.library_title)).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.DELETE_PICKED).assertDoesNotExist()
+    }
+
+    private fun recently(book: Book) = context.getString(R.string.library_recent_book, book.title)
+
+    @Test
+    fun aBookThatWasOpenedIsShownAmongTheRecentlyReadAndOpensFromThere() {
+        showTwoBooks()
+        compose.onNodeWithTag(LibraryTags.RECENT).assertDoesNotExist()
+
+        compose.onNodeWithText("A Novel").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.library_recent)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(recently(second)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(second, second), opened)
+        compose.onNodeWithText("A Novel").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRecentlyReadRowStepsAsideWhileBooksArePickedAndInsideAFolder() {
+        showTwoBooks()
+        compose.onNodeWithText("A Novel").performClick()
+        compose.waitForIdle()
+
+        longPress("Deep Learning")
+        compose.onNodeWithTag(LibraryTags.RECENT).assertDoesNotExist()
+
+        compose.onNodeWithTag(LibraryTags.STOP_PICKING).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.RECENT).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDeletedBookLeavesTheRecentlyRead() {
+        showTwoBooks()
+        compose.onNodeWithText("A Novel").performClick()
+        compose.waitForIdle()
+
+        longPress("A Novel")
+        compose.onNodeWithTag(LibraryTags.DELETE_PICKED).performClick()
+        compose.onNodeWithText(text(R.string.delete_confirm)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(LibraryTags.RECENT).assertDoesNotExist()
     }
 
     @Test

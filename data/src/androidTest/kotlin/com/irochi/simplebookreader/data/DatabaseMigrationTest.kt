@@ -229,6 +229,26 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeReadingHistoryKeepsItsFoldersAndStartsWithNoHistory() {
+        helper.createDatabase(NAME, 12).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO folders (id, name, createdAt, parentId) VALUES ('f1', 'Study', 7, NULL)")
+            old.execSQL("INSERT INTO folders (id, name, createdAt, parentId) VALUES ('f2', 'Maths', 8, 'f1')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 13, true).use { migrated ->
+            migrated.query("SELECT parentId FROM folders WHERE id = 'f2'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("f1", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM book_reads").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

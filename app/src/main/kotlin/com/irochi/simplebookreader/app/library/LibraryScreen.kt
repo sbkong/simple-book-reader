@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,11 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
     val shelves by viewModel.shelves.state.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf<FolderAsk?>(null) }
     val picking = viewModel.picking
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val open: (Book) -> Unit = { book ->
+        viewModel.opened(book)
+        shelf.onOpen(book)
+    }
     val onShelf = shelves.shelving.booksOn(shelves.shown, books)
     val answers = FolderAnswers(viewModel.shelves, picking, picked.ids) { asking = it }
     val snackbars = remember { SnackbarHostState() }
@@ -70,8 +76,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
             modifier = Modifier.padding(padding),
             choices = { sideways -> ShelfChips(choices, answers.choiceActions, sideways) },
         ) {
-            Shelf(onShelf, emptyMessage(shelves)) { book ->
-                val touch = if (picked.picking) ({ picking.toggle(book) }) else ({ shelf.onOpen(book) })
+            // The recently read row belongs to the whole library, and steps aside while books are being picked.
+            val above = recent.takeIf { it.isNotEmpty() && shelves.folder == null && !picked.picking }
+            Shelf(onShelf, emptyMessage(shelves), { above?.let { RecentBooks(it, covers, open) } }) { book ->
+                val touch = if (picked.picking) ({ picking.toggle(book) }) else ({ open(book) })
                 BookCard(book, covers, CardState(book.id in picked.ids, touch) { picking.toggle(book) })
             }
         }
@@ -117,7 +125,12 @@ private fun AddButton(onAdd: () -> Unit) {
 
 /** The grid of books on the shelf, or a line saying there are none. */
 @Composable
-private fun Shelf(books: List<Book>, emptyMessage: Int, card: @Composable (Book) -> Unit) {
+private fun Shelf(
+    books: List<Book>,
+    emptyMessage: Int,
+    above: @Composable () -> Unit,
+    card: @Composable (Book) -> Unit,
+) {
     if (books.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(emptyMessage)) }
     } else {
@@ -128,10 +141,13 @@ private fun Shelf(books: List<Book>, emptyMessage: Int, card: @Composable (Book)
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = ABOVE, span = { GridItemSpan(maxLineSpan) }) { above() }
             items(books, key = { it.id.value }) { card(it) }
         }
     }
 }
+
+private const val ABOVE = "above-the-books"
 
 private fun ImportNotice.message(): Int = when (this) {
     ImportNotice.UNSUPPORTED -> R.string.import_unsupported

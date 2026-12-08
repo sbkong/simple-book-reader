@@ -146,4 +146,6 @@
     <string name="folder_move_top">The top (in no folder)</string>
     <string name="folder_move_name_taken">That place already has a folder with this name.</string>
     <string name="folder_move_into_itself">A folder cannot go inside itself.</string>
+    <string name="library_recent">Recently read</string>
+    <string name="library_recent_book">Recently read: %1$s</string>
 </resources>

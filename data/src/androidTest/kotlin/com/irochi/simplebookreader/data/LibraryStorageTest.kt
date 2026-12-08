@@ -391,6 +391,21 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun whenEachBookWasLastOpenedIsKeptAndForgottenWithTheBook() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        assertTrue(storage.history.lastReads().first().isEmpty())
+
+        storage.history.opened(older.id, 100L)
+        storage.history.opened(newer.id, 200L)
+        storage.history.opened(older.id, 300L)
+        assertEquals(mapOf(older.id to 300L, newer.id to 200L), storage.history.lastReads().first())
+
+        storage.library.remove(older.id)
+        assertEquals(mapOf(newer.id to 200L), storage.history.lastReads().first())
+    }
+
+    @Test
     fun aPickedFileThatCannotBeReadIsNotCopied() = runTest {
         val missing = Uri.fromFile(File(context.cacheDir, "never-existed.pdf")).toString()
 

@@ -1,9 +1,14 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.FolderId
 
 /** Names UI tests use to find parts of the library screen. */
 object LibraryTags {
+    const val RECENT = "library-recent"
+
+    fun recent(id: BookId) = "library-recent-${id.value}"
+
     const val PICK_ALL = "library-pick-all"
     const val MOVE_PICKED = "library-move-picked"
     const val ALL_BOOKS = "library-all-books"
