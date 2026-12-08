@@ -1,11 +1,15 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.reading.Paper
 
 /** What drawing on a page can ask for. */
 interface InkActions {
@@ -20,8 +24,29 @@ interface InkActions {
     fun askNote(page: PageIndex, at: PagePoint)
 }
 
-/** Everything the page area needs to show unsaved annotations and take new ones. */
-class InkLayer(val state: DeskState, val actions: InkActions)
+/**
+ * Everything the page area needs to show unsaved annotations and take new ones. With [wet], pen
+ * and highlighter lines are drawn by the low-latency surface while the pen is down; without it
+ * they are drawn the ordinary way, a frame behind the pen.
+ */
+class InkLayer(val state: DeskState, val actions: InkActions, val wet: WetInk? = null)
+
+/** A line as the low-latency surface should draw it; [widthPx] is its width on screen. */
+data class WetLine(val argb: Int, val widthPx: Float, val seeThrough: Boolean)
+
+/**
+ * A surface laid over one page that draws [WetLine] under the pen and, when the pen lifts, reports
+ * the spots it passed through, measured from the surface's top left corner.
+ */
+typealias WetInk = @Composable (WetLine, Modifier, (List<Offset>) -> Unit) -> Unit
+
+/**
+ * The colour to draw with so the line looks, while it is being drawn, as it will once it is part
+ * of the page: a dark page shows every colour as its opposite, so the opposite is drawn.
+ */
+fun wetArgb(argb: Int, paper: Paper): Int = if (paper == Paper.DARK) argb xor RGB_BITS else argb
+
+private const val RGB_BITS = 0x00FFFFFF
 
 /** How each drawing tool marks the page. Widths are fractions of the page's width. */
 object PenStyles {

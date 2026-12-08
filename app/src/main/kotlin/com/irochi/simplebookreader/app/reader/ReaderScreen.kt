@@ -115,7 +115,8 @@ private fun OpenBook(
                 AnnotationToolbar(deskState, desk, ToolbarActions(turning.onPrevious, turning.onNext, finish))
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                val ink = InkLayer(deskState, inkActions(desk, pages, scope) { page, at -> noteAt = page to at })
+                val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
+                val ink = InkLayer(deskState, actions, tools.wetInk)
                 BookPages(reading, pages, found, turning, ink)
                 PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
@@ -140,7 +141,11 @@ private fun inkActions(
     scope: CoroutineScope,
     askNote: (PageIndex, PagePoint) -> Unit,
 ) = object : InkActions {
-    override fun drew(annotation: PageAnnotation) = desk.drew(annotation)
+    /** A line that arrives after the tools were put away has missed their save, so it is saved at once. */
+    override fun drew(annotation: PageAnnotation) {
+        desk.drew(annotation)
+        if (desk.state.value.tool == Tool.NONE) desk.save()
+    }
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = desk.eraseAt(page, at, pageAspect)
 

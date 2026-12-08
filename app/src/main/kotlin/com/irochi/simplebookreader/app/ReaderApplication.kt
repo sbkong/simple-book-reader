@@ -7,6 +7,7 @@ import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.BookExporter
+import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
@@ -37,6 +38,8 @@ import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubBooks
 import com.irochi.simplebookreader.engine.epub.EpubReading
+import com.irochi.simplebookreader.engine.ink.LowLatencyInk
+import com.irochi.simplebookreader.engine.ink.WetBrush
 import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.engine.pdf.PdfiumBookProbe
 import com.irochi.simplebookreader.engine.pdf.pdfCoverImage
@@ -53,6 +56,8 @@ class AppContainer(
     probe: ProbeByFormat,
     val openPages: (Book) -> PageSource,
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
+    /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
+    val wetInk: WetInk? = null,
 ) {
     /** Saves started as a screen closes must be able to finish, so desks do their work in this scope. */
     private val longLived = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -92,6 +97,9 @@ class AppContainer(
                 openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path) },
                 openEpub = { book, from ->
                     epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
+                },
+                wetInk = { line, modifier, onStroke ->
+                    LowLatencyInk(WetBrush(line.argb, line.widthPx, line.seeThrough), modifier, onStroke)
                 },
             )
         }

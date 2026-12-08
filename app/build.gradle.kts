@@ -80,6 +80,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":engine-pdf"))
     implementation(project(":engine-epub"))
+    implementation(project(":engine-ink"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

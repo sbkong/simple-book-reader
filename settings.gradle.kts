@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "simple-book-reader"
-include(":domain", ":data", ":engine-pdf", ":engine-epub", ":app")
+include(":domain", ":data", ":engine-pdf", ":engine-epub", ":engine-ink", ":app")
