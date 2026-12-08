@@ -35,26 +35,26 @@ class ImportBook(
     private val newId: () -> BookId,
     private val now: () -> Long,
     private val supported: Set<BookFormat>,
-    private val unlocker: BookUnlocker = BookUnlocker { _, _ -> false },
+    private val unlocker: BookUnlocker = NoUnlocker,
 ) {
     /**
      * Adds the picked file as a book named after the file. A file that is already in the library
      * is not added again unless [underTitle] is given: that is the reader saying they want a
      * second copy, and what to call it. A file that opens only with a password is added when
-     * [password] opens it; the library's copy is then kept without the protection.
+     * [key] opens it; the reader chooses with it whether the library's copy keeps the protection.
      */
     suspend operator fun invoke(
         candidate: ImportCandidate,
         underTitle: String? = null,
-        password: String? = null,
+        key: BookKey? = null,
     ): ImportResult {
         val format = BookFormat.ofFileName(candidate.fileName)?.takeIf { it in supported }
-        val picked = Picked(candidate, underTitle, password)
+        val picked = Picked(candidate, underTitle, key)
         return if (format == null) ImportResult.Unsupported else importAs(format, picked)
     }
 
     /** What the reader picked, and what they answered if they were asked for a name or a password. */
-    private class Picked(val candidate: ImportCandidate, val underTitle: String?, val password: String?) {
+    private class Picked(val candidate: ImportCandidate, val underTitle: String?, val key: BookKey?) {
         val title: String get() = underTitle ?: candidate.fileName.substringBeforeLast('.')
 
         /** The same pick once its password has been used. */
@@ -77,20 +77,37 @@ class ImportBook(
         when (val probed = probe.probe(file.stored, file.format)) {
             is ProbeResult.Readable -> {
                 storage.covers.create(file.id, file.stored, file.format)
-                val book = Book(file.id, picked.title, file.format, probed.pageCount, now())
-                storage.library.add(book)
-                file.fingerprint?.let { storage.fingerprints.save(file.id, it) }
-                ImportResult.Imported(book)
+                shelve(file, picked, probed.pageCount)
             }
             ProbeResult.PasswordProtected -> unlock(file, picked)
             ProbeResult.Corrupted -> refuse(file.id, ImportResult.Corrupted)
         }
 
-    /** Takes the protection off the copy with the reader's password and adds what is left. */
+    private suspend fun shelve(file: NewFile, picked: Picked, pages: PageCount): ImportResult {
+        val book = Book(file.id, picked.title, file.format, pages, now())
+        storage.library.add(book)
+        file.fingerprint?.let { storage.fingerprints.save(file.id, it) }
+        return ImportResult.Imported(book)
+    }
+
+    /** Adds a protected file the way the reader chose: with the protection taken off the copy, or left on. */
     private suspend fun unlock(file: NewFile, picked: Picked): ImportResult {
-        val password = picked.password ?: return refuse(file.id, ImportResult.PasswordProtected)
+        val key = picked.key ?: return refuse(file.id, ImportResult.PasswordProtected)
+        return if (key.removeProtection) withoutProtection(file, picked, key.password) else protectedStill(file, picked)
+    }
+
+    private suspend fun withoutProtection(file: NewFile, picked: Picked, password: String): ImportResult {
         val opened = unlocker.unlock(file.stored, password)
         return if (opened) add(file, picked.unlocked()) else refuse(file.id, ImportResult.WrongPassword)
+    }
+
+    /**
+     * The copy stays as it was picked. It gets no cover: a picture of its first page would show
+     * what the password is there to hide.
+     */
+    private suspend fun protectedStill(file: NewFile, picked: Picked): ImportResult {
+        val pages = picked.key?.let { unlocker.pagesWith(file.stored, it.password) }
+        return if (pages == null) refuse(file.id, ImportResult.WrongPassword) else shelve(file, picked, pages)
     }
 
     private suspend fun alreadyHere(twin: Book): ImportResult {

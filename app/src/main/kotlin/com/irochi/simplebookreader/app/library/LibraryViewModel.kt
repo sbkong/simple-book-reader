@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.ImportBook
@@ -81,11 +82,14 @@ class LibraryViewModel(
         viewModelScope.launch { took(Asked(candidate, null), importBook(candidate)) }
     }
 
-    /** The reader typed the password for the file that is waiting. The question stays until it is checked. */
-    fun unlockWith(password: String) {
+    /**
+     * The reader typed the password for the file that is waiting and chose whether the library's
+     * copy loses the protection. The question stays until the password is checked.
+     */
+    fun unlockWith(key: BookKey) {
         val waiting = mutablePassword.value ?: return
         val asked = Asked(waiting.candidate, waiting.underTitle)
-        viewModelScope.launch { took(asked, importBook(asked.candidate, asked.underTitle, password)) }
+        viewModelScope.launch { took(asked, importBook(asked.candidate, asked.underTitle, key)) }
     }
 
     /** The reader does not want to open the protected file after all. */

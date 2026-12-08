@@ -49,6 +49,7 @@ import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.library.ShelfActions
+import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTools
@@ -117,27 +118,18 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))
     }
+    val change: (OpenTabs) -> Unit = { tabs = it }
     val toLibrary = { tabs = tabs.library() }
     val shown = tabs.shown
     Column {
-        // The row of open books appears once a book has been opened.
-        if (tabs.tabs.isNotEmpty()) {
-            TabStrip(tabs, TabActions(toLibrary, { tabs = tabs.selected(it) }, { tabs = tabs.closed(it) }))
-        }
+        OpenBooksRow(tabs, container.keys, change)
         Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
-            when {
-                shown == null -> LibraryScreen(
-                    viewModel = library,
-                    covers = container.covers,
-                    shelf = ShelfActions(
-                        onAdd = { picker.launch(BOOK_MIME_TYPES) },
-                        onOpen = { book -> tabs = tabs.opened(OpenTab(book.id, book.format, book.title)) },
-                        // A deleted book cannot stay open.
-                        onDeleted = { book -> tabs = tabs.closed(book.id) },
-                    ),
-                )
+            if (shown == null) {
+                val shelf = shelfActions(tabs, container.keys, change) { picker.launch(BOOK_MIME_TYPES) }
+                LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
+            } else {
                 // Each open book is its own piece of screen, so switching never mixes two books' state.
-                else -> key(shown.book) { OpenBook(shown, container, toLibrary) }
+                key(shown.book) { OpenBook(shown, container, toLibrary) }
             }
         }
     }

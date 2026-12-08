@@ -113,11 +113,27 @@ fun interface BookProbe {
     suspend fun probe(file: StoredBookFile, format: BookFormat): ProbeResult
 }
 
-/**
- * Takes the password protection off the library's copy of a book, so the copy opens like any
- * other book from then on. The file the reader picked is never touched.
- */
-fun interface BookUnlocker {
-    /** False when the password is wrong or the copy cannot be rewritten; the copy is then as it was. */
+/** Deals with the library's copy of a book that opens only with a password. The picked file is never touched. */
+interface BookUnlocker {
+    /**
+     * Takes the protection off the copy, so it opens like any other book from then on. False when
+     * the password is wrong or the copy cannot be rewritten; the copy is then as it was.
+     */
     suspend fun unlock(file: StoredBookFile, password: String): Boolean
+
+    /** How long the protected copy is, read with its password and left protected. Null when the password is wrong. */
+    suspend fun pagesWith(file: StoredBookFile, password: String): PageCount?
 }
+
+/** For where no book can be protected: no password opens anything. */
+object NoUnlocker : BookUnlocker {
+    override suspend fun unlock(file: StoredBookFile, password: String) = false
+
+    override suspend fun pagesWith(file: StoredBookFile, password: String): PageCount? = null
+}
+
+/**
+ * The reader's answer for a protected file: its password, and whether the library's copy should
+ * lose the protection. If it keeps it, the password is asked for every time the book is opened.
+ */
+data class BookKey(val password: String, val removeProtection: Boolean)

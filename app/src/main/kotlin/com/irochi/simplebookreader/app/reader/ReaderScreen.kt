@@ -11,6 +11,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -70,6 +71,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, tools: ReaderTools, onClose: () -> 
     }
 }
 
+/** The book once its file is open; a book kept protected asks for its password first. */
 @Composable
 private fun OpenBook(
     reading: ReaderState.Reading,
@@ -78,6 +80,22 @@ private fun OpenBook(
     onClose: () -> Unit,
 ) {
     val pages = openedPages(reading.book, tools.openPages)
+    val lock = remember(pages) { BookLock(pages) }
+    LaunchedEffect(lock) { lock.check() }
+    if (lock.state == LockState.OPEN) {
+        UnlockedBook(reading, pages, ReaderParts(viewModel, tools), onClose)
+    } else {
+        LockedBook(reading.book.title, lock, onClose)
+    }
+}
+
+/** What an open book is turned, drawn on and saved with. */
+private class ReaderParts(val viewModel: ReaderViewModel, val tools: ReaderTools)
+
+@Composable
+private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts: ReaderParts, onClose: () -> Unit) {
+    val viewModel = parts.viewModel
+    val tools = parts.tools
     val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
     val deskState by desk.state.collectAsStateWithLifecycle()
     // Whatever is waiting is saved when the reader leaves the book or the app goes to the background.

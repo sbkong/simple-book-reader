@@ -77,6 +77,60 @@ class ProtectedAndSignedPdfTest {
     }
 
     @Test
+    fun aProtectedFileIsMeasuredWithItsPasswordAndLeftAsItWas() = runTest {
+        val file = SamplePdf.passwordProtected()
+        val before = file.readBytes()
+
+        val pages = unlocker.pagesWith(StoredBookFile(file.path), SamplePdf.PASSWORD)
+
+        assertEquals(pagesWith(file, SamplePdf.PASSWORD), pages?.value)
+        assertEquals(null, unlocker.pagesWith(StoredBookFile(file.path), "not the password"))
+        assertEquals(null, unlocker.pagesWith(StoredBookFile(SamplePdf.garbage().path), SamplePdf.PASSWORD))
+
+        assertArrayEquals(before, file.readBytes())
+    }
+
+    @Test
+    fun aBookKeptProtectedStaysShutUntilItsPasswordIsGiven() = runTest {
+        val file = SamplePdf.passwordProtected()
+
+        PdfBook(file.path).use { book ->
+            assertTrue(book.needsPassword())
+            assertEquals("nothing is read while it is shut", 0, book.annotations.on(PageIndex(0)).size)
+            assertFalse(book.annotations.write(listOf(line())))
+
+            assertFalse(book.unlock("not the password"))
+            assertTrue("a wrong password leaves it shut", book.needsPassword())
+
+            assertTrue(book.unlock(SamplePdf.PASSWORD))
+            assertFalse(book.needsPassword())
+        }
+        PdfBook(file.path, password = SamplePdf.PASSWORD).use { assertFalse(it.needsPassword()) }
+        PdfBook(SamplePdf.withPages(1).path).use { assertFalse("an ordinary book", it.needsPassword()) }
+        PdfBook(SamplePdf.garbage().path).use { assertFalse("a broken file is not a locked one", it.needsPassword()) }
+    }
+
+    @Test
+    fun notesSavedIntoABookKeptProtectedAreThereNextTimeAndTheFileStillNeedsItsPassword() = runTest {
+        val file = SamplePdf.passwordProtected()
+        val before = PdfBook(file.path, password = SamplePdf.PASSWORD).use { it.annotations.on(PageIndex(0)).size }
+
+        PdfBook(file.path, password = SamplePdf.PASSWORD).use { assertTrue(it.annotations.write(listOf(line()))) }
+
+        assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(file.path))
+        assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(file.path, "not the password"))
+        PdfBook(file.path, password = SamplePdf.PASSWORD).use { reopened ->
+            val saved = reopened.annotations.on(PageIndex(0))
+            assertEquals(before + 1, saved.size)
+            assertTrue(reopened.annotations.erase(saved.last()))
+        }
+        PdfBook(file.path, password = SamplePdf.PASSWORD).use {
+            assertEquals(before, it.annotations.on(PageIndex(0)).size)
+        }
+        assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(file.path))
+    }
+
+    @Test
     fun aFileThatIsNotAPdfIsNotUnlocked() = runTest {
         val file = SamplePdf.garbage()
 
