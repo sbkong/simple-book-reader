@@ -82,7 +82,7 @@ private fun openBook(reading: EpubReaderState.Reading?, opened: OpenedEpub?, mar
 
 /** A book that is open and on screen, with its highlights. */
 private class OpenBook(val reading: EpubReaderState.Reading, val session: EpubSession, val marks: MarksState) {
-    private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing)
+    private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing, reading.bookmarks)
 
     fun export(kind: NotesExport): NotesRequest = NotesRequest.Export(kind, shelf)
 

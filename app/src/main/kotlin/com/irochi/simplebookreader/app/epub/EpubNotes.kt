@@ -6,6 +6,8 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.annotation.SetStamp
 import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
+import com.irochi.simplebookreader.domain.annotation.decodeBookmarks
 import com.irochi.simplebookreader.domain.annotation.decodeAnnotationSet
 import com.irochi.simplebookreader.domain.annotation.encodeAnnotationSet
 import com.irochi.simplebookreader.domain.annotation.notesAsHtml
@@ -13,7 +15,12 @@ import com.irochi.simplebookreader.domain.annotation.notesAsMarkdown
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.OutsideFiles
+import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.BookmarkPlace
+import com.irochi.simplebookreader.domain.reading.Bookmarks
+import com.irochi.simplebookreader.domain.reading.bookmarksNear
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.OutputStream
@@ -37,8 +44,13 @@ enum class NotesExport(val extension: String) {
     MARKDOWN(".md"),
 }
 
-/** The open book as far as its notes are concerned. */
-class NotesShelf(val book: Book, val highlights: List<EpubHighlight>, val sharing: EpubSharing)
+/** The open book as far as its notes are concerned: its highlights and its bookmarks. */
+class NotesShelf(
+    val book: Book,
+    val highlights: List<EpubHighlight>,
+    val sharing: EpubSharing,
+    val bookmarks: List<Bookmark> = emptyList(),
+)
 
 /** Something the reader asked to do with a book's notes that needs them to pick a place first. */
 sealed interface NotesRequest {
@@ -73,7 +85,7 @@ private fun importMessage(count: Int?, resources: Resources): String = when (cou
 }
 
 /** Where notes are written to, read from and kept. */
-class NotesPlaces(val outside: OutsideFiles, val books: BookFiles, val kept: EpubHighlights)
+class NotesPlaces(val outside: OutsideFiles, val books: BookFiles, val kept: EpubHighlights, val marks: Bookmarks)
 
 /** Takes an EPUB's highlights and notes out of the app, and brings in ones made elsewhere. */
 class EpubNotes(
@@ -106,18 +118,38 @@ class EpubNotes(
         }
     }
 
-    /** Highlights from the file that belong to this book are added; the count says how many did. */
+    /**
+     * Highlights and bookmarks from the file that belong to this book are added; the count says how
+     * many did. A bookmark at a place that already has one is not added again.
+     */
     private suspend fun import(shelf: NotesShelf, source: String): Int? {
-        val received = places.outside.textOf(source)?.let(::decodeAnnotationSet) ?: return null
+        val file = places.outside.textOf(source)
+        val received = file?.let(::decodeAnnotationSet) ?: return null
         val placed = received.mapNotNull(shelf.sharing::received)
         placed.forEach { places.kept.add(shelf.book.id, it) }
-        return placed.size
+        return placed.size + importBookmarks(shelf, decodeBookmarks(file).orEmpty())
+    }
+
+    private suspend fun importBookmarks(shelf: NotesShelf, received: List<SharedBookmark>): Int {
+        var known = places.marks.of(shelf.book.id).first()
+        var added = 0
+        received.forEach { shared ->
+            val place = shelf.sharing.placeOf(shared)
+            if (place != null && bookmarksNear(known, place).isEmpty()) {
+                val bookmark = Bookmark(shelf.book.id, BookmarkPlace.Epub(place), shared.createdAt)
+                places.marks.add(bookmark)
+                known = known + bookmark
+                added++
+            }
+        }
+        return added
     }
 
     private fun annotationSet(shelf: NotesShelf): String {
         val about = shelf.sharing.about()
         val described = SharedBook(about.title.ifBlank { shelf.book.title }, about.identifier)
-        return encodeAnnotationSet(described, shelf.highlights.mapNotNull(shelf.sharing::shared), stamp())
+        val highlights = shelf.highlights.mapNotNull(shelf.sharing::shared)
+        return encodeAnnotationSet(described, highlights, stamp(), shelf.bookmarks.mapNotNull(shelf.sharing::shared))
     }
 
     private suspend fun writeText(target: String, text: String): Boolean =

@@ -4,7 +4,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
@@ -207,27 +212,49 @@ class EpubReadingTest {
     fun aHighlightFromAnotherReaderIsPlacedInTheFileItNamesAndGoesBackOutTheSame() {
         val reading = read()
 
-        val third = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f)))
+        val third = checkNotNull(reading.content.exchange.received(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f)))
 
         assertEquals("quick brown fox", third.text)
         assertEquals("Chapter 3", third.chapter)
         assertEquals("a note", third.note)
         assertEquals("half way through the third of six files", 2.5f / 6, third.location.progress, 0.001f)
         // The book's own contents supplied the chapter title the other reader left out.
-        assertEquals(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f).copy(chapter = "Chapter 3"), reading.content.shared(third))
-        val first = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter1.xhtml", null)))
+        assertEquals(fromAnotherReader("OEBPS/chapter3.xhtml", 0.5f).copy(chapter = "Chapter 3"), reading.content.exchange.shared(third))
+        val first = checkNotNull(reading.content.exchange.received(fromAnotherReader("OEBPS/chapter1.xhtml", null)))
         assertEquals(0f, first.location.progress)
-        assertNull(reading.content.received(fromAnotherReader("OEBPS/no-such-file.xhtml")))
-        assertNull(reading.content.shared(third.copy(location = EpubLocation("not an address", 0f))))
-        assertEquals(SampleEpub.TITLE, reading.content.about().title)
-        assertEquals("urn:uuid:11111111-2222-3333-4444-555555555555", reading.content.about().identifier)
+        assertNull(reading.content.exchange.received(fromAnotherReader("OEBPS/no-such-file.xhtml")))
+        assertNull(reading.content.exchange.shared(third.copy(location = EpubLocation("not an address", 0f))))
+        assertEquals(SampleEpub.TITLE, reading.content.exchange.about().title)
+        assertEquals("urn:uuid:11111111-2222-3333-4444-555555555555", reading.content.exchange.about().identifier)
+    }
+
+    @Test
+    fun aBookmarkGoesOutWithItsFileAndChapterAndABookmarkFromAnotherReaderIsPlacedInThisBook() {
+        val reading = read()
+        val theirs = SharedBookmark("bm", "OEBPS/chapter4.xhtml", 0.5f, null, 7L)
+
+        val place = checkNotNull(reading.content.exchange.placeOf(theirs))
+        assertEquals("half way through the fourth of six files", 3.5f / 6, place.progress, 0.001f)
+
+        val ours = Bookmark(BookId("b"), BookmarkPlace.Epub(place), 9L)
+        val shared = checkNotNull(reading.content.exchange.shared(ours))
+        assertEquals("OEBPS/chapter4.xhtml", shared.source)
+        assertEquals(0.5f, checkNotNull(shared.progression), 0.001f)
+        assertEquals("Chapter 4", shared.chapter)
+        assertEquals(9L, shared.createdAt)
+        assertEquals("the same bookmark always gets the same id", shared.id, reading.content.exchange.shared(ours)?.id)
+        assertEquals(36, shared.id.length)
+
+        assertNull(reading.content.exchange.placeOf(theirs.copy(source = "OEBPS/no-such-file.xhtml")))
+        assertNull(reading.content.exchange.shared(Bookmark(BookId("b"), BookmarkPlace.Page(PageIndex(3)), 9L)))
+        assertNull(reading.content.exchange.shared(Bookmark(BookId("b"), BookmarkPlace.Epub(EpubLocation("not an address", 0f)), 9L)))
     }
 
     @Test
     fun highlightsAreDrawnOverTheirWordsInTheirColourAndReplacedWhenTheListChanges() {
         val reading = read()
         reading.place()
-        val green = checkNotNull(reading.content.received(fromAnotherReader("OEBPS/chapter1.xhtml")))
+        val green = checkNotNull(reading.content.exchange.received(fromAnotherReader("OEBPS/chapter1.xhtml")))
 
         onScreen { reading.marks.show(listOf(green)) }
         waitFor("the highlight to be drawn") { reading.drawnMarks().isNotEmpty() }

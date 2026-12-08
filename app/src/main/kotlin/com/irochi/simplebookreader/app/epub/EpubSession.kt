@@ -4,7 +4,9 @@ import android.view.View
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
+import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.Paper
@@ -69,4 +71,10 @@ interface EpubSharing {
 
     /** Null when the book has no file the highlight could be in. */
     fun received(shared: SharedHighlight): EpubHighlight?
+
+    /** Null when the bookmark is not a readable place in this book. */
+    fun shared(bookmark: Bookmark): SharedBookmark?
+
+    /** Where the bookmark is in this book, or null when the book has no such file. */
+    fun placeOf(shared: SharedBookmark): EpubLocation?
 }

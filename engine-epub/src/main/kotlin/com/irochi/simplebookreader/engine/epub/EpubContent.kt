@@ -1,9 +1,5 @@
 package com.irochi.simplebookreader.engine.epub
 
-import com.irochi.simplebookreader.domain.annotation.EpubHighlight
-import com.irochi.simplebookreader.domain.annotation.SharedBook
-import com.irochi.simplebookreader.domain.annotation.SharedHighlight
-import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TextRange
@@ -17,7 +13,6 @@ import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.search.SearchIterator
 import org.readium.r2.shared.publication.services.search.search
-import org.readium.r2.shared.util.mediatype.MediaType
 
 /** What can be asked of an open EPUB without it being on screen: its contents and where words appear. */
 class EpubContent internal constructor(private val publication: Publication) {
@@ -48,48 +43,8 @@ class EpubContent internal constructor(private val publication: Publication) {
         }
     }
 
-    /** What an annotation file should say about this book. */
-    fun about(): SharedBook = SharedBook(publication.metadata.title.orEmpty(), publication.metadata.identifier)
-
-    /** The highlight in the form other readers exchange, or null when its place can no longer be read. */
-    fun shared(highlight: EpubHighlight): SharedHighlight? = highlight.location.toLocator()?.let { locator ->
-        val passage = SharedPassage(
-            source = locator.href.toString(),
-            exact = highlight.text,
-            prefix = locator.text.before.orEmpty(),
-            suffix = locator.text.after.orEmpty(),
-            progression = locator.locations.progression?.toFloat(),
-        )
-        SharedHighlight(highlight.id, passage, highlight.color, highlight.note, highlight.chapter, highlight.createdAt)
-    }
-
-    /** A highlight from another reader placed in this book, or null when the book has no such file. */
-    fun received(shared: SharedHighlight): EpubHighlight? {
-        val files = publication.readingOrder
-        val index = files.indexOfFirst { it.href.toString().trimStart('/') == shared.passage.source.trimStart('/') }
-        return files.getOrNull(index)?.let { file ->
-            val within = (shared.passage.progression ?: 0f).coerceIn(0f, 1f)
-            val locator = Locator(
-                href = file.url(),
-                mediaType = file.mediaType ?: MediaType.XHTML,
-                title = file.title,
-                locations = Locator.Locations(
-                    progression = within.toDouble(),
-                    totalProgression = (index + within).toDouble() / files.size,
-                ),
-                text = Locator.Text(shared.passage.prefix, shared.passage.exact, shared.passage.suffix),
-            )
-            EpubHighlight(
-                id = shared.id,
-                location = locator.toLocation(),
-                text = shared.passage.exact,
-                color = shared.color,
-                note = shared.note,
-                chapter = shared.chapter ?: chapterOf(locator),
-                createdAt = shared.createdAt,
-            )
-        }
-    }
+    /** Turns this book's highlights and bookmarks into the form other readers exchange, and back. */
+    val exchange = EpubExchange(publication, this)
 
     /** The title of the contents entry for the file a place is in, when the book gives one. */
     internal fun chapterOf(locator: Locator): String? {

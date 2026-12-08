@@ -11,6 +11,8 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.SetStamp
 import com.irochi.simplebookreader.domain.annotation.SharedBook
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
+import com.irochi.simplebookreader.domain.annotation.decodeBookmarks
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.annotation.decodeAnnotationSet
@@ -21,10 +23,14 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.StoredBookFile
+import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,6 +51,7 @@ class EpubNotesTest {
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
     private val outside = FakeOutsideFiles()
     private val kept = InMemoryEpubHighlights()
+    private val marks = InMemoryBookmarks()
     private val first = marked("a", "c1.xhtml", 0.1f, "early words").copy(note = "a note", chapter = "One")
     private val second = marked("b", "c2.xhtml", 0.8f, "later words").copy(chapter = "Two")
     private val lost = marked("c", "gone.xhtml", 0.9f, "words in a lost file")
@@ -58,7 +65,7 @@ class EpubNotesTest {
         SharedHighlight(id, SharedPassage(file, words, "", "", 0.5f), HighlightColor.GREEN, note, null, 9L)
 
     private fun notes(files: BookFiles = InMemoryBookFiles(), outside: FakeOutsideFiles = this.outside) = EpubNotes(
-        places = NotesPlaces(outside, files, kept),
+        places = NotesPlaces(outside, files, kept, marks),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         stamp = { SetStamp("set", 1_000L) },
     )
@@ -197,6 +204,48 @@ class EpubNotesTest {
         assertEquals("their words", added.text)
         assertEquals("theirs", added.note)
         assertEquals(HighlightColor.GREEN, added.color)
+    }
+
+    private fun bookmarkAt(file: String, progress: Float, at: Long = 3L) =
+        Bookmark(book.id, BookmarkPlace.Epub(EpubLocation(file, progress)), at)
+
+    @Test
+    fun `the annotation file carries the book's bookmarks beside its highlights`() {
+        val marked = NotesShelf(
+            book,
+            listOf(first),
+            FakeSharing(),
+            listOf(bookmarkAt("c2.xhtml", 0.3f), bookmarkAt("gone.xhtml", 0.9f)),
+        )
+
+        notes().answered(NotesRequest.Export(NotesExport.ANNOTATION_FILE, marked), "content://chosen") { results += it }
+
+        val written = outside.written.getValue("content://chosen").toString(Charsets.UTF_8)
+        assertEquals(listOf("a"), decodeAnnotationSet(written)?.map { it.id })
+        val bookmark = checkNotNull(decodeBookmarks(written)).single()
+        assertEquals("c2.xhtml", bookmark.source)
+        assertEquals(0.3f, bookmark.progression)
+        assertEquals(3L, bookmark.createdAt)
+    }
+
+    @Test
+    fun `bookmarks made elsewhere are added, but not where the book already has one`() = runTest {
+        marks.add(bookmarkAt("c1.xhtml", 0.5f))
+        val fromElsewhere = listOf(
+            SharedBookmark("new", "c2.xhtml", 0.25f, null, 9L),
+            SharedBookmark("same-place", "c1.xhtml", 0.5f, null, 9L),
+            SharedBookmark("twice-in-the-file", "c2.xhtml", 0.25f, null, 10L),
+            SharedBookmark("other-book", "another-book.xhtml", 0.1f, null, 9L),
+        )
+        val highlights = listOf(received("x", "c2.xhtml", "words", null))
+        val file = encodeAnnotationSet(SharedBook("A Novel", null), highlights, SetStamp("s", 0), fromElsewhere)
+        outside.texts["content://picked"] = file
+
+        notes().answered(NotesRequest.Import(shelf), "content://picked") { results += it }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Imported(2)), results, "one highlight and one new bookmark")
+        val places = marks.of(book.id).first().map { (it.place as BookmarkPlace.Epub).location }
+        assertEquals(listOf(EpubLocation("c2.xhtml", 0.25f), EpubLocation("c1.xhtml", 0.5f)), places)
     }
 
     @Test

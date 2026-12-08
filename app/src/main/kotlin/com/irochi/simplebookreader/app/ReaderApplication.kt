@@ -22,6 +22,7 @@ import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
@@ -31,6 +32,7 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportStorage
+import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.Paper
@@ -69,7 +71,10 @@ class AppContainer(
     val exporter = BookExporter(storage.files, longLived)
 
     /** Takes EPUB highlights and notes out of the app and brings others in. */
-    val epubNotes = EpubNotes(NotesPlaces(storage.outside, storage.files, storage.epubHighlights), longLived)
+    val epubNotes = EpubNotes(
+        NotesPlaces(storage.outside, storage.files, storage.epubHighlights, storage.bookmarks),
+        longLived,
+    )
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
@@ -175,11 +180,15 @@ private class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 
     override val sharing = object : EpubSharing {
-        override fun about() = reading.content.about()
+        override fun about() = reading.content.exchange.about()
 
-        override fun shared(highlight: EpubHighlight) = reading.content.shared(highlight)
+        override fun shared(highlight: EpubHighlight) = reading.content.exchange.shared(highlight)
 
-        override fun received(shared: SharedHighlight) = reading.content.received(shared)
+        override fun received(shared: SharedHighlight) = reading.content.exchange.received(shared)
+
+        override fun shared(bookmark: Bookmark) = reading.content.exchange.shared(bookmark)
+
+        override fun placeOf(shared: SharedBookmark) = reading.content.exchange.placeOf(shared)
     }
 
     override fun close() = reading.close()

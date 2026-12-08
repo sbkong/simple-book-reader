@@ -40,10 +40,16 @@ data class SharedBook(val title: String, val identifier: String?)
 data class SetStamp(val id: String, val generatedAt: Long)
 
 /**
- * The highlights as a Readium annotation set, the `.annotation` file Thorium Reader and others
- * open. Each highlight quotes its text, which is what those readers need to find it again.
+ * The highlights and bookmarks as a Readium annotation set, the `.annotation` file Thorium Reader
+ * and others open. Each highlight quotes its text, which is what those readers need to find it
+ * again; a bookmark only says how far into its file it is.
  */
-fun encodeAnnotationSet(book: SharedBook, highlights: List<SharedHighlight>, stamp: SetStamp): String =
+fun encodeAnnotationSet(
+    book: SharedBook,
+    highlights: List<SharedHighlight>,
+    stamp: SetStamp,
+    bookmarks: List<SharedBookmark> = emptyList(),
+): String =
     buildJsonObject {
         put("@context", ANNOTATION_CONTEXT)
         put("id", URN + stamp.id)
@@ -60,7 +66,7 @@ fun encodeAnnotationSet(book: SharedBook, highlights: List<SharedHighlight>, sta
             put("dc:format", "application/epub+zip")
             put("dc:title", book.title)
         }
-        put("items", JsonArray(highlights.map(::annotationOf)))
+        put("items", JsonArray(highlights.map(::annotationOf) + bookmarks.map(::bookmarkItem)))
     }.toString()
 
 private fun annotationOf(highlight: SharedHighlight): JsonObject = buildJsonObject {
@@ -103,9 +109,9 @@ private fun selectorsOf(passage: SharedPassage): JsonArray = buildJsonArray {
     }
 }
 
-private fun isoTime(millis: Long): String = Instant.ofEpochMilli(millis).toString()
+internal fun isoTime(millis: Long): String = Instant.ofEpochMilli(millis).toString()
 
-private const val ANNOTATION_CONTEXT = "http://www.w3.org/ns/anno.jsonld"
+internal const val ANNOTATION_CONTEXT = "http://www.w3.org/ns/anno.jsonld"
 internal const val SET_TYPE = "AnnotationSet"
 internal const val QUOTE = "TextQuoteSelector"
 internal const val PROGRESSION = "ProgressionSelector"
