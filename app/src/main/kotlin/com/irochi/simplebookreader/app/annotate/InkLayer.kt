@@ -81,4 +81,8 @@ object AnnotateTags {
     const val NOTE_FIELD = "annotate-note-field"
 
     fun tool(tool: Tool) = "annotate-tool-${tool.name}"
+
+    fun color(name: String) = "annotate-color-$name"
+
+    fun width(name: String) = "annotate-width-$name"
 }

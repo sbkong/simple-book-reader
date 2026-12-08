@@ -3,6 +3,9 @@ package com.irochi.simplebookreader.app
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PenColor
+import com.irochi.simplebookreader.domain.annotation.PenWidth
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -32,7 +35,9 @@ class AnnotationDeskTest {
     private val first = line(0, 0.2f)
     private val second = line(0, 0.4f)
 
-    private fun desk() = AnnotationDesk(book, journal, file, CoroutineScope(UnconfinedTestDispatcher()))
+    private val pens = InMemoryPens()
+
+    private fun desk() = AnnotationDesk(book, journal, file, CoroutineScope(UnconfinedTestDispatcher()), pens)
 
     private fun pending(desk: AnnotationDesk) = desk.state.value.drafts.pending
 
@@ -41,6 +46,19 @@ class AnnotationDeskTest {
         journal.kept[book] = listOf(first)
 
         assertEquals(listOf(first), pending(desk()))
+    }
+
+    @Test
+    fun `the pens are as they were last set and a new setting is kept for every book`() {
+        pens.kept.value = Pens(penColor = PenColor.BLUE)
+        val desk = desk()
+        assertEquals(PenColor.BLUE, desk.state.value.pens.penColor)
+
+        desk.set(Pens(penColor = PenColor.RED, penWidth = PenWidth.THICK))
+
+        assertEquals(Pens(penColor = PenColor.RED, penWidth = PenWidth.THICK), desk.state.value.pens)
+        assertEquals(desk.state.value.pens, pens.kept.value)
+        assertEquals(desk.state.value.pens, desk().state.value.pens)
     }
 
     @Test

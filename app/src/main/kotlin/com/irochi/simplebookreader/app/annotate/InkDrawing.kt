@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
@@ -39,11 +40,11 @@ internal class LineStyle(val argb: Int, val width: Float) {
     val color: Color get() = Color(argb)
 }
 
-internal fun styleOf(tool: Tool, pageWidth: Float): LineStyle =
+internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle =
     if (tool == Tool.HIGHLIGHTER) {
-        LineStyle(PenStyles.HIGHLIGHT_COLOR.argb, PenStyles.HIGHLIGHTER_WIDTH * pageWidth)
+        LineStyle(pens.markerColor.argb, pens.markerWidthOfPage * pageWidth)
     } else {
-        LineStyle(PenStyles.PEN_COLOR.argb, PenStyles.PEN_WIDTH * pageWidth)
+        LineStyle(pens.penColor.argb, pens.penWidthOfPage * pageWidth)
     }
 
 internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
@@ -79,8 +80,8 @@ private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
 }
 
 /** The line a finger is drawing the ordinary way, in the style of the tool it is drawn with. */
-internal fun DrawScope.drawLive(live: Pair<List<Offset>, Tool>?, place: PagePlacement) {
-    if (live != null) drawLine(live.first, styleOf(live.second, place.pageWidth(size)))
+internal fun DrawScope.drawLive(live: Pair<List<Offset>, Tool>?, pens: Pens, place: PagePlacement) {
+    if (live != null) drawLine(live.first, styleOf(live.second, pens, place.pageWidth(size)))
 }
 
 internal fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {

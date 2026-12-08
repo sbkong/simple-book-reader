@@ -1,6 +1,8 @@
 package com.irochi.simplebookreader.app.annotate
 
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PenSettings
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.Drafts
@@ -32,6 +34,8 @@ data class DeskState(
     val drafts: Drafts = Drafts.NONE,
     val fileRevision: Int = 0,
     val saveFailed: Boolean = false,
+    /** The pen and the highlighter as the reader set them. */
+    val pens: Pens = Pens(),
 )
 
 /**
@@ -44,6 +48,7 @@ class AnnotationDesk(
     private val journal: AnnotationJournal,
     private val file: AnnotationFile,
     private val scope: CoroutineScope,
+    private val penSettings: PenSettings,
 ) {
     private val mutableState = MutableStateFlow(DeskState())
     val state: StateFlow<DeskState> = mutableState.asStateFlow()
@@ -56,9 +61,16 @@ class AnnotationDesk(
             val waiting = storage.withLock { journal.waiting(book) }
             mutableState.update { it.copy(drafts = Drafts.waiting(waiting)) }
         }
+        scope.launch { penSettings.pens().collect { kept -> mutableState.update { it.copy(pens = kept) } } }
     }
 
     fun pick(tool: Tool) = mutableState.update { it.copy(tool = tool) }
+
+    /** Sets the pen or the highlighter. The choice is kept for every book. */
+    fun set(pens: Pens) {
+        mutableState.update { it.copy(pens = pens) }
+        scope.launch { penSettings.save(pens) }
+    }
 
     fun drew(annotation: PageAnnotation) = change { it.drew(annotation) }
 

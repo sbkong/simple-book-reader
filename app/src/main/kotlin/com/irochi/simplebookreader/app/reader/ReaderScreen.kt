@@ -153,7 +153,7 @@ private fun inkActions(
     override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) {
         scope.launch {
             val boxes = pages.textBoxesBetween(page, from, to)
-            if (boxes.isNotEmpty()) desk.drew(PageAnnotation.Highlight(page, boxes, PenStyles.HIGHLIGHT_COLOR))
+            if (boxes.isNotEmpty()) desk.drew(PageAnnotation.Highlight(page, boxes, desk.state.value.pens.markerInk))
         }
     }
 

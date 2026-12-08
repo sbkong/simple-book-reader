@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,39 +35,64 @@ import com.irochi.simplebookreader.app.R
 @Composable
 fun AnnotationToolbar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
     Surface(tonalElevation = 2.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TOOLS.forEach { (tool, label) ->
-                FilterChip(
-                    selected = state.tool == tool,
-                    // Choosing the tool in hand puts it down.
-                    onClick = { desk.pick(if (state.tool == tool) Tool.NONE else tool) },
-                    label = { Text(stringResource(label)) },
-                    modifier = Modifier.testTag(AnnotateTags.tool(tool)),
-                )
-            }
-            TextButton(desk::undo, Modifier.testTag(AnnotateTags.UNDO), enabled = state.drafts.canUndo) {
-                Text(stringResource(R.string.annotate_undo))
-            }
-            TextButton(desk::redo, Modifier.testTag(AnnotateTags.REDO), enabled = state.drafts.canRedo) {
-                Text(stringResource(R.string.annotate_redo))
-            }
-            IconButton(actions.onPrevious) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.annotate_previous_page))
-            }
-            IconButton(actions.onNext) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.annotate_next_page))
-            }
-            TextButton(actions.onDone, Modifier.testTag(AnnotateTags.DONE)) {
-                Text(stringResource(R.string.annotate_done))
-            }
-            if (state.saveFailed) {
-                Text(stringResource(R.string.annotate_save_failed), color = MaterialTheme.colorScheme.error)
-            }
+        Column {
+            ToolRow(state, desk, actions)
+            PenOptionsRow(penOptions(state.tool, state.pens), desk::set)
         }
+    }
+}
+
+@Composable
+private fun ToolRow(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolChips(state.tool, desk::pick)
+        UndoRedo(state.drafts.canUndo, state.drafts.canRedo, desk)
+        PageSteps(actions)
+        if (state.saveFailed) {
+            Text(stringResource(R.string.annotate_save_failed), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun ToolChips(inHand: Tool, pick: (Tool) -> Unit) {
+    TOOLS.forEach { (tool, label) ->
+        FilterChip(
+            selected = inHand == tool,
+            onClick = { pick(afterChoosing(tool, inHand)) },
+            label = { Text(stringResource(label)) },
+            modifier = Modifier.testTag(AnnotateTags.tool(tool)),
+        )
+    }
+}
+
+/** Choosing the tool in hand puts it down. */
+internal fun afterChoosing(tool: Tool, inHand: Tool): Tool = if (inHand == tool) Tool.NONE else tool
+
+@Composable
+private fun UndoRedo(canUndo: Boolean, canRedo: Boolean, desk: AnnotationDesk) {
+    TextButton(desk::undo, Modifier.testTag(AnnotateTags.UNDO), enabled = canUndo) {
+        Text(stringResource(R.string.annotate_undo))
+    }
+    TextButton(desk::redo, Modifier.testTag(AnnotateTags.REDO), enabled = canRedo) {
+        Text(stringResource(R.string.annotate_redo))
+    }
+}
+
+@Composable
+private fun PageSteps(actions: ToolbarActions) {
+    IconButton(actions.onPrevious) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.annotate_previous_page))
+    }
+    IconButton(actions.onNext) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.annotate_next_page))
+    }
+    TextButton(actions.onDone, Modifier.testTag(AnnotateTags.DONE)) {
+        Text(stringResource(R.string.annotate_done))
     }
 }
 

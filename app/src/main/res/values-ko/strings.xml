@@ -139,4 +139,9 @@
     <string name="folder_move_into_itself">폴더를 자기 안으로 넣을 수는 없어요.</string>
     <string name="library_recent">최근 읽은 책</string>
     <string name="library_recent_book">최근 읽은 책: %1$s</string>
+    <string name="color_black">검정</string>
+    <string name="color_red">빨강</string>
+    <string name="width_thin">가늘게</string>
+    <string name="width_medium">보통</string>
+    <string name="width_thick">굵게</string>
 </resources>
