@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -65,15 +65,20 @@ import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
+@AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+    @Inject
+    lateinit var container: AppContainer
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as ReaderApplication).container
         setContent {
             ThemedApp(container.storage.theme) {
                 BarsMatching(LocalPaper.current)
@@ -109,12 +114,8 @@ private fun ThemedApp(settings: ThemeSettings, content: @Composable () -> Unit) 
 
 @Composable
 private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCandidate) {
-    val storage = container.storage
     var tabs by rememberSaveable(stateSaver = OpenTabsSaver) { mutableStateOf(OpenTabs()) }
-    val library: LibraryViewModel = viewModel {
-        val actions = LibraryActions(container.importBook, container.deleteBook, storage.folders, storage.history)
-        LibraryViewModel(storage.library, actions)
-    }
+    val library: LibraryViewModel = hiltViewModel()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))
     }
@@ -164,15 +165,11 @@ internal val OpenTabsSaver = listSaver<OpenTabs, String>(
 
 @Composable
 private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit) {
-    val storage = container.storage
-    val reader: EpubReaderViewModel = viewModel(key = book.value) {
-        EpubReaderViewModel(
-            book,
-            EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks),
-        )
+    val reader = hiltViewModel<EpubReaderViewModel, EpubReaderViewModel.Factory>(key = book.value) {
+        it.create(book.value)
     }
-    val marks: EpubMarksViewModel = viewModel(key = MARKS_KEY + book.value) {
-        EpubMarksViewModel(book, storage.epubHighlights)
+    val marks = hiltViewModel<EpubMarksViewModel, EpubMarksViewModel.Factory>(key = MARKS_KEY + book.value) {
+        it.create(book.value)
     }
     EpubReaderScreen(reader, EpubTools(container.openEpub, marks, shareThroughPickers(container)), close)
 }
@@ -201,19 +198,9 @@ private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit
 
 @Composable
 private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) {
-    val storage = container.storage
     val screen = LocalConfiguration.current.let { ScreenShape(it.screenWidthDp, it.screenHeightDp) }
-    val reader: ReaderViewModel = viewModel(key = book.value) {
-        ReaderViewModel(
-            book,
-            ReaderStorage(
-                storage.library,
-                storage.readingPositions,
-                storage.readingLayouts,
-                storage.bookmarks,
-                ReadingLayout.startingOn(screen),
-            ),
-        )
+    val reader = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(key = book.value) {
+        it.create(book.value, ReadingLayout.startingOn(screen))
     }
     val tools = ReaderTools(container.openPages, container::deskFor, exportThroughPicker(container), container.wetInk)
     ReaderScreen(reader, tools, close)

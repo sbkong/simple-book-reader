@@ -31,6 +31,11 @@ import com.irochi.simplebookreader.engine.pdf.PdfOpenResult
 import com.irochi.simplebookreader.engine.pdf.PdfiumDocument
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import dagger.hilt.android.testing.BindValue
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import javax.inject.Inject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -42,19 +47,28 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /** Acceptance scenario 8 (password PDF) and the warning before a signed PDF is annotated, end to end. */
+@HiltAndroidTest
+@UninstallModules(StorageModule::class)
 @RunWith(AndroidJUnit4::class)
 class ProtectedPdfAcceptanceTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private val app = context.applicationContext as ReaderApplication
-    private val storage = LibraryStorage.inMemory(context)
-    private val container = AppContainer.withEngines(context, storage)
+    /** The library is forgotten after each test; the engines are the real ones. */
+    @BindValue
+    @JvmField
+    val storage: LibraryStorage = LibraryStorage.inMemory(context)
+
+    @Inject
+    lateinit var container: AppContainer
 
     @Before
-    fun useThrowawayStorage() = app.replaceContainer(container)
+    fun buildTheApp() = hilt.inject()
 
     @After
     fun tearDown() = storage.close()

@@ -21,6 +21,7 @@ import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.OpenTab
@@ -29,6 +30,11 @@ import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import dagger.hilt.android.testing.BindValue
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import dagger.hilt.android.testing.UninstallModules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,23 +46,43 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The two screens wired together as the app wires them, with the PDF engine replaced by fakes. */
+/**
+ * The two screens wired together as the app wires them. Hilt builds the app's objects; the storage
+ * is forgotten afterwards and the engines are fakes, since the PDF engine only runs on a device.
+ */
 // A tablet-sized screen, so both books fit in the library grid without scrolling.
-@Config(qualifiers = "w800dp-h1200dp")
+@HiltAndroidTest
+@UninstallModules(StorageModule::class, EnginesModule::class)
+@Config(qualifiers = "w800dp-h1200dp", application = HiltTestApplication::class)
 @RunWith(RobolectricTestRunner::class)
 class AppNavigationTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val storage = LibraryStorage.inMemory(context)
     private val epub = FakeEpubSession()
 
+    @BindValue
+    @JvmField
+    val storage: LibraryStorage = LibraryStorage.inMemory(context)
+
+    @BindValue
+    @JvmField
+    val covers: BookCovers = NoCovers()
+
+    @BindValue
+    @JvmField
+    val checks: BookChecks = BookChecks(ProbeByFormat(emptyMap()))
+
+    @BindValue
+    @JvmField
+    val engines: Engines = Engines({ FakePages() }, { _, _ -> epub })
+
     @Before
-    fun useFakeEngine() {
-        val noEngines = ProbeByFormat(emptyMap())
-        val container = AppContainer(storage, NoCovers(), BookChecks(noEngines), { FakePages() }, { _, _ -> epub })
-        (context as ReaderApplication).replaceContainer(container)
+    fun addTwoBooks() {
         runBlocking {
             storage.library.add(Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(2), 1L))
             storage.library.add(Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 2L))

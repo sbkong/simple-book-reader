@@ -1,5 +1,10 @@
 package com.irochi.simplebookreader.app.reader
 
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import com.irochi.simplebookreader.app.AppContainer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.PageIndex
@@ -64,11 +69,22 @@ class ReaderStorage(
     }
 }
 
+@HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
 class ReaderViewModel(
     private val bookId: BookId,
     private val storage: ReaderStorage,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), ViewChoices {
+    /** How the app makes it: the book comes from the screen, the rest from what Hilt built. */
+    @AssistedInject
+    constructor(@Assisted bookId: String, @Assisted startingLayout: ReadingLayout, container: AppContainer) :
+        this(BookId(bookId), container.readerStorage(startingLayout))
+
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: String, startingLayout: ReadingLayout): ReaderViewModel
+    }
+
     private val mutableState = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state: StateFlow<ReaderState> = mutableState.asStateFlow()
 

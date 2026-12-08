@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.irochi.simplebookreader.app.AppContainer
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.DeleteBook
@@ -12,6 +13,7 @@ import com.irochi.simplebookreader.domain.library.ImportResult
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.ReadingHistory
 import com.irochi.simplebookreader.domain.library.recentBooks
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** The picked file, the title of the book it matches, and a name that is free for a second copy. */
 data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: String, val suggestedTitle: String)
@@ -40,11 +43,16 @@ class LibraryActions(
     val history: ReadingHistory,
 )
 
+@HiltViewModel
 class LibraryViewModel(
     library: Library,
     private val actions: LibraryActions,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+    /** How the app makes it: from the long-lived objects Hilt built. */
+    @Inject
+    constructor(container: AppContainer) : this(container.storage.library, container.libraryActions)
+
     private val importBook get() = actions.importBook
 
     /** Ticking books and deleting the ticked ones. */
