@@ -57,9 +57,12 @@ class PageInkDrawingTest {
                 PageInk(page, part, ink, Modifier.matchParentSize())
             }
         }
-        val picture = compose.onNodeWithTag("paper").captureToImage().asAndroidBitmap()
-        return picture.getPixel((x * (picture.width - 1)).toInt(), (y * (picture.height - 1)).toInt())
+        return at(compose.onNodeWithTag("paper").captureToImage().asAndroidBitmap(), x, y)
     }
+
+    /** The colour of a drawn picture at a spot given as fractions of it. */
+    private fun at(picture: android.graphics.Bitmap, x: Float, y: Float): Int =
+        picture.getPixel((x * (picture.width - 1)).toInt(), (y * (picture.height - 1)).toInt())
 
     private fun isDark(color: Int) = android.graphics.Color.red(color) < 80 && android.graphics.Color.green(color) < 80
 
@@ -93,6 +96,28 @@ class PageInkDrawingTest {
 
         val middle = colorAt(listOf(diagonal), quarter, 0.5f, 0.5f)
         assertTrue("page (0.75, 0.75) is the picture's middle", isDark(middle))
+    }
+
+    @Test
+    fun aLinePressedHarderTowardItsEndIsDrawnThickerThere() {
+        val along = listOf(PagePoint(0.1f, 0.5f), PagePoint(0.4f, 0.5f), PagePoint(0.6f, 0.5f), PagePoint(0.9f, 0.5f))
+        val swelling = PageAnnotation.Ink(
+            page,
+            PenStyles.pen(along, pressures = listOf(0f, 0f, 1f, 1f)).copy(widthOfPage = 0.1f),
+        )
+
+        compose.setContent {
+            Box(Modifier.size(SIDE.dp).background(Color.White).testTag("paper")) {
+                val ink = InkLayer(DeskState(drafts = Drafts.waiting(listOf(swelling))), nothing)
+                PageInk(page, ContentBounds.WHOLE_PAGE, ink, Modifier.matchParentSize())
+            }
+        }
+        val picture = compose.onNodeWithTag("paper").captureToImage().asAndroidBitmap()
+
+        // A little below the line's middle is outside the thin start and inside the thick end.
+        assertTrue("on the line at its thin start", isDark(at(picture, 0.25f, 0.5f)))
+        assertEquals("the lightly pressed start is thin", android.graphics.Color.WHITE, at(picture, 0.25f, 0.55f))
+        assertTrue("the hard pressed end is thick", isDark(at(picture, 0.75f, 0.55f)))
     }
 
     @Test

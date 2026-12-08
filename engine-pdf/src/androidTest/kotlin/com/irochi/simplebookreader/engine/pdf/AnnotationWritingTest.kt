@@ -8,6 +8,7 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.isSameAs
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -62,6 +63,37 @@ class AnnotationWritingTest {
             assertTrue("the line is drawn", reddish(picture, 200, 300))
             assertTrue("only where it was drawn", !reddish(picture, 200, 350))
             assertEquals(0, reopened.annotations.on(PageIndex(1)).size)
+        }
+    }
+
+    /** How many pixels of the column at [x] the red line covers. */
+    private fun thicknessAt(bitmap: Bitmap, x: Int): Int = (0 until bitmap.height).count { reddish(bitmap, x, it) }
+
+    @Test
+    fun aLinePressedHarderTowardItsEndIsSavedThickerThereAndReadBackAlongTheSamePath() = runTest {
+        val book = freshBook("pressure.pdf")
+        val swelling = PageAnnotation.Ink(
+            PageIndex(0),
+            Stroke(
+                points = listOf(PagePoint(0.2f, 0.5f), PagePoint(0.5f, 0.5f), PagePoint(0.8f, 0.5f)),
+                color = red,
+                widthOfPage = 0.03f,
+                kind = PenKind.PEN,
+                pressures = listOf(0f, 0.5f, 1f),
+            ),
+        )
+        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(swelling))) }
+
+        PdfBook(book.path).use { reopened ->
+            val picture = checkNotNull(reopened.pages.render(PageIndex(0), box))
+            val early = thicknessAt(picture, box.width * 3 / 10)
+            val late = thicknessAt(picture, box.width * 7 / 10)
+            assertTrue("the line is there from the start: $early", early > 2)
+            assertTrue("and thicker where the pen pressed harder: $early then $late", late >= early + 4)
+
+            val saved = reopened.annotations.on(PageIndex(0)).single().annotation as PageAnnotation.Ink
+            assertEquals(3, saved.stroke.points.size)
+            assertTrue("the same line as the one drawn", swelling.isSameAs(saved))
         }
     }
 

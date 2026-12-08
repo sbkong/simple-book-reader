@@ -16,7 +16,16 @@ internal object PdfiumAnnotationNative {
     }
 
     @JvmStatic
-    external fun addInk(handle: Long, page: Int, points: FloatArray, argb: Int, width: Float): Boolean
+    /** [widths] is the line's width at each point, or null for a line [width] wide all along. */
+    @Suppress("LongParameterList") // mirrors the native function
+    external fun addInk(
+        handle: Long,
+        page: Int,
+        points: FloatArray,
+        argb: Int,
+        width: Float,
+        widths: FloatArray?,
+    ): Boolean
 
     @JvmStatic
     external fun addHighlight(handle: Long, page: Int, boxes: FloatArray, argb: Int): Boolean

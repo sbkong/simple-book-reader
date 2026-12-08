@@ -31,14 +31,20 @@ interface InkActions {
  */
 class InkLayer(val state: DeskState, val actions: InkActions, val wet: WetInk? = null)
 
-/** A line as the low-latency surface should draw it; [widthPx] is its width on screen. */
-data class WetLine(val argb: Int, val widthPx: Float, val seeThrough: Boolean)
+/**
+ * A line as the low-latency surface should draw it; [widthPx] is its width on screen under a
+ * medium press. With [pressure], a pen that tells how hard it presses draws thinner and thicker.
+ */
+data class WetLine(val argb: Int, val widthPx: Float, val seeThrough: Boolean, val pressure: Boolean = false)
 
 /**
- * A surface laid over one page that draws [WetLine] under the pen and, when the pen lifts, reports
- * the spots it passed through, measured from the surface's top left corner.
+ * A line the surface finished: the spots the pen passed through, measured from the surface's top
+ * left corner, and how hard the pen pressed at each (empty for a finger).
  */
-typealias WetInk = @Composable (WetLine, Modifier, (List<Offset>) -> Unit) -> Unit
+class DrawnLine(val spots: List<Offset>, val pressures: List<Float> = emptyList())
+
+/** A surface laid over one page that draws [WetLine] under the pen and reports the line when the pen lifts. */
+typealias WetInk = @Composable (WetLine, Modifier, (DrawnLine) -> Unit) -> Unit
 
 /**
  * The colour to draw with so the line looks, while it is being drawn, as it will once it is part
@@ -59,7 +65,9 @@ object PenStyles {
     val HIGHLIGHT_COLOR = InkColor(SEE_THROUGH_YELLOW)
     const val HIGHLIGHTER_WIDTH = 0.03f
 
-    fun pen(points: List<PagePoint>) = Stroke(points, PEN_COLOR, PEN_WIDTH, PenKind.PEN)
+    /** [pressures] says how hard the pen pressed at each point; empty draws one thickness. */
+    fun pen(points: List<PagePoint>, pressures: List<Float> = emptyList()) =
+        Stroke(points, PEN_COLOR, PEN_WIDTH, PenKind.PEN, pressures)
 
     fun highlighter(points: List<PagePoint>) = Stroke(points, HIGHLIGHT_COLOR, HIGHLIGHTER_WIDTH, PenKind.HIGHLIGHTER)
 }

@@ -101,8 +101,8 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
             val style = styleOf(tool, place.pageWidth(picture))
-            val line = WetLine(wetArgb(style.argb, paper), style.width, seeThrough = tool == Tool.HIGHLIGHTER)
-            wet(line, Modifier.matchParentSize()) { spots -> finger.lift(tool, spots, picture) }
+            val line = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, tool == Tool.PEN)
+            wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
         }
     }
 }
@@ -128,7 +128,7 @@ private fun BoxScope.FingerArea(
                         if (tool == Tool.ERASER) finger.erase(spot, size)
                     },
                     onLift = {
-                        finger.lift(tool, live, size)
+                        finger.lift(tool, DrawnLine(live), size)
                         live = emptyList()
                         onLive(live)
                     },
@@ -158,8 +158,8 @@ private class FingerOn(private val page: PageIndex, private val place: PagePlace
     fun erase(spot: Offset, picture: IntSize) =
         actions.eraseAt(page, place.onPage(spot, picture), place.aspect(picture))
 
-    fun lift(tool: Tool, spots: List<Offset>, picture: IntSize) =
-        finish(tool, page, spots.map { place.onPage(it, picture) }, actions)
+    fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) =
+        finish(tool, LinePoints(page, drawn.spots.map { place.onPage(it, picture) }, drawn.pressures), actions)
 }
 
 /**
@@ -187,13 +187,17 @@ private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove:
     return down
 }
 
-/** What lifting the finger does with the points it passed through. */
-private fun finish(tool: Tool, page: PageIndex, points: List<PagePoint>, actions: InkActions) {
+/** A finished line in page terms: where it ran and how hard the pen pressed along it. */
+private class LinePoints(val page: PageIndex, val points: List<PagePoint>, val pressures: List<Float>)
+
+/** What lifting the finger does with the line it drew. */
+private fun finish(tool: Tool, line: LinePoints, actions: InkActions) {
+    val points = line.points
     if (points.size < 2) return
     when (tool) {
-        Tool.PEN -> actions.drew(PageAnnotation.Ink(page, PenStyles.pen(points)))
-        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(page, PenStyles.highlighter(points)))
-        Tool.TEXT_HIGHLIGHTER -> actions.markText(page, points.first(), points.last())
+        Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, PenStyles.pen(points, line.pressures)))
+        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(line.page, PenStyles.highlighter(points)))
+        Tool.TEXT_HIGHLIGHTER -> actions.markText(line.page, points.first(), points.last())
         else -> Unit
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
@@ -47,10 +48,7 @@ internal fun styleOf(tool: Tool, pageWidth: Float): LineStyle =
 
 internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
     when (annotation) {
-        is PageAnnotation.Ink -> drawLine(
-            annotation.stroke.points.map { place.onPicture(it, size) },
-            LineStyle(annotation.stroke.color.argb, annotation.stroke.widthOfPage * place.pageWidth(size)),
-        )
+        is PageAnnotation.Ink -> drawStroke(annotation.stroke, place)
         is PageAnnotation.Highlight -> annotation.boxes.forEach { box ->
             val corner = place.onPicture(PagePoint(box.left, box.top), size)
             val opposite = place.onPicture(PagePoint(box.right, box.bottom), size)
@@ -59,6 +57,23 @@ internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
         is PageAnnotation.Note -> {
             val sheet = NOTE_SHEET * place.pageWidth(size)
             drawRect(NOTE_YELLOW, place.onPicture(annotation.at, size), Size(sheet, sheet))
+        }
+    }
+}
+
+/** A pen or highlighter line: one thickness all along, or thinner and thicker with the pen's pressure. */
+private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
+    val spots = stroke.points.map { place.onPicture(it, size) }
+    val pageWidth = place.pageWidth(size)
+    if (stroke.pressures.isEmpty()) {
+        drawLine(spots, LineStyle(stroke.color.argb, stroke.widthOfPage * pageWidth))
+    } else {
+        // Drawn piece by piece, each as wide as the pen was between its two ends, as the saved file does.
+        val color = Color(stroke.color.argb)
+        val widths = stroke.widths
+        for (end in 1 until spots.size) {
+            val width = (widths[end - 1] + widths[end]) / 2 * pageWidth
+            drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round)
         }
     }
 }
