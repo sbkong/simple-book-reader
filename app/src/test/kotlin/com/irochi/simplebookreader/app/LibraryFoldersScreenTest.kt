@@ -64,7 +64,8 @@ class LibraryFoldersScreenTest {
         val shelves = ImportStorage(library, InMemoryBookFiles(), covers, InMemoryFingerprints())
         val noProbe = BookProbe { _, _ -> ProbeResult.Corrupted }
         val importBook = ImportBook(shelves, noProbe, { BookId("x") }, { 1L }, setOf(BookFormat.PDF))
-        val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders))
+        val actions = LibraryActions(importBook, DeleteBook(shelves), folders, InMemoryHistory())
+        val viewModel = LibraryViewModel(library, actions)
         compose.setContent { LibraryScreen(viewModel, covers, ShelfActions({}, { opened += it })) }
         compose.waitForIdle()
     }

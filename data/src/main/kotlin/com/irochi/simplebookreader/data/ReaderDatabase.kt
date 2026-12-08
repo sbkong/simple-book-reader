@@ -273,6 +273,23 @@ internal interface FolderDao {
     suspend fun takeOut(bookIds: List<String>)
 }
 
+/** When a book was last opened. */
+@Entity(
+    tableName = "book_reads",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class BookReadRow(
+    @PrimaryKey val bookId: String,
+    val lastReadAt: Long,
+)
+
 @Dao
 internal interface BookDao {
     @Upsert
@@ -287,6 +304,12 @@ internal interface BookDao {
 
     @Query("SELECT * FROM books ORDER BY addedAt DESC")
     fun all(): Flow<List<BookRow>>
+
+    @Upsert
+    suspend fun upsert(read: BookReadRow)
+
+    @Query("SELECT * FROM book_reads")
+    fun reads(): Flow<List<BookReadRow>>
 }
 
 @Dao
@@ -367,8 +390,9 @@ internal interface EpubDao {
         BookFingerprintRow::class,
         FolderRow::class,
         BookFolderRow::class,
+        BookReadRow::class,
     ],
-    version = 12,
+    version = 13,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -381,6 +405,7 @@ internal interface EpubDao {
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

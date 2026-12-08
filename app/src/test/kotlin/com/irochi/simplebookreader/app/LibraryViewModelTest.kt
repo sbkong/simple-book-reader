@@ -18,6 +18,7 @@ import com.irochi.simplebookreader.domain.library.ProbeResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -41,6 +42,23 @@ class LibraryViewModelTest {
 
     private var made = 0
     private val folders = InMemoryFolders()
+    private val history = InMemoryHistory()
+    private var clock = 0L
+
+    @Test
+    fun `opening books puts them among the recently read, latest first`() = runTest {
+        val viewModel = viewModel()
+        val books = twoBooks(viewModel)
+        val collecting = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.recent.collect {} }
+        assertEquals(emptyList<Book>(), viewModel.recent.value)
+
+        viewModel.opened(named(books, "Other"))
+        viewModel.opened(named(books, "Deep Learning"))
+        viewModel.opened(named(books, "Other"))
+
+        assertEquals(listOf("Other", "Deep Learning"), viewModel.recent.value.map { it.title })
+        collecting.cancel()
+    }
 
     private suspend fun twoBooks(viewModel: LibraryViewModel): List<Book> {
         viewModel.import(ImportCandidate("Deep Learning.pdf", "content://1"))
@@ -186,7 +204,8 @@ class LibraryViewModelTest {
             { 5L },
             setOf(BookFormat.PDF),
         )
-        return LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders))
+        val actions = LibraryActions(importBook, DeleteBook(shelves), folders, history)
+        return LibraryViewModel(library, actions, now = { ++clock })
     }
 
     @Test

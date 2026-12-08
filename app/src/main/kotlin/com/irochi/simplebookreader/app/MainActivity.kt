@@ -111,7 +111,8 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val storage = container.storage
     var tabs by rememberSaveable(stateSaver = OpenTabsSaver) { mutableStateOf(OpenTabs()) }
     val library: LibraryViewModel = viewModel {
-        LibraryViewModel(storage.library, LibraryActions(container.importBook, container.deleteBook, storage.folders))
+        val actions = LibraryActions(container.importBook, container.deleteBook, storage.folders, storage.history)
+        LibraryViewModel(storage.library, actions)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) library.import(candidateFor(uri))

@@ -137,4 +137,6 @@
     <string name="folder_move_top">맨 위로 (폴더 밖)</string>
     <string name="folder_move_name_taken">그곳에 같은 이름의 폴더가 이미 있어요.</string>
     <string name="folder_move_into_itself">폴더를 자기 안으로 넣을 수는 없어요.</string>
+    <string name="library_recent">최근 읽은 책</string>
+    <string name="library_recent_book">최근 읽은 책: %1$s</string>
 </resources>

@@ -9,10 +9,13 @@ import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
 import com.irochi.simplebookreader.domain.library.Library
+import com.irochi.simplebookreader.domain.library.ReadingHistory
+import com.irochi.simplebookreader.domain.library.recentBooks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -23,9 +26,18 @@ data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: Str
 enum class ImportNotice { UNSUPPORTED, UNREADABLE, PASSWORD_PROTECTED, CORRUPTED }
 
 /** What the library screen can do to the library besides showing it. */
-class LibraryActions(val importBook: ImportBook, val deleteBook: DeleteBook, val folders: Folders)
+class LibraryActions(
+    val importBook: ImportBook,
+    val deleteBook: DeleteBook,
+    val folders: Folders,
+    val history: ReadingHistory,
+)
 
-class LibraryViewModel(library: Library, private val actions: LibraryActions) : ViewModel() {
+class LibraryViewModel(
+    library: Library,
+    private val actions: LibraryActions,
+    private val now: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
     private val importBook get() = actions.importBook
 
     /** Ticking books and deleting the ticked ones. */
@@ -36,6 +48,15 @@ class LibraryViewModel(library: Library, private val actions: LibraryActions) : 
 
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** The books read most recently, latest first. */
+    val recent: StateFlow<List<Book>> = combine(library.books(), actions.history.lastReads(), ::recentBooks)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** The reader opened the book: it becomes the one read most recently. */
+    fun opened(book: Book) {
+        viewModelScope.launch { actions.history.opened(book.id, now()) }
+    }
 
     private val mutableNotice = MutableStateFlow<ImportNotice?>(null)
     val notice: StateFlow<ImportNotice?> = mutableNotice.asStateFlow()

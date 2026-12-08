@@ -9,6 +9,7 @@ import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.OutsideFiles
+import com.irochi.simplebookreader.domain.library.ReadingHistory
 import com.irochi.simplebookreader.domain.reading.Bookmarks
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
@@ -34,6 +35,7 @@ class LibraryStorage private constructor(
     val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
     val fingerprints: BookFingerprints = RoomBookFingerprints(database.bookFingerprints())
     val folders: Folders = RoomFolders(database.folders())
+    val history: ReadingHistory = RoomReadingHistory(database.books())
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 

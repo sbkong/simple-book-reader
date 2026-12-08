@@ -45,6 +45,7 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.Folders
+import com.irochi.simplebookreader.domain.library.ReadingHistory
 import com.irochi.simplebookreader.domain.library.Shelving
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
@@ -129,6 +130,16 @@ class InMemoryFolders : Folders {
     override suspend fun move(books: Set<BookId>, to: FolderId?) {
         val elsewhere = kept.value.places - books
         kept.value = kept.value.copy(places = if (to == null) elsewhere else elsewhere + books.associateWith { to })
+    }
+}
+
+class InMemoryHistory : ReadingHistory {
+    val reads = MutableStateFlow(emptyMap<BookId, Long>())
+
+    override fun lastReads(): Flow<Map<BookId, Long>> = reads
+
+    override suspend fun opened(book: BookId, at: Long) {
+        reads.value = reads.value + (book to at)
     }
 }
 
