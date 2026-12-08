@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "fpdf_annot.h"
+#include "fpdf_edit.h"
 #include "fpdf_save.h"
 #include "fpdfview.h"
 
@@ -137,6 +138,40 @@ static jboolean SaveCopy(JNIEnv* env, jlong handle, jstring path, FPDF_DWORD fla
     return saved && closed ? JNI_TRUE : JNI_FALSE;
 }
 
+// A highlighter's line as a shape that multiplies with what is under it: paper takes the colour
+// and letters stay as dark as they were. PDFium's FPDFAnnot_SetAP can only make a see-through
+// look, which fades the letters, so the look is built from a path object instead.
+bool MarkerLook(FPDF_ANNOTATION annotation, const std::vector<FS_POINTF>& path, const Rgba& color, float line) {
+    FPDF_PAGEOBJECT stroke = FPDFPageObj_CreateNewPath(path[0].x, path[0].y);
+    if (!stroke) return false;
+    // A single point still makes a dot: a line to itself with round ends.
+    for (size_t i = path.size() > 1 ? 1 : 0; i < path.size(); ++i) FPDFPath_LineTo(stroke, path[i].x, path[i].y);
+    bool ok = FPDFPageObj_SetStrokeColor(stroke, color.r, color.g, color.b, color.a);
+    // Nothing is filled, but PDFium reads an annotation's colour back from its shape's fill colour.
+    ok = FPDFPageObj_SetFillColor(stroke, color.r, color.g, color.b, color.a) && ok;
+    ok = FPDFPageObj_SetStrokeWidth(stroke, line) && ok;
+    ok = FPDFPageObj_SetLineCap(stroke, FPDF_LINECAP_ROUND) && ok;
+    ok = FPDFPageObj_SetLineJoin(stroke, FPDF_LINEJOIN_ROUND) && ok;
+    ok = FPDFPath_SetDrawMode(stroke, FPDF_FILLMODE_NONE, true) && ok;
+    FPDFPageObj_SetBlendMode(stroke, "Multiply");
+    ok = ok && FPDFAnnot_AppendObject(annotation, stroke);
+    if (!ok) FPDFPageObj_Destroy(stroke);
+    return ok;
+}
+
+// Draws the page once, annotations included, into a throwaway picture. PDFium writes the look of
+// an annotation that has none while doing so, and its own look for a highlight multiplies.
+void LetPdfiumWriteLooks(FPDF_DOCUMENT document, int index) {
+    FPDF_PAGE page = FPDF_LoadPage(document, index);
+    if (!page) return;
+    FPDF_BITMAP scratch = FPDFBitmap_Create(1, 1, 0);
+    if (scratch) {
+        FPDF_RenderPageBitmap(scratch, page, 0, 0, 1, 1, 0, FPDF_ANNOT);
+        FPDFBitmap_Destroy(scratch);
+    }
+    FPDF_ClosePage(page);
+}
+
 extern "C" {
 
 // points: x, y fractions of the page, two numbers per point. width: fraction of the page width.
@@ -192,7 +227,16 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv
         ok = FPDFAnnot_AddInkStroke(annotation, path.data(), path.size()) >= 0;
         ok = FPDFAnnot_SetColor(annotation, FPDFANNOT_COLORTYPE_Color, color.r, color.g, color.b, color.a) && ok;
         ok = FPDFAnnot_SetBorder(annotation, 0, 0, line) && ok;
-        ok = Finish(annotation, rect, look) && ok;
+        // A see-through line is the highlighter's. If its marker look cannot be made it falls back
+        // to the plain see-through one.
+        const bool marker = color.a < 255 && FPDFAnnot_SetRect(annotation, &rect) &&
+                            MarkerLook(annotation, path, color, line);
+        if (marker) {
+            ok = FPDFAnnot_SetRect(annotation, &rect) && ok;
+            ok = FPDFAnnot_SetFlags(annotation, FPDF_ANNOT_FLAG_PRINT) && ok;
+        } else {
+            ok = Finish(annotation, rect, look) && ok;
+        }
         FPDFPage_CloseAnnot(annotation);
     }
     FPDF_ClosePage(page);
@@ -213,8 +257,6 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addHighlight(
     if (annotation) {
         const Rgba color = FromArgb(argb);
         ok = FPDFAnnot_SetColor(annotation, FPDFANNOT_COLORTYPE_Color, color.r, color.g, color.b, color.a);
-        std::string look = "q /GS gs ";
-        Append(&look, "%.3f %.3f %.3f rg ", color.r / 255.0, color.g / 255.0, color.b / 255.0);
         FS_RECTF rect{0, 0, 0, 0};
         for (jsize i = 0; i < count; ++i) {
             const FS_POINTF top_left = ToPage(page, fractions[i * 4], fractions[i * 4 + 1]);
@@ -225,16 +267,18 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addHighlight(
             const float bottom = std::min(top_left.y, bottom_right.y);
             const FS_QUADPOINTSF quad{left, top, right, top, left, bottom, right, bottom};
             ok = FPDFAnnot_AppendAttachmentPoints(annotation, &quad) && ok;
-            Append(&look, "%.2f %.2f %.2f %.2f re f ", left, bottom, right - left, top - bottom);
             rect = i == 0 ? FS_RECTF{left, top, right, bottom}
                           : FS_RECTF{std::min(rect.left, left), std::max(rect.top, top), std::max(rect.right, right),
                                      std::min(rect.bottom, bottom)};
         }
-        look += "Q";
-        ok = Finish(annotation, rect, look) && ok;
+        // No look is given: the one PDFium writes for a highlight multiplies with the page, so
+        // the letters under it stay dark, which FPDFAnnot_SetAP cannot do.
+        ok = FPDFAnnot_SetRect(annotation, &rect) && ok;
+        ok = FPDFAnnot_SetFlags(annotation, FPDF_ANNOT_FLAG_PRINT) && ok;
         FPDFPage_CloseAnnot(annotation);
     }
     FPDF_ClosePage(page);
+    if (ok) LetPdfiumWriteLooks(AsDocument(handle), index);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 

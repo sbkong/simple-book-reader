@@ -39,6 +39,11 @@ class AnnotationWritingTest {
         ),
     )
 
+    private companion object {
+        /** Darker than this in every colour counts as black ink. */
+        const val BLACK = 40
+    }
+
     private fun reddish(bitmap: Bitmap, x: Int, y: Int): Boolean {
         val pixel = bitmap.getPixel(x, y)
         return Color.red(pixel) > 200 && Color.green(pixel) < 90 && Color.blue(pixel) < 90
@@ -127,17 +132,88 @@ class AnnotationWritingTest {
 
             val picture = checkNotNull(reopened.pages.render(PageIndex(0), box))
             var yellowish = 0
-            var dark = 0
             for (y in 78 until 108) {
                 for (x in 32 until 240) {
                     val pixel = picture.getPixel(x, y)
                     if (Color.red(pixel) > 180 && Color.green(pixel) > 170 && Color.blue(pixel) < 190) yellowish++
-                    // The highlight is see-through rather than a true marker blend, so ink under it lightens.
-                    if (Color.red(pixel) < 170 && Color.green(pixel) < 160) dark++
                 }
             }
             assertTrue("the paper under the highlight is tinted: $yellowish", yellowish > 500)
-            assertTrue("the letters are still dark: $dark", dark > 50)
+        }
+    }
+
+    /** The places inside the letters of the first line: where an untouched page is black. */
+    private fun inkOf(picture: Bitmap): List<Pair<Int, Int>> {
+        val ink = mutableListOf<Pair<Int, Int>>()
+        for (y in 78 until 108) {
+            for (x in 32 until 240) {
+                val pixel = picture.getPixel(x, y)
+                if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < BLACK) ink += x to y
+            }
+        }
+        return ink
+    }
+
+    /** How many of those places are still black in [picture]. */
+    private fun stillBlack(picture: Bitmap, ink: List<Pair<Int, Int>>): Int = ink.count { (x, y) ->
+        val pixel = picture.getPixel(x, y)
+        maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < BLACK
+    }
+
+    @Test
+    fun lettersUnderATextHighlightStayAsBlackAsTheyWere() = runTest {
+        val book = freshBook("marker-text.pdf")
+        val ink = PdfBook(book.path).use { inkOf(checkNotNull(it.pages.render(PageIndex(0), box))) }
+        assertTrue("the page has letters to look at: ${ink.size}", ink.size > 50)
+        val overTheText = ContentBounds(0.08f, 0.13f, 0.6f, 0.18f)
+
+        PdfBook(book.path).use {
+            assertTrue(it.annotations.write(listOf(PageAnnotation.Highlight(PageIndex(0), listOf(overTheText), yellow))))
+        }
+
+        PdfBook(book.path).use { reopened ->
+            val black = stillBlack(checkNotNull(reopened.pages.render(PageIndex(0), box)), ink)
+            assertEquals("a see-through highlight would have lightened them", ink.size, black)
+        }
+        assertTrue("the file says the highlight multiplies", book.readText(Charsets.ISO_8859_1).contains("/Multiply"))
+        assertTrue("and carries the look for other viewers", book.readText(Charsets.ISO_8859_1).contains("/AP"))
+    }
+
+    @Test
+    fun lettersUnderAHighlighterLineStayAsBlackAsTheyWereAndTheLineIsReadBack() = runTest {
+        val book = freshBook("marker-line.pdf")
+        val ink = PdfBook(book.path).use { inkOf(checkNotNull(it.pages.render(PageIndex(0), box))) }
+        val line = PageAnnotation.Ink(
+            PageIndex(0),
+            Stroke(
+                points = listOf(PagePoint(0.08f, 0.155f), PagePoint(0.6f, 0.155f)),
+                color = yellow,
+                widthOfPage = 0.06f,
+                kind = PenKind.HIGHLIGHTER,
+            ),
+        )
+
+        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(line))) }
+        assertTrue("the file says the line multiplies", book.readText(Charsets.ISO_8859_1).contains("/Multiply"))
+
+        PdfBook(book.path).use { reopened ->
+            val picture = checkNotNull(reopened.pages.render(PageIndex(0), box))
+            assertEquals("a see-through line would have lightened them", ink.size, stillBlack(picture, ink))
+            val paper = picture.getPixel(250, 93)
+            assertTrue("the paper beside the letters is tinted", Color.blue(paper) < Color.red(paper) - 20)
+
+            val saved = reopened.annotations.on(PageIndex(0)).single()
+            val read = (saved.annotation as PageAnnotation.Ink).stroke
+            assertEquals(yellow, read.color)
+            assertEquals(0.06f, read.widthOfPage, 0.002f)
+            assertEquals(0.08f, read.points.first().x, 0.005f)
+            assertEquals(0.6f, read.points.last().x, 0.005f)
+            assertTrue(reopened.annotations.erase(saved))
+        }
+        PdfBook(book.path).use { erased ->
+            assertEquals(0, erased.annotations.on(PageIndex(0)).size)
+            val clean = checkNotNull(erased.pages.render(PageIndex(0), box))
+            assertEquals("nothing of the line is left", Color.WHITE, clean.getPixel(250, 93))
         }
     }
 

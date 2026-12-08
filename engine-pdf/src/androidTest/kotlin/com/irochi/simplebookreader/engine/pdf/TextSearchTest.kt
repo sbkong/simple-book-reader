@@ -64,6 +64,22 @@ class TextSearchTest {
     }
 
     @Test
+    fun wordsThatRunOverTheEndOfALineAreFoundAndMarkedOnBothLines() = runTest {
+        val wrapped = SamplePdf.withText(listOf(listOf("deep lear", "ning is fun")), "wrapped.pdf")
+
+        PdfPageRenderer(wrapped.path).use { renderer ->
+            val hit = renderer.search("learning").toList().single()
+            val box = PixelSize(SamplePdf.PAGE_WIDTH, SamplePdf.PAGE_HEIGHT)
+            val rows = yellow(checkNotNull(renderer.render(PageIndex(0), box, highlight = hit.range))).map { it.second }
+
+            assertEquals(PageIndex(0), hit.target)
+            assertTrue("marked on the first line, rows $rows", rows.any { it < SamplePdf.FIRST_LINE })
+            assertTrue("and on the second", rows.any { it > SamplePdf.FIRST_LINE + SamplePdf.LINE_STEP / 2 })
+            assertEquals("spacing in the search does not matter", 1, renderer.search("deep  learn ing").toList().size)
+        }
+    }
+
+    @Test
     fun wordsThatAreNotInTheBookAndEmptySearchesFindNothing() = runTest {
         PdfPageRenderer(book.path).use { renderer ->
             assertEquals(0, renderer.search("wolf").toList().size)
