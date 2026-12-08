@@ -19,13 +19,30 @@ enum class PenKind { PEN, HIGHLIGHTER }
 
 /**
  * One line drawn without lifting the pen. [widthOfPage] is the line's thickness as a fraction of
- * the page's width, so it looks the same at any zoom.
+ * the page's width, so it looks the same at any zoom. [pressures] says how hard the pen pressed at
+ * each point, from 0 to 1; it is empty when the pen or finger does not tell, and the line then has
+ * one thickness all along.
  */
-data class Stroke(val points: List<PagePoint>, val color: InkColor, val widthOfPage: Float, val kind: PenKind) {
+data class Stroke(
+    val points: List<PagePoint>,
+    val color: InkColor,
+    val widthOfPage: Float,
+    val kind: PenKind,
+    val pressures: List<Float> = emptyList(),
+) {
     init {
         require(points.isNotEmpty()) { "A stroke has at least one point" }
         require(widthOfPage > 0f) { "A stroke has a thickness: $widthOfPage" }
+        checkPressures(pressures, points.size)
     }
+
+    /**
+     * The line's thickness at each point, as a fraction of the page's width. A medium press gives
+     * [widthOfPage]; the lightest touch gives a line well under half as thick and the hardest
+     * press one about half as thick again.
+     */
+    val widths: List<Float>
+        get() = if (pressures.isEmpty()) points.map { widthOfPage } else pressures.map { widthOfPage * weightOf(it) }
 
     /**
      * True when [at] is within [reach] of the line. Reach is a fraction of the page's width;
@@ -36,6 +53,19 @@ data class Stroke(val points: List<PagePoint>, val color: InkColor, val widthOfP
         return ends.any { (from, to) -> distanceToSegment(at, from, to, pageAspect) <= reach }
     }
 }
+
+private fun checkPressures(pressures: List<Float>, points: Int) {
+    require(pressures.isEmpty() || pressures.size == points) {
+        "Pressure is given for every point or for none: ${pressures.size} for $points points"
+    }
+    require(pressures.all { it in 0f..1f }) { "Pressure runs from 0 to 1" }
+}
+
+/** How much thicker or thinner than usual a line is at a given pressure. */
+private fun weightOf(pressure: Float): Float = LIGHTEST + pressure * (HEAVIEST - LIGHTEST)
+
+private const val LIGHTEST = 0.4f
+private const val HEAVIEST = 1.6f
 
 /** Something the reader put on a page. */
 sealed interface PageAnnotation {
