@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.library.BookFiles
+import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.OutsideFiles
 import com.irochi.simplebookreader.domain.reading.Bookmarks
@@ -30,6 +31,7 @@ class LibraryStorage private constructor(
     val annotationJournal: AnnotationJournal = RoomAnnotationJournal(database.pendingAnnotations())
     val epubHighlights: EpubHighlights = RoomEpubHighlights(database.epubHighlights())
     val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
+    val fingerprints: BookFingerprints = RoomBookFingerprints(database.bookFingerprints())
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 

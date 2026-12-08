@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.data
 
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Library
@@ -16,6 +17,13 @@ internal class RoomLibrary(private val dao: BookDao) : Library {
     override suspend fun find(id: BookId): Book? = dao.find(id.value)?.toBook()
 
     override fun books(): Flow<List<Book>> = dao.all().map { rows -> rows.map { it.toBook() } }
+}
+
+internal class RoomBookFingerprints(private val dao: BookFingerprintDao) : BookFingerprints {
+    override suspend fun of(book: BookId): String? = dao.of(book.value)
+
+    override suspend fun save(book: BookId, fingerprint: String) =
+        dao.upsert(BookFingerprintRow(book.value, fingerprint))
 }
 
 internal class RoomReadingPositions(private val dao: ReadingPositionDao) : ReadingPositions {

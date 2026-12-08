@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.library.DuplicateFound
 import com.irochi.simplebookreader.app.library.ImportNotice
 import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.domain.library.BookId
@@ -34,12 +35,58 @@ class LibraryViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
+    private var made = 0
+
+    @Test
+    fun `picking a file that is already there asks before adding and adds nothing yet`() = runTest {
+        val viewModel = viewModel()
+        val picked = ImportCandidate("Deep Learning.pdf", "content://1")
+        viewModel.import(picked)
+
+        viewModel.import(picked)
+
+        assertEquals(DuplicateFound(picked, "Deep Learning", "Deep Learning (2)"), viewModel.duplicate.value)
+        assertEquals(listOf("Deep Learning"), library.books().first().map { it.title })
+        assertNull(viewModel.notice.value)
+    }
+
+    @Test
+    fun `the reader can add it once more under the name they type or under the suggested one`() = runTest {
+        val viewModel = viewModel()
+        val picked = ImportCandidate("Deep Learning.pdf", "content://1")
+        viewModel.import(picked)
+
+        viewModel.import(picked)
+        viewModel.addDuplicateAs("  My second copy ")
+        assertNull(viewModel.duplicate.value)
+
+        viewModel.import(picked)
+        viewModel.addDuplicateAs("   ")
+
+        val titles = library.books().first().map { it.title }.sorted()
+        assertEquals(listOf("Deep Learning", "Deep Learning (2)", "My second copy"), titles)
+    }
+
+    @Test
+    fun `saying no leaves the library as it was and nothing more is asked`() = runTest {
+        val viewModel = viewModel()
+        val picked = ImportCandidate("Deep Learning.pdf", "content://1")
+        viewModel.import(picked)
+        viewModel.import(picked)
+
+        viewModel.dismissDuplicate()
+        viewModel.addDuplicateAs("too late")
+
+        assertNull(viewModel.duplicate.value)
+        assertEquals(listOf("Deep Learning"), library.books().first().map { it.title })
+    }
+
     private fun viewModel(readableFiles: Boolean = true): LibraryViewModel {
         val probe = BookProbe { _, _ -> probeResult }
         val importBook = ImportBook(
-            ImportStorage(library, InMemoryBookFiles(readableFiles), NoCovers()),
+            ImportStorage(library, InMemoryBookFiles(readableFiles), NoCovers(), InMemoryFingerprints()),
             probe,
-            { BookId("b1") },
+            { BookId("b${++made}") },
             { 5L },
             setOf(BookFormat.PDF),
         )

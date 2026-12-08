@@ -75,7 +75,7 @@ class AppContainer(
         AnnotationDesk(book.id, storage.annotationJournal, file, longLived)
 
     val importBook = ImportBook(
-        storage = ImportStorage(storage.library, storage.files, covers),
+        storage = ImportStorage(storage.library, storage.files, covers, storage.fingerprints),
         probe = probe,
         newId = { BookId(UUID.randomUUID().toString()) },
         now = System::currentTimeMillis,

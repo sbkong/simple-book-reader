@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** The picked file, the title of the book it matches, and a name that is free for a second copy. */
+data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: String, val suggestedTitle: String)
+
 /** Why the last import did not add a book. */
 enum class ImportNotice { UNSUPPORTED, UNREADABLE, PASSWORD_PROTECTED, CORRUPTED }
 
@@ -24,9 +27,33 @@ class LibraryViewModel(library: Library, private val importBook: ImportBook) : V
     private val mutableNotice = MutableStateFlow<ImportNotice?>(null)
     val notice: StateFlow<ImportNotice?> = mutableNotice.asStateFlow()
 
+    private val mutableDuplicate = MutableStateFlow<DuplicateFound?>(null)
+
+    /** A picked file that is already in the library, waiting for the reader to say what to do. */
+    val duplicate: StateFlow<DuplicateFound?> = mutableDuplicate.asStateFlow()
+
     fun import(candidate: ImportCandidate) {
-        viewModelScope.launch {
-            mutableNotice.value = noticeFor(importBook(candidate))
+        viewModelScope.launch { took(candidate, importBook(candidate)) }
+    }
+
+    /** The reader wants the file once more, under [title]. An empty name falls back to the suggested one. */
+    fun addDuplicateAs(title: String) {
+        val found = mutableDuplicate.value ?: return
+        mutableDuplicate.value = null
+        val name = title.trim().ifEmpty { found.suggestedTitle }
+        viewModelScope.launch { took(found.candidate, importBook(found.candidate, underTitle = name)) }
+    }
+
+    /** The reader does not want a second copy. */
+    fun dismissDuplicate() {
+        mutableDuplicate.value = null
+    }
+
+    private fun took(candidate: ImportCandidate, result: ImportResult) {
+        if (result is ImportResult.AlreadyInLibrary) {
+            mutableDuplicate.value = DuplicateFound(candidate, result.existing.title, result.suggestedTitle)
+        } else {
+            mutableNotice.value = noticeFor(result)
         }
     }
 
@@ -35,7 +62,7 @@ class LibraryViewModel(library: Library, private val importBook: ImportBook) : V
     }
 
     private fun noticeFor(result: ImportResult): ImportNotice? = when (result) {
-        is ImportResult.Imported -> null
+        is ImportResult.Imported, is ImportResult.AlreadyInLibrary -> null
         ImportResult.Unsupported -> ImportNotice.UNSUPPORTED
         ImportResult.Unreadable -> ImportNotice.UNREADABLE
         ImportResult.PasswordProtected -> ImportNotice.PASSWORD_PROTECTED

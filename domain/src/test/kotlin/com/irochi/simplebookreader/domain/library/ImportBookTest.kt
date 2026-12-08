@@ -13,8 +13,9 @@ class ImportBookTest {
     private val files = FakeBookFiles()
     private val probe = FakeProbe()
     private val covers = FakeCovers()
+    private val fingerprints = FakeFingerprints()
     private val importBook = ImportBook(
-        storage = ImportStorage(library, files, covers),
+        storage = ImportStorage(library, files, covers, fingerprints),
         probe = probe,
         newId = { BookId("book-${library.books.size + 1}") },
         now = { 1_000L },
@@ -34,6 +35,99 @@ class ImportBookTest {
         assertEquals("/books/book-1", probe.probedFile?.path)
         assertEquals("content://picked/1", files.lastSource)
         assertEquals(listOf(BookId("book-1") to StoredBookFile("/books/book-1")), covers.made)
+    }
+
+    @Test
+    fun `picking a file that is already in the library adds nothing and offers a free name`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "the same bytes"
+        files.contents["content://elsewhere/copy"] = "the same bytes"
+        val first = (importBook(ImportCandidate("Novel.pdf", "content://picked/1")) as ImportResult.Imported).book
+
+        val again = importBook(ImportCandidate("renamed by the reader.pdf", "content://elsewhere/copy"))
+
+        assertEquals(ImportResult.AlreadyInLibrary(first, "Novel (2)"), again)
+        assertEquals(listOf(first), library.books)
+        assertEquals(listOf(first.id), files.stored, "the second copy is removed again")
+        assertEquals(1, covers.made.size)
+    }
+
+    @Test
+    fun `the reader can add the same file once more under another name`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "the same bytes"
+        importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+
+        val second = importBook(ImportCandidate("Novel.pdf", "content://picked/1"), underTitle = "Novel (2)")
+
+        assertTrue(second is ImportResult.Imported)
+        assertEquals(listOf("Novel", "Novel (2)"), library.books.map { it.title })
+        assertEquals(2, files.stored.size)
+    }
+
+    @Test
+    fun `a third copy is offered the next free name`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "the same bytes"
+        importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+        importBook(ImportCandidate("Novel.pdf", "content://picked/1"), underTitle = "Novel (2)")
+
+        val third = importBook(ImportCandidate("Novel.pdf", "content://picked/1")) as ImportResult.AlreadyInLibrary
+
+        assertEquals("Novel (3)", third.suggestedTitle)
+        assertEquals("Novel (2)", nextFreeTitle("Novel", listOf("Novel")))
+        assertEquals("Novel (4)", nextFreeTitle("Novel", listOf("Novel", "Novel (2)", "Novel (3)")))
+    }
+
+    @Test
+    fun `two different files with the same name are two books`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "first edition"
+        files.contents["content://picked/2"] = "second edition"
+
+        importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+        val other = importBook(ImportCandidate("Novel.pdf", "content://picked/2"))
+
+        assertTrue(other is ImportResult.Imported)
+        assertEquals(2, library.books.size)
+    }
+
+    @Test
+    fun `a book added before fingerprints were kept is recognised from its copy and remembered`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        val old = Book(BookId("old"), "Old Book", BookFormat.PDF, PageCount(10), addedAt = 1L)
+        library.books += old
+        files.kept["/books/old"] = "old bytes"
+        files.contents["content://picked/1"] = "old bytes"
+
+        val again = importBook(ImportCandidate("Old Book.pdf", "content://picked/1"))
+
+        assertEquals(ImportResult.AlreadyInLibrary(old, "Old Book (2)"), again)
+        assertEquals("print:old bytes", fingerprints.saved[BookId("old")])
+    }
+
+    @Test
+    fun `a book whose own copy has changed since it was added is still recognised by what it was`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.contents["content://picked/1"] = "original bytes"
+        val first = (importBook(ImportCandidate("Novel.pdf", "content://picked/1")) as ImportResult.Imported).book
+        files.kept["/books/${first.id.value}"] = "original bytes with annotations written in"
+
+        val again = importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+
+        assertTrue(again is ImportResult.AlreadyInLibrary)
+    }
+
+    @Test
+    fun `when a file cannot be fingerprinted it is simply added`() = runTest {
+        probe.result = ProbeResult.Readable(PageCount(10))
+        files.fingerprintable = false
+
+        importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+        val again = importBook(ImportCandidate("Novel.pdf", "content://picked/1"))
+
+        assertTrue(again is ImportResult.Imported)
+        assertTrue(fingerprints.saved.isEmpty())
     }
 
     @Test
@@ -121,8 +215,17 @@ private class FakeBookFiles : BookFiles {
         copies++
         stored += id
         lastSource = candidate.source
+        kept["/books/${id.value}"] = contents[candidate.source] ?: candidate.source
         return StoredBookFile("/books/${id.value}")
     }
+
+    /** What each picked file holds, and what each library copy holds now. */
+    val contents = mutableMapOf<String, String>()
+    val kept = mutableMapOf<String, String>()
+    var fingerprintable = true
+
+    override suspend fun fingerprintOf(file: StoredBookFile): String? =
+        kept[file.path]?.takeIf { fingerprintable }?.let { "print:$it" }
 
     override suspend fun delete(id: BookId) {
         yield()
@@ -132,6 +235,15 @@ private class FakeBookFiles : BookFiles {
     override suspend fun copyOut(id: BookId, format: BookFormat, target: String) = true
 
     override fun locate(id: BookId, format: BookFormat) = StoredBookFile("/books/${id.value}")
+}
+
+private class FakeFingerprints : BookFingerprints {
+    val saved = mutableMapOf<BookId, String>()
+    override suspend fun of(book: BookId): String? = saved[book]
+
+    override suspend fun save(book: BookId, fingerprint: String) {
+        saved[book] = fingerprint
+    }
 }
 
 private class FakeCovers : BookCovers {

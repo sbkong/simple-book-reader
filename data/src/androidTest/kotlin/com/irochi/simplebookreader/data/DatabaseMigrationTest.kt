@@ -170,6 +170,25 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeFingerprintsKeepsItsBooksAndGainsTheFingerprintTable() {
+        helper.createDatabase(NAME, 9).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO settings (name, value) VALUES ('theme', 'SEPIA')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 10, true).use { migrated ->
+            migrated.query("SELECT value FROM settings WHERE name = 'theme'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("SEPIA", rows.getString(0))
+            }
+            migrated.query("SELECT COUNT(*) FROM book_fingerprints").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

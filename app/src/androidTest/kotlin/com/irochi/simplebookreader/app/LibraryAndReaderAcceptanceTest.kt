@@ -28,12 +28,14 @@ import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -210,6 +212,30 @@ class LibraryAndReaderAcceptanceTest {
 
     /** What is inside the book's file right now, read with a fresh look at the file. */
     private fun inFile(path: String) = runBlocking { PdfBook(path).use { it.annotations.on(PageIndex(0)) } }
+
+    @Test
+    fun theSameFilePickedAgainIsRecognisedEvenAfterItsCopyWasAnnotatedAndCanBeAddedUnderAnotherName() {
+        val picked = pdfWithPages(2, "Twice.pdf")
+        val first = (import(picked) as ImportResult.Imported).book
+        val line = com.irochi.simplebookreader.domain.annotation.Stroke(
+            listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f)),
+            com.irochi.simplebookreader.domain.annotation.InkColor(0xFF000000.toInt()),
+            0.01f,
+            com.irochi.simplebookreader.domain.annotation.PenKind.PEN,
+        )
+        val copy = container.storage.files.locate(first.id, first.format).path
+        runBlocking { PdfBook(copy).use { it.annotations.write(listOf(PageAnnotation.Ink(PageIndex(0), line))) } }
+
+        val again = import(picked)
+
+        assertEquals(ImportResult.AlreadyInLibrary(first, "Twice (2)"), again)
+        assertEquals(1, runBlocking { storage.library.books().first() }.size)
+
+        val candidate = ImportCandidate(picked.name, android.net.Uri.fromFile(picked).toString())
+        val second = runBlocking { container.importBook(candidate, underTitle = "Twice (2)") }
+        assertTrue(second is ImportResult.Imported)
+        assertEquals(setOf("Twice", "Twice (2)"), runBlocking { storage.library.books().first() }.map { it.title }.toSet())
+    }
 
     @Test
     fun aCorruptedFileIsRefusedAndTheLibraryStaysEmpty() {

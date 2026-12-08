@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.domain.library
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.io.OutputStream
 
 /** A file the reader picked, not yet in the library. [source] is an opaque address the file layer understands. */
@@ -35,6 +36,22 @@ interface BookFiles {
 
     /** Where the library keeps (or would keep) the copy of this book. */
     fun locate(id: BookId, format: BookFormat): StoredBookFile
+
+    /**
+     * A short text that is the same for two files exactly when their contents are the same.
+     * Null when the file cannot be read.
+     */
+    suspend fun fingerprintOf(file: StoredBookFile): String?
+}
+
+/**
+ * Remembers what each book's file was when it was added. A book's own copy changes once it is
+ * annotated, so this is how the same file is recognised when it is picked again.
+ */
+interface BookFingerprints {
+    suspend fun of(book: BookId): String?
+
+    suspend fun save(book: BookId, fingerprint: String)
 }
 
 /** Files outside the library, at places the reader chose with the system's file picker. */
@@ -60,8 +77,23 @@ interface BookCovers {
     fun locate(id: BookId): StoredCover
 }
 
-/** Where an import puts what it produces: the book record, the file copy and the cover. */
-class ImportStorage(val library: Library, val files: BookFiles, val covers: BookCovers)
+/** Where an import puts what it produces: the book record, the file copy, the cover and the file's fingerprint. */
+class ImportStorage(
+    val library: Library,
+    val files: BookFiles,
+    val covers: BookCovers,
+    val fingerprints: BookFingerprints,
+) {
+    /**
+     * The book already in the library that was made from a file with this fingerprint, if any.
+     * A book added before fingerprints were kept gets one now, from its copy as it is today.
+     */
+    suspend fun twinOf(fingerprint: String): Book? =
+        library.books().first().firstOrNull { fingerprintOf(it) == fingerprint }
+
+    private suspend fun fingerprintOf(book: Book): String? = fingerprints.of(book.id)
+        ?: files.fingerprintOf(files.locate(book.id, book.format))?.also { fingerprints.save(book.id, it) }
+}
 
 sealed interface ProbeResult {
     data class Readable(val pageCount: PageCount) : ProbeResult
