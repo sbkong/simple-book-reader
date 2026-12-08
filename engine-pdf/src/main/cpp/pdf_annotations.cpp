@@ -127,9 +127,11 @@ int WriteBlock(FPDF_FILEWRITE* self, const void* data, unsigned long size) {
 extern "C" {
 
 // points: x, y fractions of the page, two numbers per point. width: fraction of the page width.
+// widths: the line's width at each point, as fractions of the page width, or null for one width all along.
 JNIEXPORT jboolean JNICALL
 Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv* env, jclass, jlong handle, jint index,
-                                                                   jfloatArray points, jint argb, jfloat width) {
+                                                                   jfloatArray points, jint argb, jfloat width,
+                                                                   jfloatArray widths) {
     FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
     if (!page) return JNI_FALSE;
     const jsize count = env->GetArrayLength(points) / 2;
@@ -139,22 +141,40 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_addInk(JNIEnv
     FPDF_ANNOTATION annotation = count > 0 ? FPDFPage_CreateAnnot(page, FPDF_ANNOT_INK) : nullptr;
     if (annotation) {
         const Rgba color = FromArgb(argb);
-        const float line = width * FPDF_GetPageWidthF(page);
+        const float pageWidth = FPDF_GetPageWidthF(page);
+        float line = width * pageWidth;
+        std::vector<jfloat> varying;
+        if (widths && env->GetArrayLength(widths) == count) {
+            varying.resize(static_cast<size_t>(count));
+            env->GetFloatArrayRegion(widths, 0, count, varying.data());
+        }
         std::vector<FS_POINTF> path;
         for (jsize i = 0; i < count; ++i) path.push_back(ToPage(page, fractions[i * 2], fractions[i * 2 + 1]));
         FS_RECTF rect{path[0].x, path[0].y, path[0].x, path[0].y};
         std::string look = "q ";
         if (color.a < 255) look += "/GS gs ";
         Append(&look, "%.3f %.3f %.3f RG %.2f w 1 J 1 j ", color.r / 255.0, color.g / 255.0, color.b / 255.0, line);
-        Append(&look, "%.2f %.2f m ", path[0].x, path[0].y);
         for (const FS_POINTF& point : path) {
-            Append(&look, "%.2f %.2f l ", point.x, point.y);
             rect.left = std::min(rect.left, point.x);
             rect.right = std::max(rect.right, point.x);
             rect.top = std::max(rect.top, point.y);
             rect.bottom = std::min(rect.bottom, point.y);
         }
-        look += "S Q";
+        if (varying.empty() || count < 2) {
+            Append(&look, "%.2f %.2f m ", path[0].x, path[0].y);
+            for (const FS_POINTF& point : path) Append(&look, "%.2f %.2f l ", point.x, point.y);
+            look += "S ";
+        } else {
+            // A PDF line has one width, so a line that swells and thins is drawn piece by piece,
+            // each piece as wide as the pen was between its two ends. Round ends join the pieces.
+            for (jsize i = 1; i < count; ++i) {
+                const float piece = (varying[i - 1] + varying[i]) / 2 * pageWidth;
+                line = std::max(line, piece);
+                Append(&look, "%.2f w %.2f %.2f m %.2f %.2f l S ", piece, path[i - 1].x, path[i - 1].y, path[i].x,
+                       path[i].y);
+            }
+        }
+        look += "Q";
         rect = {rect.left - line, rect.top + line, rect.right + line, rect.bottom - line};
         ok = FPDFAnnot_AddInkStroke(annotation, path.data(), path.size()) >= 0;
         ok = FPDFAnnot_SetColor(annotation, FPDFANNOT_COLORTYPE_Color, color.r, color.g, color.b, color.a) && ok;
