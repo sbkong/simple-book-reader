@@ -142,4 +142,8 @@
     <string name="move_title">Move to</string>
     <string name="move_out">No folder</string>
     <string name="move_to_new">New folder…</string>
+    <string name="folder_move_title">Move “%1$s” to</string>
+    <string name="folder_move_top">The top (in no folder)</string>
+    <string name="folder_move_name_taken">That place already has a folder with this name.</string>
+    <string name="folder_move_into_itself">A folder cannot go inside itself.</string>
 </resources>

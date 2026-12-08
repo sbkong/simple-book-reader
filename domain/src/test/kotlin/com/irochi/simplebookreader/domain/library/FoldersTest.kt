@@ -101,6 +101,42 @@ class FoldersTest {
         assertEquals(FolderName.Taken, folderName("Study", existing), "Study is taken at the top")
     }
 
+    private val all = Shelving(listOf(study, novels, maths, algebra, history))
+
+    @Test
+    fun `a folder is put inside another, or back at the top, and keeps everything else about it`() {
+        assertEquals(FolderMove.Allowed(novels.copy(parent = maths.id)), all.moveFolder(novels, into = maths.id))
+        assertEquals(FolderMove.Allowed(algebra.copy(parent = null)), all.moveFolder(algebra, into = null))
+        assertEquals(FolderMove.Allowed(maths), all.moveFolder(maths, into = study.id), "staying where it is")
+    }
+
+    @Test
+    fun `a folder cannot go inside itself or inside a folder that is inside it`() {
+        assertEquals(FolderMove.IntoItself, all.moveFolder(study, into = study.id))
+        assertEquals(FolderMove.IntoItself, all.moveFolder(study, into = maths.id))
+        assertEquals(FolderMove.IntoItself, all.moveFolder(study, into = algebra.id))
+        assertEquals(setOf(study.id, maths.id, algebra.id, history.id), all.withEverythingInside(study.id))
+        assertEquals(setOf(novels.id), all.withEverythingInside(novels.id))
+    }
+
+    @Test
+    fun `a folder cannot go where a folder of the same name already is`() {
+        val otherMaths = Folder(FolderId("f9"), "MATHS", 9L)
+        val crowded = Shelving(all.folders + otherMaths)
+
+        assertEquals(FolderMove.NameTaken, crowded.moveFolder(otherMaths, into = study.id))
+        assertEquals(FolderMove.NameTaken, crowded.moveFolder(maths, into = null))
+        assertEquals(FolderMove.Allowed(otherMaths.copy(parent = novels.id)), crowded.moveFolder(otherMaths, novels.id))
+    }
+
+    @Test
+    fun `the places offered for a folder leave out the folder and everything inside it`() {
+        assertEquals(listOf("Novels"), all.placesFor(study).map { it.folder.name })
+        // Algebra is inside Maths, so it is not a place Maths can go.
+        assertEquals(listOf("Study", "History", "Novels"), all.placesFor(maths).map { it.folder.name })
+        assertEquals(listOf("Study", "Maths", "Algebra", "History"), all.placesFor(novels).map { it.folder.name })
+    }
+
     @Test
     fun `a folder inside another shows only the books put in it`() {
         val nested = Shelving(listOf(study, maths), mapOf(a.id to study.id, b.id to maths.id))

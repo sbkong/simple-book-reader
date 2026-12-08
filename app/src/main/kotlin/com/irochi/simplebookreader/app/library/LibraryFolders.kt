@@ -21,10 +21,12 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
-import com.irochi.simplebookreader.domain.library.FolderInTree
+import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.tree
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Shelf
+import com.irochi.simplebookreader.domain.library.Shelving
+import com.irochi.simplebookreader.domain.library.placesFor
 
 /** A question about folders that is open on the library screen. */
 sealed interface FolderAsk {
@@ -36,6 +38,9 @@ sealed interface FolderAsk {
 
     /** Where should the ticked books go? */
     data object Move : FolderAsk
+
+    /** Where should this folder go? */
+    data class MoveFolder(val folder: Folder) : FolderAsk
 
     /** The name of a new folder for the ticked books. */
     data object MoveToNew : FolderAsk
@@ -62,6 +67,8 @@ class FolderAnswers(
         close()
     }
 
+    fun moveFolder(folder: Folder, into: FolderId?): FolderMove = shelves.moveFolder(folder, into)
+
     /** Moving the ticked books finishes picking. */
     fun moveTo(folder: FolderId?) {
         shelves.move(picked, folder)
@@ -86,6 +93,8 @@ internal sealed interface FolderQuestion {
     class Remove(val folder: Folder) : FolderQuestion
 
     data object Move : FolderQuestion
+
+    class MoveFolder(val folder: Folder) : FolderQuestion
 }
 
 /** The dialog that puts [asking] to the reader, or null when nothing is being asked. */
@@ -95,18 +104,25 @@ internal fun FolderAnswers.questionFor(asking: FolderAsk?): FolderQuestion? = wh
     is FolderAsk.Rename -> FolderQuestion.Name(R.string.folder_rename, asking.folder.name) { rename(asking.folder, it) }
     is FolderAsk.Remove -> FolderQuestion.Remove(asking.folder)
     FolderAsk.Move -> FolderQuestion.Move
+    is FolderAsk.MoveFolder -> FolderQuestion.MoveFolder(asking.folder)
     FolderAsk.MoveToNew -> FolderQuestion.Name(R.string.move_to_new, "", ::moveToNew)
 }
 
 /** Shows whichever folder question is open. */
 @Composable
-internal fun FolderQuestions(question: FolderQuestion?, folders: List<FolderInTree>, answers: FolderAnswers) {
+internal fun FolderQuestions(question: FolderQuestion?, shelving: Shelving, answers: FolderAnswers) {
     when (question) {
         null -> Unit
         is FolderQuestion.Name -> NameQuestion(question, answers)
         is FolderQuestion.Remove -> RemoveQuestion(question.folder, answers)
-        FolderQuestion.Move -> MoveDialog(folders, answers.moveActions)
+        FolderQuestion.Move -> MoveDialog(shelving.tree(), answers.moveActions)
+        is FolderQuestion.MoveFolder -> MoveFolderQuestion(question.folder, shelving, answers)
     }
+}
+
+@Composable
+private fun MoveFolderQuestion(folder: Folder, shelving: Shelving, answers: FolderAnswers) {
+    MoveFolderDialog(folder, shelving.placesFor(folder), { answers.moveFolder(folder, it) }, answers::close)
 }
 
 @Composable
@@ -160,6 +176,9 @@ private fun FolderBar(folder: Folder, answers: FolderAnswers) {
     TopAppBar(
         title = { Text(folder.name) },
         actions = {
+            TextButton({ answers.ask(FolderAsk.MoveFolder(folder)) }, Modifier.testTag(LibraryTags.MOVE_FOLDER)) {
+                Text(stringResource(R.string.library_move_picked))
+            }
             IconButton({ answers.ask(FolderAsk.Rename(folder)) }, Modifier.testTag(LibraryTags.RENAME_FOLDER)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.folder_rename))
             }

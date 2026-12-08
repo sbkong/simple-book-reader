@@ -67,6 +67,42 @@ fun Shelving.tree(): List<FolderInTree> {
     return under(parent = null, depth = 0, path = emptyList())
 }
 
+/** What became of a request to put a folder somewhere else. */
+sealed interface FolderMove {
+    /** [moved] is the folder as it should now be kept. */
+    data class Allowed(val moved: Folder) : FolderMove
+
+    /** A folder cannot go inside itself or inside a folder that is inside it. */
+    data object IntoItself : FolderMove
+
+    /** The place already has a folder with this name. */
+    data object NameTaken : FolderMove
+}
+
+/** The folder itself and every folder inside it, however deep. */
+fun Shelving.withEverythingInside(folder: FolderId): Set<FolderId> {
+    val found = mutableSetOf(folder)
+    var grew = true
+    while (grew) grew = folders.any { it.parent in found && found.add(it.id) }
+    return found
+}
+
+/** The folders [folder] could be put inside: every folder except itself and those inside it. */
+fun Shelving.placesFor(folder: Folder): List<FolderInTree> {
+    val own = withEverythingInside(folder.id)
+    return tree().filterNot { it.folder.id in own }
+}
+
+/** Puts [folder] inside [into], or at the top when [into] is null. The folders and books inside it go with it. */
+fun Shelving.moveFolder(folder: Folder, into: FolderId?): FolderMove {
+    val name = folderName(folder.name, folders, NamePlace(parent = into, renaming = folder.id))
+    return when {
+        into != null && into in withEverythingInside(folder.id) -> FolderMove.IntoItself
+        name is FolderName.Taken -> FolderMove.NameTaken
+        else -> FolderMove.Allowed(folder.copy(parent = into))
+    }
+}
+
 /** What became of a name the reader typed for a folder. */
 sealed interface FolderName {
     /** The name as it will be kept: without the spaces around it. */

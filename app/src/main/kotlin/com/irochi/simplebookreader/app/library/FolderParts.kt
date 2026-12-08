@@ -33,6 +33,7 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.FolderInTree
+import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Shelf
 
@@ -172,6 +173,47 @@ fun MoveDialog(folders: List<FolderInTree>, actions: MoveActions) {
         confirmButton = {},
         dismissButton = { TextButton(actions.onCancel) { Text(stringResource(R.string.duplicate_cancel)) } },
     )
+}
+
+/**
+ * Asks where a folder should go: to the top, or inside one of [places]. [onMove] says whether it
+ * could be done; when it could not, the reason is shown and the dialog stays.
+ */
+@Composable
+fun MoveFolderDialog(
+    folder: Folder,
+    places: List<FolderInTree>,
+    onMove: (FolderId?) -> FolderMove,
+    onDone: () -> Unit,
+) {
+    var problem by remember { mutableStateOf<FolderMove?>(null) }
+    val tryMove: (FolderId?) -> Unit = { into ->
+        val answer = onMove(into)
+        if (answer is FolderMove.Allowed) onDone() else problem = answer
+    }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.folder_move_title, folder.name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                moveProblemOf(problem)?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                Destination(stringResource(R.string.folder_move_top), LibraryTags.MOVE_OUT) { tryMove(null) }
+                places.forEach { place ->
+                    val id = place.folder.id
+                    Destination(place.path.joinToString(PATH_SEPARATOR), LibraryTags.moveTo(id)) { tryMove(id) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onDone) { Text(stringResource(R.string.duplicate_cancel)) } },
+    )
+}
+
+/** Why a folder could not be moved, as a message; null when there is nothing to say. */
+internal fun moveProblemOf(answer: FolderMove?): Int? = when (answer) {
+    FolderMove.NameTaken -> R.string.folder_move_name_taken
+    FolderMove.IntoItself -> R.string.folder_move_into_itself
+    else -> null
 }
 
 @Composable

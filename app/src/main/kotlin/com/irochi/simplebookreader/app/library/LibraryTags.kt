@@ -9,6 +9,7 @@ object LibraryTags {
     const val ALL_BOOKS = "library-all-books"
     const val NEW_FOLDER = "library-new-folder"
     const val FOLDER_NAME = "library-folder-name"
+    const val MOVE_FOLDER = "library-move-folder"
     const val RENAME_FOLDER = "library-rename-folder"
     const val REMOVE_FOLDER = "library-remove-folder"
     const val MOVE_OUT = "library-move-out"
