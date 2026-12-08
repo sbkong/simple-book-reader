@@ -214,7 +214,8 @@ private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) 
             ),
         )
     }
-    ReaderScreen(reader, ReaderTools(container.openPages, container::deskFor, exportThroughPicker(container)), close)
+    val tools = ReaderTools(container.openPages, container::deskFor, exportThroughPicker(container), container.wetInk)
+    ReaderScreen(reader, tools, close)
 }
 
 /**

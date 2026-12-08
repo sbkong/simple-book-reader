@@ -1,32 +1,32 @@
 package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.common.LocalPaper
+import kotlinx.coroutines.delay
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.reading.ContentBounds
-import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 /**
  * Lies exactly over one page's picture. It shows what has been drawn on the page and not yet saved,
@@ -39,28 +39,117 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
     val tool = ink.state.tool
     val place = PagePlacement(part)
     val finger = FingerOn(page, place, ink.actions)
-    Canvas(
-        modifier.pointerInput(tool, page, part) {
+    val lineTool = lastLineTool(tool)
+    // Asked on every pass, not only when a line tool is down, so it sees the tool being picked up.
+    val lingering = lingersAfter(tool.drawsLines)
+    val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines || lingering })
+    Box(modifier) {
+        DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)))
+        FingerArea(hands.fingerTool, page to part, finger) { live = it }
+        hands.wet?.let { WetArea(it, lineTool, finger, place) }
+    }
+}
+
+/** The pen or highlighter most recently in hand, which a line still on its way was drawn with. */
+@Composable
+private fun lastLineTool(tool: Tool): Tool {
+    var last by remember { mutableStateOf(Tool.PEN) }
+    if (tool.drawsLines && tool != last) SideEffect { last = tool }
+    return if (tool.drawsLines) tool else last
+}
+
+/**
+ * True for a moment after the pen or highlighter is put down. The low-latency surface reports a
+ * line up to about half a second after the pen lifts, so it stays that long to hand the line over.
+ */
+@Composable
+private fun lingersAfter(drawing: Boolean): Boolean {
+    var lingering by remember { mutableStateOf(false) }
+    var hasDrawn by remember { mutableStateOf(false) }
+    LaunchedEffect(drawing) {
+        if (drawing) {
+            hasDrawn = true
+        } else if (hasDrawn) {
+            lingering = true
+            delay(LINGER_MILLIS)
+            lingering = false
+            hasDrawn = false
+        }
+    }
+    return lingering
+}
+
+/**
+ * Who takes the pen for the tool in hand: the low-latency surface takes the pen and the
+ * highlighter when there is one, and the ordinary way takes everything else.
+ */
+private class Hands(private val tool: Tool, val wet: WetInk?) {
+
+    /** The tool the ordinary way works with; none while the surface has the pen. */
+    val fingerTool: Tool = if (wet == null) tool else Tool.NONE
+
+    /** The line a finger is drawing the ordinary way, if that is what is happening. */
+    fun ordinaryLine(live: List<Offset>): Pair<List<Offset>, Tool>? =
+        if (wet == null && tool.drawsLines) live to tool else null
+}
+
+/** Where the low-latency surface draws; a finished line is handed on as if a finger had drawn it. */
+@Composable
+private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: PagePlacement) {
+    var picture by remember { mutableStateOf(IntSize.Zero) }
+    val paper = LocalPaper.current
+    Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
+        if (picture.width > 0) {
+            val style = styleOf(tool, place.pageWidth(picture))
+            val line = WetLine(wetArgb(style.argb, paper), style.width, seeThrough = tool == Tool.HIGHLIGHTER)
+            wet(line, Modifier.matchParentSize()) { spots -> finger.lift(tool, spots, picture) }
+        }
+    }
+}
+
+/** Takes the finger for the tools the ordinary way: every tool without a low-latency surface. */
+@Composable
+private fun BoxScope.FingerArea(
+    tool: Tool,
+    where: Pair<PageIndex, ContentBounds>,
+    finger: FingerOn,
+    onLive: (List<Offset>) -> Unit,
+) {
+    var live by remember { mutableStateOf(emptyList<Offset>()) }
+    Box(
+        Modifier.matchParentSize().pointerInput(tool, where) {
             when (tool) {
                 Tool.NONE -> Unit
                 Tool.NOTE -> detectTapGestures { finger.pinNote(it, size) }
                 else -> trackFinger(
                     onMove = { spot ->
                         live = live + spot
+                        onLive(live)
                         if (tool == Tool.ERASER) finger.erase(spot, size)
                     },
                     onLift = {
                         finger.lift(tool, live, size)
                         live = emptyList()
+                        onLive(live)
                     },
                 )
             }
         },
-    ) {
-        ink.state.drafts.pendingOn(page).forEach { draw(it, place) }
-        if (tool == Tool.PEN || tool == Tool.HIGHLIGHTER) drawLine(live, styleOf(tool, place.pageWidth(size)))
+    )
+}
+
+/** What has been drawn and not yet saved, and the line a finger is drawing the ordinary way. */
+private class Dry(val waiting: List<PageAnnotation>, val place: PagePlacement, val live: Pair<List<Offset>, Tool>?)
+
+@Composable
+private fun BoxScope.DryInk(dry: Dry) {
+    Canvas(Modifier.matchParentSize()) {
+        dry.waiting.forEach { draw(it, dry.place) }
+        drawLive(dry.live, dry.place)
     }
 }
+
+private val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER
 
 /** Turns what a finger does on one page's picture into requests about that page. */
 private class FingerOn(private val page: PageIndex, private val place: PagePlacement, private val actions: InkActions) {
@@ -109,63 +198,4 @@ private fun finish(tool: Tool, page: PageIndex, points: List<PagePoint>, actions
     }
 }
 
-/** Converts between spots on the picture and spots on the page it shows a part of. */
-private class PagePlacement(private val part: ContentBounds) {
-    fun onPage(spot: Offset, picture: IntSize) = PagePoint(
-        (part.left + spot.x / picture.width * part.width).coerceIn(0f, 1f),
-        (part.top + spot.y / picture.height * part.height).coerceIn(0f, 1f),
-    )
-
-    fun onPicture(point: PagePoint, picture: Size) = Offset(
-        (point.x - part.left) / part.width * picture.width,
-        (point.y - part.top) / part.height * picture.height,
-    )
-
-    /** How wide the whole page would be at the picture's scale. */
-    fun pageWidth(picture: Size): Float = picture.width / part.width
-
-    fun pageWidth(picture: IntSize): Float = picture.width / part.width
-
-    /** The page's width divided by its height. */
-    fun aspect(picture: IntSize): Float = pageWidth(picture) / (picture.height / part.height)
-}
-
-private class LineStyle(val color: Color, val width: Float)
-
-private fun styleOf(tool: Tool, pageWidth: Float): LineStyle =
-    if (tool == Tool.HIGHLIGHTER) {
-        LineStyle(Color(PenStyles.HIGHLIGHT_COLOR.argb), PenStyles.HIGHLIGHTER_WIDTH * pageWidth)
-    } else {
-        LineStyle(Color(PenStyles.PEN_COLOR.argb), PenStyles.PEN_WIDTH * pageWidth)
-    }
-
-private fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
-    when (annotation) {
-        is PageAnnotation.Ink -> drawLine(
-            annotation.stroke.points.map { place.onPicture(it, size) },
-            LineStyle(Color(annotation.stroke.color.argb), annotation.stroke.widthOfPage * place.pageWidth(size)),
-        )
-        is PageAnnotation.Highlight -> annotation.boxes.forEach { box ->
-            val corner = place.onPicture(PagePoint(box.left, box.top), size)
-            val opposite = place.onPicture(PagePoint(box.right, box.bottom), size)
-            drawRect(Color(annotation.color.argb), corner, Size(opposite.x - corner.x, opposite.y - corner.y))
-        }
-        is PageAnnotation.Note -> {
-            val sheet = NOTE_SHEET * place.pageWidth(size)
-            drawRect(NOTE_YELLOW, place.onPicture(annotation.at, size), Size(sheet, sheet))
-        }
-    }
-}
-
-private fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {
-    if (points.size < 2) return
-    val path = Path().apply {
-        moveTo(points.first().x, points.first().y)
-        points.drop(1).forEach { lineTo(it.x, it.y) }
-    }
-    drawPath(path, style.color, style = StrokeStyle(style.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-}
-
-private const val NOTE_SHEET = 0.04f
-private const val NOTE_YELLOW_ARGB = 0xFFFFD600
-private val NOTE_YELLOW = Color(NOTE_YELLOW_ARGB)
+private const val LINGER_MILLIS = 1_000L
