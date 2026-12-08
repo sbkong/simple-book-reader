@@ -3,8 +3,11 @@ package com.irochi.simplebookreader.app.reader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
@@ -61,7 +64,8 @@ private fun PasswordForm(lock: BookLock) {
     // After a wrong password the field starts empty again.
     val typed = remember(lock.failed) { TextFieldState() }
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        // The form moves up above the keyboard, so the button stays reachable on a small screen.
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
