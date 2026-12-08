@@ -125,4 +125,21 @@
     <string name="delete_title">Delete “%1$s”?</string>
     <string name="delete_message">Their places, bookmarks, highlights and notes go with them, and so do the library\'s copies with the annotations written into them. Files you exported and the file you first picked stay where they are.</string>
     <string name="delete_confirm">Delete</string>
+    <string name="library_pick_all">Select all</string>
+    <string name="library_move_picked">Move</string>
+    <string name="folder_all">All books</string>
+    <string name="folder_new">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_save">Save</string>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_remove">Remove folder</string>
+    <string name="folder_name_blank">Type a name for the folder.</string>
+    <string name="folder_name_taken">There is already a folder with this name.</string>
+    <string name="folder_empty">There are no books in this folder.</string>
+    <string name="folder_remove_title">Remove the folder “%1$s”?</string>
+    <string name="folder_remove_message">Only the folder goes. The books in it stay in your library.</string>
+    <string name="folder_remove_confirm">Remove</string>
+    <string name="move_title">Move to</string>
+    <string name="move_out">No folder</string>
+    <string name="move_to_new">New folder…</string>
 </resources>

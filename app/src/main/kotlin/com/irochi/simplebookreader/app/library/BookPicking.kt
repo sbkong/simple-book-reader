@@ -31,6 +31,9 @@ class BookPicking(private val scope: CoroutineScope, private val deleteBook: Del
         Picked(if (book.id in it.ids) it.ids - book.id else it.ids + book.id)
     }
 
+    /** Ticks every one of [books]: the ones on the shelf being shown. */
+    fun pickAll(books: List<Book>) = mutableState.update { Picked(it.ids + books.map(Book::id)) }
+
     /** Stops picking; nothing is deleted. */
     fun clear() {
         mutableState.value = Picked()

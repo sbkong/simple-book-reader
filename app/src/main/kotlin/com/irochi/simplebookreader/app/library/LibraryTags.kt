@@ -1,7 +1,23 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.domain.library.FolderId
+
 /** Names UI tests use to find parts of the library screen. */
 object LibraryTags {
+    const val PICK_ALL = "library-pick-all"
+    const val MOVE_PICKED = "library-move-picked"
+    const val ALL_BOOKS = "library-all-books"
+    const val NEW_FOLDER = "library-new-folder"
+    const val FOLDER_NAME = "library-folder-name"
+    const val RENAME_FOLDER = "library-rename-folder"
+    const val REMOVE_FOLDER = "library-remove-folder"
+    const val MOVE_OUT = "library-move-out"
+    const val MOVE_TO_NEW = "library-move-to-new"
+
+    fun folder(id: FolderId) = "library-folder-${id.value}"
+
+    fun moveTo(id: FolderId) = "library-move-to-${id.value}"
+
     const val DUPLICATE_NAME = "library-duplicate-name"
     const val STOP_PICKING = "library-stop-picking"
     const val DELETE_PICKED = "library-delete-picked"

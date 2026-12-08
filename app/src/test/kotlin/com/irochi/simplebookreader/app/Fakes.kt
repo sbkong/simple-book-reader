@@ -41,6 +41,10 @@ import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.Folders
+import com.irochi.simplebookreader.domain.library.Shelving
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.Library
@@ -99,6 +103,27 @@ class InMemoryBookFiles(private val readable: Boolean = true) : BookFiles {
 
     fun remember(candidate: ImportCandidate, stored: StoredBookFile?) {
         if (stored != null) madeFrom[stored.path] = candidate.source
+    }
+}
+
+class InMemoryFolders : Folders {
+    val kept = MutableStateFlow(Shelving())
+
+    override fun shelving(): Flow<Shelving> = kept
+
+    override suspend fun save(folder: Folder) {
+        val others = kept.value.folders.filterNot { it.id == folder.id }
+        kept.value = kept.value.copy(folders = (others + folder).sortedBy { it.createdAt })
+    }
+
+    override suspend fun remove(id: FolderId) {
+        val now = kept.value
+        kept.value = Shelving(now.folders.filterNot { it.id == id }, now.places.filterValues { it != id })
+    }
+
+    override suspend fun move(books: Set<BookId>, to: FolderId?) {
+        val elsewhere = kept.value.places - books
+        kept.value = kept.value.copy(places = if (to == null) elsewhere else elsewhere + books.associateWith { to })
     }
 }
 

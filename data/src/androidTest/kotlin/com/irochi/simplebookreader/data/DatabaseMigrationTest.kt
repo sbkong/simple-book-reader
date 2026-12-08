@@ -189,6 +189,25 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aLibraryFromBeforeFoldersKeepsItsBooksAndFingerprintsAndGainsTheFolderTables() {
+        helper.createDatabase(NAME, 10).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO book_fingerprints (bookId, fingerprint) VALUES ('b1', 'print')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 11, true).use { migrated ->
+            migrated.query("SELECT fingerprint FROM book_fingerprints WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals("print", rows.getString(0))
+            }
+            migrated.query("SELECT (SELECT COUNT(*) FROM folders) + (SELECT COUNT(*) FROM book_folders)").use { rows ->
+                assertTrue(rows.moveToFirst())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

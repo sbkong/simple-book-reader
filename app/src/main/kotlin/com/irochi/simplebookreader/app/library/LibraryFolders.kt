@@ -1,0 +1,195 @@
+package com.irochi.simplebookreader.app.library
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.ThemeMenu
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.FolderName
+import com.irochi.simplebookreader.domain.library.Shelf
+
+/** A question about folders that is open on the library screen. */
+sealed interface FolderAsk {
+    data object New : FolderAsk
+
+    data class Rename(val folder: Folder) : FolderAsk
+
+    data class Remove(val folder: Folder) : FolderAsk
+
+    /** Where should the ticked books go? */
+    data object Move : FolderAsk
+
+    /** The name of a new folder for the ticked books. */
+    data object MoveToNew : FolderAsk
+}
+
+/** What the reader's answers about folders do. [ask] opens a question, or closes it with null. */
+class FolderAnswers(
+    private val shelves: Shelves,
+    private val picking: BookPicking,
+    private val picked: Set<BookId>,
+    val ask: (FolderAsk?) -> Unit,
+) {
+    val choiceActions = ShelfChoiceActions(shelves::show) { ask(FolderAsk.New) }
+    val moveActions = MoveActions(::moveTo, { ask(FolderAsk.MoveToNew) }, ::close)
+
+    fun close() = ask(null)
+
+    fun create(typed: String): FolderName = shelves.create(typed)
+
+    fun rename(folder: Folder, typed: String): FolderName = shelves.rename(folder, typed)
+
+    fun remove(folder: Folder) {
+        shelves.remove(folder)
+        close()
+    }
+
+    /** Moving the ticked books finishes picking. */
+    fun moveTo(folder: FolderId?) {
+        shelves.move(picked, folder)
+        picking.clear()
+        close()
+    }
+
+    fun moveToNew(typed: String): FolderName =
+        shelves.moveToNew(picked, typed).also { if (it is FolderName.Usable) picking.clear() }
+
+    fun stopPicking() = picking.clear()
+
+    fun pickAll(books: List<Book>) = picking.pickAll(books)
+
+    fun askToDelete() = picking.askToDelete()
+}
+
+/** A folder question as the screen shows it: one of three kinds of dialog. */
+internal sealed interface FolderQuestion {
+    class Name(val title: Int, val initial: String, val onSubmit: (String) -> FolderName) : FolderQuestion
+
+    class Remove(val folder: Folder) : FolderQuestion
+
+    data object Move : FolderQuestion
+}
+
+/** The dialog that puts [asking] to the reader, or null when nothing is being asked. */
+internal fun FolderAnswers.questionFor(asking: FolderAsk?): FolderQuestion? = when (asking) {
+    null -> null
+    FolderAsk.New -> FolderQuestion.Name(R.string.folder_new, "", ::create)
+    is FolderAsk.Rename -> FolderQuestion.Name(R.string.folder_rename, asking.folder.name) { rename(asking.folder, it) }
+    is FolderAsk.Remove -> FolderQuestion.Remove(asking.folder)
+    FolderAsk.Move -> FolderQuestion.Move
+    FolderAsk.MoveToNew -> FolderQuestion.Name(R.string.move_to_new, "", ::moveToNew)
+}
+
+/** Shows whichever folder question is open. */
+@Composable
+internal fun FolderQuestions(question: FolderQuestion?, folders: List<Folder>, answers: FolderAnswers) {
+    when (question) {
+        null -> Unit
+        is FolderQuestion.Name -> NameQuestion(question, answers)
+        is FolderQuestion.Remove -> RemoveQuestion(question.folder, answers)
+        FolderQuestion.Move -> MoveDialog(folders, answers.moveActions)
+    }
+}
+
+@Composable
+private fun NameQuestion(question: FolderQuestion.Name, answers: FolderAnswers) {
+    FolderNameDialog(question.title, question.initial, question.onSubmit, answers::close)
+}
+
+@Composable
+private fun RemoveQuestion(folder: Folder, answers: FolderAnswers) {
+    RemoveFolderDialog(folder, { answers.remove(folder) }, answers::close)
+}
+
+/** Every shelf the reader can look at, with how many books each holds. */
+internal fun shelfChoices(state: ShelvesState, books: List<Book>, allBooks: String): List<ShelfChoice> {
+    val everything = ShelfChoice(
+        label = "$allBooks (${books.size})",
+        shelf = Shelf.Everything,
+        chosen = state.shown == Shelf.Everything,
+        tag = LibraryTags.ALL_BOOKS,
+    )
+    return listOf(everything) + state.shelving.folders.map { folder ->
+        val shelf = Shelf.InFolder(folder.id)
+        val count = state.shelving.countIn(folder.id, books)
+        ShelfChoice("${folder.name} ($count)", shelf, state.shown == shelf, LibraryTags.folder(folder.id))
+    }
+}
+
+/** What decides which bar is at the top: ticked books, the folder on screen, and the books on the shelf. */
+internal class TopState(val picked: Picked, val folder: Folder?, val onShelf: List<Book>)
+
+@Composable
+internal fun LibraryTop(top: TopState, answers: FolderAnswers) {
+    when {
+        top.picked.picking -> PickingBar(top, answers)
+        top.folder != null -> FolderBar(top.folder, answers)
+        else -> LibraryBar()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryBar() {
+    TopAppBar(title = { Text(stringResource(R.string.library_title)) }, actions = { ThemeMenu() })
+}
+
+/** The bar while a folder is on screen: its name, and renaming or removing it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderBar(folder: Folder, answers: FolderAnswers) {
+    TopAppBar(
+        title = { Text(folder.name) },
+        actions = {
+            IconButton({ answers.ask(FolderAsk.Rename(folder)) }, Modifier.testTag(LibraryTags.RENAME_FOLDER)) {
+                Icon(Icons.Filled.Edit, stringResource(R.string.folder_rename))
+            }
+            IconButton({ answers.ask(FolderAsk.Remove(folder)) }, Modifier.testTag(LibraryTags.REMOVE_FOLDER)) {
+                Icon(Icons.Filled.Delete, stringResource(R.string.folder_remove))
+            }
+            ThemeMenu()
+        },
+    )
+}
+
+/** Replaces the bar while books are being picked: how many, a way out, tick all, move and delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PickingBar(top: TopState, answers: FolderAnswers) {
+    val count = top.picked.ids.size
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.library_picked, count, count)) },
+        navigationIcon = {
+            IconButton(onClick = answers::stopPicking, modifier = Modifier.testTag(LibraryTags.STOP_PICKING)) {
+                Icon(Icons.Filled.Close, stringResource(R.string.library_stop_picking))
+            }
+        },
+        actions = {
+            TextButton({ answers.pickAll(top.onShelf) }, Modifier.testTag(LibraryTags.PICK_ALL)) {
+                Text(stringResource(R.string.library_pick_all))
+            }
+            TextButton({ answers.ask(FolderAsk.Move) }, Modifier.testTag(LibraryTags.MOVE_PICKED)) {
+                Text(stringResource(R.string.library_move_picked))
+            }
+            IconButton(onClick = answers::askToDelete, modifier = Modifier.testTag(LibraryTags.DELETE_PICKED)) {
+                Icon(Icons.Filled.Delete, stringResource(R.string.library_delete_picked))
+            }
+        },
+    )
+}

@@ -56,7 +56,8 @@ class LibraryScreenTest {
         { 9L },
         setOf(BookFormat.PDF),
     )
-    private val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves)))
+    private val folders = InMemoryFolders()
+    private val viewModel = LibraryViewModel(library, LibraryActions(importBook, DeleteBook(shelves), folders))
     private val deleted = mutableListOf<Book>()
     private var adds = 0
     private var made = 0
