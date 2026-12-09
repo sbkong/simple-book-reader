@@ -37,6 +37,7 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
+import com.irochi.simplebookreader.domain.reading.chapterBeingRead
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 
 private sealed interface OpenedEpub {
@@ -115,8 +116,8 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
         listOf(
             PanelTab(R.string.book_contents) {
                 val entries = remember(session) { session.tableOfContents() }
-                // An EPUB reports its place as an address, not a page, so no entry is marked as being read.
-                ContentsList(entries, beingRead = null) { target ->
+                val beingRead = open.reading.place?.let { chapterBeingRead(entries, it.locator) }
+                ContentsList(entries, beingRead) { target ->
                     session.goTo(target)
                     close()
                 }

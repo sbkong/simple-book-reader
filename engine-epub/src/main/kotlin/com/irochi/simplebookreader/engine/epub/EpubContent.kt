@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.engine.epub
 
+import com.irochi.simplebookreader.domain.reading.MOST_MATCHES
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TextRange
@@ -56,7 +57,7 @@ class EpubContent internal constructor(private val publication: Publication) {
     private fun entries() = flatten(publication.tableOfContents, depth = 0)
 
     private companion object {
-        const val MAX_HITS = 500
+        const val MAX_HITS = MOST_MATCHES
     }
 }
 

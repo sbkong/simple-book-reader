@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -156,6 +158,17 @@ class EpubReaderScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf("c2.xhtml"), session.wentTo)
+    }
+
+    @Test
+    fun theChapterBeingReadIsMarkedInTheContents() {
+        places.places[book.id] = EpubLocation("{\"href\":\"c2.xhtml\"}", 0.6f)
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+
+        compose.onNodeWithText("Chapter 2").assertIsSelected()
+        compose.onNodeWithText("Chapter 1").assertIsNotSelected()
     }
 
     @Test

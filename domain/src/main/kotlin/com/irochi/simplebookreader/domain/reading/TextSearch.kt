@@ -3,6 +3,9 @@ package com.irochi.simplebookreader.domain.reading
 import kotlin.math.max
 import kotlin.math.min
 
+/** A search through a book stops after this many matches; more would not be read anyway. */
+const val MOST_MATCHES = 500
+
 /** A run of characters in a text: where it starts and how long it is. */
 data class TextRange(val start: Int, val length: Int) {
     init {

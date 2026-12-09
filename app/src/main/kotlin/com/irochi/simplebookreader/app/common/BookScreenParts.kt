@@ -104,14 +104,11 @@ private fun PanelButton(onOpen: () -> Unit) {
 private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
     val description = stringResource(if (marked) R.string.bookmark_remove else R.string.bookmark_add)
     IconButton(onClick = onToggle, modifier = Modifier.testTag(BookTags.BOOKMARK)) {
+        // Filled and coloured when the place is bookmarked, an outline when it is not.
         Icon(
-            imageVector = Icons.Filled.Star,
+            imageVector = if (marked) Icons.Filled.Star else StarOutline,
             contentDescription = description,
-            tint = if (marked) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                LocalContentColor.current.copy(alpha = UNMARKED)
-            },
+            tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
     }
 }
@@ -143,4 +140,3 @@ fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean
     )
 }
 
-private const val UNMARKED = 0.35f

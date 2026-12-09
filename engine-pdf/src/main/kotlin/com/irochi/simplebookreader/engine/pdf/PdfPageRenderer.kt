@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.reading.MOST_MATCHES
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.CropPlan
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -131,7 +132,7 @@ class PdfPageRenderer internal constructor(
 
     private companion object {
         const val MEASURED_PAGES = 40
-        const val MAX_HITS = 500
+        const val MAX_HITS = MOST_MATCHES
         const val BREATHING_ROOM = 0.012f
     }
 }

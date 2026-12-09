@@ -36,13 +36,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.reading.MOST_MATCHES
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.Snippet
 import com.irochi.simplebookreader.domain.reading.Spacing
 import kotlinx.coroutines.flow.Flow
 
 /** What a search has found so far, and whether it is still looking. */
-private data class Found<T>(val hits: List<SearchHit<T>>, val searching: Boolean)
+private data class Found<T>(val hits: List<SearchHit<T>>, val searching: Boolean) {
+    /** The search stopped because there were too many matches, not because the book ended. */
+    val cutShort: Boolean get() = !searching && hits.size >= MOST_MATCHES
+}
 
 /**
  * How a book is searched. Where [choosesSpacing] is true the reader may say whether spaces count;
@@ -79,7 +83,7 @@ fun <T : Any> SearchTab(search: BookSearch<T>, place: @Composable (T) -> String,
         value = Found(hits.toList(), searching = false)
     }
     when {
-        found.hits.isNotEmpty() -> Matches(found.hits, place, onPick)
+        found.hits.isNotEmpty() -> Matches(found, place, onPick)
         found.searching -> Note(stringResource(R.string.search_running))
         asked.words.isNotBlank() -> Note(stringResource(R.string.search_none))
     }
@@ -124,12 +128,13 @@ private fun ExactChoice(exactly: Boolean, onChoose: (Boolean) -> Unit) {
 
 @Composable
 private fun <T : Any> Matches(
-    hits: List<SearchHit<T>>,
+    found: Found<T>,
     place: @Composable (T) -> String,
     onPick: (SearchHit<T>) -> Unit,
 ) {
     LazyColumn {
-        items(hits) { hit ->
+        if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
+        items(found.hits) { hit ->
             Column(Modifier.fillMaxWidth().clickable { onPick(hit) }.padding(horizontal = 28.dp, vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
