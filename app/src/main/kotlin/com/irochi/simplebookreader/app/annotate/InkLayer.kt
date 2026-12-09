@@ -79,6 +79,8 @@ object AnnotateTags {
     const val REDO = "annotate-redo"
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
+    const val SAVE_FAILED = "annotate-save-failed"
+    const val SAVE_RETRY = "annotate-save-retry"
     const val SIGNED_CONTINUE = "annotate-signed-continue"
     const val SIGNED_CANCEL = "annotate-signed-cancel"
 

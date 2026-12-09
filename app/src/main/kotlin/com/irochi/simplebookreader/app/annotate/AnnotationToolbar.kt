@@ -52,9 +52,6 @@ private fun ToolRow(state: DeskState, desk: AnnotationDesk, actions: ToolbarActi
         ToolChips(state.tool, desk::pick)
         UndoRedo(state.drafts.canUndo, state.drafts.canRedo, desk)
         PageSteps(actions)
-        if (state.saveFailed) {
-            Text(stringResource(R.string.annotate_save_failed), color = MaterialTheme.colorScheme.error)
-        }
     }
 }
 
@@ -93,6 +90,30 @@ private fun PageSteps(actions: ToolbarActions) {
     }
     TextButton(actions.onDone, Modifier.testTag(AnnotateTags.DONE)) {
         Text(stringResource(R.string.annotate_done))
+    }
+}
+
+/**
+ * Says that the annotations could not be written into the book, wherever in the book the reader is,
+ * and offers to try again. Nothing is lost meanwhile: what was drawn waits and is kept.
+ */
+@Composable
+fun SaveFailedNotice(failed: Boolean, onRetry: () -> Unit) {
+    if (!failed) return
+    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.testTag(AnnotateTags.SAVE_FAILED)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.annotate_save_failed),
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            TextButton(onRetry, Modifier.testTag(AnnotateTags.SAVE_RETRY)) {
+                Text(stringResource(R.string.annotate_save_retry))
+            }
+        }
     }
 }
 

@@ -170,4 +170,5 @@
     <string name="locked_open">Open</string>
     <string name="search_exact">Match exactly</string>
     <string name="search_exact_hint">Off: found however the words are spaced.</string>
+    <string name="annotate_save_retry">Try again</string>
 </resources>

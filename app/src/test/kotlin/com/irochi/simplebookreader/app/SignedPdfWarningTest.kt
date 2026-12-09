@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
@@ -13,6 +15,7 @@ import com.irochi.simplebookreader.app.annotate.SignatureWarning
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
+import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
 import com.irochi.simplebookreader.domain.library.Book
@@ -22,6 +25,7 @@ import com.irochi.simplebookreader.domain.library.PageCount
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -119,6 +123,27 @@ class SignedPdfWarningTest {
         tap(AnnotateTags.TOGGLE)
 
         warning().assertIsDisplayed()
+    }
+
+    @Test
+    fun aSaveThatFailsIsSaidEvenAfterTheToolsArePutAwayAndCanBeTriedAgain() {
+        show(signed = false)
+        tap(AnnotateTags.TOGGLE)
+        tap(AnnotateTags.tool(Tool.PEN))
+        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+        pages.annotations.writable = false
+
+        tap(AnnotateTags.DONE)
+
+        toolbar().assertDoesNotExist()
+        compose.onNodeWithTag(AnnotateTags.SAVE_FAILED).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.annotate_save_failed)).assertIsDisplayed()
+
+        pages.annotations.writable = true
+        tap(AnnotateTags.SAVE_RETRY)
+
+        compose.onNodeWithTag(AnnotateTags.SAVE_FAILED).assertDoesNotExist()
+        assertEquals(1, pages.annotations.inFile.size)
     }
 
     @Test

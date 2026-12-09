@@ -161,4 +161,5 @@
     <string name="locked_open">열기</string>
     <string name="search_exact">정확히 일치</string>
     <string name="search_exact_hint">끄면 띄어쓰기가 달라도 찾아요.</string>
+    <string name="annotate_save_retry">다시 저장</string>
 </resources>

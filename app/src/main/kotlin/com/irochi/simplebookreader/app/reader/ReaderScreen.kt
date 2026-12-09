@@ -33,6 +33,7 @@ import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.PenStyles
+import com.irochi.simplebookreader.app.annotate.SaveFailedNotice
 import com.irochi.simplebookreader.app.annotate.SignatureQuestion
 import com.irochi.simplebookreader.app.annotate.SignatureWarning
 import com.irochi.simplebookreader.app.annotate.Tool
@@ -134,6 +135,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         },
     ) {
         Column(Modifier.fillMaxSize()) {
+            SaveFailedNotice(deskState.saveFailed, desk::save)
             if (annotating) {
                 AnnotationToolbar(deskState, desk, ToolbarActions(turning.onPrevious, turning.onNext, finish))
             }
