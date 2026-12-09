@@ -64,6 +64,7 @@ import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
+import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -75,9 +76,14 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var container: AppContainer
 
+    private val openBooks: TabsViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The app's opening picture stays up until it is known which books were open, so the
+        // reader never sees an empty screen in between.
+        holdFirstFrameUntil(findViewById(android.R.id.content)) { openBooks.tabs != null }
         setContent {
             ThemedApp(container.storage.theme) {
                 BarsMatching(LocalPaper.current)

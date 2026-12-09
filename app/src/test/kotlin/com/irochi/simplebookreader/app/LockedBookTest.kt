@@ -125,6 +125,23 @@ class LockedBookTest {
     }
 
     @Test
+    fun nothingIsDrawnUntilTheAppIsReadyAndTheWatchingStopsOnceItIs() {
+        val content = android.view.View(context)
+        var ready = false
+        var asked = 0
+        holdFirstFrameUntil(content) {
+            asked++
+            ready
+        }
+
+        assertEquals("drawing is held back", true, content.viewTreeObserver.dispatchOnPreDraw())
+        ready = true
+        assertEquals("drawing goes ahead", false, content.viewTreeObserver.dispatchOnPreDraw())
+        content.viewTreeObserver.dispatchOnPreDraw()
+        assertEquals("it is not asked again once it has said yes", 2, asked)
+    }
+
+    @Test
     fun aPasswordIsRememberedOnlyWhileItsBookIsOpen() {
         val keys = OpenKeys()
         val other = BookId("b2")

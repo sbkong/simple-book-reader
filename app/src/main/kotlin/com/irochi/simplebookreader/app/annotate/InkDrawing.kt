@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -40,6 +41,13 @@ internal class LineStyle(val argb: Int, val width: Float) {
     val color: Color get() = Color(argb)
 }
 
+/**
+ * How a colour is laid on the page. A see-through colour is a highlighter's: it multiplies with
+ * what is under it, so paper takes the colour and letters stay as dark as they were, as they will
+ * be once the line is saved into the book. An opaque colour simply covers.
+ */
+internal fun blendOf(color: Color): BlendMode = if (color.alpha < 1f) BlendMode.Multiply else BlendMode.SrcOver
+
 internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle =
     if (tool == Tool.HIGHLIGHTER) {
         LineStyle(pens.markerColor.argb, pens.markerWidthOfPage * pageWidth)
@@ -53,7 +61,8 @@ internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
         is PageAnnotation.Highlight -> annotation.boxes.forEach { box ->
             val corner = place.onPicture(PagePoint(box.left, box.top), size)
             val opposite = place.onPicture(PagePoint(box.right, box.bottom), size)
-            drawRect(Color(annotation.color.argb), corner, Size(opposite.x - corner.x, opposite.y - corner.y))
+            val color = Color(annotation.color.argb)
+            drawRect(color, corner, Size(opposite.x - corner.x, opposite.y - corner.y), blendMode = blendOf(color))
         }
         is PageAnnotation.Note -> {
             val sheet = NOTE_SHEET * place.pageWidth(size)
@@ -90,7 +99,8 @@ internal fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {
         moveTo(points.first().x, points.first().y)
         points.drop(1).forEach { lineTo(it.x, it.y) }
     }
-    drawPath(path, style.color, style = StrokeStyle(style.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val line = StrokeStyle(style.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawPath(path, style.color, style = line, blendMode = blendOf(style.color))
 }
 
 private const val NOTE_SHEET = 0.04f
