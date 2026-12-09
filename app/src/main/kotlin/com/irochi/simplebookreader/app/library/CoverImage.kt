@@ -58,8 +58,12 @@ class CoverMemory(maxBytes: Int = MEMORY_BYTES) {
     fun read(path: String): Bitmap? {
         val savedAt = File(path).lastModified()
         val known = kept[path]?.takeIf { it.savedAt == savedAt }
-        return known?.picture ?: BitmapFactory.decodeFile(path).also { keep(path, it, savedAt) }
+        return known?.picture ?: pictureIn(path, savedAt).also { keep(path, it, savedAt) }
     }
+
+    /** A file that is not there has no time of saving, and is not even tried: trying leaves an error in the log. */
+    private fun pictureIn(path: String, savedAt: Long): Bitmap? =
+        if (savedAt == NOT_THERE) null else BitmapFactory.decodeFile(path)
 
     private fun keep(path: String, picture: Bitmap?, savedAt: Long) {
         if (picture == null) kept.remove(path) else kept.put(path, Kept(picture, savedAt))
@@ -68,4 +72,5 @@ class CoverMemory(maxBytes: Int = MEMORY_BYTES) {
 
 // About forty covers of the size the library saves.
 private const val MEMORY_BYTES = 32 * 1024 * 1024
+private const val NOT_THERE = 0L
 private val SHOWN = CoverMemory()
