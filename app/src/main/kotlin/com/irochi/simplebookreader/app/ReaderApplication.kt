@@ -147,6 +147,8 @@ internal class PdfPages(path: String, private val id: BookId, private val keys: 
 
     override suspend fun needsPassword(): Boolean = book.needsPassword()
 
+    override suspend fun pageShapes(): List<Float> = book.pageShapes()
+
     /**
      * The password that opened the book is kept while the book stays open, so
      * turning the screen does not ask again.
@@ -219,7 +221,7 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
         override fun received(shared: SharedHighlight) = reading.content.exchange.received(shared)
 
-        override fun shared(bookmark: Bookmark) = reading.content.exchange.shared(bookmark)
+        override suspend fun shared(bookmark: Bookmark) = reading.content.exchange.shared(bookmark)
 
         override fun placeOf(shared: SharedBookmark) = reading.content.exchange.placeOf(shared)
     }

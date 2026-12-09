@@ -73,7 +73,7 @@ interface EpubSharing {
     fun received(shared: SharedHighlight): EpubHighlight?
 
     /** Null when the bookmark is not a readable place in this book. */
-    fun shared(bookmark: Bookmark): SharedBookmark?
+    suspend fun shared(bookmark: Bookmark): SharedBookmark?
 
     /** Where the bookmark is in this book, or null when the book has no such file. */
     fun placeOf(shared: SharedBookmark): EpubLocation?

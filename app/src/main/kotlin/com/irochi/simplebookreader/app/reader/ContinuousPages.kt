@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -38,13 +40,19 @@ internal fun ContinuousPages(
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val width = constraints.maxWidth
         val box = PixelSize(width, width * TALLEST)
-        // Until a page is drawn it takes about a page's room, so only the pages near the screen are drawn.
-        val waiting = with(LocalDensity.current) { Modifier.height((width * USUAL_SHAPE).toDp()) }
+        // Until a page is drawn it takes the room it will need, so only the pages near the screen
+        // are drawn and nothing moves when one appears.
+        val shapes by produceState(emptyList<Float>(), pages) { value = pages.pageShapes() }
+        val density = LocalDensity.current
         val list = rememberLazyListState(initialFirstVisibleItemIndex = reading.page.value)
         FollowScrolling(list, reading.page, turning.onScrolledTo)
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize().testTag(ReaderTags.PAGE),
+            modifier = Modifier
+                .fillMaxSize()
+                // While a tool is in hand one finger draws, so the column is scrolled with two.
+                .then(if (ink.state.tool == Tool.NONE) Modifier else Modifier.twoFingerScroll(list))
+                .testTag(ReaderTags.PAGE),
             userScrollEnabled = ink.state.tool == Tool.NONE,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(GAP.dp),
@@ -58,6 +66,7 @@ internal fun ContinuousPages(
                     highlight = found?.takeIf { it.target == page }?.range,
                     fileRevision = ink.state.fileRevision,
                 )
+                val waiting = with(density) { Modifier.height(heightWhileDrawing(shapes, index, width).toDp()) }
                 AnnotatedPage(pages, request, PageRoom(box, waiting), ink)
             }
         }
@@ -72,6 +81,16 @@ internal fun ContinuousPages(
 private fun FollowScrolling(list: LazyListState, page: PageIndex, onScrolledTo: (PageIndex) -> Unit) {
     LaunchedEffect(list) { snapshotFlow { list.firstVisibleItemIndex }.collect { onScrolledTo(PageIndex(it)) } }
     LaunchedEffect(page) { if (list.firstVisibleItemIndex != page.value) list.scrollToItem(page.value) }
+}
+
+/**
+ * How tall, in pixels, the room kept for a page not yet drawn is: the page's own shape at the
+ * screen's [width], never taller than a page is drawn, and the shape of ordinary paper when the
+ * book could not tell.
+ */
+internal fun heightWhileDrawing(shapes: List<Float>, page: Int, width: Int): Int {
+    val shape = shapes.getOrNull(page)?.takeIf { it > 0f } ?: USUAL_SHAPE
+    return (width * shape.coerceAtMost(TALLEST.toFloat())).toInt()
 }
 
 /** No page is drawn taller than this many times the screen's width. */

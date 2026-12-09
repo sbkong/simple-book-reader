@@ -46,10 +46,11 @@ private suspend fun AwaitPointerEventScope.followUntilFingersLift(touch: Touch, 
 }
 
 /** Follows one touch from first finger down to last finger up. */
-private class Touch(private val slop: Float) {
+internal class Touch(private val slop: Float) {
     private var dragged = Offset.Zero
     private var fingers = 1
     private var moved = false
+    private var zoomed = 1f
 
     /** Returns the change this event makes to the page, with its focus in screen coordinates, if any. */
     fun follow(event: PointerEvent): Pinch? {
@@ -58,6 +59,7 @@ private class Touch(private val slop: Float) {
         val pan = event.calculatePan()
         val focus = event.calculateCentroid(useCurrent = false)
         dragged += pan
+        zoomed *= zoom
         if (zoom != 1f || dragged.getDistance() > slop) moved = true
         if (!moved || !focus.isSpecified) return null
         event.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -71,6 +73,13 @@ private class Touch(private val slop: Float) {
         swipesTurnPages -> swipedToward()
         else -> null
     }
+
+    /**
+     * Which side two fingers swiped toward, when that is what they did: the page fits, and the
+     * fingers moved together sideways rather than apart or together as in a pinch.
+     */
+    fun twoFingerTurn(swipesTurnPages: Boolean): Side? =
+        if (swipesTurnPages && abs(zoomed - 1f) < PINCH_SLACK) swipedToward() else null
 
     private fun tappedSide(position: Offset, area: IntSize): Side? = when {
         position.x < area.width / EDGE_FRACTION -> Side.LEFT
@@ -87,8 +96,11 @@ private class Touch(private val slop: Float) {
 }
 
 /** Moves the focus of a gesture step from the corner of the area to its centre, where zoom is measured from. */
-private fun Pinch.measuredFrom(area: IntSize) =
+internal fun Pinch.measuredFrom(area: IntSize) =
     copy(focusX = focusX - area.width / 2f, focusY = focusY - area.height / 2f)
 
 private const val EDGE_FRACTION = 3
 private const val SWIPE_THRESHOLD_PX = 80f
+
+/** Two fingers swiping together never keep exactly their distance; this much change is not a pinch. */
+private const val PINCH_SLACK = 0.15f

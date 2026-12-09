@@ -44,6 +44,20 @@ class SharedBookmarkTest {
     }
 
     @Test
+    fun `the words at a bookmark's place go out as a quote and it is still read back as a bookmark`() {
+        val quoting = marked.copy(quote = "It was the best of times")
+        val json = encodeAnnotationSet(book, emptyList(), stamp, listOf(quoting))
+
+        val selectors = items(json).single().jsonObject.getValue("target").jsonObject.getValue("selector").jsonArray
+        val quote = selectors.first().jsonObject
+        assertEquals("TextQuoteSelector", quote.getValue("type").jsonPrimitive.content)
+        assertEquals("It was the best of times", quote.getValue("exact").jsonPrimitive.content)
+        assertEquals("ProgressionSelector", selectors.last().jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals(listOf(quoting), decodeBookmarks(json))
+        assertEquals(emptyList<SharedHighlight>(), decodeAnnotationSet(json), "quoting does not make it a highlight")
+    }
+
+    @Test
     fun `a bookmark that knows only its file leaves the rest out`() {
         val target = items(encodeAnnotationSet(book, emptyList(), stamp, listOf(bare))).single().jsonObject
             .getValue("target").jsonObject
@@ -95,7 +109,7 @@ class SharedBookmarkTest {
             listOf(
                 SharedBookmark("says-so", "text/ch1.html", 0.5f, null, 1_706_518_800_000),
                 SharedBookmark("no-body", "text/ch2.html", null, null, 0),
-                SharedBookmark("quoting", "text/ch4.html", 0.75f, null, 0),
+                SharedBookmark("quoting", "text/ch4.html", 0.75f, null, 0, quote = "words"),
             ),
             decodeBookmarks(fromAnotherReader),
             "a note about a page, marked text, and bookmarks with no file or no id are not bookmarks",

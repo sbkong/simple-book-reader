@@ -37,6 +37,12 @@ interface PageSource : Closeable {
     /** Whether the book is digitally signed, so that saving annotations into it makes the signature invalid. */
     suspend fun signed(): Boolean
 
+    /**
+     * How tall each page is for its width, in reading order, known without drawing the pages.
+     * Empty when it cannot be told; a page then takes the shape of ordinary paper until it is drawn.
+     */
+    suspend fun pageShapes(): List<Float>
+
     /** Whether the book stays shut until [unlock] is given its password. */
     suspend fun needsPassword(): Boolean
 

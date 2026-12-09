@@ -2,6 +2,8 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.annotate.penOptions
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
@@ -54,7 +57,7 @@ class PenChoiceTest {
     private val pens = InMemoryPens()
     private var desk: AnnotationDesk? = null
 
-    private fun show() {
+    private fun show(wetInk: WetInk? = null) {
         runBlocking { library.add(book) }
         val storage = ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
         val viewModel = ReaderViewModel(book.id, storage)
@@ -65,6 +68,7 @@ class PenChoiceTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 AnnotationDesk(book.id, InMemoryJournal(), file, scope, pens).also { desk = it }
             },
+            wetInk = wetInk,
         )
         compose.setContent { ReaderScreen(viewModel, tools, onClose = {}) }
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
@@ -131,6 +135,26 @@ class PenChoiceTest {
         assertEquals(0.02f, lastStroke().widthOfPage)
         assertEquals(PenKind.HIGHLIGHTER, lastStroke().kind)
         assertEquals(PenColor.BLUE, pens.kept.value.penColor)
+    }
+
+    @Test
+    fun onlyThePenCanBeMadeToDrawAndTheChoiceIsKeptAndReachesTheDrawingSurface() {
+        val asked = mutableListOf<Boolean>()
+        show(wetInk = { line, _, _ -> asked += line.penOnly })
+        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertDoesNotExist()
+
+        tap(AnnotateTags.tool(Tool.PEN))
+        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertIsOff()
+        assertEquals(false, asked.last())
+
+        tap(AnnotateTags.PEN_ONLY)
+
+        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertIsOn()
+        assertEquals(true, pens.kept.value.penOnly)
+        assertEquals("the surface is told a finger must not draw", true, asked.last())
+
+        tap(AnnotateTags.tool(Tool.ERASER))
+        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertDoesNotExist()
     }
 
     @Test

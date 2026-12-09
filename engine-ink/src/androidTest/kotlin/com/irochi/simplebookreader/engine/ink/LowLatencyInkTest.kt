@@ -84,10 +84,21 @@ class LowLatencyInkTest {
         assertTrue("several spots along the way: ${line.size}", line.size > 2)
         assertEquals(20f, line.first().x, 2f)
         assertEquals(30f, line.first().y, 2f)
-        // The line may run a little past where the pen lifted: about one run in five ended up to
-        // 15 pixels further along with these injected touches. It is recorded in issues.md.
-        assertEquals(200f, line.last().x, OVERSHOOT)
-        assertEquals(120f, line.last().y, OVERSHOOT)
+        // The line is the touches themselves, so it ends where the pen lifted and not a little past it.
+        assertEquals(200f, line.last().x, 2f)
+        assertEquals(120f, line.last().y, 2f)
+    }
+
+    @Test
+    fun theLineIsThereTheMomentThePenLiftsWithNothingToWaitFor() {
+        show(pen.copy(pressure = true))
+
+        penLine(Offset(20f, 40f), Offset(220f, 40f), lightToHard)
+
+        // Not waited for: a line that came later was lost when the page was turned meanwhile.
+        assertEquals(1, strokes.size)
+        assertEquals(220f, strokes.single().spots.last().x, 2f)
+        assertEquals(lightToHard.size, strokes.single().spots.size)
     }
 
     @Test
@@ -128,6 +139,23 @@ class LowLatencyInkTest {
     }
 
     @Test
+    fun whenOnlyThePenMayDrawAFingerDrawsNothingEvenBeforeThePenWasEverUsed() {
+        show(pen.copy(penOnly = true))
+
+        fingerLine(Offset(20f, 150f), Offset(200f, 150f))
+        compose.waitForIdle()
+        assertEquals("a hand rested on the page before the pen came", 0, strokes.size)
+
+        penLine(Offset(20f, 40f), Offset(220f, 40f), lightToHard)
+        assertEquals(1, strokes.size)
+
+        clock += 60_000
+        fingerLine(Offset(20f, 200f), Offset(200f, 200f))
+        compose.waitForIdle()
+        assertEquals("however long ago the pen was used", 1, strokes.size)
+    }
+
+    @Test
     fun aFingerAndABrushThatDoesNotAskGiveNoPressure() {
         show(pen.copy(pressure = true))
         fingerLine(Offset(20f, 30f), Offset(200f, 30f))
@@ -163,7 +191,6 @@ class LowLatencyInkTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
-        const val OVERSHOOT = 20f
         const val STEP_MILLIS = 16L
         const val SETTLE_MILLIS = 1_500L
     }

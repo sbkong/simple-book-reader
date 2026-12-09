@@ -213,6 +213,11 @@ class FakePages(
 
     override suspend fun signed() = isSigned
 
+    /** How tall each page says it is for its width; empty when the book cannot tell. */
+    var shapes = emptyList<Float>()
+
+    override suspend fun pageShapes() = shapes
+
     /** The password the book is kept shut with; null for an ordinary book. */
     var password: String? = null
 
@@ -367,7 +372,7 @@ class FakeSharing(
 
     private fun inThisBook(highlight: EpubHighlight) = highlight.location.locator in files
 
-    override fun shared(bookmark: Bookmark): SharedBookmark? {
+    override suspend fun shared(bookmark: Bookmark): SharedBookmark? {
         val place = (bookmark.place as? BookmarkPlace.Epub)?.location?.takeIf { it.locator in files }
         val id = "bm-${place?.locator}-${place?.progress}"
         return place?.let { SharedBookmark(id, it.locator, it.progress, null, bookmark.createdAt) }
