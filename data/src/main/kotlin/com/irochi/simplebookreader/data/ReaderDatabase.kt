@@ -57,6 +57,10 @@ internal data class ReadingLayoutRow(
     val direction: String,
     @ColumnInfo(defaultValue = "0") val cropMargins: Boolean = false,
     @ColumnInfo(defaultValue = "WHOLE_PAGE") val fit: String = "WHOLE_PAGE",
+    /** The zoom the reader locked for the book; all three are null when none is locked. */
+    val lockedScale: Float? = null,
+    val lockedPanX: Float? = null,
+    val lockedPanY: Float? = null,
 )
 
 @Entity(
@@ -392,7 +396,7 @@ internal interface EpubDao {
         BookFolderRow::class,
         BookReadRow::class,
     ],
-    version = 13,
+    version = 14,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -406,6 +410,7 @@ internal interface EpubDao {
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

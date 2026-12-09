@@ -13,8 +13,6 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.Bookmarks
-import com.irochi.simplebookreader.domain.reading.PageFit
-import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
@@ -122,12 +120,7 @@ class ReaderViewModel(
         )
     }
 
-    override fun read(direction: PageTurnDirection) =
-        change { it.copy(layout = it.layout.copy(direction = direction)) }
-
-    override fun cropMargins(crop: Boolean) = change { it.copy(layout = it.layout.copy(cropMargins = crop)) }
-
-    override fun fit(fit: PageFit) = change { it.copy(layout = it.layout.copy(fit = fit)) }
+    override fun arrange(change: (ReadingLayout) -> ReadingLayout) = change { it.copy(layout = change(it.layout)) }
 
     /** Applies a change to what is being read and remembers whatever part of it changed. */
     private fun change(transform: (ReaderState.Reading) -> ReaderState.Reading) {

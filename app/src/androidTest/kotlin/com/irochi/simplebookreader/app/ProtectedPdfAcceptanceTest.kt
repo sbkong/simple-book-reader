@@ -200,7 +200,7 @@ class ProtectedPdfAcceptanceTest {
         compose.waitUntil(TIMEOUT_MILLIS) {
             compose.onAllNodes(hasTestTag(AnnotateTags.tool(Tool.PEN))).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
+        // The pen is in hand already; choosing it again would put it down.
         compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.4f), Offset(width * 0.8f, height * 0.4f))
         }

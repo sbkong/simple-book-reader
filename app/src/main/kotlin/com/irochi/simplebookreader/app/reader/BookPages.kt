@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,7 +38,6 @@ import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.paper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.ContentBounds
-import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
@@ -46,7 +46,6 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
 import com.irochi.simplebookreader.domain.reading.Zoom
 import com.irochi.simplebookreader.domain.reading.ZoomFrame
-import com.irochi.simplebookreader.domain.reading.fitWidthZoom
 import com.irochi.simplebookreader.domain.reading.sideEnteredFrom
 import com.irochi.simplebookreader.domain.reading.visiblePages
 import kotlin.math.roundToInt
@@ -85,23 +84,27 @@ private fun TurnedPages(
         val screen = PixelSize(constraints.maxWidth, constraints.maxHeight)
         var content by remember { mutableStateOf(PixelSize(0, 0)) }
         val frame = ZoomFrame(content, screen)
-        var zoom by remember(reading.page, layout, frame) {
-            mutableStateOf(if (layout.fit == PageFit.WIDTH) fitWidthZoom(frame) else Zoom.NONE)
+        // Locking or unlocking leaves the page as it is; the lock shows on the next page that comes up.
+        var zoom by remember(reading.page, layout.copy(lockedZoom = null), frame) {
+            mutableStateOf(layout.zoomOn(frame))
         }
+        val locked = layout.lockedZoom != null
+        SideEffect { turning.seen.zoom = zoom }
         // Pages are redrawn finer only once the fingers have settled on a size.
         val settledScale by produceState(Zoom.MIN_SCALE, zoom.scale) {
             delay(SETTLE_MILLIS)
             value = zoom.scale
         }
         val gestures = object : ReaderGestureHandler {
+            /** A locked page stays put: fingers then only turn it. */
             override fun transform(pinch: Pinch) {
-                zoom = zoom.changedBy(pinch, frame)
+                if (!locked) zoom = zoom.changedBy(pinch, frame)
             }
 
             override fun turnToward(side: Side) =
                 if (side == layout.direction.forwardSide) turning.onNext() else turning.onPrevious()
 
-            override fun pageIsWiderThanScreen() = zoom.overflowsSideways(frame)
+            override fun pageIsWiderThanScreen() = !locked && zoom.overflowsSideways(frame)
 
             override fun tappedMiddle() = turning.onMiddleTap()
         }
@@ -204,7 +207,14 @@ class PageTurning(
     val onNext: () -> Unit,
     val onScrolledTo: (PageIndex) -> Unit = {},
     val onMiddleTap: () -> Unit = {},
+    /** Where the pages note how they are enlarged just now, for whoever wants to lock that. */
+    val seen: ZoomSeen = ZoomSeen(),
 )
+
+/** How the page on screen is enlarged and placed at this moment. */
+class ZoomSeen {
+    var zoom: Zoom = Zoom.NONE
+}
 
 private const val SETTLE_MILLIS = 200L
 private const val PERCENT = 100

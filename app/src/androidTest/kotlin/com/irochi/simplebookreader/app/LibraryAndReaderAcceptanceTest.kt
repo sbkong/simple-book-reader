@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -210,8 +211,9 @@ class LibraryAndReaderAcceptanceTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary("Drawn").performClick()
+            // Annotating begins with the pen in hand; choosing it again would put it down.
             compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
-            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
+            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertIsSelected()
             compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
                 swipe(Offset(width * 0.2f, height * 0.4f), Offset(width * 0.8f, height * 0.4f))
             }

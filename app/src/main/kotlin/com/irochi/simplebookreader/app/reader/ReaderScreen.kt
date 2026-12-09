@@ -116,7 +116,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
     val barsChoice = barsChoice()
     val bars = barsChoice.shown || annotating.on
-    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo, barsChoice.onToggle)
+    val zoomSeen = remember { ZoomSeen() }
+    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo, barsChoice.onToggle, zoomSeen)
     BookScaffold(
         bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
         panel = { close ->
@@ -132,6 +133,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
+            ZoomLockButton(reading.layout, zoomSeen, viewModel)
             ViewOptionsMenu(reading.layout, viewModel) { tools.onExport(reading.book, desk::save) }
         },
     ) {

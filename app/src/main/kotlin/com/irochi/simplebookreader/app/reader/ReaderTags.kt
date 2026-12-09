@@ -8,6 +8,7 @@ object ReaderTags {
     const val PAGE_SLIDER = "reader-page-slider"
     const val PAGE_INDICATOR = "reader-page-indicator"
     const val VIEW_OPTIONS = "reader-view-options"
+    const val ZOOM_LOCK = "reader-zoom-lock"
     const val PASSWORD = "reader-password"
     const val PASSWORD_OPEN = "reader-password-open"
     const val PASSWORD_REMOVE = "reader-password-remove"

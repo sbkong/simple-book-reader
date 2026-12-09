@@ -37,6 +37,7 @@ import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
+import com.irochi.simplebookreader.domain.reading.Zoom
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -110,6 +111,8 @@ class LibraryStorageTest {
             ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT),
             ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, cropMargins = true),
             ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, fit = PageFit.WIDTH),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, lockedZoom = Zoom(2.5f, 120f, -40f)),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, lockedZoom = null),
         )
 
         assertNull(storage.readingLayouts.layoutOf(older.id))

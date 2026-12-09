@@ -243,6 +243,27 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun layoutsChosenBeforeAZoomCouldBeLockedAreKeptWithNothingLocked() {
+        helper.createDatabase(13).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL(
+                "INSERT INTO reading_layouts (bookId, mode, direction, cropMargins, fit) " +
+                    "VALUES ('b1', 'SPREAD', 'RIGHT_TO_LEFT', 1, 'WIDTH')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(14).use { migrated ->
+            migrated.prepare("SELECT mode, cropMargins, fit, lockedScale, lockedPanX FROM reading_layouts").use { rows ->
+                assertTrue(rows.step())
+                assertEquals("SPREAD", rows.getText(0))
+                assertEquals(1, rows.getInt(1))
+                assertEquals("WIDTH", rows.getText(2))
+                assertTrue("nothing is locked", rows.isNull(3) && rows.isNull(4))
+            }
+        }
+    }
+
+    @Test
     fun aLibraryFromBeforeReadingHistoryKeepsItsFoldersAndStartsWithNoHistory() {
         helper.createDatabase(12).use { old ->
             old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")

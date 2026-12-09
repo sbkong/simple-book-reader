@@ -6,6 +6,7 @@ import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ViewMode
+import com.irochi.simplebookreader.domain.reading.Zoom
 
 internal class RoomReadingLayouts(private val dao: ReadingLayoutDao) : ReadingLayouts {
     override suspend fun layoutOf(book: BookId): ReadingLayout? =
@@ -15,6 +16,7 @@ internal class RoomReadingLayouts(private val dao: ReadingLayoutDao) : ReadingLa
                 direction = PageTurnDirection.valueOf(it.direction),
                 cropMargins = it.cropMargins,
                 fit = PageFit.valueOf(it.fit),
+                lockedZoom = lockedIn(it),
             )
         }
 
@@ -26,8 +28,17 @@ internal class RoomReadingLayouts(private val dao: ReadingLayoutDao) : ReadingLa
                 direction = layout.direction.name,
                 cropMargins = layout.cropMargins,
                 fit = layout.fit.name,
+                lockedScale = layout.lockedZoom?.scale,
+                lockedPanX = layout.lockedZoom?.panX,
+                lockedPanY = layout.lockedZoom?.panY,
             ),
         )
+}
+
+/** The locked zoom a row holds, when all of it is there. */
+private fun lockedIn(row: ReadingLayoutRow): Zoom? {
+    val scale = row.lockedScale ?: return null
+    return Zoom(scale, row.lockedPanX ?: 0f, row.lockedPanY ?: 0f)
 }
 
 private const val SINGLE_PAGE = "SINGLE_PAGE"

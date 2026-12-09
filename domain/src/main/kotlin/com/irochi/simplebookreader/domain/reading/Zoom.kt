@@ -26,7 +26,8 @@ data class Zoom(val scale: Float, val panX: Float, val panY: Float) {
     /** True when the page is wider than the screen, so sideways drags should move it rather than turn it. */
     fun overflowsSideways(frame: ZoomFrame): Boolean = frame.content.width * scale > frame.screen.width + ROUNDING
 
-    private fun keptOnScreen(frame: ZoomFrame): Zoom {
+    /** The same zoom, moved no further than where an edge of the page meets the edge of the screen. */
+    fun keptOnScreen(frame: ZoomFrame): Zoom {
         val reachX = frame.reach(frame.content.width, frame.screen.width, scale)
         val reachY = frame.reach(frame.content.height, frame.screen.height, scale)
         return copy(panX = panX.coerceIn(-reachX, reachX), panY = panY.coerceIn(-reachY, reachY))
