@@ -145,6 +145,8 @@ class ReaderScreenTest {
 
         page().performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
         indicator().assertTextEquals("2 / 3")
+        // The middle puts the bars away and brings them back; the page stays.
+        page().performTouchInput { click(Offset(width / 2f, height / 2f)) }
         page().performTouchInput { click(Offset(width / 2f, height / 2f)) }
         indicator().assertTextEquals("2 / 3")
         page().performTouchInput { click(Offset(width * 0.1f, height / 2f)) }

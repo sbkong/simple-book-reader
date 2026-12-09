@@ -39,7 +39,7 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
     val pens = ink.state.pens
     val finger = FingerOn(page, place, ink.actions, pens)
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
-    Box(modifier) {
+    Box(modifier.penErases(active = tool != Tool.NONE, onErase = finger::erase)) {
         DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)), pens)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }

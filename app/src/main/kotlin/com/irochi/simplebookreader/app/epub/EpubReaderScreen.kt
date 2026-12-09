@@ -76,7 +76,7 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
             open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
         },
     ) {
-        Body(state, opened, viewModel::moved)
+        Body(state, opened, Shown(bars, viewModel::moved))
         open?.let { Marks(it.session, marks, tools.marks) }
     }
 }
@@ -118,12 +118,12 @@ private class PanelActions(
 
 /** What fills the screen under the top bar: the pages, or why there are none. */
 @Composable
-private fun Body(state: EpubReaderState, opened: OpenedEpub?, onMoved: (EpubLocation) -> Unit) {
+private fun Body(state: EpubReaderState, opened: OpenedEpub?, shown: Shown) {
     when {
         state == EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
         opened == OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
         state is EpubReaderState.Reading && opened is OpenedEpub.Ready ->
-            PagesWithProgress(opened.session, state, onMoved)
+            PagesWithProgress(opened.session, state, shown)
     }
 }
 
@@ -196,13 +196,16 @@ private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): Str
 private fun PagesWithProgress(
     session: EpubSession,
     reading: EpubReaderState.Reading,
-    onMoved: (EpubLocation) -> Unit,
+    shown: Shown,
 ) {
     Box(Modifier.fillMaxSize()) {
-        Pages(session, reading.typography, onMoved)
-        PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
+        Pages(session, reading.typography, shown.onMoved)
+        if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
     }
 }
+
+/** How the pages are shown: with the bars and the progress label or without, and who hears where the reader is. */
+private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit)
 
 /**
  * The engine draws the pages into an ordinary view. They are on screen only while the app is

@@ -44,30 +44,31 @@ class ListedAnnotation(
 class AnnotationListing(
     val saved: List<SavedAnnotation>,
     val waiting: List<PageAnnotation>,
-    val onErase: (SavedAnnotation) -> Unit,
-    val onDiscard: (PageAnnotation) -> Unit,
-    /** Puts a new annotation on the page, to be saved like anything just drawn. */
-    val onDraw: (PageAnnotation) -> Unit = {},
+    /** Takes a saved annotation out of the file; with a second one, that one takes its place. */
+    val onErase: (SavedAnnotation, PageAnnotation?) -> Unit,
+    /** Drops an annotation still waiting; with a second one, that one takes its place. */
+    val onDiscard: (PageAnnotation, PageAnnotation?) -> Unit,
 ) {
     /** Everything in the book from front to back; on a page, what is saved comes before what is waiting. */
     fun lines(): List<ListedAnnotation> =
         (
-            saved.map { listed(it.annotation, unsaved = false) { onErase(it) } } +
-                waiting.map { listed(it, unsaved = true) { onDiscard(it) } }
+            saved.map { listed(it.annotation, unsaved = false) { other -> onErase(it, other) } } +
+                waiting.map { listed(it, unsaved = true) { other -> onDiscard(it, other) } }
             ).sortedBy { it.annotation.page.value }
 
     /**
-     * A note is rewritten by taking the old one away and pinning one with the new words in the
-     * same spot. Undo takes these two steps back one at a time.
+     * [change] removes the annotation when given nothing, and puts another in its place when given
+     * one. A note is rewritten that way: one with the new words takes the old one's place in the
+     * same spot, as a single step to undo.
      */
-    private fun listed(annotation: PageAnnotation, unsaved: Boolean, remove: () -> Unit): ListedAnnotation {
-        val note = annotation as? PageAnnotation.Note ?: return ListedAnnotation(annotation, unsaved, remove)
-        return ListedAnnotation(annotation, unsaved, remove) { words ->
-            if (words != note.text) {
-                remove()
-                onDraw(note.copy(text = words))
-            }
-        }
+    private fun listed(
+        annotation: PageAnnotation,
+        unsaved: Boolean,
+        change: (PageAnnotation?) -> Unit,
+    ): ListedAnnotation {
+        val note = annotation as? PageAnnotation.Note
+        val rewrite = note?.let { old -> { words: String -> if (words != old.text) change(old.copy(text = words)) } }
+        return ListedAnnotation(annotation, unsaved, { change(null) }, rewrite)
     }
 }
 

@@ -146,7 +146,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
                 val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
                 val ink = InkLayer(deskState, actions, tools.wetInk)
                 BookPages(reading, pages, found, turning, ink)
-                PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
+                if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
             if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
@@ -246,7 +246,7 @@ private fun Panel(
                 }
                 val desk = sources.desk
                 val waiting = sources.deskState.drafts.pending
-                AnnotationList(AnnotationListing(saved, waiting, desk::erase, desk::discard, desk::drew)) {
+                AnnotationList(AnnotationListing(saved, waiting, desk::erase, desk::discard)) {
                     goTo(it.page, null)
                 }
             },

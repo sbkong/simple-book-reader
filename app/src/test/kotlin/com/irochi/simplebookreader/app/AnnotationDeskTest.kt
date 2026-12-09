@@ -137,6 +137,36 @@ class AnnotationDeskTest {
     }
 
     @Test
+    fun `a saved note given other words is changed in one step and one undo brings the old words back`() {
+        val old = PageAnnotation.Note(PageIndex(0), PagePoint(0.2f, 0.2f), "old words")
+        val new = old.copy(text = "new words")
+        file.inFile += old
+        val desk = desk()
+
+        desk.erase(SavedAnnotation(0, old), replacement = new)
+
+        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(listOf(new), pending(desk))
+        assertEquals(listOf(new), journal.kept[book], "the new words are written down at once")
+        desk.undo()
+        assertEquals(listOf(old), pending(desk), "one undo: the new note is gone and the old one waits again")
+    }
+
+    @Test
+    fun `a waiting note given other words is changed in one step too`() {
+        val old = PageAnnotation.Note(PageIndex(0), PagePoint(0.2f, 0.2f), "old words")
+        val new = old.copy(text = "new words")
+        val desk = desk()
+        desk.drew(old)
+
+        desk.discard(old, replacement = new)
+
+        assertEquals(listOf(new), pending(desk))
+        desk.undo()
+        assertEquals(listOf(old), pending(desk))
+    }
+
+    @Test
     fun `an annotation chosen from a list is erased from the file or dropped from what is waiting`() {
         file.inFile += first
         val desk = desk()

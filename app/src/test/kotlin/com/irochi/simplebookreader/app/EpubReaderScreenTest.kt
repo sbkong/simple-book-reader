@@ -168,11 +168,12 @@ class EpubReaderScreenTest {
         session.middle.tryEmit(Unit)
         compose.waitForIdle()
         compose.onNodeWithTag(BookTags.CONTENTS).assertDoesNotExist()
-        compose.onNodeWithTag(EpubTags.PROGRESS).assertIsDisplayed()
+        compose.onNodeWithTag(EpubTags.PROGRESS).assertDoesNotExist()
 
         session.middle.tryEmit(Unit)
         compose.waitForIdle()
         compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+        compose.onNodeWithTag(EpubTags.PROGRESS).assertIsDisplayed()
     }
 
     @Test

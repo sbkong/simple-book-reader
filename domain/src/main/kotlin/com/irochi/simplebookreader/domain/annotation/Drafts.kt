@@ -24,6 +24,12 @@ data class Drafts(
      */
     fun erased(annotation: PageAnnotation) = did(Step.Erased(annotation))
 
+    /**
+     * The reader changed [old] into [new], as when a note gets other words. It is one step: undo
+     * brings [old] back and takes [new] away together. Where [old] came from is as with [erased].
+     */
+    fun replaced(old: PageAnnotation, new: PageAnnotation) = did(Step.Replaced(old, new))
+
     fun undo(): Drafts {
         val step = done.lastOrNull() ?: return this
         return Drafts(step.undoneOn(pending), done.dropLast(1), undone + step)
@@ -57,6 +63,13 @@ data class Drafts(
             override fun doneOn(pending: List<PageAnnotation>) = pending - annotation
 
             override fun undoneOn(pending: List<PageAnnotation>) = pending + annotation
+        }
+
+        /** [annotation] took the place of [old]. */
+        data class Replaced(val old: PageAnnotation, override val annotation: PageAnnotation) : Step {
+            override fun doneOn(pending: List<PageAnnotation>) = pending - old + annotation
+
+            override fun undoneOn(pending: List<PageAnnotation>) = pending - annotation + old
         }
     }
 
