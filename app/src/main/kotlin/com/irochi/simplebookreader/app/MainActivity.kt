@@ -18,12 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -31,28 +29,20 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalPaper
-import com.irochi.simplebookreader.app.common.TabActions
-import com.irochi.simplebookreader.app.common.TabStrip
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
-import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubTools
 import com.irochi.simplebookreader.app.epub.NotesRequest
 import com.irochi.simplebookreader.app.epub.message
-import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryViewModel
-import com.irochi.simplebookreader.app.library.ShelfActions
-import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.app.reader.ReaderScreen
-import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
 import com.irochi.simplebookreader.domain.library.Book
@@ -65,7 +55,6 @@ import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
-import com.irochi.simplebookreader.domain.reading.ThemeSettings
 import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
@@ -79,15 +68,16 @@ class MainActivity : FragmentActivity() {
     lateinit var container: AppContainer
 
     private val openBooks: TabsViewModel by viewModels()
+    private val look: ThemeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // The app's opening picture stays up until it is known which books were open, so the
-        // reader never sees an empty screen in between.
-        holdFirstFrameUntil(findViewById(android.R.id.content)) { openBooks.tabs != null }
+        // The app's opening picture stays up until it is known which books were open and which
+        // look was chosen, so the reader never sees an empty screen or the wrong colours in between.
+        holdFirstFrameUntil(findViewById(android.R.id.content)) { readyToShow(openBooks.tabs, look.theme) }
         setContent {
-            ThemedApp(container.storage.theme) {
+            ThemedApp(look) {
                 BarsMatching(LocalPaper.current)
                 ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
             }
@@ -109,12 +99,13 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-/** Shows [content] in the look the reader chose, which is the device's own until they choose. */
+/**
+ * Shows [content] in the look the reader chose, which is the device's own until they choose and
+ * for the moment it takes to read their choice.
+ */
 @Composable
-private fun ThemedApp(settings: ThemeSettings, content: @Composable () -> Unit) {
-    val theme by settings.theme().collectAsStateWithLifecycle(ReaderTheme.SYSTEM)
-    val scope = rememberCoroutineScope()
-    AppTheme(ThemeChoice(theme) { chosen -> scope.launch { settings.save(chosen) } }) {
+internal fun ThemedApp(look: ThemeViewModel, content: @Composable () -> Unit) {
+    AppTheme(ThemeChoice(look.theme ?: ReaderTheme.SYSTEM, look::choose)) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }
