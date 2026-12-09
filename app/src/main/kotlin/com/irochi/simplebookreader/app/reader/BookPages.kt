@@ -1,5 +1,13 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -25,6 +33,7 @@ import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.paper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.ContentBounds
@@ -33,12 +42,15 @@ import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.Side
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
 import com.irochi.simplebookreader.domain.reading.Zoom
 import com.irochi.simplebookreader.domain.reading.ZoomFrame
 import com.irochi.simplebookreader.domain.reading.fitWidthZoom
-import kotlinx.coroutines.delay
+import com.irochi.simplebookreader.domain.reading.sideEnteredFrom
+import com.irochi.simplebookreader.domain.reading.visiblePages
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * The page area: one page, or two facing pages meeting in the middle like an open book, which the
@@ -90,6 +102,8 @@ private fun TurnedPages(
                 if (side == layout.direction.forwardSide) turning.onNext() else turning.onPrevious()
 
             override fun pageIsWiderThanScreen() = zoom.overflowsSideways(frame)
+
+            override fun tappedMiddle() = turning.onMiddleTap()
         }
         val shown = layout.direction.leftToRight(reading.visible)
         val pageBox = PixelSize(screen.width / shown.size, screen.height)
@@ -109,7 +123,7 @@ private fun TurnedPages(
                 .testTag(ReaderTags.PAGE),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
+            Box(
                 Modifier
                     .wrapContentSize(unbounded = true)
                     .onSizeChanged { content = PixelSize(it.width, it.height) }
@@ -120,15 +134,15 @@ private fun TurnedPages(
                         translationY = zoom.panY
                     },
             ) {
-                shown.forEach { page ->
-                    val request = PageRequest(
-                        page = page,
-                        cropMargins = layout.cropMargins,
-                        zoomScale = settledScale,
-                        highlight = found?.takeIf { it.target == page }?.range,
-                        fileRevision = ink.state.fileRevision,
-                    )
-                    AnnotatedPage(pages, request, PageRoom(pageBox), ink)
+                PagesInTurn(reading) { visible ->
+                    Row {
+                        layout.direction.leftToRight(visible).forEach { page ->
+                            val marked = found?.takeIf { it.target == page }?.range
+                            val request =
+                                PageRequest(page, layout.cropMargins, settledScale, marked, ink.state.fileRevision)
+                            AnnotatedPage(pages, request, PageRoom(pageBox), ink)
+                        }
+                    }
                 }
             }
         }
@@ -147,8 +161,50 @@ internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRo
     }
 }
 
-/** What turning the page forward and back does, and what scrolling to a page does. */
-class PageTurning(val onPrevious: () -> Unit, val onNext: () -> Unit, val onScrolledTo: (PageIndex) -> Unit = {})
+/**
+ * Shows the pages on screen through [content]. When the reader chose an effect, the pages of the
+ * view being left give way to the new ones with it; otherwise they simply change.
+ */
+@Composable
+private fun PagesInTurn(reading: ReaderState.Reading, content: @Composable (List<PageIndex>) -> Unit) {
+    val effect = LocalTurnChoice.current?.effect ?: TurnEffect.NONE
+    if (effect == TurnEffect.NONE) {
+        content(reading.visible)
+        return
+    }
+    val book = reading.book
+    val layout = reading.layout
+    AnimatedContent(
+        targetState = reading.page,
+        transitionSpec = { turnWith(effect, sideEnteredFrom(initialState, targetState, layout.direction)) },
+        label = "page turn",
+    ) { page ->
+        content(visiblePages(page, book.pageCount, layout.mode))
+    }
+}
+
+/** How the pages change places: sliding in from [from], or fading. Their room changes at once. */
+internal fun turnWith(effect: TurnEffect, from: Side): ContentTransform {
+    val toward = if (from == Side.RIGHT) 1 else -1
+    val room = SizeTransform(clip = false) { _, _ -> snap() }
+    return if (effect == TurnEffect.SLIDE) {
+        val incoming = slideInHorizontally { it * toward }
+        ContentTransform(incoming, slideOutHorizontally { -it * toward }, sizeTransform = room)
+    } else {
+        ContentTransform(fadeIn(), fadeOut(), sizeTransform = room)
+    }
+}
+
+/**
+ * What turning the page forward and back does, what scrolling to a page does, and what a tap in
+ * the middle of the page does.
+ */
+class PageTurning(
+    val onPrevious: () -> Unit,
+    val onNext: () -> Unit,
+    val onScrolledTo: (PageIndex) -> Unit = {},
+    val onMiddleTap: () -> Unit = {},
+)
 
 private const val SETTLE_MILLIS = 200L
 private const val PERCENT = 100

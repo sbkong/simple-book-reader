@@ -301,6 +301,10 @@ class FakeEpubSession(
     var closed = false
     override val location: Flow<EpubLocation> = moves
 
+    /** Taps on the middle of the page, sent by the test. */
+    val middle = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    override val middleTaps: Flow<Unit> = middle
+
     override fun show(container: View, typography: EpubTypography) {
         showing = true
         shownWith = typography

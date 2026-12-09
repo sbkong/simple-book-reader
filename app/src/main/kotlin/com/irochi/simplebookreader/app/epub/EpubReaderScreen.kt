@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -66,8 +67,9 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val reading = state as? EpubReaderState.Reading
     val opened = reading?.let { openedEpub(it, tools.openSession) }
     val open = openBook(reading, opened, marks)
+    val bars = barsShown(open?.session)
     BookScaffold(
-        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
         panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
         options = {
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
@@ -77,6 +79,22 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
         Body(state, opened, viewModel::moved)
         open?.let { Marks(it.session, marks, tools.marks) }
     }
+}
+
+private class BarActions(val onClose: () -> Unit, val onToggleBookmark: () -> Unit)
+
+/** The top bar of an EPUB; until the book is read from the library it has no title and no bookmark button. */
+private fun barFor(reading: EpubReaderState.Reading?, actions: BarActions, shown: Boolean): BookBar {
+    val title = reading?.book?.title.orEmpty()
+    return BookBar(title, actions.onClose, reading?.bookmarked, actions.onToggleBookmark, shown = shown)
+}
+
+/** Whether the top bar is on screen: a tap in the middle of the page puts it away and brings it back. */
+@Composable
+private fun barsShown(session: EpubSession?): Boolean {
+    var shown by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(session) { session?.middleTaps?.collect { shown = !shown } }
+    return shown
 }
 
 /** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */

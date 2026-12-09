@@ -4,11 +4,12 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,22 +19,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.ThemeChoice
+import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
@@ -55,11 +57,10 @@ import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
-import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
 @AndroidEntryPoint
@@ -105,7 +106,8 @@ class MainActivity : FragmentActivity() {
  */
 @Composable
 internal fun ThemedApp(look: ThemeViewModel, content: @Composable () -> Unit) {
-    AppTheme(ThemeChoice(look.theme ?: ReaderTheme.SYSTEM, look::choose)) {
+    val theme = ThemeChoice(look.theme ?: ReaderTheme.SYSTEM, look::choose)
+    AppTheme(theme, TurnChoice(look.turnEffect, look::chooseTurn)) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }

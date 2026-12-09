@@ -9,21 +9,21 @@ import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.MarkerColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenColor
+import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.PenWidth
 import com.irochi.simplebookreader.domain.annotation.Pens
-import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
-import com.irochi.simplebookreader.domain.library.RememberedTabs
-import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.library.RememberedTabs
+import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -35,7 +35,9 @@ import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -45,7 +47,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class LibraryStorageTest {
@@ -421,6 +422,15 @@ class LibraryStorageTest {
 
         assertEquals(chosen, storage.pens.pens().first())
         assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
+    }
+
+    @Test
+    fun thePageTurnEffectIsKeptAndItIsTheDefaultAtFirst() = runTest {
+        assertEquals(TurnEffect.DEFAULT, storage.turnEffect.effect().first())
+
+        storage.turnEffect.save(TurnEffect.NONE)
+
+        assertEquals(TurnEffect.NONE, storage.turnEffect.effect().first())
     }
 
     @Test

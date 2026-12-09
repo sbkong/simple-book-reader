@@ -223,6 +223,7 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override val marked: Flow<MarkedText> = reading.marks.marked
     override val tapped: Flow<String> = reading.marks.tapped
+    override val middleTaps: Flow<Unit> = reading.middleTaps
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 

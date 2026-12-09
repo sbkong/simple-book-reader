@@ -142,10 +142,13 @@ fun SaveFailedNotice(failed: Boolean, onRetry: () -> Unit) {
     }
 }
 
-/** Asks for the text of a note. Saving an empty note is the same as cancelling. */
+/**
+ * Asks for the text of a note, starting from [initial] when a note is being changed. Saving an
+ * empty note is the same as cancelling.
+ */
 @Composable
-fun NoteDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+fun NoteDialog(onSave: (String) -> Unit, onDismiss: () -> Unit, initial: String = "") {
+    var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tool_note)) },

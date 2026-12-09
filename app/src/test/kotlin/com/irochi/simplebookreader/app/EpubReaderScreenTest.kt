@@ -161,6 +161,21 @@ class EpubReaderScreenTest {
     }
 
     @Test
+    fun aTapInTheMiddleOfThePagePutsTheBarAwayAndAnotherBringsItBack() {
+        show()
+        compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+
+        session.middle.tryEmit(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.CONTENTS).assertDoesNotExist()
+        compose.onNodeWithTag(EpubTags.PROGRESS).assertIsDisplayed()
+
+        session.middle.tryEmit(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+    }
+
+    @Test
     fun theChapterBeingReadIsMarkedInTheContents() {
         places.places[book.id] = EpubLocation("{\"href\":\"c2.xhtml\"}", 0.6f)
         show()

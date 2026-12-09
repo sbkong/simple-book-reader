@@ -22,7 +22,8 @@ import kotlin.math.abs
 
 /**
  * Two fingers zoom, one finger drags a zoomed page, a sideways swipe on a page that fits turns it,
- * and a tap on the left or right third turns toward that side. The middle third is left alone.
+ * and a tap on the left or right third turns toward that side. A tap on the middle third is
+ * reported on its own.
  */
 @Composable
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
@@ -33,7 +34,7 @@ fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
             val swipesTurnPages = !current.pageIsWiderThanScreen()
             val touch = Touch(viewConfiguration.touchSlop)
             followUntilFingersLift(touch) { step -> current.transform(step.measuredFrom(size)) }
-            touch.turnFor(start, size, swipesTurnPages)?.let(current::turnToward)
+            touch.report(Lifted(start, size, swipesTurnPages), current)
         }
     }
 }
@@ -74,6 +75,19 @@ internal class Touch(private val slop: Float) {
         else -> null
     }
 
+    /** Tells [handler] what this touch came to now that the fingers are up: a turn, a tap on the middle, or nothing. */
+    fun report(lifted: Lifted, handler: ReaderGestureHandler) {
+        val side = turnFor(lifted.start, lifted.area, lifted.swipesTurnPages)
+        when {
+            side != null -> handler.turnToward(side)
+            tappedMiddle(lifted.start, lifted.area) -> handler.tappedMiddle()
+        }
+    }
+
+    /** Whether this touch was one finger tapping the middle, where a tap turns nothing. */
+    fun tappedMiddle(start: Offset, area: IntSize): Boolean =
+        fingers == 1 && !moved && tappedSide(start, area) == null
+
     /**
      * Which side two fingers swiped toward, when that is what they did: the page fits, and the
      * fingers moved together sideways rather than apart or together as in a pinch.
@@ -94,6 +108,9 @@ internal class Touch(private val slop: Float) {
         else -> Side.LEFT
     }
 }
+
+/** Where a touch began, the area it was in, and whether a sideways swipe there turns the page. */
+internal class Lifted(val start: Offset, val area: IntSize, val swipesTurnPages: Boolean)
 
 /** Moves the focus of a gesture step from the corner of the area to its centre, where zoom is measured from. */
 internal fun Pinch.measuredFrom(area: IntSize) =

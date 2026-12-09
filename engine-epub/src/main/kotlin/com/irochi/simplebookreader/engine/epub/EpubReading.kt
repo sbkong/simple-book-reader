@@ -3,13 +3,16 @@ package com.irochi.simplebookreader.engine.epub
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.lifecycleScope
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.LineSpacing
 import com.irochi.simplebookreader.domain.reading.Paper
+import java.io.Closeable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -17,18 +20,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
-import androidx.lifecycle.lifecycleScope
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.input.InputListener
+import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
-import java.io.Closeable
 
 /**
  * One EPUB open for reading. [show] puts its pages into a container on screen; the reader turns
@@ -55,6 +58,15 @@ class EpubReading internal constructor(
             navigator.value?.submitPreferences(typography.toPreferences(chosen))
         }
 
+    private val middleTapped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    @OptIn(ExperimentalReadiumApi::class)
+    private val middle = object : InputListener {
+        override fun onTap(event: TapEvent): Boolean = middleTapped.tryEmit(Unit)
+    }
+
+    /** Each tap on the middle of the page, away from the sides that turn it. */
+    val middleTaps: Flow<Unit> get() = middleTapped
+
     /** Where the pages open the next time they are shown: the saved place, then wherever they were hidden. */
     private var resumeAt: Locator? = start?.toLocator()
 
@@ -78,7 +90,9 @@ class EpubReading internal constructor(
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
         val fragment = created as? EpubNavigatorFragment ?: error("Readium made an unexpected fragment: $created")
         fragments.beginTransaction().replace(containerId, fragment, TAG).commitNow()
+        // Taps at the sides turn the page and stop there; any other tap is one on the middle.
         fragment.addInputListener(DirectionalNavigationAdapter(fragment))
+        fragment.addInputListener(middle)
         navigator.value = fragment
         marks.shownIn(fragment)
     }
