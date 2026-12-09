@@ -273,7 +273,7 @@ class LibraryScreenTest {
         runBlocking { library.add(book) }
         show()
 
-        compose.onNodeWithText(context.getString(R.string.book_pages, 373)).assertIsDisplayed()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.book_pages, 373, 373)).assertIsDisplayed()
         compose.onNodeWithText("Deep Learning").assertIsDisplayed().performClick()
 
         assertEquals(listOf(book), opened)

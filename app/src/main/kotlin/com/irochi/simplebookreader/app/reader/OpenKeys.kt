@@ -20,3 +20,20 @@ class OpenKeys {
         keys.remove(book)
     }
 }
+
+/** What can be done with a protected book once its password is typed. */
+internal class Doors(
+    /** Opens the book as it is. False when the password is wrong. */
+    val open: suspend (String) -> Boolean,
+    /** Takes the protection off the library's copy. False when the password is wrong. */
+    val removeProtection: suspend (String) -> Boolean,
+    /** Keeps the password while the book stays open, so turning the screen does not ask again. */
+    val keep: (String) -> Unit,
+)
+
+/**
+ * Opens the book with [password]. [forGood] takes the protection off first, and then there is
+ * nothing to keep; otherwise the password that opened the book is kept.
+ */
+internal suspend fun Doors.unlock(password: String, forGood: Boolean): Boolean =
+    if (forGood) removeProtection(password) && open(password) else open(password).also { if (it) keep(password) }

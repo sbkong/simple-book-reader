@@ -42,6 +42,8 @@ class CoverFiles(
         return true
     }
 
+    override suspend fun missing(id: BookId): Boolean = withContext(dispatcher) { !fileOf(id).exists() }
+
     override suspend fun delete(id: BookId) {
         withContext(dispatcher) { fileOf(id).delete() }
     }

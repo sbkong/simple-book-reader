@@ -27,6 +27,7 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.OpenTab
 import com.irochi.simplebookreader.domain.library.OpenTabs
 import com.irochi.simplebookreader.domain.library.PageCount
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -116,6 +117,25 @@ class LockedBookTest {
         assertEquals(listOf("a guess", SECRET), pages.tried)
         assertEquals("the password stays on the book unless asked", listOf(false, false), pages.forGood)
         compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+    }
+
+    @Test
+    fun whileThePasswordIsBeingTriedTheScreenSaysSoAndTakesNoSecondTry() {
+        open(password = SECRET)
+        val slow = CompletableDeferred<Unit>()
+        pages.unlocking = slow
+        compose.onNodeWithTag(ReaderTags.PASSWORD_CHECKING).assertDoesNotExist()
+
+        type(SECRET)
+
+        compose.onNodeWithTag(ReaderTags.PASSWORD_CHECKING).assertIsDisplayed()
+        compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).assertIsNotEnabled()
+
+        slow.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()
+        assertEquals(listOf(SECRET), pages.tried)
     }
 
     @Test

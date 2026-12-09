@@ -2,13 +2,17 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +28,9 @@ import com.irochi.simplebookreader.domain.library.BookKey
  */
 @Composable
 fun PasswordDialog(asked: PasswordAsked, onUnlock: (BookKey) -> Unit, onDismiss: () -> Unit) {
-    // A wrong password is a new question, so the field starts empty again.
-    val typed = remember(asked) { TextFieldState() }
+    val typed = remember(asked.candidate) { TextFieldState() }
+    // A wrong password is a new question, so the field is empty again once the try is over.
+    LaunchedEffect(asked) { if (!asked.checking) typed.clearText() }
     val answer = { remove: Boolean -> onUnlock(BookKey(typed.text.toString(), removeProtection = remove)) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -42,15 +47,22 @@ fun PasswordDialog(asked: PasswordAsked, onUnlock: (BookKey) -> Unit, onDismiss:
                 )
                 Text(stringResource(R.string.password_question), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.password_note), style = MaterialTheme.typography.bodySmall)
+                if (asked.checking) Checking()
             }
         },
-        confirmButton = { Choices(typed.text.isNotEmpty(), answer) },
+        confirmButton = { Choices(typed.text.isNotEmpty() && !asked.checking, answer) },
         dismissButton = {
             TextButton(onDismiss, Modifier.testTag(LibraryTags.PASSWORD_CANCEL)) {
                 Text(stringResource(R.string.password_cancel))
             }
         },
     )
+}
+
+/** The sign that the password just typed is being tried. */
+@Composable
+private fun Checking() {
+    LinearProgressIndicator(Modifier.fillMaxWidth().testTag(LibraryTags.PASSWORD_CHECKING))
 }
 
 /** The two ways to add the book: with the protection taken off the copy, or left on. */

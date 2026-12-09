@@ -20,7 +20,9 @@ import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
 import com.irochi.simplebookreader.app.epub.NotesPlaces
+import com.irochi.simplebookreader.app.reader.Doors
 import com.irochi.simplebookreader.app.reader.OpenKeys
+import com.irochi.simplebookreader.app.reader.unlock
 import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.data.CoverFiles
 import com.irochi.simplebookreader.data.CoverImageSource
@@ -42,6 +44,7 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportStorage
+import com.irochi.simplebookreader.domain.library.RestoreCovers
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
@@ -127,7 +130,13 @@ class AppContainer @Inject constructor(
     )
 
     /** What the library screen does to the library. */
-    val libraryActions = LibraryActions(importBook, deleteBook, storage.folders, storage.history)
+    val libraryActions = LibraryActions(
+        importBook,
+        deleteBook,
+        storage.folders,
+        storage.history,
+        RestoreCovers(shelves, checks.probe)::invoke,
+    )
 
     /** Where a paged book's place and layout are kept; [startingLayout] is for a book never opened before. */
     fun readerStorage(startingLayout: ReadingLayout) = ReaderStorage(
@@ -155,17 +164,9 @@ internal class PdfPages(
 
     override suspend fun pageShapes(cropMargins: Boolean): List<Float> = book.pageShapes(cropMargins)
 
-    /**
-     * The password that opened the book is kept while the book stays open, so
-     * turning the screen does not ask again. When the protection is taken off for good there is
-     * nothing to keep.
-     */
-    override suspend fun unlock(password: String, forGood: Boolean): Boolean {
-        val removed = forGood && removeProtection(password)
-        val opened = (removed || !forGood) && book.unlock(password)
-        if (opened && !removed) keys.keep(id, password)
-        return opened
-    }
+    private val doors = Doors(book::unlock, removeProtection) { keys.keep(id, it) }
+
+    override suspend fun unlock(password: String, forGood: Boolean): Boolean = doors.unlock(password, forGood)
 
     override val annotations: AnnotationFile = book.annotations
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
     var asking by remember { mutableStateOf<FolderAsk?>(null) }
     val picking = viewModel.picking
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val coversRestored by viewModel.coversRestored.collectAsStateWithLifecycle()
     val open: (Book) -> Unit = { book ->
         viewModel.opened(book)
         shelf.onOpen(book)
@@ -79,9 +81,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
         ) {
             // The recently read row belongs to the whole library, and steps aside while books are being picked.
             val above = recent.takeIf { it.isNotEmpty() && shelves.folder == null && !picked.picking }
-            Shelf(onShelf, emptyMessage(shelves), { above?.let { RecentBooks(it, covers, open) } }) { book ->
-                val touch = if (picked.picking) ({ picking.toggle(book) }) else ({ open(book) })
-                BookCard(book, covers, CardState(book.id in picked.ids, touch) { picking.toggle(book) })
+            // Covers made just now are files the cards have not looked at, so the shelf starts over once.
+            key(coversRestored) {
+                Shelf(onShelf, emptyMessage(shelves), { above?.let { RecentBooks(it, covers, open) } }) { book ->
+                    val touch = if (picked.picking) ({ picking.toggle(book) }) else ({ open(book) })
+                    BookCard(book, covers, CardState(book.id in picked.ids, touch) { picking.toggle(book) })
+                }
             }
         }
     }

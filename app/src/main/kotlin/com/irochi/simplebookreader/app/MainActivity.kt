@@ -26,7 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -175,10 +177,11 @@ private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit)
 @Composable
 private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var asked by remember { mutableStateOf<NotesRequest?>(null) }
     val answer: (Uri?) -> Unit = { place ->
         container.epubNotes.answered(asked, place?.toString()) { result ->
-            Toast.makeText(context, result.message(context.resources), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, result.message(resources), Toast.LENGTH_SHORT).show()
         }
         asked = null
     }
@@ -192,7 +195,10 @@ private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit
 
 @Composable
 private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) {
-    val screen = LocalConfiguration.current.let { ScreenShape(it.screenWidthDp, it.screenHeightDp) }
+    val window = LocalWindowInfo.current.containerSize
+    val screen = with(LocalDensity.current) {
+        ScreenShape(window.width.toDp().value.toInt(), window.height.toDp().value.toInt())
+    }
     val reader = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(key = book.value) {
         it.create(book.value, ReadingLayout.startingOn(screen))
     }

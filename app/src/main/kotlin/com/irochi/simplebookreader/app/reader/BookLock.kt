@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
@@ -49,9 +50,19 @@ class BookLock(private val pages: PageSource) {
         state = if (pages.needsPassword()) LockState.LOCKED else LockState.OPEN
     }
 
+    /** A password is being tried right now; a large book takes a moment. */
+    var trying by mutableStateOf(false)
+        private set
+
     /** Tries the password; [forGood] also takes the protection off the library's copy. */
     suspend fun tryWith(password: String, forGood: Boolean) {
-        if (pages.unlock(password, forGood)) state = LockState.OPEN else failed++
+        if (trying) return
+        trying = true
+        try {
+            if (pages.unlock(password, forGood)) state = LockState.OPEN else failed++
+        } finally {
+            trying = false
+        }
     }
 }
 
@@ -89,10 +100,11 @@ private fun PasswordForm(lock: BookLock) {
         Button(
             onClick = { scope.launch { lock.tryWith(typed.text.toString(), forGood) } },
             modifier = Modifier.testTag(ReaderTags.PASSWORD_OPEN),
-            enabled = typed.text.isNotEmpty(),
+            enabled = typed.text.isNotEmpty() && !lock.trying,
         ) {
             Text(stringResource(R.string.locked_open))
         }
+        if (lock.trying) LinearProgressIndicator(Modifier.testTag(ReaderTags.PASSWORD_CHECKING))
     }
 }
 
