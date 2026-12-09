@@ -131,6 +131,14 @@ class ProtectedAndSignedPdfTest {
     }
 
     @Test
+    fun theShapeOfEveryPageIsKnownWithoutDrawingAny() = runTest {
+        PdfBook(SamplePdf.withPages(3).path).use { book ->
+            assertEquals(listOf(1.5f, 1.5f, 1.5f), book.pageShapes())
+        }
+        PdfBook(SamplePdf.garbage().path).use { assertEquals(emptyList<Float>(), it.pageShapes()) }
+    }
+
+    @Test
     fun aFileThatIsNotAPdfIsNotUnlocked() = runTest {
         val file = SamplePdf.garbage()
 

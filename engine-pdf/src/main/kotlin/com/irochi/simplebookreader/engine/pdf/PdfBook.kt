@@ -62,6 +62,18 @@ class PdfBook(
 ) : Closeable {
     private val file = OpenPdf(path, password)
 
+    /**
+     * How tall each page is for its width, in reading order. Reading it does not draw anything,
+     * so it is quick even for a long book. Empty when the file cannot be opened.
+     */
+    suspend fun pageShapes(): List<Float> = withContext(dispatcher) {
+        file.use { open ->
+            (0 until (open?.pageCount?.value ?: 0)).map { index ->
+                checkNotNull(open).pageSize(PageIndex(index)).let { it.height / it.width }
+            }
+        }
+    }
+
     /** Whether nothing can be read until [unlock] is given the file's password. */
     suspend fun needsPassword(): Boolean = withContext(dispatcher) { file.needsPassword() }
 

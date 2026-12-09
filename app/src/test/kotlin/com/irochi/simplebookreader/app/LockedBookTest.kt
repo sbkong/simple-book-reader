@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.reader.OpenKeys
+import com.irochi.simplebookreader.app.reader.heightWhileDrawing
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTags
@@ -109,6 +110,18 @@ class LockedBookTest {
         compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()
         compose.onNodeWithTag(AnnotateTags.TOGGLE).assertIsDisplayed()
         assertEquals(listOf("a guess", SECRET), pages.tried)
+    }
+
+    @Test
+    fun aPageNotYetDrawnIsGivenTheRoomItsOwnShapeNeeds() {
+        val shapes = listOf(1.5f, 0.5f, 9f, 0f)
+
+        assertEquals(1500, heightWhileDrawing(shapes, page = 0, width = 1000))
+        assertEquals("a wide page takes little room", 500, heightWhileDrawing(shapes, page = 1, width = 1000))
+        assertEquals("no taller than a page is ever drawn", 2000, heightWhileDrawing(shapes, page = 2, width = 1000))
+        assertEquals("a shape that makes no sense is ordinary paper", 1400, heightWhileDrawing(shapes, 3, 1000))
+        assertEquals("and so is a page the book did not tell about", 1400, heightWhileDrawing(shapes, 4, 1000))
+        assertEquals(1400, heightWhileDrawing(emptyList(), page = 0, width = 1000))
     }
 
     @Test
