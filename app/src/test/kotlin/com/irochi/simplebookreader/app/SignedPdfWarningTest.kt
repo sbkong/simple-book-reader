@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -60,6 +61,14 @@ class SignedPdfWarningTest {
         )
         val viewModel = ReaderViewModel(book.id, storage)
         compose.setContent { ReaderScreen(viewModel, tools, onClose = {}) }
+        compose.waitForIdle()
+    }
+
+    /** Takes the tool in hand. Annotating begins with the pen, and choosing the tool in hand would put it down. */
+    private fun take(tool: Tool) {
+        val chip = compose.onNodeWithTag(AnnotateTags.tool(tool))
+        val inHand = chip.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
+        if (!inHand) chip.performClick()
         compose.waitForIdle()
     }
 
@@ -129,7 +138,7 @@ class SignedPdfWarningTest {
     fun aSaveThatFailsIsSaidEvenAfterTheToolsArePutAwayAndCanBeTriedAgain() {
         show(signed = false)
         tap(AnnotateTags.TOGGLE)
-        tap(AnnotateTags.tool(Tool.PEN))
+        take(Tool.PEN)
         compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
         pages.annotations.writable = false
 

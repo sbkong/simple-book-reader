@@ -113,7 +113,7 @@ class AppContainer @Inject constructor(
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
-        AnnotationDesk(book.id, storage.annotationJournal, file, longLived, storage.pens)
+        AnnotationDesk(book.id, storage.annotationJournal, file, longLived, storage.pens, storage.lastTool)
 
     private val shelves = ImportStorage(storage.library, storage.files, covers, storage.fingerprints)
 

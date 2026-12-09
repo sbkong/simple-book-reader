@@ -425,6 +425,30 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun theToolLastInHandIsRememberedForTheBookItWasUsedInAndForNoOther() = runTest {
+        assertNull(storage.lastTool.lastIn(BookId("b1")))
+
+        storage.lastTool.keep(BookId("b1"), "HIGHLIGHTER")
+        assertEquals("HIGHLIGHTER", storage.lastTool.lastIn(BookId("b1")))
+        assertNull("another book starts afresh", storage.lastTool.lastIn(BookId("b2")))
+
+        storage.lastTool.keep(BookId("b2"), "ERASER")
+        assertNull("only the last book annotated is remembered", storage.lastTool.lastIn(BookId("b1")))
+        assertEquals("ERASER", storage.lastTool.lastIn(BookId("b2")))
+    }
+
+    @Test
+    fun theBarsAreShownUntilTheyArePutAwayAndThatIsKept() = runTest {
+        assertEquals(true, storage.bars.shown().first())
+
+        storage.bars.save(false)
+        assertEquals(false, storage.bars.shown().first())
+
+        storage.bars.save(true)
+        assertEquals(true, storage.bars.shown().first())
+    }
+
+    @Test
     fun thePageTurnEffectIsKeptAndItIsTheDefaultAtFirst() = runTest {
         assertEquals(TurnEffect.DEFAULT, storage.turnEffect.effect().first())
 

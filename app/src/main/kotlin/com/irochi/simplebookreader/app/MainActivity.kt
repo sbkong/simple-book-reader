@@ -34,7 +34,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalPaper
-import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
@@ -54,7 +53,6 @@ import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.OpenTab
 import com.irochi.simplebookreader.domain.library.OpenTabs
 import com.irochi.simplebookreader.domain.reading.Paper
-import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import dagger.hilt.android.AndroidEntryPoint
@@ -76,7 +74,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         // The app's opening picture stays up until it is known which books were open and which
         // look was chosen, so the reader never sees an empty screen or the wrong colours in between.
-        holdFirstFrameUntil(findViewById(android.R.id.content)) { readyToShow(openBooks.tabs, look.theme) }
+        holdFirstFrameUntil(findViewById(android.R.id.content)) { readyToShow(openBooks.tabs, look.read) }
         setContent {
             ThemedApp(look) {
                 BarsMatching(LocalPaper.current)
@@ -106,8 +104,7 @@ class MainActivity : FragmentActivity() {
  */
 @Composable
 internal fun ThemedApp(look: ThemeViewModel, content: @Composable () -> Unit) {
-    val theme = ThemeChoice(look.theme ?: ReaderTheme.SYSTEM, look::choose)
-    AppTheme(theme, TurnChoice(look.turnEffect, look::chooseTurn)) {
+    AppTheme(look.themeChoice(), TurnChoice(look.turnEffect, look::chooseTurn), look.barsChoice()) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }

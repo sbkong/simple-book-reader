@@ -35,14 +35,16 @@ class PenButtonEraserTest {
 
     private val erased = mutableListOf<PagePoint>()
     private val drawn = mutableListOf<PageAnnotation>()
+    private val started = mutableListOf<Boolean>()
     private val notes = mutableListOf<PagePoint>()
     private val actions = object : InkActions {
         override fun drew(annotation: PageAnnotation) {
             drawn += annotation
         }
 
-        override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) {
+        override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) {
             erased += at
+            started += starts
         }
 
         override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = Unit
@@ -107,6 +109,8 @@ class PenButtonEraserTest {
         assertEquals(0.2f, erased.first().x, NEAR)
         assertEquals(0.8f, erased.last().x, NEAR)
         assertTrue("nothing is drawn with it", drawn.isEmpty())
+        assertEquals("one pass: it starts where the pen lands", listOf(true), started.filter { it })
+        assertTrue(started.first())
     }
 
     @Test

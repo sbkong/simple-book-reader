@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.annotation.PenSettings
+import com.irochi.simplebookreader.domain.annotation.ToolMemory
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookFingerprints
 import com.irochi.simplebookreader.domain.library.Folders
@@ -13,6 +14,7 @@ import com.irochi.simplebookreader.domain.library.OutsideFiles
 import com.irochi.simplebookreader.domain.library.ReadingHistory
 import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.TabMemory
+import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.Bookmarks
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
@@ -41,7 +43,9 @@ class LibraryStorage private constructor(
     val folders: Folders = RoomFolders(database.folders())
     val history: ReadingHistory = RoomReadingHistory(database.books())
     val pens: PenSettings = RoomPenSettings(database.settings())
+    val lastTool: ToolMemory = RoomToolMemory(database.settings())
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
+    val bars: BarSettings = RoomBarSettings(database.settings())
     val turnEffect: TurnEffectSettings = RoomTurnEffectSettings(database.settings())
     val tabs: TabMemory = RoomTabMemory(database.settings())
     val shelf: ShelfMemory = RoomShelfMemory(database.settings())

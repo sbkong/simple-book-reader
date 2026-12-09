@@ -6,5 +6,8 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 /** The look the reader chose for the app, and how to choose another. */
 class ThemeChoice(val theme: ReaderTheme, val onChoose: (ReaderTheme) -> Unit)
 
+/** Whether the bars around an open book are on screen, and what a tap on the middle of the page does about it. */
+class BarsChoice(val shown: Boolean, val onToggle: () -> Unit)
+
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

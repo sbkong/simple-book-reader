@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -75,6 +77,14 @@ class PenChoiceTest {
         compose.waitForIdle()
     }
 
+    /** Takes the tool in hand. Annotating begins with the pen, and choosing the tool in hand would put it down. */
+    private fun take(tool: Tool) {
+        val chip = compose.onNodeWithTag(AnnotateTags.tool(tool))
+        val inHand = chip.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
+        if (!inHand) chip.performClick()
+        compose.waitForIdle()
+    }
+
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
@@ -92,21 +102,21 @@ class PenChoiceTest {
     @Test
     fun colourAndThicknessAreOfferedOnlyWhileThePenOrTheHighlighterIsInHand() {
         show()
-        compose.onNodeWithTag(AnnotateTags.color(PenColor.RED.name)).assertDoesNotExist()
 
-        tap(AnnotateTags.tool(Tool.PEN))
+        // Annotating begins with the pen in hand, so its colours are there at once.
+        take(Tool.PEN)
         compose.onNodeWithTag(AnnotateTags.color(PenColor.BLACK.name)).assertIsSelected()
         compose.onNodeWithTag(AnnotateTags.width(PenWidth.MEDIUM.name)).assertIsSelected()
         compose.onNodeWithContentDescription(text(R.string.color_red)).assertIsNotSelected()
 
-        tap(AnnotateTags.tool(Tool.ERASER))
+        take(Tool.ERASER)
         compose.onNodeWithTag(AnnotateTags.color(PenColor.RED.name)).assertDoesNotExist()
     }
 
     @Test
     fun thePenDrawsInTheColourAndThicknessChosenAndTheChoiceIsKept() {
         show()
-        tap(AnnotateTags.tool(Tool.PEN))
+        take(Tool.PEN)
 
         tap(AnnotateTags.color(PenColor.RED.name))
         tap(AnnotateTags.width(PenWidth.THICK.name))
@@ -122,10 +132,10 @@ class PenChoiceTest {
     @Test
     fun theHighlighterHasItsOwnColourAndThicknessApartFromThePens() {
         show()
-        tap(AnnotateTags.tool(Tool.PEN))
+        take(Tool.PEN)
         tap(AnnotateTags.color(PenColor.BLUE.name))
 
-        tap(AnnotateTags.tool(Tool.HIGHLIGHTER))
+        take(Tool.HIGHLIGHTER)
         compose.onNodeWithTag(AnnotateTags.color(MarkerColor.YELLOW.name)).assertIsSelected()
         tap(AnnotateTags.color(MarkerColor.PINK.name))
         tap(AnnotateTags.width(PenWidth.THIN.name))
@@ -141,9 +151,7 @@ class PenChoiceTest {
     fun onlyThePenCanBeMadeToDrawAndTheChoiceIsKeptAndReachesTheDrawingSurface() {
         val asked = mutableListOf<Boolean>()
         show(wetInk = { line, _, _ -> asked += line.penOnly })
-        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertDoesNotExist()
-
-        tap(AnnotateTags.tool(Tool.PEN))
+        take(Tool.PEN)
         compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertIsOff()
         assertEquals(false, asked.last())
 
@@ -153,8 +161,34 @@ class PenChoiceTest {
         assertEquals(true, pens.kept.value.penOnly)
         assertEquals("the surface is told a finger must not draw", true, asked.last())
 
-        tap(AnnotateTags.tool(Tool.ERASER))
+        take(Tool.ERASER)
         compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertDoesNotExist()
+    }
+
+    @Test
+    fun annotatingBeginsWithThePenInHand() {
+        show()
+
+        compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertIsSelected()
+        assertEquals(Tool.PEN, checkNotNull(desk).state.value.tool)
+    }
+
+    @Test
+    fun howTheEraserWorksIsChosenWhileItIsInHandAndTheChoiceIsKept() {
+        show()
+        compose.onNodeWithTag(AnnotateTags.ERASER_PART).assertDoesNotExist()
+
+        take(Tool.ERASER)
+        compose.onNodeWithTag(AnnotateTags.ERASER_WHOLE).assertIsSelected()
+        compose.onNodeWithText(text(R.string.eraser_part)).assertIsNotSelected()
+
+        tap(AnnotateTags.ERASER_PART)
+
+        compose.onNodeWithTag(AnnotateTags.ERASER_PART).assertIsSelected()
+        assertEquals(true, pens.kept.value.eraserCuts)
+
+        tap(AnnotateTags.ERASER_WHOLE)
+        assertEquals(false, pens.kept.value.eraserCuts)
     }
 
     @Test
@@ -162,7 +196,7 @@ class PenChoiceTest {
         pens.kept.value = Pens(penColor = PenColor.GREEN, penWidth = PenWidth.THIN)
         show()
 
-        tap(AnnotateTags.tool(Tool.PEN))
+        take(Tool.PEN)
         compose.onNodeWithTag(AnnotateTags.color(PenColor.GREEN.name)).assertIsSelected()
         draw()
 

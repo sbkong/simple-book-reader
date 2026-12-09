@@ -183,4 +183,6 @@
     <string name="turn_slide">Page turn: slide</string>
     <string name="turn_fade">Page turn: fade</string>
     <string name="turn_none">Page turn: no effect</string>
+    <string name="eraser_whole">Whole line</string>
+    <string name="eraser_part">Only the part touched</string>
 </resources>

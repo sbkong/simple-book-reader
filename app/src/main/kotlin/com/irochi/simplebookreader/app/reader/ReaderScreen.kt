@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -48,6 +49,7 @@ import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.SearchTab
+import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -105,20 +107,16 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     }
     // The search match the reader chose to look at; it stays marked on its page until another is chosen.
     var found by remember { mutableStateOf<SearchHit<PageIndex>?>(null) }
-    var annotating by rememberSaveable { mutableStateOf(false) }
+    val annotatingNow = rememberSaveable { mutableStateOf(false) }
+    val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
     var agreedToSign by rememberSaveable { mutableStateOf(false) }
     val signature = remember(pages) { SignatureWarning(agreedToSign) { agreedToSign = true } }
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
-    var barsWanted by rememberSaveable { mutableStateOf(true) }
-    val bars = barsWanted || annotating
-    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo) { barsWanted = !barsWanted }
-    val finish: () -> Unit = {
-        annotating = false
-        desk.pick(Tool.NONE)
-        desk.save()
-    }
+    val barsChoice = barsChoice()
+    val bars = barsChoice.shown || annotating.on
+    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo, barsChoice.onToggle)
     BookScaffold(
         bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
         panel = { close ->
@@ -129,8 +127,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             }
         },
         options = {
-            val begin: () -> Unit = { scope.launch { annotating = signature.allows(pages.signed()) } }
-            val toggle: () -> Unit = { if (annotating) finish() else begin() }
+            val begin: () -> Unit = { scope.launch { if (signature.allows(pages.signed())) annotating.start() } }
+            val toggle: () -> Unit = { if (annotating.on) annotating.finish() else begin() }
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
@@ -139,8 +137,9 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     ) {
         Column(Modifier.fillMaxSize()) {
             SaveFailedNotice(deskState.saveFailed, desk::save)
-            if (annotating) {
-                AnnotationToolbar(deskState, desk, ToolbarActions(turning.onPrevious, turning.onNext, finish))
+            if (annotating.on) {
+                val actions = ToolbarActions(turning.onPrevious, turning.onNext, annotating::finish)
+                AnnotationToolbar(deskState, desk, actions)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
@@ -151,8 +150,28 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
     }
-    SignatureQuestion(signature) { annotating = true }
+    SignatureQuestion(signature, annotating::start)
     NoteQuestion(noteAt, desk) { noteAt = null }
+}
+
+/**
+ * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book
+ * or the pen, and ends with the tool put down and everything drawn saved.
+ */
+private class Annotating(private val desk: AnnotationDesk, now: MutableState<Boolean>) {
+    var on by now
+        private set
+
+    fun start() {
+        on = true
+        desk.pick(desk.state.value.startingTool)
+    }
+
+    fun finish() {
+        on = false
+        desk.pick(Tool.NONE)
+        desk.save()
+    }
 }
 
 /** Asks for the text of the note the reader is pinning at [place], if they are pinning one. */
@@ -181,7 +200,8 @@ private fun inkActions(
         if (desk.state.value.tool == Tool.NONE) desk.save()
     }
 
-    override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = desk.eraseAt(page, at, pageAspect)
+    override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =
+        desk.eraseAt(page, at, pageAspect, starts)
 
     /** The text between the two points is looked up in the book, then marked. Off the text, nothing happens. */
     override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) {

@@ -65,6 +65,59 @@ class DraftsTest {
     }
 
     @Test
+    fun `one rub of the eraser takes a line away and leaves its pieces as one step`() {
+        val pieces = listOf(line(0, 0.1f to 0.1f, 0.2f to 0.1f), line(0, 0.4f to 0.1f, 0.5f to 0.1f))
+
+        val rubbed = Drafts.NONE.drew(first).drew(second).rubbed(first, pieces, joins = false)
+
+        assertEquals(listOf(second) + pieces, rubbed.pending)
+        assertEquals(listOf(second, first), rubbed.undo().pending)
+        assertEquals(listOf(second) + pieces, rubbed.undo().redo().pending)
+    }
+
+    @Test
+    fun `a whole pass of the eraser is undone at once however often it rubbed`() {
+        val half = line(0, 0.1f to 0.1f, 0.3f to 0.1f)
+        val quarter = line(0, 0.1f to 0.1f, 0.2f to 0.1f)
+        val drawn = Drafts.NONE.drew(first).drew(second)
+
+        val pass = drawn
+            .rubbed(first, listOf(half), joins = false)
+            .rubbed(half, listOf(quarter), joins = true)
+            .rubbed(second, emptyList(), joins = true)
+
+        assertEquals(listOf(quarter), pass.pending)
+        assertEquals(setOf(first, second), pass.undo().pending.toSet(), "one undo and both lines are whole again")
+        assertEquals(listOf(quarter), pass.undo().redo().pending)
+    }
+
+    @Test
+    fun `a new pass of the eraser is a step of its own`() {
+        val drawn = Drafts.NONE.drew(first).drew(second)
+
+        val twoPasses = drawn.rubbed(first, emptyList(), joins = false).rubbed(second, emptyList(), joins = false)
+
+        assertEquals(listOf(second), twoPasses.undo().pending, "only the second pass is taken back")
+    }
+
+    @Test
+    fun `a rub cannot join a step that was not the eraser's`() {
+        val rubbed = Drafts.NONE.drew(first).rubbed(first, emptyList(), joins = true)
+
+        assertEquals(listOf(first), rubbed.undo().pending, "the drawing before it is not undone with it")
+    }
+
+    @Test
+    fun `a line rubbed out of the file is drawn again by undo`() {
+        val piece = line(0, 0.1f to 0.1f, 0.2f to 0.1f)
+
+        val rubbed = Drafts.NONE.rubbed(first, listOf(piece), joins = false)
+
+        assertEquals(listOf(piece), rubbed.pending)
+        assertEquals(listOf(first), rubbed.undo().pending)
+    }
+
+    @Test
     fun `erasing can be undone`() {
         val drafts = Drafts.NONE.drew(first).drew(second).erased(first)
         assertEquals(listOf(second), drafts.pending)

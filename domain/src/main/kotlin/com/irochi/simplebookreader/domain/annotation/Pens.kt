@@ -44,6 +44,8 @@ data class Pens(
     val markerWidth: PenWidth = PenWidth.MEDIUM,
     /** Only a pen draws lines; a finger or a resting hand never does. */
     val penOnly: Boolean = false,
+    /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
+    val eraserCuts: Boolean = false,
 ) {
     /** The colour of the highlighter, which is also what marked text is tinted with. */
     val markerInk: InkColor get() = InkColor(markerColor.argb)
@@ -62,7 +64,7 @@ data class Pens(
 
     /** The choice as one short line of text. */
     fun encoded(): String =
-        listOf(penColor.name, penWidth.name, markerColor.name, markerWidth.name, penOnly.toString()).joinToString(",")
+        listOf(penColor.name, penWidth.name, markerColor.name, markerWidth.name, penOnly, eraserCuts).joinToString(",")
 
     companion object {
         /** Reads what [encoded] wrote. Anything else, a part that is no longer known included, gives the defaults. */
@@ -74,12 +76,15 @@ data class Pens(
             val markerWidth = PenWidth.entries.firstOrNull { it.name == parts.getOrNull(MARKER_WIDTH_PART) }
             val whole = listOf(penColor, penWidth, markerColor, markerWidth).none { it == null }
             // What was written before the pen-only choice existed has no fifth part: any touch draws.
-            val penOnly = parts.getOrNull(PEN_ONLY_PART) == true.toString()
-            return if (whole) Pens(penColor!!, penWidth!!, markerColor!!, markerWidth!!, penOnly) else Pens()
+            // The same goes for the eraser, written sixth: without it the eraser takes whole lines.
+            val penOnly = parts.getOrNull(PEN_ONLY_PART).toBoolean()
+            val cuts = parts.getOrNull(ERASER_PART).toBoolean()
+            return if (whole) Pens(penColor!!, penWidth!!, markerColor!!, markerWidth!!, penOnly, cuts) else Pens()
         }
 
         private const val MARKER_WIDTH_PART = 3
         private const val PEN_ONLY_PART = 4
+        private const val ERASER_PART = 5
         private val PEN_WIDTHS = mapOf(PenWidth.THIN to 0.002f, PenWidth.MEDIUM to 0.004f, PenWidth.THICK to 0.008f)
         private val MARKER_WIDTHS = mapOf(PenWidth.THIN to 0.02f, PenWidth.MEDIUM to 0.03f, PenWidth.THICK to 0.045f)
     }

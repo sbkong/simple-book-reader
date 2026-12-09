@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,6 +31,7 @@ import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.SearchTab
+import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
@@ -92,9 +92,10 @@ private fun barFor(reading: EpubReaderState.Reading?, actions: BarActions, shown
 /** Whether the top bar is on screen: a tap in the middle of the page puts it away and brings it back. */
 @Composable
 private fun barsShown(session: EpubSession?): Boolean {
-    var shown by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(session) { session?.middleTaps?.collect { shown = !shown } }
-    return shown
+    val choice = barsChoice()
+    val toggle by rememberUpdatedState(choice.onToggle)
+    LaunchedEffect(session) { session?.middleTaps?.collect { toggle() } }
+    return choice.shown
 }
 
 /** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */
