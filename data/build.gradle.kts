@@ -25,6 +25,18 @@ android {
         debug { enableUnitTestCoverage = true }
     }
     testOptions {
+        // A virtual tablet that Gradle downloads, starts and stops by itself:
+        // gradlew tabletDebugAndroidTest runs the device tests with no tablet connected.
+        managedDevices {
+            localDevices {
+                create("tablet") {
+                    device = "Pixel Tablet"
+                    apiLevel = libs.versions.virtualTabletApi.get().toInt()
+                    systemImageSource = "aosp-atd"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
         // The tests need the app's files and the schemas, as on a device.
         unitTests.isIncludeAndroidResources = true
     }

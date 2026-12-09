@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.engine.epub
 
+import android.content.Context
 import androidx.lifecycle.lifecycleScope
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.MarkedText
@@ -9,6 +10,7 @@ import kotlinx.coroutines.launch
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.shared.publication.Locator
 
 /** The reader's highlights in one open EPUB: drawn over the text, made from selected words, and tapped. */
 class EpubMarks internal constructor(private val content: EpubContent) {
@@ -44,16 +46,24 @@ class EpubMarks internal constructor(private val content: EpubContent) {
     internal fun selectionChosen(choice: SelectionChoice) {
         val shown = pages?.takeIf { it.isAdded } ?: return
         shown.lifecycleScope.launch {
-            val selected = shown.currentSelection()?.locator
-            val words = selected?.text?.highlight
+            val selected = shown.currentSelection()
             shown.clearSelection()
-            if (selected == null || words.isNullOrBlank()) return@launch
-            if (choice == SelectionChoice.COPY) {
-                copyToClipboard(shown.requireContext(), words)
-            } else {
-                val chapter = content.chapterOf(selected)
-                markedTexts.tryEmit(MarkedText(selected.toLocation(), words, chapter, choice == SelectionChoice.NOTE))
-            }
+            act(choice, selected?.locator, shown.requireContext())
+        }
+    }
+
+    /**
+     * Copies the selected words, or reports them as marked, with a note wanted when that was the
+     * choice. Nothing happens when no words were selected after all.
+     */
+    private fun act(choice: SelectionChoice, selected: Locator?, context: Context) {
+        val words = selected?.text?.highlight.orEmpty()
+        if (selected == null || words.isBlank()) return
+        if (choice == SelectionChoice.COPY) {
+            copyToClipboard(context, words)
+        } else {
+            val note = choice == SelectionChoice.NOTE
+            markedTexts.tryEmit(MarkedText(selected.toLocation(), words, content.chapterOf(selected), note))
         }
     }
 

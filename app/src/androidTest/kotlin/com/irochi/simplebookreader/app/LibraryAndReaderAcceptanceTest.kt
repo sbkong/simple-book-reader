@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -145,6 +146,9 @@ class LibraryAndReaderAcceptanceTest {
 
             compose.onNodeWithTag(ReaderTags.PAGE).performScrollToIndex(20)
             indicator().assertTextEquals("21 / 30")
+            // The page is drawn after the list has moved to it; a slow device takes a moment.
+            val drawn = hasTestTag(ReaderTags.pageImage(PageIndex(20)))
+            compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(drawn).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(20))).assertIsDisplayed()
 
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()

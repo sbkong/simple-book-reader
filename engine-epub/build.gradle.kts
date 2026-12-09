@@ -14,6 +14,24 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildTypes {
+        // These tests run on a device only, so that is where their coverage is measured.
+        debug { enableAndroidTestCoverage = true }
+    }
+    testOptions {
+        // A virtual tablet that Gradle downloads, starts and stops by itself:
+        // gradlew tabletDebugAndroidTest runs the device tests with no tablet connected.
+        managedDevices {
+            localDevices {
+                create("tablet") {
+                    device = "Pixel Tablet"
+                    apiLevel = libs.versions.virtualTabletApi.get().toInt()
+                    systemImageSource = "aosp-atd"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
+    }
     compileOptions {
         // Readium needs java.time and friends on minSdk 26.
         isCoreLibraryDesugaringEnabled = true

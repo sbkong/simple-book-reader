@@ -29,6 +29,9 @@ DEFAULT_REPORTS = [
 ]
 # Compiler-generated or not worth scoring: static init, default-arg bridges.
 DEFAULT_EXCLUDE = r"^<clinit>$|\$default$"
+# Source files a tool writes for us, which nobody here can simplify or test into shape.
+# Room generates one *_Impl.kt per database and DAO. Decided by the owner on 2026-12-09.
+GENERATED_SOURCES = r"_Impl\.kt$"
 
 
 def counter(element, kind):
@@ -59,10 +62,13 @@ def changed_files():
 
 def scores(report, exclude, only_files):
     root = ET.parse(report).getroot()
+    generated = re.compile(GENERATED_SOURCES)
     for package in root.iter("package"):
         for cls in package.findall("class"):
             source = cls.get("sourcefilename") or ""
             if only_files is not None and source not in only_files:
+                continue
+            if generated.search(source):
                 continue
             class_name = cls.get("name").replace("/", ".")
             for method in cls.findall("method"):

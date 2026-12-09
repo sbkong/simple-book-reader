@@ -8,9 +8,13 @@ plugins {
 
 // PDFium prebuilt binaries are downloaded once into this folder (not committed).
 val pdfiumDir = layout.projectDirectory.dir("src/main/cpp/pdfium")
-// Only 64-bit ARM is shipped: Google Play hides the app from 32-bit-only devices.
-val pdfiumAbis = mapOf("arm64-v8a" to "arm64")
-val pdfiumSha256 = mapOf("arm64" to libs.versions.pdfiumArm64Sha256.get())
+// Only 64-bit ARM is shipped: Google Play hides the app from 32-bit-only devices. The x86 build is
+// for the virtual tablet the tests run on; the app leaves it out of the release.
+val pdfiumAbis = mapOf("arm64-v8a" to "arm64", "x86_64" to "x64")
+val pdfiumSha256 = mapOf(
+    "arm64" to libs.versions.pdfiumArm64Sha256.get(),
+    "x64" to libs.versions.pdfiumX64Sha256.get(),
+)
 
 android {
     namespace = "com.irochi.simplebookreader.engine.pdf"
@@ -27,6 +31,24 @@ android {
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add(pdfiumDir.dir("jniLibs").asFile.path)
+    buildTypes {
+        // These tests run on a device only, so that is where their coverage is measured.
+        debug { enableAndroidTestCoverage = true }
+    }
+    testOptions {
+        // A virtual tablet that Gradle downloads, starts and stops by itself:
+        // gradlew tabletDebugAndroidTest runs the device tests with no tablet connected.
+        managedDevices {
+            localDevices {
+                create("tablet") {
+                    device = "Pixel Tablet"
+                    apiLevel = libs.versions.virtualTabletApi.get().toInt()
+                    systemImageSource = "aosp-atd"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

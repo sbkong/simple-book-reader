@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.engine.epub
 
+import android.os.Handler
+import android.os.Looper
 import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
@@ -126,10 +128,18 @@ class EpubReading internal constructor(
     /** The text scale the pages are currently drawn with, where 1.0 is the book's own size. */
     internal fun shownFontScale(): Double? = navigator.value?.settings?.value?.fontSize
 
-    override fun close() = publication.close()
+    /**
+     * The book's file is closed a moment later, not at once: pages that have just been taken off
+     * the screen may still be reading from it, and a file closed under them brings the whole app
+     * down. Seen on a slow device, where a page was still loading as the book was closed.
+     */
+    override fun close() {
+        Handler(Looper.getMainLooper()).postDelayed({ publication.close() }, CLOSING_GRACE_MILLIS)
+    }
 
     private companion object {
         const val TAG = "epub-reading"
+        const val CLOSING_GRACE_MILLIS = 2_000L
         const val FOUND = "found"
         const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
     }

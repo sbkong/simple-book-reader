@@ -22,6 +22,9 @@ import com.irochi.simplebookreader.domain.reading.snippetAround
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.io.Closeable
@@ -80,17 +83,10 @@ class PdfPageRenderer internal constructor(
         limit: Int = MAX_HITS,
         spacing: Spacing = Spacing.AS_TYPED,
     ): Flow<SearchHit<PageIndex>> = flow {
-        if (query.isBlank()) return@flow
-        val pages = withContext(dispatcher) { file.use { it?.pageCount?.value ?: 0 } }
-        var found = 0
-        for (index in 0 until pages) {
-            val page = PageIndex(index)
-            val text = text(page)
-            for (match in findMatches(text, query, spacing)) {
-                if (found++ >= limit) return@flow
-                emit(SearchHit(page, match, snippetAround(text, match, SNIPPET_CONTEXT)))
-            }
-        }
+        // No pages to look through for an empty search or a file that does not open.
+        val pages = if (query.isBlank()) 0 else withContext(dispatcher) { file.use { it?.pageCount?.value ?: 0 } }
+        val wanted = Wanted(query, spacing)
+        emitUpTo(limit, pages) { page -> hitsIn(text(page), page, wanted) }
     }
 
     /** The part of the page that [render] shows: the whole page, or its content when margins are cropped. */
@@ -152,8 +148,34 @@ class PdfPageRenderer internal constructor(
     private companion object {
         const val MEASURED_PAGES = 40
         const val MAX_HITS = 500
-        const val SNIPPET_CONTEXT = 40
         const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
         const val BREATHING_ROOM = 0.012f
     }
 }
+
+/** Emits what [hitsOn] finds page by page, from the first of [pages] on, until [limit] have been emitted. */
+private suspend fun FlowCollector<SearchHit<PageIndex>>.emitUpTo(
+    limit: Int,
+    pages: Int,
+    hitsOn: suspend (PageIndex) -> List<SearchHit<PageIndex>>,
+) {
+    var left = limit
+    var index = 0
+    while (left > 0 && index < pages) {
+        val hits = hitsOn(PageIndex(index++)).take(left)
+        emitAll(hits.asFlow())
+        left -= hits.size
+    }
+}
+
+/** What is searched for, and how its spaces count. */
+private class Wanted(val words: String, val spacing: Spacing)
+
+/** Every match on one page, each with the text around it. */
+private fun hitsIn(text: String, page: PageIndex, wanted: Wanted): List<SearchHit<PageIndex>> =
+    findMatches(text, wanted.words, wanted.spacing).map { match ->
+        SearchHit(page, match, snippetAround(text, match, SNIPPET_AROUND))
+    }
+
+/** How many characters are shown on each side of a match. */
+private const val SNIPPET_AROUND = 40
