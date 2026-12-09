@@ -42,7 +42,7 @@ class PageInkDrawingTest {
     private val nothing = object : InkActions {
         override fun drew(annotation: PageAnnotation) = Unit
 
-        override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = Unit
+        override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) = Unit
 
         override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = Unit
 

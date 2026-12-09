@@ -1,9 +1,11 @@
 package com.irochi.simplebookreader.app
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.domain.library.OpenTabs
+import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
@@ -54,10 +56,62 @@ class ThemedAppTest {
 
     private val turns = Turns()
 
+    /** Keeps whether the bars are shown, and answers only when the test says so. */
+    private class Bars : BarSettings {
+        val answer = MutableSharedFlow<Boolean>(replay = 1)
+        val saved = mutableListOf<Boolean>()
+
+        override fun shown(): Flow<Boolean> = answer
+
+        override suspend fun save(shown: Boolean) {
+            saved += shown
+        }
+    }
+
+    private val bars = Bars()
+
+    @Test
+    fun theBarsStayAwayOnceTheyArePutAwayAndTheChoiceIsOfferedToTheScreens() {
+        val look = ThemeViewModel(settings, turns, bars)
+        var offered: Boolean? = null
+        compose.setContent { ThemedApp(look) { offered = LocalBarsChoice.current?.shown } }
+        compose.waitForIdle()
+        assertNull("not read yet", look.barsShown)
+        assertEquals("shown meanwhile", true, offered)
+
+        bars.answer.tryEmit(true)
+        compose.waitForIdle()
+        look.toggleBars()
+        compose.waitForIdle()
+
+        assertEquals(false, look.barsShown)
+        assertEquals(false, offered)
+        assertEquals(listOf(false), bars.saved)
+
+        look.toggleBars()
+        compose.waitForIdle()
+        assertEquals(listOf(false, true), bars.saved)
+        assertEquals(true, offered)
+    }
+
+    @Test
+    fun theLookCountsAsReadOnlyOnceBothTheThemeAndTheBarsAreKnown() {
+        val look = ThemeViewModel(settings, turns, bars)
+        assertFalse(look.read)
+
+        settings.answer.tryEmit(ReaderTheme.SEPIA)
+        compose.waitForIdle()
+        assertFalse("the bars are not known yet", look.read)
+
+        bars.answer.tryEmit(false)
+        compose.waitForIdle()
+        assertTrue(look.read)
+    }
+
     @Test
     fun thePageTurnEffectIsTheSavedOneAndAChoiceIsKeptAndOfferedToThePages() {
         turns.kept.value = TurnEffect.FADE
-        val look = ThemeViewModel(settings, turns)
+        val look = ThemeViewModel(settings, turns, bars)
         var offered: TurnEffect? = null
         compose.setContent { ThemedApp(look) { offered = LocalTurnChoice.current?.effect } }
         compose.waitForIdle()
@@ -73,7 +127,7 @@ class ThemedAppTest {
 
     @Test
     fun theLookIsUnknownUntilTheSavedChoiceHasArrivedAndThenItIsApplied() {
-        val look = ThemeViewModel(settings, turns)
+        val look = ThemeViewModel(settings, turns, bars)
         var paper: Paper? = null
         compose.setContent { ThemedApp(look) { paper = LocalPaper.current } }
         compose.waitForIdle()
@@ -90,7 +144,7 @@ class ThemedAppTest {
 
     @Test
     fun aChoiceMadeInTheAppIsSaved() {
-        val look = ThemeViewModel(settings, turns)
+        val look = ThemeViewModel(settings, turns, bars)
 
         look.choose(ReaderTheme.LIGHT)
         compose.waitForIdle()
@@ -100,9 +154,9 @@ class ThemedAppTest {
 
     @Test
     fun theAppShowsItselfOnlyOnceItKnowsTheOpenBooksAndTheLook() {
-        assertFalse(readyToShow(tabs = null, theme = null))
-        assertFalse(readyToShow(tabs = OpenTabs(), theme = null))
-        assertFalse(readyToShow(tabs = null, theme = ReaderTheme.SYSTEM))
-        assertTrue(readyToShow(tabs = OpenTabs(), theme = ReaderTheme.SYSTEM))
+        assertFalse(readyToShow(tabs = null, lookRead = false))
+        assertFalse(readyToShow(tabs = OpenTabs(), lookRead = false))
+        assertFalse(readyToShow(tabs = null, lookRead = true))
+        assertTrue(readyToShow(tabs = OpenTabs(), lookRead = true))
     }
 }

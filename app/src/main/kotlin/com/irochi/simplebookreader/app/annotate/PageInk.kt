@@ -93,7 +93,7 @@ private fun BoxScope.FingerArea(
                     onMove = { spot ->
                         live = live + spot
                         onLive(live)
-                        if (tool == Tool.ERASER) finger.erase(spot, size)
+                        if (tool == Tool.ERASER) finger.erase(Rubbing(spot, starts = live.size == 1), size)
                     },
                     onEnd = { lifted ->
                         // A line the page was moved out from under is not kept.
@@ -129,8 +129,8 @@ private class FingerOn(
 ) {
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
-    fun erase(spot: Offset, picture: IntSize) =
-        actions.eraseAt(page, place.onPage(spot, picture), place.aspect(picture))
+    fun erase(rubbing: Rubbing, picture: IntSize) =
+        actions.eraseAt(page, place.onPage(rubbing.spot, picture), place.aspect(picture), rubbing.starts)
 
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
         val line = LinePoints(page, drawn.spots.map { place.onPage(it, picture) }, drawn.pressures)

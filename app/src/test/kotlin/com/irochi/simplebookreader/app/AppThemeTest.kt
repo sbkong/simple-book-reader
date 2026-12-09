@@ -87,7 +87,7 @@ class AppThemeTest {
         )
         val untouched = object : InkActions {
             override fun drew(annotation: PageAnnotation) = Unit
-            override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = Unit
+            override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) = Unit
             override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = Unit
             override fun askNote(page: PageIndex, at: PagePoint) = Unit
         }

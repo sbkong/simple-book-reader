@@ -110,8 +110,11 @@ class ReaderScreenTest {
 
     private fun waiting(): List<PageAnnotation> = checkNotNull(desk).state.value.drafts.pending
 
+    /** Takes the tool in hand. Annotating begins with the pen, and choosing the tool in hand would put it down. */
     private fun pick(tool: Tool) {
-        compose.onNodeWithTag(AnnotateTags.tool(tool)).performClick()
+        val chip = compose.onNodeWithTag(AnnotateTags.tool(tool))
+        val inHand = chip.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
+        if (!inHand) chip.performClick()
         compose.waitForIdle()
     }
 

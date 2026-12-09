@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -35,6 +36,19 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 /** Null where the look cannot be chosen, such as a screen shown on its own in a test. */
 val LocalThemeChoice = staticCompositionLocalOf<ThemeChoice?> { null }
 
+/** Null where the choice is not kept, such as a screen shown on its own in a test. */
+val LocalBarsChoice = staticCompositionLocalOf<BarsChoice?> { null }
+
+/**
+ * Whether the bars are on screen and how to change that: the choice the app keeps, or, where
+ * there is none, one that lasts as long as the screen.
+ */
+@Composable
+fun barsChoice(): BarsChoice {
+    var own by rememberSaveable { mutableStateOf(true) }
+    return LocalBarsChoice.current ?: BarsChoice(own) { own = !own }
+}
+
 /** Null where pages simply change, such as a screen shown on its own in a test. */
 val LocalTurnChoice = staticCompositionLocalOf<TurnChoice?> { null }
 
@@ -43,12 +57,18 @@ val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
 
 /** Gives everything inside it the chosen look. */
 @Composable
-fun AppTheme(choice: ThemeChoice, turn: TurnChoice? = null, content: @Composable () -> Unit) {
+fun AppTheme(
+    choice: ThemeChoice,
+    turn: TurnChoice? = null,
+    bars: BarsChoice? = null,
+    content: @Composable () -> Unit,
+) {
     val paper = choice.theme.paper(isSystemInDarkTheme())
     MaterialTheme(colorScheme = colorsFor(paper)) {
         CompositionLocalProvider(
             LocalThemeChoice provides choice,
             LocalTurnChoice provides turn,
+            LocalBarsChoice provides bars,
             LocalPaper provides paper,
             content = content,
         )

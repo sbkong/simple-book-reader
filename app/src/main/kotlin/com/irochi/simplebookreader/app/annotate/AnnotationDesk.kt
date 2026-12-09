@@ -1,15 +1,19 @@
 package com.irochi.simplebookreader.app.annotate
 
 import com.irochi.simplebookreader.domain.PageIndex
-import com.irochi.simplebookreader.domain.annotation.PenSettings
-import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.Drafts
+import com.irochi.simplebookreader.domain.annotation.Eraser
+import com.irochi.simplebookreader.domain.annotation.NoToolMemory
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenSettings
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
+import com.irochi.simplebookreader.domain.annotation.ToolMemory
 import com.irochi.simplebookreader.domain.annotation.isHitBy
+import com.irochi.simplebookreader.domain.annotation.leftBy
 import com.irochi.simplebookreader.domain.annotation.saveWaiting
 import com.irochi.simplebookreader.domain.library.BookId
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +40,11 @@ data class DeskState(
     val saveFailed: Boolean = false,
     /** The pen and the highlighter as the reader set them. */
     val pens: Pens = Pens(),
+    /**
+     * The tool annotating begins with: the one last in hand in this book, also before the app was
+     * closed, and the pen when the last book annotated was another one.
+     */
+    val startingTool: Tool = Tool.PEN,
 )
 
 /**
@@ -49,6 +58,7 @@ class AnnotationDesk(
     private val file: AnnotationFile,
     private val scope: CoroutineScope,
     private val penSettings: PenSettings,
+    private val tools: ToolMemory = NoToolMemory,
 ) {
     private val mutableState = MutableStateFlow(DeskState())
     val state: StateFlow<DeskState> = mutableState.asStateFlow()
@@ -62,9 +72,20 @@ class AnnotationDesk(
             mutableState.update { it.copy(drafts = Drafts.waiting(waiting)) }
         }
         scope.launch { penSettings.pens().collect { kept -> mutableState.update { it.copy(pens = kept) } } }
+        scope.launch {
+            val last = toolNamed(tools.lastIn(book)) ?: Tool.PEN
+            mutableState.update { it.copy(startingTool = last) }
+        }
     }
 
-    fun pick(tool: Tool) = mutableState.update { it.copy(tool = tool) }
+    /** Takes a tool in hand, or puts the one in hand down. A tool taken is the one to begin with next time. */
+    fun pick(tool: Tool) {
+        mutableState.update { it.picked(tool) }
+        if (tool != Tool.NONE) scope.launch { tools.keep(book, tool.name) }
+    }
+
+    /** Whether the eraser's rubs so far belong to one pass, so that they are undone together. */
+    private var passOpen = false
 
     /** Sets the pen or the highlighter. The choice is kept for every book. */
     fun set(pens: Pens) {
@@ -78,24 +99,28 @@ class AnnotationDesk(
 
     fun redo() = change { it.redo() }
 
-    /** Erases the newest annotation the eraser touches: one still waiting if there is one, else one in the file. */
-    fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) {
+    /**
+     * Rubs the newest annotation the eraser touches: one still waiting if there is one, else one
+     * in the file. The whole of it goes, or with an eraser that cuts only the part under it.
+     * [starts] says the eraser has just touched down: everything until it touches down again is
+     * one pass, undone at once.
+     */
+    fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean = true) {
         scope.launch {
             storage.withLock {
+                if (starts) passOpen = false
+                val eraser = Eraser(at, REACH, pageAspect, mutableState.value.pens.eraserCuts)
                 val waiting = mutableState.value.drafts.pendingOn(page).lastOrNull { it.isHitBy(at, REACH, pageAspect) }
                 val saved = if (waiting == null) {
                     file.on(page).lastOrNull { it.annotation.isHitBy(at, REACH, pageAspect) }
                 } else {
                     null
                 }
-                when {
-                    waiting != null -> {
-                        mutableState.update { it.copy(drafts = it.drafts.erased(waiting)) }
-                        journal.replace(book, mutableState.value.drafts.pending)
-                    }
-                    saved != null && file.erase(saved) -> mutableState.update {
-                        it.copy(drafts = it.drafts.erased(saved.annotation), fileRevision = it.fileRevision + 1)
-                    }
+                val rubbed = waiting ?: saved?.takeIf { file.erase(it) }?.annotation
+                if (rubbed != null) {
+                    mutableState.update { it.rubbed(rubbed, eraser, Rub(joins = passOpen, fromFile = waiting == null)) }
+                    passOpen = true
+                    journal.replace(book, mutableState.value.drafts.pending)
                 }
             }
         }
@@ -154,3 +179,18 @@ class AnnotationDesk(
 /** [gone] is erased, or changed into [replacement] when there is one. */
 private fun Drafts.without(gone: PageAnnotation, replacement: PageAnnotation?): Drafts =
     if (replacement == null) erased(gone) else replaced(gone, replacement)
+
+/** How one rub of the eraser is recorded: as part of the pass before it or not, and whether the file changed. */
+private class Rub(val joins: Boolean, val fromFile: Boolean)
+
+private fun DeskState.rubbed(gone: PageAnnotation, eraser: Eraser, rub: Rub): DeskState =
+    copy(
+        drafts = drafts.rubbed(gone, gone.leftBy(eraser), rub.joins),
+        fileRevision = if (rub.fromFile) fileRevision + 1 else fileRevision,
+    )
+
+private fun DeskState.picked(tool: Tool): DeskState =
+    copy(tool = tool, startingTool = if (tool == Tool.NONE) startingTool else tool)
+
+/** The tool kept under [name], when it is one annotating can begin with. */
+private fun toolNamed(name: String?): Tool? = Tool.entries.firstOrNull { it.name == name && it != Tool.NONE }

@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.IntSize
  * mouse's; a pen's tip alone never reports one, so on a pen it can only be the side button.
  */
 @Composable
-internal fun Modifier.penErases(active: Boolean, onErase: (Offset, IntSize) -> Unit): Modifier {
+internal fun Modifier.penErases(active: Boolean, onErase: (Rubbing, IntSize) -> Unit): Modifier {
     val erase by rememberUpdatedState(onErase)
     if (!active) return this
     return pointerInput(Unit) {
@@ -37,15 +37,19 @@ internal fun Modifier.penErases(active: Boolean, onErase: (Offset, IntSize) -> U
     }
 }
 
+/** Where the eraser is on the page's picture, and whether it has just touched down there. */
+internal class Rubbing(val spot: Offset, val starts: Boolean)
+
 /** Remembers which pens on the screen are erasing, from the moment they touch until they lift. */
 internal class ErasingPens {
     private val erasing = mutableSetOf<PointerId>()
 
     /** Keeps the touches that erase to itself and returns where each of them is now. */
-    fun taken(changes: List<PointerInputChange>, buttonHeld: Boolean): List<Offset> =
+    fun taken(changes: List<PointerInputChange>, buttonHeld: Boolean): List<Rubbing> =
         changes.filter { erases(it, buttonHeld) }.map {
             it.consume()
-            it.position
+            // Once kept it no longer counts as having just come down, so that is told by where it was before.
+            Rubbing(it.position, starts = !it.previousPressed)
         }
 
     private fun erases(touch: PointerInputChange, buttonHeld: Boolean): Boolean {

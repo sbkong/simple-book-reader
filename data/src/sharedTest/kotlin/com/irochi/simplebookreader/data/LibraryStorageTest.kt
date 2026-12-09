@@ -37,6 +37,7 @@ import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
+import com.irochi.simplebookreader.domain.reading.Zoom
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -110,6 +111,8 @@ class LibraryStorageTest {
             ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT),
             ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, cropMargins = true),
             ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, fit = PageFit.WIDTH),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, lockedZoom = Zoom(2.5f, 120f, -40f)),
+            ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT, lockedZoom = null),
         )
 
         assertNull(storage.readingLayouts.layoutOf(older.id))
@@ -422,6 +425,30 @@ class LibraryStorageTest {
 
         assertEquals(chosen, storage.pens.pens().first())
         assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
+    }
+
+    @Test
+    fun theToolLastInHandIsRememberedForTheBookItWasUsedInAndForNoOther() = runTest {
+        assertNull(storage.lastTool.lastIn(BookId("b1")))
+
+        storage.lastTool.keep(BookId("b1"), "HIGHLIGHTER")
+        assertEquals("HIGHLIGHTER", storage.lastTool.lastIn(BookId("b1")))
+        assertNull("another book starts afresh", storage.lastTool.lastIn(BookId("b2")))
+
+        storage.lastTool.keep(BookId("b2"), "ERASER")
+        assertNull("only the last book annotated is remembered", storage.lastTool.lastIn(BookId("b1")))
+        assertEquals("ERASER", storage.lastTool.lastIn(BookId("b2")))
+    }
+
+    @Test
+    fun theBarsAreShownUntilTheyArePutAwayAndThatIsKept() = runTest {
+        assertEquals(true, storage.bars.shown().first())
+
+        storage.bars.save(false)
+        assertEquals(false, storage.bars.shown().first())
+
+        storage.bars.save(true)
+        assertEquals(true, storage.bars.shown().first())
     }
 
     @Test

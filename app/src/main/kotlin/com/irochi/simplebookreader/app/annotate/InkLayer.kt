@@ -16,7 +16,8 @@ import com.irochi.simplebookreader.domain.reading.Paper
 interface InkActions {
     fun drew(annotation: PageAnnotation)
 
-    fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float)
+    /** [starts] is true when the eraser has just touched down, and false while it moves on. */
+    fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean)
 
     /** The reader dragged the text highlighter from one point to another. */
     fun markText(page: PageIndex, from: PagePoint, to: PagePoint)
@@ -88,6 +89,8 @@ object AnnotateTags {
     const val NOTE_FIELD = "annotate-note-field"
     const val SAVE_FAILED = "annotate-save-failed"
     const val PEN_ONLY = "annotate-pen-only"
+    const val ERASER_WHOLE = "annotate-eraser-whole"
+    const val ERASER_PART = "annotate-eraser-part"
     const val SAVE_RETRY = "annotate-save-retry"
     const val SIGNED_CONTINUE = "annotate-signed-continue"
     const val SIGNED_CANCEL = "annotate-signed-cancel"

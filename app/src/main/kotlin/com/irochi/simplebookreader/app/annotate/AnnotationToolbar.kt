@@ -43,6 +43,7 @@ fun AnnotationToolbar(state: DeskState, desk: AnnotationDesk, actions: ToolbarAc
             ToolRow(state, desk, actions)
             PenOptionsRow(penOptions(state.tool, state.pens), desk::set)
             PenOnlyChoice(state.tool.drawsLines, state.pens, desk::set)
+            EraserChoice(state.tool == Tool.ERASER, state.pens, desk::set)
         }
     }
 }
@@ -66,6 +67,33 @@ private fun PenOnlyChoice(offered: Boolean, pens: Pens, onChoose: (Pens) -> Unit
         Text(stringResource(R.string.annotate_pen_only), Modifier.padding(start = 12.dp))
     }
 }
+
+/**
+ * How the eraser works, offered while it is in hand: it takes the whole line it touches, or only
+ * the part it passes over. The choice is kept, like the pens.
+ */
+@Composable
+private fun EraserChoice(offered: Boolean, pens: Pens, onChoose: (Pens) -> Unit) {
+    if (!offered) return
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ERASERS.forEach { (cuts, label, tag) ->
+            FilterChip(
+                selected = pens.eraserCuts == cuts,
+                onClick = { onChoose(pens.copy(eraserCuts = cuts)) },
+                label = { Text(stringResource(label)) },
+                modifier = Modifier.testTag(tag),
+            )
+        }
+    }
+}
+
+private val ERASERS = listOf(
+    Triple(false, R.string.eraser_whole, AnnotateTags.ERASER_WHOLE),
+    Triple(true, R.string.eraser_part, AnnotateTags.ERASER_PART),
+)
 
 @Composable
 private fun ToolRow(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {

@@ -61,8 +61,8 @@ class TwoFingerGesturesTest {
             },
         )
         compose.setContent { ReaderScreen(viewModel, tools, onClose = {}) }
+        // Annotating begins with the pen in hand.
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
-        compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
         compose.waitForIdle()
     }
 

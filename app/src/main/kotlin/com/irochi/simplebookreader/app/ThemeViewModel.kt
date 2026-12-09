@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.irochi.simplebookreader.app.common.BarsChoice
+import com.irochi.simplebookreader.app.common.ThemeChoice
+import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
 import com.irochi.simplebookreader.domain.reading.TurnEffect
@@ -19,10 +22,22 @@ import kotlinx.coroutines.launch
  * shows its first picture.
  */
 @HiltViewModel
-class ThemeViewModel(private val settings: ThemeSettings, private val turns: TurnEffectSettings) : ViewModel() {
+class ThemeViewModel(
+    private val settings: ThemeSettings,
+    private val turns: TurnEffectSettings,
+    private val bars: BarSettings,
+) : ViewModel() {
     /** How the app makes it: from the long-lived objects Hilt built. */
     @Inject
-    constructor(container: AppContainer) : this(container.storage.theme, container.storage.turnEffect)
+    constructor(container: AppContainer) :
+        this(container.storage.theme, container.storage.turnEffect, container.storage.bars)
+
+    /** Whether the bars around an open book are on screen. Null for the moment it takes to read the choice. */
+    var barsShown: Boolean? by mutableStateOf(null)
+        private set
+
+    /** True once the look and the bars are known, so the first picture is the right one. */
+    val read: Boolean get() = theme != null && barsShown != null
 
     var turnEffect: TurnEffect by mutableStateOf(TurnEffect.DEFAULT)
         private set
@@ -34,6 +49,20 @@ class ThemeViewModel(private val settings: ThemeSettings, private val turns: Tur
     init {
         viewModelScope.launch { settings.theme().collect { theme = it } }
         viewModelScope.launch { turns.effect().collect { turnEffect = it } }
+        viewModelScope.launch { bars.shown().collect { barsShown = it } }
+    }
+
+    /** The look as the screens are told it: the device's own for the moment it takes to read the choice. */
+    fun themeChoice() = ThemeChoice(theme ?: ReaderTheme.SYSTEM, ::choose)
+
+    /** The bars as the screens are told: shown for the moment it takes to read the choice. */
+    fun barsChoice() = BarsChoice(barsShown != false, ::toggleBars)
+
+    /** Puts the bars away, or brings them back. It is on screen at once and kept for next time. */
+    fun toggleBars() {
+        val next = barsShown == false
+        barsShown = next
+        viewModelScope.launch { bars.save(next) }
     }
 
     fun chooseTurn(effect: TurnEffect) {

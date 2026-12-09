@@ -62,7 +62,7 @@ class PensTest {
     fun `the choice is kept as text and read back the same`() {
         val chosen = Pens(PenColor.BLUE, PenWidth.THIN, MarkerColor.GREEN, PenWidth.THICK)
 
-        assertEquals("BLUE,THIN,GREEN,THICK,false", chosen.encoded())
+        assertEquals("BLUE,THIN,GREEN,THICK,false,false", chosen.encoded())
         assertEquals(chosen, Pens.decoded(chosen.encoded()))
         assertEquals(Pens(), Pens.decoded(Pens().encoded()))
     }
@@ -95,5 +95,15 @@ class PensTest {
         assertEquals(before, Pens.decoded("RED,THICK,PINK,THIN"))
         assertEquals(false, Pens.decoded("RED,THICK,PINK,THIN,maybe").penOnly)
         assertEquals(Pens(), Pens.decoded("RED,THICK,PINK,WIDE,true"), "a part that is not known gives the defaults")
+    }
+
+    @Test
+    fun `how the eraser works is kept with the pens and what was written before it existed takes whole lines`() {
+        val cutting = Pens(eraserCuts = true, penOnly = true)
+
+        assertEquals(cutting, Pens.decoded(cutting.encoded()))
+        assertEquals(false, Pens.decoded("BLUE,THIN,GREEN,THICK,true").eraserCuts)
+        assertEquals(true, Pens.decoded("BLUE,THIN,GREEN,THICK,true").penOnly)
+        assertEquals(true, Pens.decoded("BLUE,THIN,GREEN,THICK,false,true").eraserCuts)
     }
 }

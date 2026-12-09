@@ -173,4 +173,8 @@
     <string name="turn_slide">쪽 넘김: 밀기</string>
     <string name="turn_fade">쪽 넘김: 흐려짐</string>
     <string name="turn_none">쪽 넘김: 효과 없음</string>
+    <string name="eraser_whole">획 지우기</string>
+    <string name="eraser_part">부분 지우기</string>
+    <string name="zoom_lock">이 배율과 위치로 고정</string>
+    <string name="zoom_unlock">고정 풀기</string>
 </resources>
