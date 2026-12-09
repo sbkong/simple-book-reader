@@ -166,4 +166,33 @@ class TextSearchTest {
         assertEquals(listOf(TextRange(4, 3)), findMatches("the end", "END"))
         assertEquals(listOf(TextRange(0, 1)), findMatches("x", "x"))
     }
+
+    @Test
+    fun `a word broken by a hyphen at the end of a line is found whole and with its hyphen`() {
+        val page = "we study deep lear-\nning and well-\nknown ideas"
+
+        assertEquals(listOf("lear-\nning"), found(page, "learning"))
+        assertEquals(listOf("deep lear-\nning and"), found(page, "deep learning and"))
+        assertEquals(listOf("well-\nknown"), found(page, "well-known"))
+        assertEquals(listOf("well-\nknown"), found(page, "wellknown"))
+        assertEquals(listOf("lear-\nning"), found(page, "learning", Spacing.IGNORED))
+        assertEquals(emptyList<String>(), found(page, "lear ning"), "the hyphen joins; it is not a space")
+    }
+
+    @Test
+    fun `a hyphen inside a line stays a hyphen`() {
+        assertEquals(emptyList<String>(), found("a well-known idea", "wellknown"))
+        assertEquals(listOf("well-known"), found("a well-known idea", "well-known"))
+        assertEquals(listOf("-"), found("a - b", "-"))
+        assertEquals(listOf("minus -\nthen"), found("minus -\nthen", "minus - then"))
+    }
+
+    @Test
+    fun `marks that only say where a word may break are never part of the word`() {
+        assertEquals(listOf("lear\u00ADning"), found("deep lear\u00ADning", "learning"))
+        assertEquals(listOf("lear\u0002\nning"), found("deep lear\u0002\nning", "learning"))
+        assertEquals(listOf("lear\uFFFEning"), found("deep lear\uFFFEning", "learning"))
+        assertEquals(emptyList<String>(), found("\u00ADa", "\u00AD"), "nothing is found for a mark alone")
+        assertEquals(listOf(TextRange(1, 1)), findMatches("\u00ADa", "a"))
+    }
 }

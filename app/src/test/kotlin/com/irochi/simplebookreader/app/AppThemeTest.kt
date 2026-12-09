@@ -21,6 +21,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.DeskState
+import com.irochi.simplebookreader.app.annotate.InkActions
+import com.irochi.simplebookreader.app.annotate.InkLayer
+import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
@@ -29,6 +33,14 @@ import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeMenu
 import com.irochi.simplebookreader.app.common.colorsFor
 import com.irochi.simplebookreader.app.common.paper
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.Drafts
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import org.junit.Assert.assertEquals
@@ -59,6 +71,50 @@ class AppThemeTest {
         }
         val picture = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
         return picture.getPixel(picture.width - 2, picture.height - 2) to picture.getPixel(2, 2)
+    }
+
+    /**
+     * A white page with a black mark in its corner and a line of [color] drawn across both, not
+     * yet saved: the colours of the page under the line and of the mark under it.
+     */
+    private fun lineOver(color: InkColor): Pair<Int, Int> {
+        val line = PageAnnotation.Ink(
+            PageIndex(0),
+            Stroke(listOf(PagePoint(0f, 0.1f), PagePoint(1f, 0.1f)), color, 0.2f, PenKind.HIGHLIGHTER),
+        )
+        val untouched = object : InkActions {
+            override fun drew(annotation: PageAnnotation) = Unit
+            override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float) = Unit
+            override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = Unit
+            override fun askNote(page: PageIndex, at: PagePoint) = Unit
+        }
+        val ink = InkLayer(DeskState(drafts = Drafts.waiting(listOf(line))), untouched)
+        compose.setContent {
+            Box(Modifier.size(SIDE.dp).background(Color.White).testTag("page")) {
+                Box(Modifier.size(MARK.dp).background(Color.Black))
+                PageInk(PageIndex(0), ContentBounds.WHOLE_PAGE, ink, Modifier.size(SIDE.dp))
+            }
+        }
+        val picture = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
+        val across = picture.height / 10
+        return picture.getPixel(picture.width - 2, across) to picture.getPixel(2, across)
+    }
+
+    @Test
+    fun aHighlighterLineNotYetSavedTintsThePaperAndLeavesWhatIsPrintedAsDarkAsItWas() {
+        val (paper, mark) = lineOver(InkColor(0x59FFEB3B))
+
+        val tinted = android.graphics.Color.blue(paper) < android.graphics.Color.red(paper) - 20
+        assertTrue("the paper is tinted yellow: ${Integer.toHexString(paper)}", tinted)
+        assertEquals("the letters stay black", android.graphics.Color.BLACK, mark)
+    }
+
+    @Test
+    fun aPenLineNotYetSavedCoversWhatIsUnderIt() {
+        val (paper, mark) = lineOver(InkColor(0xFFD32F2F.toInt()))
+
+        assertEquals(0xFFD32F2F.toInt(), paper)
+        assertEquals("ink covers ink", 0xFFD32F2F.toInt(), mark)
     }
 
     private fun brightness(color: Int) =
