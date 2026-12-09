@@ -45,6 +45,7 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.reading.MOST_MATCHES
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -492,6 +493,27 @@ class ReaderScreenTest {
         compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput(words)
         compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun aSearchThatStoppedAtTheMostItShowsSaysSoAndAShorterOneDoesNot() {
+        val cut = context.getString(R.string.search_cut_short, MOST_MATCHES)
+        val many = List(MOST_MATCHES) { foxes.first() }
+        show(FakePages(hits = many), of = tenPages)
+
+        searchFor("fox")
+
+        compose.onNodeWithText(cut).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSearchThatReachedTheEndOfTheBookSaysNothingAboutStopping() {
+        show(FakePages(hits = foxes), of = tenPages)
+
+        searchFor("fox")
+
+        compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.search_cut_short, MOST_MATCHES)).assertDoesNotExist()
     }
 
     @Test

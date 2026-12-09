@@ -1,6 +1,9 @@
 package com.irochi.simplebookreader.domain.reading
 
 import com.irochi.simplebookreader.domain.PageIndex
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One line of a book's table of contents. [depth] is 0 at the top level. [target] is where the
@@ -29,3 +32,22 @@ fun entryBeingRead(contents: List<TocEntry<PageIndex>>, page: PageIndex): Int? {
     }
     return found
 }
+
+/**
+ * The position in an EPUB's [contents] of the chapter the reader is in. An EPUB says where the
+ * reader is with an address ([locator]) that names the file being read, and each entry leads to a
+ * file, perhaps to a spot inside it. The first entry for the file is the one marked: which of
+ * several spots in one file has been reached cannot be told from the address. Null when no entry
+ * leads to the file.
+ */
+fun chapterBeingRead(contents: List<TocEntry<String>>, locator: String): Int? {
+    val file = fileOf(locator) ?: return null
+    return contents.indexOfFirst { it.target?.substringBefore(SPOT) == file }.takeIf { it >= 0 }
+}
+
+private fun fileOf(locator: String): String? =
+    runCatching { Json.parseToJsonElement(locator).jsonObject["href"]?.jsonPrimitive?.content }
+        .getOrNull()
+        ?.substringBefore(SPOT)
+
+private const val SPOT = '#'
