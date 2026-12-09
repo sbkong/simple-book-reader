@@ -65,11 +65,18 @@ object EnginesModule {
 
     @Provides
     @Singleton
-    fun engines(storage: LibraryStorage, epubs: EpubBooks, keys: OpenKeys): Engines {
+    fun engines(storage: LibraryStorage, epubs: EpubBooks, keys: OpenKeys, covers: BookCovers): Engines {
         // One for the whole app, so a pen just used on one page is known on the next.
         val hands = PalmGuard()
+        val unlocker = PdfiumUnlocker()
         return Engines(
-            openPages = { book -> PdfPages(storage.files.locate(book.id, book.format).path, book.id, keys) },
+            openPages = { book ->
+                val file = storage.files.locate(book.id, book.format)
+                PdfPages(file.path, book.id, keys) { password ->
+                    // Unlocked for good, the book may show its first page in the library like any other.
+                    unlocker.unlock(file, password).also { if (it) covers.create(book.id, file, book.format) }
+                }
+            },
             openEpub = { book, from ->
                 epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
             },

@@ -39,6 +39,7 @@ import javax.inject.Inject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -110,7 +111,8 @@ class ProtectedPdfAcceptanceTest {
         val copy = container.storage.files.locate(book.id, book.format).path
 
         assertEquals("the library's copy is still protected", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
-        assertEquals("no cover is made of a protected book", 0L, File(container.covers.locate(book.id).path).length())
+        val padlock = File(container.covers.locate(book.id).path).readBytes()
+        assertTrue("its cover is a padlock, not its first page", padlock.isNotEmpty())
         val before = inFile(copy, PASSWORD)
 
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -132,6 +134,37 @@ class ProtectedPdfAcceptanceTest {
         }
         assertEquals("saving notes does not take the password off", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
         assertEquals(book, (import(picked, null) as ImportResult.AlreadyInLibrary).existing)
+    }
+
+    @Test
+    fun aPdfKeptProtectedCanHaveItsPasswordTakenOffForGoodWhenItIsOpened() {
+        val picked = fromAssets("password-protected.pdf")
+        val book = (import(picked, PASSWORD, remove = false) as ImportResult.Imported).book
+        val copy = container.storage.files.locate(book.id, book.format).path
+        val padlock = File(container.covers.locate(book.id).path).readBytes()
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            bookInLibrary(book.title).performClick()
+            waitFor(context.getString(R.string.locked_title))
+            compose.onNodeWithTag(ReaderTags.PASSWORD_REMOVE).performClick()
+            typePassword(PASSWORD)
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasTestTag(AnnotateTags.TOGGLE)).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+
+        assertTrue("the library's copy opens without a password from now on", openable(copy))
+        assertNull("no password is kept for it", container.keys.of(book.id))
+        val cover = File(container.covers.locate(book.id).path).readBytes()
+        assertTrue("its own first page takes the padlock's place", !cover.contentEquals(padlock))
+        assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(picked.path))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.onAllNodes(hasTestTag(AnnotateTags.TOGGLE)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(ReaderTags.PASSWORD).assertDoesNotExist()
+        }
     }
 
     private fun typePassword(password: String) {

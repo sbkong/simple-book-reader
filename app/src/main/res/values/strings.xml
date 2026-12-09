@@ -174,4 +174,5 @@
     <string name="annotate_pen_only">Only the pen draws (a finger or hand leaves no mark)</string>
     <string name="licenses_title">Open source licenses</string>
     <string name="licenses_back">Back</string>
+    <string name="locked_remove">Remove the password: you are not asked again. The copy in your library and copies you export will have no password.</string>
 </resources>

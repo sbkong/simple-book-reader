@@ -1,6 +1,9 @@
 package com.irochi.simplebookreader.data
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -11,6 +14,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Draws the picture that stands for a book, fitted inside [PixelSize], or returns null when it cannot. */
 fun interface CoverImageSource {
@@ -32,6 +37,11 @@ class CoverFiles(
         return true
     }
 
+    override suspend fun createLocked(id: BookId): Boolean {
+        withContext(dispatcher) { save(padlock(), fileOf(id)) }
+        return true
+    }
+
     override suspend fun delete(id: BookId) {
         withContext(dispatcher) { fileOf(id).delete() }
     }
@@ -43,7 +53,8 @@ class CoverFiles(
         folder.mkdirs()
         val temporary = File(folder, "${target.name}.tmp")
         temporary.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
-        check(temporary.renameTo(target)) { "Could not save the cover to $target" }
+        // Moved over the old cover if there is one: a locked book's padlock gives way to its real cover.
+        Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun fileOf(id: BookId) = File(folder, "${id.value}.jpg")
@@ -53,3 +64,43 @@ class CoverFiles(
         const val JPEG_QUALITY = 85
     }
 }
+
+/** A plain grey cover with a padlock in its middle, drawn here so it needs no picture file. */
+private fun padlock(): Bitmap {
+    val cover = Bitmap.createBitmap(COVER_WIDTH, COVER_HEIGHT, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(cover)
+    canvas.drawColor(LOCK_PAPER)
+    val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LOCK_INK }
+    val middle = COVER_WIDTH / 2f
+    val bodyTop = COVER_HEIGHT / 2f
+    // The shackle: a thick half ring standing on the body.
+    val ring = Paint(ink).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = SHACKLE_THICKNESS
+    }
+    canvas.drawArc(
+        RectF(middle - SHACKLE_RADIUS, bodyTop - SHACKLE_RADIUS, middle + SHACKLE_RADIUS, bodyTop + SHACKLE_RADIUS),
+        HALF_TURN,
+        HALF_TURN,
+        false,
+        ring,
+    )
+    canvas.drawRoundRect(
+        RectF(middle - BODY_HALF_WIDTH, bodyTop, middle + BODY_HALF_WIDTH, bodyTop + BODY_HEIGHT),
+        BODY_CORNER,
+        BODY_CORNER,
+        ink,
+    )
+    return cover
+}
+
+private const val COVER_WIDTH = 360
+private const val COVER_HEIGHT = 540
+private const val LOCK_PAPER = 0xFFE0E0E0.toInt()
+private const val LOCK_INK = 0xFF616161.toInt()
+private const val SHACKLE_RADIUS = 50f
+private const val SHACKLE_THICKNESS = 18f
+private const val HALF_TURN = 180f
+private const val BODY_HALF_WIDTH = 75f
+private const val BODY_HEIGHT = 110f
+private const val BODY_CORNER = 14f

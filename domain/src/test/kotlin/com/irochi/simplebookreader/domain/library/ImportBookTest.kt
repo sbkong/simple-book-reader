@@ -232,7 +232,8 @@ class ImportBookTest {
         assertEquals(listOf(BookId("book-1")), files.stored)
         assertEquals(listOf(StoredBookFile("/books/book-1") to RIGHT_PASSWORD), looks)
         assertTrue(unlockTries.isEmpty(), "the copy is not rewritten")
-        assertTrue(covers.made.isEmpty(), "a cover would show what the password hides")
+        assertTrue(covers.made.isEmpty(), "a picture of the first page would show what the password hides")
+        assertEquals(listOf(BookId("book-1")), covers.locked, "so the cover shows a padlock")
     }
 
     @Test
@@ -245,6 +246,7 @@ class ImportBookTest {
         assertEquals(ImportResult.WrongPassword, result)
         assertTrue(library.books.isEmpty())
         assertTrue(files.stored.isEmpty())
+        assertTrue(covers.locked.isEmpty(), "no cover is made for a book that was not added")
     }
 
     @Test
@@ -440,6 +442,13 @@ private class FakeCovers : BookCovers {
         yield()
         if (succeeds) made += id to file
         return succeeds
+    }
+
+    val locked = mutableListOf<BookId>()
+
+    override suspend fun createLocked(id: BookId): Boolean {
+        locked += id
+        return true
     }
 
     val deleted = mutableListOf<BookId>()

@@ -2,13 +2,16 @@ package com.irochi.simplebookreader.app.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookBar
@@ -45,15 +49,17 @@ class BookLock(private val pages: PageSource) {
         state = if (pages.needsPassword()) LockState.LOCKED else LockState.OPEN
     }
 
-    suspend fun tryWith(password: String) {
-        if (pages.unlock(password)) state = LockState.OPEN else failed++
+    /** Tries the password; [forGood] also takes the protection off the library's copy. */
+    suspend fun tryWith(password: String, forGood: Boolean) {
+        if (pages.unlock(password, forGood)) state = LockState.OPEN else failed++
     }
 }
 
 /** What is shown in place of a protected book until its password is typed. */
 @Composable
 fun LockedBook(title: String, lock: BookLock, onClose: () -> Unit) {
-    BookScaffold(BookBar(title, onClose, marked = null, onToggleBookmark = {}), panel = {}, options = {}) {
+    val bar = BookBar(title, onClose, marked = null, onToggleBookmark = {}, panel = false)
+    BookScaffold(bar, panel = {}, options = {}) {
         if (lock.state == LockState.LOCKED) PasswordForm(lock)
     }
 }
@@ -63,6 +69,7 @@ private fun PasswordForm(lock: BookLock) {
     val scope = rememberCoroutineScope()
     // After a wrong password the field starts empty again.
     val typed = remember(lock.failed) { TextFieldState() }
+    var forGood by remember { mutableStateOf(false) }
     Column(
         // The form moves up above the keyboard, so the button stays reachable on a small screen.
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -78,13 +85,28 @@ private fun PasswordForm(lock: BookLock) {
             isError = lock.failed > 0,
             supportingText = wrongNote(lock.failed > 0),
         )
+        RemoveForGood(forGood) { forGood = it }
         Button(
-            onClick = { scope.launch { lock.tryWith(typed.text.toString()) } },
+            onClick = { scope.launch { lock.tryWith(typed.text.toString(), forGood) } },
             modifier = Modifier.testTag(ReaderTags.PASSWORD_OPEN),
             enabled = typed.text.isNotEmpty(),
         ) {
             Text(stringResource(R.string.locked_open))
         }
+    }
+}
+
+/** The choice to stop being asked: the library's copy loses its protection once the password opens it. */
+@Composable
+private fun RemoveForGood(chosen: Boolean, onChoose: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .toggleable(chosen, role = Role.Checkbox, onValueChange = onChoose)
+            .testTag(ReaderTags.PASSWORD_REMOVE),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = chosen, onCheckedChange = null)
+        Text(stringResource(R.string.locked_remove), Modifier.padding(start = 12.dp))
     }
 }
 

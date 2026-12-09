@@ -165,4 +165,5 @@
     <string name="annotate_pen_only">펜으로만 그리기 (손가락과 손바닥은 그려지지 않아요)</string>
     <string name="licenses_title">오픈소스 라이선스</string>
     <string name="licenses_back">뒤로</string>
+    <string name="locked_remove">암호 해제하기: 다음부터 묻지 않아요. 서재 사본과 내보낸 파일에 암호가 없어져요.</string>
 </resources>

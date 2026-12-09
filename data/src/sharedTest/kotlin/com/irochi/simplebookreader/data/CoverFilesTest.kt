@@ -48,6 +48,33 @@ class CoverFilesTest {
     }
 
     @Test
+    fun aBookKeptLockedGetsACoverThatShowsAPadlockAndNothingOfTheBook() = runTest {
+        val covers = CoverFiles(folder, mapOf(BookFormat.PDF to darkPicture))
+
+        assertTrue(covers.createLocked(id))
+
+        val saved = checkNotNull(BitmapFactory.decodeFile(covers.locate(id).path))
+        assertTrue("the book's own picture is never asked for", askedFor.isEmpty())
+        assertEquals(360, saved.width)
+        val paper = saved.getPixel(10, 10)
+        val lock = saved.getPixel(saved.width / 2, saved.height / 2 + 50)
+        assertTrue("light paper: ${Integer.toHexString(paper)}", Color.red(paper) > 200)
+        assertTrue("a darker padlock in the middle: ${Integer.toHexString(lock)}", Color.red(lock) < 130)
+
+    }
+
+    @Test
+    fun aRealCoverTakesThePlaceOfThePadlockOnceTheBookIsUnlocked() = runTest {
+        val covers = CoverFiles(folder, mapOf(BookFormat.PDF to darkPicture))
+        covers.createLocked(id)
+
+        assertTrue(covers.create(id, file, BookFormat.PDF))
+
+        val replaced = checkNotNull(BitmapFactory.decodeFile(covers.locate(id).path))
+        assertTrue("dark like the book's own picture", Color.red(replaced.getPixel(replaced.width / 2, 10)) < 40)
+    }
+
+    @Test
     fun aBookWhosePictureCannotBeDrawnGetsNoCover() = runTest {
         val covers = CoverFiles(folder, mapOf(BookFormat.PDF to CoverImageSource { _, _ -> null }))
 
