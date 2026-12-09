@@ -7,8 +7,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +20,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
-import kotlinx.coroutines.delay
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -41,44 +38,12 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
     val place = PagePlacement(part)
     val pens = ink.state.pens
     val finger = FingerOn(page, place, ink.actions, pens)
-    val lineTool = lastLineTool(tool)
-    // Asked on every pass, not only when a line tool is down, so it sees the tool being picked up.
-    val lingering = lingersAfter(tool.drawsLines)
-    val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines || lingering })
+    val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
     Box(modifier) {
         DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)), pens)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
-        hands.wet?.let { WetArea(it, lineTool, finger, place) }
+        hands.wet?.let { WetArea(it, tool, finger, place) }
     }
-}
-
-/** The pen or highlighter most recently in hand, which a line still on its way was drawn with. */
-@Composable
-private fun lastLineTool(tool: Tool): Tool {
-    var last by remember { mutableStateOf(Tool.PEN) }
-    if (tool.drawsLines && tool != last) SideEffect { last = tool }
-    return if (tool.drawsLines) tool else last
-}
-
-/**
- * True for a moment after the pen or highlighter is put down. The low-latency surface reports a
- * line up to about half a second after the pen lifts, so it stays that long to hand the line over.
- */
-@Composable
-private fun lingersAfter(drawing: Boolean): Boolean {
-    var lingering by remember { mutableStateOf(false) }
-    var hasDrawn by remember { mutableStateOf(false) }
-    LaunchedEffect(drawing) {
-        if (drawing) {
-            hasDrawn = true
-        } else if (hasDrawn) {
-            lingering = true
-            delay(LINGER_MILLIS)
-            lingering = false
-            hasDrawn = false
-        }
-    }
-    return lingering
 }
 
 /**
@@ -215,4 +180,3 @@ private fun finish(tool: Tool, line: LinePoints, with: Drawing) {
     }
 }
 
-private const val LINGER_MILLIS = 1_000L

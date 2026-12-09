@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.engine.ink
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -12,14 +13,16 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
-import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
-import androidx.ink.strokes.Stroke
 
 /**
  * Takes the reader's pen or finger and draws the line under it with as little delay as the device
- * allows. When the pen lifts, [onStroke] gets the line; it then disappears from here, so the caller
- * draws it from then on. Touches [guard] takes for a resting hand draw nothing.
+ * allows. The moment the pen lifts, [onStroke] gets the line, and the caller draws it from then on.
+ * Touches [guard] takes for a resting hand draw nothing.
+ *
+ * The line is taken from the touches themselves, not from the drawing surface: the surface hands a
+ * line over up to half a second after the pen has lifted, and a line still on its way was lost
+ * when the page was turned or the book left in that time.
  */
 @Composable
 fun LowLatencyInk(
@@ -28,8 +31,9 @@ fun LowLatencyInk(
     guard: PalmGuard,
     onStroke: (DrawnStroke) -> Unit,
 ) {
-    val pointers = remember(guard) { Pointers(guard) }
-    Box(modifier.watchedBy(pointers)) { Surface(brush, pointers, onStroke) }
+    val report = rememberUpdatedState(onStroke)
+    val pointers = remember(guard, brush.pressure) { Pointers(guard, brush.pressure) { report.value(it) } }
+    Box(modifier.watchedBy(pointers)) { Surface(brush, pointers) }
 }
 
 /** Touches are seen here before the drawing surface sees them: one consumed here is one the surface leaves alone. */
@@ -39,14 +43,14 @@ private fun Modifier.watchedBy(pointers: Pointers): Modifier = pointerInput(poin
     }
 }
 
-/** The drawing surface itself: it draws under the pen and hands over each line as it ends. */
+/** The drawing surface itself: it only shows the line under the pen. What it finishes later is not needed. */
 @Composable
-private fun Surface(brush: WetBrush, pointers: Pointers, onStroke: (DrawnStroke) -> Unit) {
+private fun Surface(brush: WetBrush, pointers: Pointers) {
     val brushes = remember(brush) { Brushes(brush) }
     InProgressStrokes(
         defaultBrush = brushes.plain,
         nextBrush = { brushes.forPointer(pointers.latestDown) },
-        onStrokesFinished = { finished -> finished.forEach { onStroke(drawn(it, brush.pressure)) } },
+        onStrokesFinished = {},
     )
 }
 
@@ -69,9 +73,17 @@ private class Brushes(private val brush: WetBrush) {
     }
 }
 
-/** Watches the touches on the surface: which kind landed last, and which belong to a resting hand. */
-private class Pointers(private val guard: PalmGuard) {
+/**
+ * Watches the touches on the surface: which kind landed last, which belong to a resting hand, and
+ * the line each of the others draws, reported when it lifts.
+ */
+private class Pointers(
+    private val guard: PalmGuard,
+    private val wantsPressure: Boolean,
+    private val onStroke: (DrawnStroke) -> Unit,
+) {
     private val resting = mutableSetOf<Long>()
+    private val lines = mutableMapOf<Long, Line>()
     var latestDown: PointerType = PointerType.Touch
         private set
 
@@ -86,17 +98,41 @@ private class Pointers(private val guard: PalmGuard) {
         if (change.id.value in resting) {
             change.consume()
             if (!change.pressed) resting -= change.id.value
+        } else {
+            follow(change)
+        }
+    }
+
+    /** Adds where the touch is now to its line, and hands the line over when the touch lifts. */
+    private fun follow(change: PointerInputChange) {
+        val id = change.id.value
+        // A finger also reports a pressure, but it is the size of the touch, not how hard it presses.
+        val pressed = wantsPressure && change.type == PointerType.Stylus
+        if (change.changedToDown()) lines[id] = Line(pressed)
+        val line = lines[id] ?: return
+        change.historical.forEach { line.add(it.position, change.pressure) }
+        line.add(change.position, change.pressure)
+        if (!change.pressed) {
+            lines -= id
+            // A touch the system took back, as it does with a palm, comes as a lift already consumed.
+            if (!change.isConsumed) onStroke(line.drawn())
         }
     }
 }
 
-private fun drawn(stroke: Stroke, wantsPressure: Boolean): DrawnStroke {
-    val inputs = stroke.inputs
-    val spots = (0 until inputs.size).map { index -> inputs[index].let { Offset(it.x, it.y) } }
-    // A finger also reports a pressure, but it is the size of the touch, not how hard it presses.
-    val fromPen = wantsPressure && inputs.hasPressure() && inputs.getToolType() == InputToolType.STYLUS
-    val pressures = if (fromPen) (0 until inputs.size).map { inputs[it].pressure.coerceIn(0f, 1f) } else emptyList()
-    return DrawnStroke(spots, pressures)
+/** The line one touch draws: where it went, and how hard it pressed there when that is wanted. */
+private class Line(private val withPressure: Boolean) {
+    private val spots = mutableListOf<Offset>()
+    private val pressures = mutableListOf<Float>()
+
+    fun add(spot: Offset, pressure: Float) {
+        // Lifting reports the last spot once more.
+        if (spots.lastOrNull() == spot) return
+        spots += spot
+        if (withPressure) pressures += pressure.coerceIn(0f, 1f)
+    }
+
+    fun drawn() = DrawnStroke(spots.toList(), pressures.toList())
 }
 
 /** The smallest distance, in pixels, the line treats as different. */
