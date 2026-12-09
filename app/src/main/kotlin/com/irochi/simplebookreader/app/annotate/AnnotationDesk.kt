@@ -101,21 +101,27 @@ class AnnotationDesk(
         }
     }
 
-    /** Takes one annotation out of the book's file. Undo draws it again. */
-    fun erase(saved: SavedAnnotation) {
+    /**
+     * Takes one annotation out of the book's file. Undo draws it again. With [replacement] that
+     * one takes its place, waiting to be saved, and one undo takes the whole change back.
+     */
+    fun erase(saved: SavedAnnotation, replacement: PageAnnotation? = null) {
         scope.launch {
             storage.withLock {
                 if (file.erase(saved)) {
                     mutableState.update {
-                        it.copy(drafts = it.drafts.erased(saved.annotation), fileRevision = it.fileRevision + 1)
+                        val drafts = it.drafts.without(saved.annotation, replacement)
+                        it.copy(drafts = drafts, fileRevision = it.fileRevision + 1)
                     }
+                    journal.replace(book, mutableState.value.drafts.pending)
                 }
             }
         }
     }
 
-    /** Drops one annotation that is still waiting to be saved. Undo brings it back. */
-    fun discard(waiting: PageAnnotation) = change { it.erased(waiting) }
+    /** Drops one annotation still waiting to be saved, or puts [replacement] in its place. Undo brings it back. */
+    fun discard(waiting: PageAnnotation, replacement: PageAnnotation? = null) =
+        change { it.without(waiting, replacement) }
 
     /** Writes what is waiting into the book's file. The returned job ends when the file is written or has refused. */
     fun save(): Job =
@@ -144,3 +150,7 @@ class AnnotationDesk(
         const val REACH = 0.015f
     }
 }
+
+/** [gone] is erased, or changed into [replacement] when there is one. */
+private fun Drafts.without(gone: PageAnnotation, replacement: PageAnnotation?): Drafts =
+    if (replacement == null) erased(gone) else replaced(gone, replacement)

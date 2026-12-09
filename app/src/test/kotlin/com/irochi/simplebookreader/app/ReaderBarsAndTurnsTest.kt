@@ -82,12 +82,13 @@ class ReaderBarsAndTurnsTest {
 
         compose.onNodeWithTag(BookTags.CONTENTS).assertDoesNotExist()
         compose.onNodeWithContentDescription(context.getString(R.string.reader_page_slider)).assertDoesNotExist()
-        indicator().assertTextEquals("1 / 3")
+        indicator().assertDoesNotExist()
 
         tapMiddle()
 
         compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
         compose.onNodeWithContentDescription(context.getString(R.string.reader_page_slider)).assertIsDisplayed()
+        indicator().assertTextEquals("1 / 3")
     }
 
     @Test

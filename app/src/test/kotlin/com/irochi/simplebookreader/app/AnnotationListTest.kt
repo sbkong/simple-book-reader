@@ -42,10 +42,23 @@ class AnnotationListTest {
     private fun listing() = AnnotationListing(
         saved = listOf(SavedAnnotation(0, inFile), SavedAnnotation(1, highlight)),
         waiting = listOf(waiting),
-        onErase = { done += "erase ${it.index}" },
-        onDiscard = { done += "discard page ${it.page.pageNumber}" },
-        onDraw = { drawn += it },
+        onErase = { gone, other ->
+            done += "erase ${gone.index}"
+            other?.let { drawn += it }
+        },
+        onDiscard = { gone, other ->
+            done += "discard page ${gone.page.pageNumber}"
+            other?.let { drawn += it }
+        },
     )
+
+    @Test
+    fun deletingTakesTheAnnotationAwayAndPutsNothingInItsPlace() {
+        listing().lines().forEach { it.onDelete() }
+
+        assertEquals(listOf("erase 0", "erase 1", "discard page 5"), done)
+        assertTrue(drawn.isEmpty())
+    }
 
     private fun text(id: Int) = context.getString(id)
 

@@ -47,6 +47,24 @@ class DraftsTest {
     }
 
     @Test
+    fun `changing one thing into another is a single step to undo and to redo`() {
+        val changed = Drafts.NONE.drew(first).replaced(first, second)
+        assertEquals(listOf(second), changed.pending)
+
+        val undone = changed.undo()
+        assertEquals(listOf(first), undone.pending, "one undo brings the old one back and takes the new one away")
+        assertEquals(listOf(second), undone.redo().pending)
+    }
+
+    @Test
+    fun `changing something already in the file leaves the new one waiting and undo draws the old one again`() {
+        val changed = Drafts.NONE.replaced(first, second)
+        assertEquals(listOf(second), changed.pending)
+
+        assertEquals(listOf(first), changed.undo().pending)
+    }
+
+    @Test
     fun `erasing can be undone`() {
         val drafts = Drafts.NONE.drew(first).drew(second).erased(first)
         assertEquals(listOf(second), drafts.pending)
