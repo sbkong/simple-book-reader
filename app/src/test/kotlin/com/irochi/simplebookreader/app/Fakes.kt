@@ -367,7 +367,7 @@ class FakeSharing(
 
     private fun inThisBook(highlight: EpubHighlight) = highlight.location.locator in files
 
-    override fun shared(bookmark: Bookmark): SharedBookmark? {
+    override suspend fun shared(bookmark: Bookmark): SharedBookmark? {
         val place = (bookmark.place as? BookmarkPlace.Epub)?.location?.takeIf { it.locator in files }
         val id = "bm-${place?.locator}-${place?.progress}"
         return place?.let { SharedBookmark(id, it.locator, it.progress, null, bookmark.createdAt) }

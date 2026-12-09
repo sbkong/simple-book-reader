@@ -219,7 +219,7 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
         override fun received(shared: SharedHighlight) = reading.content.exchange.received(shared)
 
-        override fun shared(bookmark: Bookmark) = reading.content.exchange.shared(bookmark)
+        override suspend fun shared(bookmark: Bookmark) = reading.content.exchange.shared(bookmark)
 
         override fun placeOf(shared: SharedBookmark) = reading.content.exchange.placeOf(shared)
     }

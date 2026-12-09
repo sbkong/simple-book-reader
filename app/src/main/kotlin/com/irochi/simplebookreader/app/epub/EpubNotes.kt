@@ -145,11 +145,12 @@ class EpubNotes(
         return added
     }
 
-    private fun annotationSet(shelf: NotesShelf): String {
+    private suspend fun annotationSet(shelf: NotesShelf): String {
         val about = shelf.sharing.about()
         val described = SharedBook(about.title.ifBlank { shelf.book.title }, about.identifier)
         val highlights = shelf.highlights.mapNotNull(shelf.sharing::shared)
-        return encodeAnnotationSet(described, highlights, stamp(), shelf.bookmarks.mapNotNull(shelf.sharing::shared))
+        val bookmarks = shelf.bookmarks.mapNotNull { shelf.sharing.shared(it) }
+        return encodeAnnotationSet(described, highlights, stamp(), bookmarks)
     }
 
     private suspend fun writeText(target: String, text: String): Boolean =

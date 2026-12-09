@@ -8,8 +8,11 @@ import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
+import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.content.Content
+import org.readium.r2.shared.publication.services.content.content
 import org.readium.r2.shared.util.mediatype.MediaType
 import java.util.UUID
 
@@ -30,8 +33,12 @@ class EpubExchange internal constructor(private val publication: Publication, pr
         SharedHighlight(highlight.id, passage, highlight.color, highlight.note, highlight.chapter, highlight.createdAt)
     }
 
-    /** The bookmark in the form other readers exchange, or null when it is not a readable place in an EPUB. */
-    fun shared(bookmark: Bookmark): SharedBookmark? {
+    /**
+     * The bookmark in the form other readers exchange, or null when it is not a readable place in
+     * an EPUB. It quotes the words at its place: a reader such as Thorium 3.5.1 passes over a
+     * bookmark that only says how far through a file it is.
+     */
+    suspend fun shared(bookmark: Bookmark): SharedBookmark? {
         val place = (bookmark.place as? BookmarkPlace.Epub)?.location
         return place?.toLocator()?.let { locator ->
             SharedBookmark(
@@ -41,8 +48,22 @@ class EpubExchange internal constructor(private val publication: Publication, pr
                 progression = locator.locations.progression?.toFloat(),
                 chapter = content.chapterOf(locator),
                 createdAt = bookmark.createdAt,
+                quote = wordsAt(locator),
             )
         }
+    }
+
+    /** The first words printed at or after a place, or null when the book has none there to read. */
+    @OptIn(ExperimentalReadiumApi::class)
+    private suspend fun wordsAt(locator: Locator): String? {
+        val reading = publication.content(locator)?.iterator()
+        var words: String? = null
+        var looked = 0
+        while (reading != null && words == null && looked++ < ELEMENTS_TO_LOOK_AT) {
+            val element = reading.nextOrNull() ?: break
+            words = (element as? Content.TextualElement)?.text?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        return words?.take(QUOTE_LENGTH)
     }
 
     /** Where a bookmark from another reader is in this book, or null when the book has no such file. */
@@ -84,3 +105,9 @@ class EpubExchange internal constructor(private val publication: Publication, pr
         }
     }
 }
+
+/** A picture or an empty element may come first; this many are passed over before giving up. */
+private const val ELEMENTS_TO_LOOK_AT = 20
+
+/** Enough words to find the place by, without copying out a whole paragraph. */
+private const val QUOTE_LENGTH = 80

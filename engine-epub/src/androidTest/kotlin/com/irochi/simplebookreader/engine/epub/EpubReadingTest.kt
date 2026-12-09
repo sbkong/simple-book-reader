@@ -237,17 +237,22 @@ class EpubReadingTest {
         assertEquals("half way through the fourth of six files", 3.5f / 6, place.progress, 0.001f)
 
         val ours = Bookmark(BookId("b"), BookmarkPlace.Epub(place), 9L)
-        val shared = checkNotNull(reading.content.exchange.shared(ours))
+        val shared = checkNotNull(runBlocking { reading.content.exchange.shared(ours) })
         assertEquals("OEBPS/chapter4.xhtml", shared.source)
+        val quote = checkNotNull(shared.quote) { "the words at the place go with it" }
+        assertTrue("some words, not a whole chapter: '$quote'", quote.isNotBlank() && quote.length <= 80)
         assertEquals(0.5f, checkNotNull(shared.progression), 0.001f)
         assertEquals("Chapter 4", shared.chapter)
         assertEquals(9L, shared.createdAt)
-        assertEquals("the same bookmark always gets the same id", shared.id, reading.content.exchange.shared(ours)?.id)
+        val again = runBlocking { reading.content.exchange.shared(ours) }
+        assertEquals("the same bookmark always gets the same id and words", shared, again)
         assertEquals(36, shared.id.length)
 
         assertNull(reading.content.exchange.placeOf(theirs.copy(source = "OEBPS/no-such-file.xhtml")))
-        assertNull(reading.content.exchange.shared(Bookmark(BookId("b"), BookmarkPlace.Page(PageIndex(3)), 9L)))
-        assertNull(reading.content.exchange.shared(Bookmark(BookId("b"), BookmarkPlace.Epub(EpubLocation("not an address", 0f)), 9L)))
+        val onAPage = Bookmark(BookId("b"), BookmarkPlace.Page(PageIndex(3)), 9L)
+        val nowhere = Bookmark(BookId("b"), BookmarkPlace.Epub(EpubLocation("not an address", 0f)), 9L)
+        assertNull(runBlocking { reading.content.exchange.shared(onAPage) })
+        assertNull(runBlocking { reading.content.exchange.shared(nowhere) })
     }
 
     @Test

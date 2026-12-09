@@ -9,7 +9,8 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * A bookmark as it is written to, and read from, an annotation file: the file inside the book
- * ([source]) and how far through that file it is. It quotes no text and carries no note.
+ * ([source]) and how far through that file it is. It carries no note. [quote] is a few of the
+ * words printed at its place, when they are known: some readers show a bookmark only if it has them.
  */
 data class SharedBookmark(
     val id: String,
@@ -17,6 +18,7 @@ data class SharedBookmark(
     val progression: Float?,
     val chapter: String?,
     val createdAt: Long,
+    val quote: String? = null,
 )
 
 /**
@@ -42,6 +44,9 @@ internal fun bookmarkItem(bookmark: SharedBookmark): JsonObject = buildJsonObjec
             }
         }
         putJsonArray("selector") {
+            if (bookmark.quote != null) {
+                add(buildJsonObject { put("type", QUOTE); put("exact", bookmark.quote) })
+            }
             if (bookmark.progression != null) {
                 add(buildJsonObject { put("type", PROGRESSION); put("value", bookmark.progression) })
             }
@@ -55,7 +60,9 @@ private fun bookmarkOf(item: JsonObject): SharedBookmark? {
     val id = item.filled("id")?.removePrefix(URN)
     if (source == null || id == null || !isBookmark(item, target)) return null
     val selectors = (target["selector"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-    return SharedBookmark(id, source, progressionIn(selectors), headingOf(target), millisOf(item.text("created")))
+    val quote = selectors.firstOrNull { it.text("type") == QUOTE }?.filled("exact")
+    val created = millisOf(item.text("created"))
+    return SharedBookmark(id, source, progressionIn(selectors), headingOf(target), created, quote)
 }
 
 private fun isBookmark(item: JsonObject, target: JsonObject): Boolean {
