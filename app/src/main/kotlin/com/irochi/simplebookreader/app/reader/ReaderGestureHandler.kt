@@ -13,4 +13,7 @@ interface ReaderGestureHandler {
 
     /** True when the page is wider than the screen, so a sideways drag moves it instead of turning it. */
     fun pageIsWiderThanScreen(): Boolean
+
+    /** One finger tapped the middle of the page, away from the sides that turn it. */
+    fun tappedMiddle() = Unit
 }

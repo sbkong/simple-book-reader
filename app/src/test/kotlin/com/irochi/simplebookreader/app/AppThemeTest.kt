@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,13 +26,14 @@ import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
-import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeMenu
+import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.common.colorsFor
+import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.common.paper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.Drafts
@@ -43,6 +45,7 @@ import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -226,6 +229,31 @@ class AppThemeTest {
         }
 
         assertEquals(listOf(ReaderTheme.SYSTEM, ReaderTheme.LIGHT, ReaderTheme.DARK, ReaderTheme.SEPIA), chosen)
+    }
+
+    @Test
+    fun theMenuOffersEveryPageTurnEffectAndTellsWhichOneWasChosen() {
+        val chosen = mutableListOf<TurnEffect>()
+        val turn = TurnChoice(TurnEffect.SLIDE) { chosen += it }
+        compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}, turn) { ThemeMenu() } }
+
+        listOf(R.string.turn_none, R.string.turn_fade, R.string.turn_slide).forEach {
+            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.onNodeWithText(context.getString(it)).performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(listOf(TurnEffect.NONE, TurnEffect.FADE, TurnEffect.SLIDE), chosen)
+    }
+
+    @Test
+    fun theMenuSaysNothingAboutTurningPagesWhereThatCannotBeChosen() {
+        compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}) { ThemeMenu() } }
+
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+
+        compose.onNodeWithText(context.getString(R.string.theme_sepia)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.turn_slide)).assertDoesNotExist()
     }
 
     @Test

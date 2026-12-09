@@ -77,11 +77,11 @@ fun WithShelves(modifier: Modifier, choices: @Composable (sideways: Boolean) -> 
     }
 }
 
-/** Every shelf as a chip: all books, each folder, and a chip that makes a new folder. */
+/** Every shelf as a chip: all books, a chip that makes a new folder, then each folder. */
 @Composable
 fun ShelfChips(choices: List<ShelfChoice>, actions: ShelfChoiceActions, sideways: Boolean) {
     val gap = if (sideways) Modifier.padding(end = 8.dp) else Modifier
-    choices.forEach { choice ->
+    choices.forEachIndexed { position, choice ->
         val place = if (sideways) gap else Modifier.padding(start = (choice.depth * STEP_IN).dp)
         FilterChip(
             selected = choice.chosen,
@@ -89,13 +89,21 @@ fun ShelfChips(choices: List<ShelfChoice>, actions: ShelfChoiceActions, sideways
             label = { Text(if (sideways) choice.pathWithCount else choice.nameWithCount) },
             modifier = place.testTag(choice.tag),
         )
+        // Right after "all books", where it stays in sight however many folders there are.
+        if (position == ALL_BOOKS) NewFolderChip(actions.onNewFolder, gap)
     }
+}
+
+@Composable
+private fun NewFolderChip(onNewFolder: () -> Unit, modifier: Modifier) {
     AssistChip(
-        onClick = actions.onNewFolder,
+        onClick = onNewFolder,
         label = { Text(stringResource(R.string.folder_new)) },
-        modifier = gap.testTag(LibraryTags.NEW_FOLDER),
+        modifier = modifier.testTag(LibraryTags.NEW_FOLDER),
     )
 }
+
+private const val ALL_BOOKS = 0
 
 /**
  * Asks for a folder's name. [onSubmit] says whether the name could be used; when it could not, the

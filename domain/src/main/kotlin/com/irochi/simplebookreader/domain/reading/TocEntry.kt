@@ -45,6 +45,10 @@ fun chapterBeingRead(contents: List<TocEntry<String>>, locator: String): Int? {
     return contents.indexOfFirst { it.target?.substringBefore(SPOT) == file }.takeIf { it >= 0 }
 }
 
+/** What the chapter at [locator] is called in the [contents], or null when it has no entry or no name. */
+fun chapterTitleAt(contents: List<TocEntry<String>>, locator: String): String? =
+    chapterBeingRead(contents, locator)?.let { contents[it].title }?.takeIf { it.isNotBlank() }
+
 private fun fileOf(locator: String): String? =
     runCatching { Json.parseToJsonElement(locator).jsonObject["href"]?.jsonPrimitive?.content }
         .getOrNull()

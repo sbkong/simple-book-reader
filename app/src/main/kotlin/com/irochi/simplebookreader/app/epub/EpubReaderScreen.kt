@@ -13,19 +13,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnAttach
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.platform.testTag
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
-import com.irochi.simplebookreader.app.common.BookSearch
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -37,8 +37,10 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
-import com.irochi.simplebookreader.domain.reading.chapterBeingRead
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.TocEntry
+import com.irochi.simplebookreader.domain.reading.chapterBeingRead
+import com.irochi.simplebookreader.domain.reading.chapterTitleAt
 
 private sealed interface OpenedEpub {
     data object Opening : OpenedEpub
@@ -65,8 +67,9 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val reading = state as? EpubReaderState.Reading
     val opened = reading?.let { openedEpub(it, tools.openSession) }
     val open = openBook(reading, opened, marks)
+    val bars = barsShown(open?.session)
     BookScaffold(
-        bar = BookBar(reading?.book?.title.orEmpty(), onClose, reading?.bookmarked, viewModel::toggleBookmark),
+        bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
         panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
         options = {
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
@@ -76,6 +79,22 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
         Body(state, opened, viewModel::moved)
         open?.let { Marks(it.session, marks, tools.marks) }
     }
+}
+
+private class BarActions(val onClose: () -> Unit, val onToggleBookmark: () -> Unit)
+
+/** The top bar of an EPUB; until the book is read from the library it has no title and no bookmark button. */
+private fun barFor(reading: EpubReaderState.Reading?, actions: BarActions, shown: Boolean): BookBar {
+    val title = reading?.book?.title.orEmpty()
+    return BookBar(title, actions.onClose, reading?.bookmarked, actions.onToggleBookmark, shown = shown)
+}
+
+/** Whether the top bar is on screen: a tap in the middle of the page puts it away and brings it back. */
+@Composable
+private fun barsShown(session: EpubSession?): Boolean {
+    var shown by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(session) { session?.middleTaps?.collect { shown = !shown } }
+    return shown
 }
 
 /** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */
@@ -112,10 +131,10 @@ private fun Body(state: EpubReaderState, opened: OpenedEpub?, onMoved: (EpubLoca
 private fun Panel(open: OpenBook, actions: PanelActions) {
     val session = open.session
     val close = actions.close
+    val entries = remember(session) { session.tableOfContents() }
     BookPanel(
         listOf(
             PanelTab(R.string.book_contents) {
-                val entries = remember(session) { session.tableOfContents() }
                 val beingRead = open.reading.place?.let { chapterBeingRead(entries, it.locator) }
                 ContentsList(entries, beingRead) { target ->
                     session.goTo(target)
@@ -130,6 +149,7 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
                         close()
                     },
                     onRemove = actions.onRemoveBookmark,
+                    chapterOf = { bookmark -> chapterOf(bookmark, entries) },
                 )
             },
             PanelTab(R.string.book_annotations) {
@@ -144,8 +164,7 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
             },
             PanelTab(R.string.book_search) {
                 SearchTab(
-                    // The EPUB engine searches its own way, so there is nothing to choose.
-                    search = BookSearch({ words, _ -> session.search(words) }, choosesSpacing = false),
+                    find = session::search,
                     place = { stringResource(R.string.epub_progress, it.percent) },
                     onPick = { hit ->
                         session.showFound(hit.target)
@@ -168,6 +187,10 @@ private fun openedEpub(
     }
     return opened
 }
+
+/** The chapter an EPUB bookmark is in, by the name the contents give it. */
+private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): String? =
+    (bookmark.place as? BookmarkPlace.Epub)?.let { chapterTitleAt(contents, it.location.locator) }
 
 @Composable
 private fun PagesWithProgress(

@@ -72,10 +72,8 @@ class TextSearchTest {
         assertEquals("match", snippet.text.substring(snippet.match.start, snippet.match.end))
     }
 
-    private fun found(text: String, query: String, spacing: Spacing = Spacing.AS_TYPED) =
-        findMatches(text, query, spacing).map { text.substring(it.start, it.end) }
-
-    private fun loosely(text: String, query: String) = found(text, query, Spacing.IGNORED)
+    private fun found(text: String, query: String) =
+        findMatches(text, query).map { text.substring(it.start, it.end) }
 
     @Test
     fun `a word cut where the line ends is found and the match holds the line break`() {
@@ -121,18 +119,15 @@ class TextSearchTest {
     }
 
     @Test
-    fun `with spacing ignored words are found however they are spaced in the book or in the search`() {
-        assertEquals(listOf("deep\r\n  learning"), loosely("about deep\r\n  learning today", "deep learning"))
-        assertEquals(listOf("밑바닥부터 시작"), loosely("밑바닥부터 시작하는", "밑바닥 부터시작"))
-        assertEquals(listOf("딥 러 닝"), loosely("제목: 딥 러 닝 입문", "딥러닝"))
-        assertEquals(listOf("therapist"), loosely("a therapist", "the rapist"))
-        assertEquals(listOf(TextRange(0, 3), TextRange(4, 3)), findMatches("a a a a", "aa", Spacing.IGNORED))
+    fun `a space counts where it was typed and nowhere else`() {
+        assertEquals(emptyList<String>(), found("제목: 딥 러 닝 입문", "딥러닝"))
+        assertEquals(emptyList<String>(), found("a therapist", "the rapist"))
+        assertEquals(listOf("딥 러 닝"), found("제목: 딥 러 닝 입문", "딥 러 닝"))
     }
 
     @Test
     fun `a search made only of spaces finds nothing`() {
         assertEquals(emptyList<TextRange>(), findMatches("a b c", " \n\t "))
-        assertEquals(emptyList<TextRange>(), findMatches("a b c", " \n\t ", Spacing.IGNORED))
     }
 
     @Test
@@ -156,7 +151,6 @@ class TextSearchTest {
         val page = "\uD83D\uDCD6 책 \uD83D\uDCD6 읽기"
 
         assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6 읽기"))
-        assertEquals(listOf(TextRange(5, 5)), findMatches(page, "\uD83D\uDCD6읽기", Spacing.IGNORED))
         assertEquals(2, findMatches(page, "\uD83D\uDCD6").size)
     }
 
@@ -175,7 +169,6 @@ class TextSearchTest {
         assertEquals(listOf("deep lear-\nning and"), found(page, "deep learning and"))
         assertEquals(listOf("well-\nknown"), found(page, "well-known"))
         assertEquals(listOf("well-\nknown"), found(page, "wellknown"))
-        assertEquals(listOf("lear-\nning"), found(page, "learning", Spacing.IGNORED))
         assertEquals(emptyList<String>(), found(page, "lear ning"), "the hyphen joins; it is not a space")
     }
 

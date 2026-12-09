@@ -43,7 +43,6 @@ import com.irochi.simplebookreader.app.common.AnnotationListing
 import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
-import com.irochi.simplebookreader.app.common.BookSearch
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.PanelTab
@@ -111,14 +110,17 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val scope = rememberCoroutineScope()
     var agreedToSign by rememberSaveable { mutableStateOf(false) }
     val signature = remember(pages) { SignatureWarning(agreedToSign) { agreedToSign = true } }
-    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo)
+    // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
+    var barsWanted by rememberSaveable { mutableStateOf(true) }
+    val bars = barsWanted || annotating
+    val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo) { barsWanted = !barsWanted }
     val finish: () -> Unit = {
         annotating = false
         desk.pick(Tool.NONE)
         desk.save()
     }
     BookScaffold(
-        bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark),
+        bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
         panel = { close ->
             Panel(reading, PanelSources(pages, desk, deskState), viewModel) { place, hit ->
                 viewModel.goTo(place)
@@ -146,7 +148,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
                 BookPages(reading, pages, found, turning, ink)
                 PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
-            PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
+            if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
     }
     SignatureQuestion(signature) { annotating = true }
@@ -224,7 +226,7 @@ private fun Panel(
             },
             PanelTab(R.string.book_search) {
                 SearchTab(
-                    search = BookSearch(pages::search, choosesSpacing = true),
+                    find = pages::search,
                     place = { page -> stringResource(R.string.book_page, page.pageNumber) },
                     onPick = { hit -> goTo(hit.target, hit) },
                 )
@@ -243,7 +245,8 @@ private fun Panel(
                     value = pages.annotations.throughout(reading.book.pageCount)
                 }
                 val desk = sources.desk
-                AnnotationList(AnnotationListing(saved, sources.deskState.drafts.pending, desk::erase, desk::discard)) {
+                val waiting = sources.deskState.drafts.pending
+                AnnotationList(AnnotationListing(saved, waiting, desk::erase, desk::discard, desk::drew)) {
                     goTo(it.page, null)
                 }
             },

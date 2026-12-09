@@ -11,15 +11,17 @@ import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.OutsideFiles
 import com.irochi.simplebookreader.domain.library.ReadingHistory
+import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.TabMemory
 import com.irochi.simplebookreader.domain.reading.Bookmarks
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
+import com.irochi.simplebookreader.domain.reading.TurnEffectSettings
 import com.irochi.simplebookreader.domain.reading.TypographySettings
-import kotlinx.coroutines.Dispatchers
 import java.io.Closeable
+import kotlinx.coroutines.Dispatchers
 
 /** Everything the app keeps on the device: the library, reading positions and the book files. */
 class LibraryStorage private constructor(
@@ -40,7 +42,9 @@ class LibraryStorage private constructor(
     val history: ReadingHistory = RoomReadingHistory(database.books())
     val pens: PenSettings = RoomPenSettings(database.settings())
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
+    val turnEffect: TurnEffectSettings = RoomTurnEffectSettings(database.settings())
     val tabs: TabMemory = RoomTabMemory(database.settings())
+    val shelf: ShelfMemory = RoomShelfMemory(database.settings())
     val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()

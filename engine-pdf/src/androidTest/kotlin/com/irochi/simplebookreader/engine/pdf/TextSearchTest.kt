@@ -5,7 +5,6 @@ import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.PixelSize
-import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -77,8 +76,6 @@ class TextSearchTest {
             assertTrue("marked on the first line, rows $rows", rows.any { it < SamplePdf.FIRST_LINE })
             assertTrue("and on the second", rows.any { it > SamplePdf.FIRST_LINE + SamplePdf.LINE_STEP / 2 })
             assertEquals("a space that is not in the book", 0, renderer.search("deep learn ing").toList().size)
-            val loose = renderer.search("deep learn ing", spacing = Spacing.IGNORED).toList()
-            assertEquals("unless spacing is ignored", 1, loose.size)
         }
     }
 

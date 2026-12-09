@@ -34,6 +34,14 @@ class ChapterBeingReadTest {
     }
 
     @Test
+    fun `a place is called by its chapter when the chapter has a name`() {
+        assertEquals("Chapter 2", chapterTitleAt(contents, at("text/c2.xhtml")))
+        assertNull(chapterTitleAt(contents, at("text/notes.xhtml")), "no entry leads there")
+        val unnamed = listOf(TocEntry("  ", 0, "cover.xhtml"))
+        assertNull(chapterTitleAt(unnamed, at("cover.xhtml")), "an entry without a name")
+    }
+
+    @Test
     fun `an address that cannot be read marks nothing`() {
         assertNull(chapterBeingRead(contents, "not an address"))
         assertNull(chapterBeingRead(contents, """{"type":"application/xhtml+xml"}"""))

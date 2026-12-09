@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.reading.Bookmark
@@ -46,7 +48,13 @@ fun BookPanel(tabs: List<PanelTab>) {
 
 /** The reader's bookmarks from the front of the book to the back. Each can be gone to or deleted. */
 @Composable
-fun BookmarkList(bookmarks: List<Bookmark>, onPick: (Bookmark) -> Unit, onRemove: (Bookmark) -> Unit) {
+fun BookmarkList(
+    bookmarks: List<Bookmark>,
+    onPick: (Bookmark) -> Unit,
+    onRemove: (Bookmark) -> Unit,
+    /** The name of the chapter a bookmark is in, shown above its place when the book can tell. */
+    chapterOf: (Bookmark) -> String? = { null },
+) {
     if (bookmarks.isEmpty()) {
         Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.bookmarks_empty)) }
         return
@@ -57,7 +65,10 @@ fun BookmarkList(bookmarks: List<Bookmark>, onPick: (Bookmark) -> Unit, onRemove
                 modifier = Modifier.fillMaxWidth().clickable { onPick(bookmark) }.padding(start = 28.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(placeOf(bookmark), Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    chapterOf(bookmark)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(placeOf(bookmark))
+                }
                 IconButton(onClick = { onRemove(bookmark) }) {
                     Icon(Icons.Filled.Delete, stringResource(R.string.bookmark_remove_from_list))
                 }

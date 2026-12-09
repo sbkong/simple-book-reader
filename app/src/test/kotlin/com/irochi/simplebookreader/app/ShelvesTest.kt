@@ -15,6 +15,7 @@ import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.Shelf
+import com.irochi.simplebookreader.domain.library.ShelfMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,6 +45,46 @@ class ShelvesTest {
         assertEquals(ShelvesState(), state())
         assertEquals(Shelf.Everything, state().shown)
         assertNull(state().folder)
+    }
+
+    /** Remembers one shelf, as storage does. */
+    private class Memory(var kept: Shelf = Shelf.Everything) : ShelfMemory {
+        override suspend fun remembered(): Shelf = kept
+
+        override suspend fun remember(shelf: Shelf) {
+            kept = shelf
+        }
+    }
+
+    private fun shelvesWith(memory: ShelfMemory) =
+        Shelves(CoroutineScope(UnconfinedTestDispatcher()), folders, FolderStamp(), memory)
+
+    @Test
+    fun `the shelf looked at is remembered and the library opens on it the next time`() {
+        shelves.create("Study")
+        val memory = Memory()
+
+        shelvesWith(memory).show(Shelf.InFolder(FolderId("f1")))
+
+        assertEquals(Shelf.InFolder(FolderId("f1")), memory.kept)
+        assertEquals(folder("Study"), shelvesWith(memory).state.value.folder)
+    }
+
+    @Test
+    fun `going back to every book is remembered too`() {
+        val memory = Memory(Shelf.InFolder(FolderId("f1")))
+
+        shelvesWith(memory).show(Shelf.Everything)
+
+        assertEquals(Shelf.Everything, memory.kept)
+    }
+
+    @Test
+    fun `a remembered folder that is gone shows every book`() {
+        val opened = shelvesWith(Memory(Shelf.InFolder(FolderId("gone")))).state.value
+
+        assertEquals(Shelf.Everything, opened.shown)
+        assertNull(opened.folder)
     }
 
     @Test

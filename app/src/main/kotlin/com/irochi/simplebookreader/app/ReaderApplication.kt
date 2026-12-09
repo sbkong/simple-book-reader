@@ -51,7 +51,6 @@ import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
-import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubBooks
@@ -136,6 +135,7 @@ class AppContainer @Inject constructor(
         storage.folders,
         storage.history,
         RestoreCovers(shelves, checks.probe)::invoke,
+        storage.shelf,
     )
 
     /** Where a paged book's place and layout are kept; [startingLayout] is for a book never opened before. */
@@ -184,8 +184,7 @@ internal class PdfPages(
     override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) =
         book.pages.textBoxesBetween(page, from, to)
 
-    override fun search(query: String, spacing: Spacing): Flow<SearchHit<PageIndex>> =
-        book.pages.search(query, spacing = spacing)
+    override fun search(query: String): Flow<SearchHit<PageIndex>> = book.pages.search(query)
 
     override suspend fun outline(): List<TocEntry<PageIndex>> = book.pages.outline()
 
@@ -224,6 +223,7 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override val marked: Flow<MarkedText> = reading.marks.marked
     override val tapped: Flow<String> = reading.marks.tapped
+    override val middleTaps: Flow<Unit> = reading.middleTaps
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 

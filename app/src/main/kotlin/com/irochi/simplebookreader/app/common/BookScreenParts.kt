@@ -58,26 +58,30 @@ fun BookScaffold(
         drawerContent = { ModalDrawerSheet { panel(closePanel) } },
     ) {
         Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(bar.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = {
-                        IconButton(onClick = bar.onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
-                        }
-                    },
-                    actions = {
-                        if (bar.panel) PanelButton { scope.launch { panel.open() } }
-                        if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
-                        options()
-                        ThemeMenu()
-                    },
-                )
-            },
+            topBar = { if (bar.shown) TopBar(bar, options) { scope.launch { panel.open() } } },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center, content = content)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TopBar(bar: BookBar, options: @Composable RowScope.() -> Unit, onOpenPanel: () -> Unit) {
+    TopAppBar(
+        title = { Text(bar.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            IconButton(onClick = bar.onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
+            }
+        },
+        actions = {
+            if (bar.panel) PanelButton(onOpenPanel)
+            if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
+            options()
+            ThemeMenu()
+        },
+    )
 }
 
 /**
@@ -91,6 +95,8 @@ class BookBar(
     val marked: Boolean?,
     val onToggleBookmark: () -> Unit,
     val panel: Boolean = true,
+    /** False while the reader has put the bar away to see more of the page. */
+    val shown: Boolean = true,
 )
 
 @Composable

@@ -54,6 +54,9 @@ interface EpubSession : Closeable {
     /** The id of a highlight the reader tapped. */
     val tapped: Flow<String>
 
+    /** Each tap on the middle of the page, away from the sides that turn it. */
+    val middleTaps: Flow<Unit>
+
     /** Draws these highlights over the text, replacing the ones drawn before. */
     fun show(highlights: List<EpubHighlight>)
 

@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,13 +9,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -52,7 +55,13 @@ internal fun ContinuousPages(
             modifier = Modifier
                 .fillMaxSize()
                 // While a tool is in hand one finger draws, so the column is scrolled with two.
-                .then(if (ink.state.tool == Tool.NONE) Modifier else Modifier.twoFingerScroll(list))
+                .then(
+                    if (ink.state.tool == Tool.NONE) {
+                        Modifier.taps(turning.onMiddleTap)
+                    } else {
+                        Modifier.twoFingerScroll(list)
+                    },
+                )
                 .testTag(ReaderTags.PAGE),
             userScrollEnabled = ink.state.tool == Tool.NONE,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -100,3 +109,10 @@ private const val TALLEST = 2
 /** A page of ordinary paper is about this many times as tall as it is wide. */
 private const val USUAL_SHAPE = 1.4f
 private const val GAP = 8
+
+/** A tap anywhere on the column; scrolling it is not a tap. */
+@Composable
+private fun Modifier.taps(onTap: () -> Unit): Modifier {
+    val current by rememberUpdatedState(onTap)
+    return pointerInput(Unit) { detectTapGestures(onTap = { current() }) }
+}

@@ -3,9 +3,9 @@ package com.irochi.simplebookreader.app.common
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,26 +23,35 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 
 /** Null where the look cannot be chosen, such as a screen shown on its own in a test. */
 val LocalThemeChoice = staticCompositionLocalOf<ThemeChoice?> { null }
+
+/** Null where pages simply change, such as a screen shown on its own in a test. */
+val LocalTurnChoice = staticCompositionLocalOf<TurnChoice?> { null }
 
 /** The look in effect, for the parts that draw pages themselves. */
 val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
 
 /** Gives everything inside it the chosen look. */
 @Composable
-fun AppTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
+fun AppTheme(choice: ThemeChoice, turn: TurnChoice? = null, content: @Composable () -> Unit) {
     val paper = choice.theme.paper(isSystemInDarkTheme())
     MaterialTheme(colorScheme = colorsFor(paper)) {
-        CompositionLocalProvider(LocalThemeChoice provides choice, LocalPaper provides paper, content = content)
+        CompositionLocalProvider(
+            LocalThemeChoice provides choice,
+            LocalTurnChoice provides turn,
+            LocalPaper provides paper,
+            content = content,
+        )
     }
 }
 
@@ -86,6 +95,7 @@ fun ThemeMenu() {
                 choice.onChoose(theme)
             }
         }
+        TurnChoices { open = false }
         HorizontalDivider()
         MenuChoice(R.string.licenses_title) {
             open = false
@@ -94,6 +104,25 @@ fun ThemeMenu() {
     }
     if (licenses) LicensesDialog { licenses = false }
 }
+
+/** How pages are turned, for every book. Absent where no choice is offered. */
+@Composable
+private fun TurnChoices(onChosen: () -> Unit) {
+    val choice = LocalTurnChoice.current ?: return
+    HorizontalDivider()
+    TURNS.forEach { (effect, label) ->
+        MenuChoice(label, checked = choice.effect == effect) {
+            onChosen()
+            choice.onChoose(effect)
+        }
+    }
+}
+
+private val TURNS = listOf(
+    TurnEffect.SLIDE to R.string.turn_slide,
+    TurnEffect.FADE to R.string.turn_fade,
+    TurnEffect.NONE to R.string.turn_none,
+)
 
 private val THEMES = listOf(
     ReaderTheme.SYSTEM to R.string.theme_system,

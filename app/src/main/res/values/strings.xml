@@ -171,8 +171,6 @@
     <string name="locked_title">This book has a password</string>
     <string name="locked_message">It was added without removing its password. Type the password to open it.</string>
     <string name="locked_open">Open</string>
-    <string name="search_exact">Match exactly</string>
-    <string name="search_exact_hint">Off: found however the words are spaced.</string>
     <string name="annotate_save_retry">Try again</string>
     <string name="annotate_pen_only">Only the pen draws (a finger or hand leaves no mark)</string>
     <string name="licenses_title">Open source licenses</string>
@@ -181,4 +179,8 @@
     <string name="import_rights_protected">This book is locked by its seller (DRM). It opens only in the app of the shop it came from.</string>
     <string name="book_kind_epub">EPUB</string>
     <string name="search_cut_short">Only the first %1$d matches are shown. Try longer words.</string>
+    <string name="note_edit">Change the note</string>
+    <string name="turn_slide">Page turn: slide</string>
+    <string name="turn_fade">Page turn: fade</string>
+    <string name="turn_none">Page turn: no effect</string>
 </resources>
