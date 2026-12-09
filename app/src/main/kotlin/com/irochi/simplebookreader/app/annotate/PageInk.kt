@@ -117,7 +117,7 @@ private fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     }
 }
 
-private val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER
+internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER
 
 /** Turns what a finger does on one page's picture into requests about that page. */
 private class FingerOn(
