@@ -38,7 +38,9 @@ class CoverFilesTest {
     fun theCoverIsThePictureFromTheBooksOwnEngineSavedAsAnImageFile() = runTest {
         val covers = CoverFiles(folder, mapOf(BookFormat.PDF to darkPicture))
 
+        assertTrue("there is none before", covers.missing(id))
         assertTrue(covers.create(id, file, BookFormat.PDF))
+        assertTrue("and one after", !covers.missing(id))
 
         val saved = checkNotNull(BitmapFactory.decodeFile(covers.locate(id).path))
         assertEquals(askedFor.single().second.width / 2, saved.width)

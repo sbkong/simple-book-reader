@@ -55,6 +55,7 @@ import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asFlow
@@ -229,7 +230,11 @@ class FakePages(
     /** Whether the password was to be taken off for good, for each try. */
     val forGood = mutableListOf<Boolean>()
 
+    /** When set, a try waits here until the test lets it go on, like a large book would. */
+    var unlocking: CompletableDeferred<Unit>? = null
+
     override suspend fun unlock(password: String, forGood: Boolean): Boolean {
+        unlocking?.await()
         tried += password
         this.forGood += forGood
         return (password == this.password).also { if (it) this.password = null }

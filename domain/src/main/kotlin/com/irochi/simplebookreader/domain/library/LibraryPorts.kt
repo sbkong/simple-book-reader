@@ -84,6 +84,9 @@ interface BookCovers {
      */
     suspend fun createLocked(id: BookId): Boolean = false
 
+    /** Whether the book has no saved cover, as when it was added before covers were made. */
+    suspend fun missing(id: BookId): Boolean = false
+
     suspend fun delete(id: BookId)
 
     fun locate(id: BookId): StoredCover

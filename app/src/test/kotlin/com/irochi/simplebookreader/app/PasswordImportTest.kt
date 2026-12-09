@@ -28,6 +28,7 @@ import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportStorage
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.ProbeResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -63,6 +64,7 @@ class PasswordImportTest {
         setOf(BookFormat.PDF),
         unlocker = object : BookUnlocker {
             override suspend fun unlock(file: StoredBookFile, password: String): Boolean {
+                slow?.await()
                 tried += password
                 return (password == PASSWORD).also { if (it) protected = false }
             }
@@ -74,6 +76,9 @@ class PasswordImportTest {
         },
     )
     private val looked = mutableListOf<String>()
+
+    /** When set, taking the password off waits here, like a large file would. */
+    private var slow: CompletableDeferred<Unit>? = null
     private val actions = LibraryActions(importBook, DeleteBook(shelves), InMemoryFolders(), InMemoryHistory())
     private val viewModel = LibraryViewModel(library, actions)
     private val secret = ImportCandidate("Contract.pdf", "content://secret")
@@ -158,6 +163,27 @@ class PasswordImportTest {
         compose.onNodeWithTag(LibraryTags.PASSWORD_REMOVE).assertDoesNotExist()
         assertEquals(listOf("Contract"), titles())
         assertEquals(listOf("a guess", PASSWORD), tried)
+    }
+
+    @Test
+    fun whileThePasswordIsBeingTriedTheQuestionSaysSoAndTakesNoSecondAnswer() {
+        pickTheProtectedFile()
+        val gate = CompletableDeferred<Unit>().also { slow = it }
+        compose.onNodeWithTag(LibraryTags.PASSWORD_CHECKING).assertDoesNotExist()
+
+        type(PASSWORD)
+
+        compose.onNodeWithTag(LibraryTags.PASSWORD_CHECKING).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_REMOVE).assertIsNotEnabled()
+        compose.onNodeWithTag(LibraryTags.PASSWORD_KEEP).assertIsNotEnabled()
+        viewModel.unlockWith(BookKey(PASSWORD, removeProtection = true))
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.password_title)).assertDoesNotExist()
+        assertEquals("tried once, although answered twice", listOf(PASSWORD), tried)
+        assertEquals(listOf("Contract"), titles())
     }
 
     @Test

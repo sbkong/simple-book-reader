@@ -11,6 +11,7 @@ object ReaderTags {
     const val PASSWORD = "reader-password"
     const val PASSWORD_OPEN = "reader-password-open"
     const val PASSWORD_REMOVE = "reader-password-remove"
+    const val PASSWORD_CHECKING = "reader-password-checking"
 
     fun pageImage(page: PageIndex) = "reader-page-image-${page.pageNumber}"
 }

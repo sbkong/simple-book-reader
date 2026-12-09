@@ -29,6 +29,7 @@ object LibraryTags {
     const val PASSWORD_REMOVE = "library-password-remove"
     const val PASSWORD_KEEP = "library-password-keep"
     const val PASSWORD_CANCEL = "library-password-cancel"
+    const val PASSWORD_CHECKING = "library-password-checking"
     const val STOP_PICKING = "library-stop-picking"
     const val DELETE_PICKED = "library-delete-picked"
     const val ADD = "library-add"

@@ -3,7 +3,9 @@
     <string name="library_title">서재</string>
     <string name="library_empty">서재가 비어 있어요. +를 눌러 PDF나 EPUB을 추가하세요.</string>
     <string name="library_add">책 추가</string>
-    <string name="book_pages">%1$d쪽</string>
+    <plurals name="book_pages">
+        <item quantity="other">%1$d쪽</item>
+    </plurals>
     <string name="import_unsupported">아직 지원하지 않는 형식이에요.</string>
     <string name="import_unreadable">파일을 읽을 수 없어요.</string>
     <string name="import_corrupted">열 수 없는 파일이에요. 손상되었을 수 있어요.</string>

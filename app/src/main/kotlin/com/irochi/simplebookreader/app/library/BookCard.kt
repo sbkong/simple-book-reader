@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +56,7 @@ internal fun BookCard(book: Book, covers: BookCovers, state: CardState) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    stringResource(R.string.book_pages, book.pageCount.value),
+                    pluralStringResource(R.plurals.book_pages, book.pageCount.value, book.pageCount.value),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

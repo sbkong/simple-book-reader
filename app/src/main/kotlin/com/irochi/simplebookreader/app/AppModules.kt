@@ -7,6 +7,7 @@ import com.irochi.simplebookreader.data.CoverImageSource
 import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.library.BookCovers
+import com.irochi.simplebookreader.domain.library.UnlockForGood
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.engine.epub.EpubBooks
@@ -68,14 +69,10 @@ object EnginesModule {
     fun engines(storage: LibraryStorage, epubs: EpubBooks, keys: OpenKeys, covers: BookCovers): Engines {
         // One for the whole app, so a pen just used on one page is known on the next.
         val hands = PalmGuard()
-        val unlocker = PdfiumUnlocker()
+        val unlockForGood = UnlockForGood(PdfiumUnlocker(), storage.files, covers)
         return Engines(
             openPages = { book ->
-                val file = storage.files.locate(book.id, book.format)
-                PdfPages(file.path, book.id, keys) { password ->
-                    // Unlocked for good, the book may show its first page in the library like any other.
-                    unlocker.unlock(file, password).also { if (it) covers.create(book.id, file, book.format) }
-                }
+                PdfPages(storage.files.locate(book.id, book.format).path, book.id, keys, unlockForGood.of(book))
             },
             openEpub = { book, from ->
                 epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)

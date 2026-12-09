@@ -4,7 +4,10 @@
     <string name="library_title">Library</string>
     <string name="library_empty">Your library is empty. Tap + to add a PDF or EPUB.</string>
     <string name="library_add">Add a book</string>
-    <string name="book_pages">%1$d pages</string>
+    <plurals name="book_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
     <string name="import_unsupported">This kind of file is not supported yet.</string>
     <string name="import_unreadable">The file could not be read.</string>
     <string name="import_corrupted">This file cannot be opened. It may be damaged.</string>

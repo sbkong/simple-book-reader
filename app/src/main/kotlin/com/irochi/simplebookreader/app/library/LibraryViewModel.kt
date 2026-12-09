@@ -30,7 +30,13 @@ data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: Str
  * A picked file that opens only with a password, waiting for the reader to type it. [underTitle]
  * is the name they chose if it is a second copy, and [wrong] says the last password did not open it.
  */
-data class PasswordAsked(val candidate: ImportCandidate, val underTitle: String?, val wrong: Boolean)
+data class PasswordAsked(
+    val candidate: ImportCandidate,
+    val underTitle: String?,
+    val wrong: Boolean,
+    /** The password just typed is being tried; a large file takes a moment. */
+    val checking: Boolean = false,
+)
 
 /** Why the last import did not add a book. */
 enum class ImportNotice { UNSUPPORTED, UNREADABLE, CORRUPTED }
@@ -41,6 +47,8 @@ class LibraryActions(
     val deleteBook: DeleteBook,
     val folders: Folders,
     val history: ReadingHistory,
+    /** Makes the covers that are missing and says how many it made. */
+    val restoreCovers: suspend () -> Int = { 0 },
 )
 
 @HiltViewModel
@@ -63,6 +71,15 @@ class LibraryViewModel(
 
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    private val mutableCoversRestored = MutableStateFlow(0)
+
+    /** How many missing covers were made when the library opened; the shelf looks again when it changes. */
+    val coversRestored: StateFlow<Int> = mutableCoversRestored.asStateFlow()
+
+    init {
+        viewModelScope.launch { mutableCoversRestored.value = actions.restoreCovers() }
+    }
 
     /** The books read most recently, latest first. */
     val recent: StateFlow<List<Book>> = combine(library.books(), actions.history.lastReads(), ::recentBooks)
@@ -95,7 +112,8 @@ class LibraryViewModel(
      * copy loses the protection. The question stays until the password is checked.
      */
     fun unlockWith(key: BookKey) {
-        val waiting = mutablePassword.value ?: return
+        val waiting = mutablePassword.value?.takeUnless { it.checking } ?: return
+        mutablePassword.value = waiting.copy(checking = true)
         val asked = Asked(waiting.candidate, waiting.underTitle)
         viewModelScope.launch { took(asked, importBook(asked.candidate, asked.underTitle, key)) }
     }
