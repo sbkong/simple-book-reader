@@ -74,7 +74,7 @@ object EnginesModule {
                 epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
             },
             wetInk = { line, modifier, onStroke ->
-                val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure)
+                val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly)
                 LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
             },
         )

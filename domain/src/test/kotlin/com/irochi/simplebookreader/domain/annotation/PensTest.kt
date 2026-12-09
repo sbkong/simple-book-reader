@@ -62,7 +62,7 @@ class PensTest {
     fun `the choice is kept as text and read back the same`() {
         val chosen = Pens(PenColor.BLUE, PenWidth.THIN, MarkerColor.GREEN, PenWidth.THICK)
 
-        assertEquals("BLUE,THIN,GREEN,THICK", chosen.encoded())
+        assertEquals("BLUE,THIN,GREEN,THICK,false", chosen.encoded())
         assertEquals(chosen, Pens.decoded(chosen.encoded()))
         assertEquals(Pens(), Pens.decoded(Pens().encoded()))
     }
@@ -82,5 +82,18 @@ class PensTest {
         const val ALPHA_SHIFT = 24
         const val OPAQUE = 0xFF
         const val HALF = 0x80
+    }
+
+    @Test
+    fun `the pen-only choice is kept and what was written before it existed lets any touch draw`() {
+        val penOnly = Pens(penColor = PenColor.RED, penOnly = true)
+
+        assertEquals(penOnly, Pens.decoded(penOnly.encoded()))
+        assertEquals(Pens(penColor = PenColor.RED), Pens.decoded(Pens(penColor = PenColor.RED).encoded()))
+        assertEquals(false, Pens.decoded("RED,THICK,PINK,THIN").penOnly)
+        val before = Pens(PenColor.RED, PenWidth.THICK, MarkerColor.PINK, PenWidth.THIN)
+        assertEquals(before, Pens.decoded("RED,THICK,PINK,THIN"))
+        assertEquals(false, Pens.decoded("RED,THICK,PINK,THIN,maybe").penOnly)
+        assertEquals(Pens(), Pens.decoded("RED,THICK,PINK,WIDE,true"), "a part that is not known gives the defaults")
     }
 }

@@ -68,7 +68,8 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
-            val line = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, tool == Tool.PEN)
+            val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, tool == Tool.PEN)
+            val line = look.copy(penOnly = finger.pens.penOnly)
             wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
         }
     }

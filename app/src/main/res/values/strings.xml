@@ -171,4 +171,5 @@
     <string name="search_exact">Match exactly</string>
     <string name="search_exact_hint">Off: found however the words are spaced.</string>
     <string name="annotate_save_retry">Try again</string>
+    <string name="annotate_pen_only">Only the pen draws (a finger or hand leaves no mark)</string>
 </resources>

@@ -32,7 +32,8 @@ fun LowLatencyInk(
     onStroke: (DrawnStroke) -> Unit,
 ) {
     val report = rememberUpdatedState(onStroke)
-    val pointers = remember(guard, brush.pressure) { Pointers(guard, brush.pressure) { report.value(it) } }
+    val wanted = Wanted(brush.pressure, brush.penOnly)
+    val pointers = remember(guard, wanted) { Pointers(guard, wanted) { report.value(it) } }
     Box(modifier.watchedBy(pointers)) { Surface(brush, pointers) }
 }
 
@@ -79,7 +80,7 @@ private class Brushes(private val brush: WetBrush) {
  */
 private class Pointers(
     private val guard: PalmGuard,
-    private val wantsPressure: Boolean,
+    private val wanted: Wanted,
     private val onStroke: (DrawnStroke) -> Unit,
 ) {
     private val resting = mutableSetOf<Long>()
@@ -91,7 +92,9 @@ private class Pointers(
         val pen = change.type == PointerType.Stylus || change.type == PointerType.Eraser
         if (change.changedToDown()) {
             latestDown = change.type
-            if (guard.takesForAHand(pen)) resting += change.id.value
+            // Asked first either way, so the guard knows the pen is on the screen.
+            val hand = guard.takesForAHand(pen)
+            if (hand || (wanted.penOnly && !pen)) resting += change.id.value
         } else if (pen) {
             guard.penMoved()
         }
@@ -107,7 +110,7 @@ private class Pointers(
     private fun follow(change: PointerInputChange) {
         val id = change.id.value
         // A finger also reports a pressure, but it is the size of the touch, not how hard it presses.
-        val pressed = wantsPressure && change.type == PointerType.Stylus
+        val pressed = wanted.pressure && change.type == PointerType.Stylus
         if (change.changedToDown()) lines[id] = Line(pressed)
         val line = lines[id] ?: return
         change.historical.forEach { line.add(it.position, change.pressure) }
@@ -119,6 +122,9 @@ private class Pointers(
         }
     }
 }
+
+/** What the brush asks of the touches: how hard a pen presses, and whether only a pen may draw. */
+private data class Wanted(val pressure: Boolean, val penOnly: Boolean)
 
 /** The line one touch draws: where it went, and how hard it pressed there when that is wanted. */
 private class Line(private val withPressure: Boolean) {

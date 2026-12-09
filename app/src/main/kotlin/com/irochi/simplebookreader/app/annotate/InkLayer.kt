@@ -35,8 +35,15 @@ class InkLayer(val state: DeskState, val actions: InkActions, val wet: WetInk? =
 /**
  * A line as the low-latency surface should draw it; [widthPx] is its width on screen under a
  * medium press. With [pressure], a pen that tells how hard it presses draws thinner and thicker.
+ * With [penOnly], a finger or a resting hand draws nothing.
  */
-data class WetLine(val argb: Int, val widthPx: Float, val seeThrough: Boolean, val pressure: Boolean = false)
+data class WetLine(
+    val argb: Int,
+    val widthPx: Float,
+    val seeThrough: Boolean,
+    val pressure: Boolean = false,
+    val penOnly: Boolean = false,
+)
 
 /**
  * A line the surface finished: the spots the pen passed through, measured from the surface's top
@@ -80,6 +87,7 @@ object AnnotateTags {
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
     const val SAVE_FAILED = "annotate-save-failed"
+    const val PEN_ONLY = "annotate-pen-only"
     const val SAVE_RETRY = "annotate-save-retry"
     const val SIGNED_CONTINUE = "annotate-signed-continue"
     const val SIGNED_CANCEL = "annotate-signed-cancel"

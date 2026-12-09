@@ -139,6 +139,23 @@ class LowLatencyInkTest {
     }
 
     @Test
+    fun whenOnlyThePenMayDrawAFingerDrawsNothingEvenBeforeThePenWasEverUsed() {
+        show(pen.copy(penOnly = true))
+
+        fingerLine(Offset(20f, 150f), Offset(200f, 150f))
+        compose.waitForIdle()
+        assertEquals("a hand rested on the page before the pen came", 0, strokes.size)
+
+        penLine(Offset(20f, 40f), Offset(220f, 40f), lightToHard)
+        assertEquals(1, strokes.size)
+
+        clock += 60_000
+        fingerLine(Offset(20f, 200f), Offset(200f, 200f))
+        compose.waitForIdle()
+        assertEquals("however long ago the pen was used", 1, strokes.size)
+    }
+
+    @Test
     fun aFingerAndABrushThatDoesNotAskGiveNoPressure() {
         show(pen.copy(pressure = true))
         fingerLine(Offset(20f, 30f), Offset(200f, 30f))
