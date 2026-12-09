@@ -112,43 +112,26 @@ class PdfPageRenderer internal constructor(
 
     override fun close() = file.close()
 
-    private fun draw(open: PdfiumDocument, page: PageIndex, box: PixelSize, part: ContentBounds): Bitmap {
-        val pageSize = open.pageSize(page)
-        val size = fitInside(pageSize.width * part.width, pageSize.height * part.height, box)
-        return Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
-            .also { open.render(page, it, part) }
+    /**
+     * How much taller for its width the usual text area of [page] is than the whole page. It is
+     * what cropping keeps of a page that has nothing in its margins, known without measuring it.
+     */
+    internal fun usualShape(page: PageIndex): Float = file.use { open ->
+        val part = open?.let { planFor(it).cropFor(page, own = null).padded(BREATHING_ROOM) }
+        (part ?: ContentBounds.WHOLE_PAGE).let { it.height / it.width }
     }
 
-    /** The part of the page to keep. The book is measured once, from a sample of its pages. */
-    private fun cropOf(open: PdfiumDocument, page: PageIndex): ContentBounds {
-        val plan = cropPlan ?: cropPlan(
-            pagesToMeasure(open.pageCount, MEASURED_PAGES).associateWith { open.contentBounds(it) },
-        ).also { cropPlan = it }
-        return plan.cropFor(page, open.contentBounds(page)).padded(BREATHING_ROOM)
-    }
+    private fun cropOf(open: PdfiumDocument, page: PageIndex): ContentBounds =
+        planFor(open).cropFor(page, open.contentBounds(page)).padded(BREATHING_ROOM)
 
-    /** Colours the boxes like a highlighter: paper turns yellow, ink stays dark. */
-    private fun mark(picture: Bitmap, part: ContentBounds, boxes: List<ContentBounds>) {
-        val canvas = Canvas(picture)
-        val pen = Paint().apply {
-            color = HIGHLIGHT_YELLOW
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
-        }
-        boxes.forEach { box ->
-            canvas.drawRect(
-                (box.left - part.left) / part.width * picture.width,
-                (box.top - part.top) / part.height * picture.height,
-                (box.right - part.left) / part.width * picture.width,
-                (box.bottom - part.top) / part.height * picture.height,
-                pen,
-            )
-        }
-    }
+    /** What the book's pages usually keep when cropped, measured once on a sample of them. */
+    private fun planFor(open: PdfiumDocument): CropPlan = cropPlan ?: cropPlan(
+        pagesToMeasure(open.pageCount, MEASURED_PAGES).associateWith { open.contentBounds(it) },
+    ).also { cropPlan = it }
 
     private companion object {
         const val MEASURED_PAGES = 40
         const val MAX_HITS = 500
-        const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
         const val BREATHING_ROOM = 0.012f
     }
 }
@@ -179,3 +162,31 @@ private fun hitsIn(text: String, page: PageIndex, wanted: Wanted): List<SearchHi
 
 /** How many characters are shown on each side of a match. */
 private const val SNIPPET_AROUND = 40
+
+/** The picture of one page, or of the [part] of it that is kept, as large as fits inside [box]. */
+private fun draw(open: PdfiumDocument, page: PageIndex, box: PixelSize, part: ContentBounds): Bitmap {
+    val pageSize = open.pageSize(page)
+    val size = fitInside(pageSize.width * part.width, pageSize.height * part.height, box)
+    return Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        .also { open.render(page, it, part) }
+}
+
+/** Colours the boxes like a highlighter: paper turns yellow, ink stays dark. */
+private fun mark(picture: Bitmap, part: ContentBounds, boxes: List<ContentBounds>) {
+    val canvas = Canvas(picture)
+    val pen = Paint().apply {
+        color = HIGHLIGHT_YELLOW
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+    }
+    boxes.forEach { box ->
+        canvas.drawRect(
+            (box.left - part.left) / part.width * picture.width,
+            (box.top - part.top) / part.height * picture.height,
+            (box.right - part.left) / part.width * picture.width,
+            (box.bottom - part.top) / part.height * picture.height,
+            pen,
+        )
+    }
+}
+
+private const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()

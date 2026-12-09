@@ -216,7 +216,7 @@ class FakePages(
     /** How tall each page says it is for its width; empty when the book cannot tell. */
     var shapes = emptyList<Float>()
 
-    override suspend fun pageShapes() = shapes
+    override suspend fun pageShapes(cropMargins: Boolean) = shapes
 
     /** The password the book is kept shut with; null for an ordinary book. */
     var password: String? = null

@@ -63,15 +63,18 @@ class PdfBook(
     private val file = OpenPdf(path, password)
 
     /**
-     * How tall each page is for its width, in reading order. Reading it does not draw anything,
-     * so it is quick even for a long book. Empty when the file cannot be opened.
+     * How tall each page is for its width, in reading order, as it is shown: whole, or with its
+     * margins cropped. No page is drawn for it, so it is quick even for a long book. With margins
+     * cropped it is the shape of the book's usual text area, which a page with something in its
+     * margin can exceed a little. Empty when the file cannot be opened.
      */
-    suspend fun pageShapes(): List<Float> = withContext(dispatcher) {
-        file.use { open ->
+    suspend fun pageShapes(cropMargins: Boolean = false): List<Float> = withContext(dispatcher) {
+        val whole = file.use { open ->
             (0 until (open?.pageCount?.value ?: 0)).map { index ->
                 checkNotNull(open).pageSize(PageIndex(index)).let { it.height / it.width }
             }
         }
+        if (cropMargins) whole.mapIndexed { index, shape -> shape * pages.usualShape(PageIndex(index)) } else whole
     }
 
     /** Whether nothing can be read until [unlock] is given the file's password. */
