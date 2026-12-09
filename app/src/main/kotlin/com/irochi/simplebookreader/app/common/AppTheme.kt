@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.common
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -74,6 +75,7 @@ fun Modifier.paper(paper: Paper): Modifier = when (paper) {
 fun ThemeMenu() {
     val choice = LocalThemeChoice.current ?: return
     var open by remember { mutableStateOf(false) }
+    var licenses by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
         Icon(Icons.Filled.Settings, stringResource(R.string.theme_menu))
     }
@@ -84,7 +86,13 @@ fun ThemeMenu() {
                 choice.onChoose(theme)
             }
         }
+        HorizontalDivider()
+        MenuChoice(R.string.licenses_title) {
+            open = false
+            licenses = true
+        }
     }
+    if (licenses) LicensesDialog { licenses = false }
 }
 
 private val THEMES = listOf(

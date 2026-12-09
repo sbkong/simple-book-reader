@@ -31,6 +31,8 @@ android {
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add(pdfiumDir.dir("jniLibs").asFile.path)
+    // The licence texts that come with the binaries go into the app, which shows them.
+    sourceSets["main"].assets.directories.add(pdfiumDir.dir("assets").asFile.path)
     buildTypes {
         // These tests run on a device only, so that is where their coverage is measured.
         debug { enableAndroidTestCoverage = true }
@@ -73,6 +75,8 @@ val fetchPdfium by tasks.registering {
     val expectedSha256 = pdfiumSha256
     inputs.property("build", build)
     inputs.property("sha256", expectedSha256)
+    // Raised whenever what is unpacked changes, so the folder is filled again.
+    inputs.property("unpacked", "binaries, headers and licence texts")
     outputs.file(marker)
     doLast {
         target.deleteRecursively()
@@ -94,6 +98,9 @@ val fetchPdfium by tasks.registering {
             File(unpacked, "include").copyRecursively(File(target, "include"), overwrite = true)
             File(unpacked, "lib/libpdfium.so").copyTo(File(target, "jniLibs/$abi/libpdfium.so"), overwrite = true)
             File(unpacked, "LICENSE").copyTo(File(target, "LICENSE"), overwrite = true)
+            val texts = File(target, "assets/licenses/pdfium")
+            File(unpacked, "LICENSE").copyTo(File(texts, "pdfium-binaries.txt"), overwrite = true)
+            File(unpacked, "licenses").copyRecursively(texts, overwrite = true)
         }
         marker.writeText(build)
     }
