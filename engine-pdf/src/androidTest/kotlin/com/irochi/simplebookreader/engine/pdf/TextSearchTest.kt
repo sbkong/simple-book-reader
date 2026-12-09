@@ -83,6 +83,17 @@ class TextSearchTest {
     }
 
     @Test
+    fun aWordHyphenatedAtTheEndOfALineIsFoundAsOneWord() = runTest {
+        val hyphenated = SamplePdf.withText(listOf(listOf("we study deep lear-", "ning today")), "hyphenated.pdf")
+
+        PdfPageRenderer(hyphenated.path).use { renderer ->
+            val text = renderer.text(PageIndex(0))
+            assertEquals("as the page gives it: ${text.map { it.code }}", 1, renderer.search("learning").toList().size)
+            assertEquals(1, renderer.search("deep learning today").toList().size)
+        }
+    }
+
+    @Test
     fun wordsThatAreNotInTheBookAndEmptySearchesFindNothing() = runTest {
         PdfPageRenderer(book.path).use { renderer ->
             assertEquals(0, renderer.search("wolf").toList().size)
