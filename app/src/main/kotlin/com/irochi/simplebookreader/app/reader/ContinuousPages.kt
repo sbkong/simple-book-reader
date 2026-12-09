@@ -42,7 +42,8 @@ internal fun ContinuousPages(
         val box = PixelSize(width, width * TALLEST)
         // Until a page is drawn it takes the room it will need, so only the pages near the screen
         // are drawn and nothing moves when one appears.
-        val shapes by produceState(emptyList<Float>(), pages) { value = pages.pageShapes() }
+        val cropped = reading.layout.cropMargins
+        val shapes by produceState(emptyList<Float>(), pages, cropped) { value = pages.pageShapes(cropped) }
         val density = LocalDensity.current
         val list = rememberLazyListState(initialFirstVisibleItemIndex = reading.page.value)
         FollowScrolling(list, reading.page, turning.onScrolledTo)

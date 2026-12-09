@@ -139,6 +139,20 @@ class ProtectedAndSignedPdfTest {
     }
 
     @Test
+    fun withMarginsCroppedAPageKeepsTheShapeOfItsContentWhichIsWhatIsThenDrawn() = runTest {
+        // Every page of the sample holds one black square, so cropped it is about square.
+        PdfBook(SamplePdf.withPages(3).path).use { book ->
+            val shapes = book.pageShapes(cropMargins = true)
+            val part = book.pages.partShown(PageIndex(0), cropMargins = true)
+            val drawn = 1.5f * part.height / part.width
+
+            assertEquals(3, shapes.size)
+            assertEquals("the room kept is the room the drawn page takes", drawn, shapes.first(), 0.01f)
+            assertTrue("and it is far from the whole page's shape: ${shapes.first()}", shapes.first() < 1.2f)
+        }
+    }
+
+    @Test
     fun aFileThatIsNotAPdfIsNotUnlocked() = runTest {
         val file = SamplePdf.garbage()
 

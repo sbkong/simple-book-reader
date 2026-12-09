@@ -147,7 +147,7 @@ internal class PdfPages(path: String, private val id: BookId, private val keys: 
 
     override suspend fun needsPassword(): Boolean = book.needsPassword()
 
-    override suspend fun pageShapes(): List<Float> = book.pageShapes()
+    override suspend fun pageShapes(cropMargins: Boolean): List<Float> = book.pageShapes(cropMargins)
 
     /**
      * The password that opened the book is kept while the book stays open, so

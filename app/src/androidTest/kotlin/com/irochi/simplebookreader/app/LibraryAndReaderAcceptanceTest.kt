@@ -146,10 +146,12 @@ class LibraryAndReaderAcceptanceTest {
 
             compose.onNodeWithTag(ReaderTags.PAGE).performScrollToIndex(20)
             indicator().assertTextEquals("21 / 30")
-            // The page is drawn after the list has moved to it; a slow device takes a moment.
-            val drawn = hasTestTag(ReaderTags.pageImage(PageIndex(20)))
-            compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(drawn).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(20))).assertIsDisplayed()
+            // The page is drawn after the list has moved to it; a slow device takes a moment, and
+            // until then the page may be there without being on screen yet.
+            val page21 = ReaderTags.pageImage(PageIndex(20))
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                runCatching { compose.onNodeWithTag(page21).assertIsDisplayed() }.isSuccess
+            }
 
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Long").performClick()

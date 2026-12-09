@@ -38,10 +38,11 @@ interface PageSource : Closeable {
     suspend fun signed(): Boolean
 
     /**
-     * How tall each page is for its width, in reading order, known without drawing the pages.
-     * Empty when it cannot be told; a page then takes the shape of ordinary paper until it is drawn.
+     * How tall each page is for its width as it is shown, whole or with [cropMargins], in reading
+     * order and known without drawing the pages. Empty when it cannot be told; a page then takes
+     * the shape of ordinary paper until it is drawn.
      */
-    suspend fun pageShapes(): List<Float>
+    suspend fun pageShapes(cropMargins: Boolean): List<Float>
 
     /** Whether the book stays shut until [unlock] is given its password. */
     suspend fun needsPassword(): Boolean
