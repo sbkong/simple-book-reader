@@ -47,8 +47,11 @@ interface PageSource : Closeable {
     /** Whether the book stays shut until [unlock] is given its password. */
     suspend fun needsPassword(): Boolean
 
-    /** Opens a protected book. False when the password is wrong. */
-    suspend fun unlock(password: String): Boolean
+    /**
+     * Opens a protected book. False when the password is wrong. With [forGood] the protection is
+     * taken off the library's copy as well, so the password is never asked for again.
+     */
+    suspend fun unlock(password: String, forGood: Boolean): Boolean
 
     /** Every place [query] appears, from the front of the book to the back, as it is found. */
     fun search(query: String, spacing: Spacing): Flow<SearchHit<PageIndex>>

@@ -109,7 +109,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     var annotating by rememberSaveable { mutableStateOf(false) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
-    val signature = remember(pages) { SignatureWarning() }
+    var agreedToSign by rememberSaveable { mutableStateOf(false) }
+    val signature = remember(pages) { SignatureWarning(agreedToSign) { agreedToSign = true } }
     val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo)
     val finish: () -> Unit = {
         annotating = false

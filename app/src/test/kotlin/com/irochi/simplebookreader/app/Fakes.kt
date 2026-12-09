@@ -226,8 +226,12 @@ class FakePages(
 
     override suspend fun needsPassword() = password != null
 
-    override suspend fun unlock(password: String): Boolean {
+    /** Whether the password was to be taken off for good, for each try. */
+    val forGood = mutableListOf<Boolean>()
+
+    override suspend fun unlock(password: String, forGood: Boolean): Boolean {
         tried += password
+        this.forGood += forGood
         return (password == this.password).also { if (it) this.password = null }
     }
 

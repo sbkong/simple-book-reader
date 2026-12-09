@@ -78,6 +78,12 @@ interface BookCovers {
     /** Saves a cover image for the stored book. Returns false when no cover could be made. */
     suspend fun create(id: BookId, file: StoredBookFile, format: BookFormat): Boolean
 
+    /**
+     * Saves a cover that shows only that the book is locked, for a book kept protected: its own
+     * first page is what the password hides. False when none could be made.
+     */
+    suspend fun createLocked(id: BookId): Boolean = false
+
     suspend fun delete(id: BookId)
 
     fun locate(id: BookId): StoredCover

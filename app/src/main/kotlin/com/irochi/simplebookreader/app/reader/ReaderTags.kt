@@ -10,6 +10,7 @@ object ReaderTags {
     const val VIEW_OPTIONS = "reader-view-options"
     const val PASSWORD = "reader-password"
     const val PASSWORD_OPEN = "reader-password-open"
+    const val PASSWORD_REMOVE = "reader-password-remove"
 
     fun pageImage(page: PageIndex) = "reader-page-image-${page.pageNumber}"
 }

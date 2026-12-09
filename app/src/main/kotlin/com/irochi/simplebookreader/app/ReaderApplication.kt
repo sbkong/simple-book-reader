@@ -142,7 +142,13 @@ class AppContainer @Inject constructor(
     val epubStorage = EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks)
 }
 
-internal class PdfPages(path: String, private val id: BookId, private val keys: OpenKeys) : PageSource {
+internal class PdfPages(
+    path: String,
+    private val id: BookId,
+    private val keys: OpenKeys,
+    /** Takes the protection off the library's copy with its password; false when the password is wrong. */
+    private val removeProtection: suspend (String) -> Boolean = { false },
+) : PageSource {
     private val book = PdfBook(path, password = keys.of(id))
 
     override suspend fun needsPassword(): Boolean = book.needsPassword()
@@ -151,10 +157,16 @@ internal class PdfPages(path: String, private val id: BookId, private val keys: 
 
     /**
      * The password that opened the book is kept while the book stays open, so
-     * turning the screen does not ask again.
+     * turning the screen does not ask again. When the protection is taken off for good there is
+     * nothing to keep.
      */
-    override suspend fun unlock(password: String): Boolean =
-        book.unlock(password).also { opened -> if (opened) keys.keep(id, password) }
+    override suspend fun unlock(password: String, forGood: Boolean): Boolean {
+        val removed = forGood && removeProtection(password)
+        val opened = (removed || !forGood) && book.unlock(password)
+        if (opened && !removed) keys.keep(id, password)
+        return opened
+    }
+
     override val annotations: AnnotationFile = book.annotations
 
     override suspend fun signed(): Boolean = book.annotations.signed()

@@ -67,12 +67,7 @@ fun BookScaffold(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = { scope.launch { panel.open() } },
-                            modifier = Modifier.testTag(BookTags.CONTENTS),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.book_contents))
-                        }
+                        if (bar.panel) PanelButton { scope.launch { panel.open() } }
                         if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
                         options()
                         ThemeMenu()
@@ -88,8 +83,22 @@ fun BookScaffold(
 /**
  * What the top bar of an open book shows: its title, the way back, and the bookmark button.
  * [marked] says whether what is on screen is bookmarked; while it is null there is no button yet.
+ * Without [panel] there is no button for the side panel either, as when the book is still shut.
  */
-class BookBar(val title: String, val onClose: () -> Unit, val marked: Boolean?, val onToggleBookmark: () -> Unit)
+class BookBar(
+    val title: String,
+    val onClose: () -> Unit,
+    val marked: Boolean?,
+    val onToggleBookmark: () -> Unit,
+    val panel: Boolean = true,
+)
+
+@Composable
+private fun PanelButton(onOpen: () -> Unit) {
+    IconButton(onClick = onOpen, modifier = Modifier.testTag(BookTags.CONTENTS)) {
+        Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.book_contents))
+    }
+}
 
 @Composable
 private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {

@@ -15,14 +15,13 @@ import com.irochi.simplebookreader.app.R
 /**
  * Stands between the pencil button and annotating a digitally signed book. Saving anything into a
  * signed file makes its signature invalid, so the reader is told first and decides. Once they have
- * agreed they are not asked again while the book stays open.
+ * agreed they are not asked again while the book stays open; [onAgreed] lets the screen remember
+ * that across a turn of the device, and [agreed] brings it back.
  */
-class SignatureWarning {
+class SignatureWarning(private var agreed: Boolean = false, private val onAgreed: () -> Unit = {}) {
     /** Whether the warning is on screen, waiting for an answer. */
     var asking by mutableStateOf(false)
         private set
-
-    private var agreed = false
 
     /** True when annotating may start at once. Otherwise the warning is shown and the answer decides. */
     fun allows(signed: Boolean): Boolean {
@@ -35,6 +34,7 @@ class SignatureWarning {
     fun agree() {
         agreed = true
         asking = false
+        onAgreed()
     }
 
     /** The reader leaves the book as it is. They are asked again the next time. */

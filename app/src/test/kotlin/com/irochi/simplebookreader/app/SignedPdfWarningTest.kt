@@ -164,4 +164,21 @@ class SignedPdfWarningTest {
         assertTrue(warning.allows(signed = true))
         assertFalse(warning.asking)
     }
+
+    @Test
+    fun agreeingIsToldToTheScreenAndAWarningThatStartsAgreedDoesNotAskAgain() {
+        var told = 0
+        val warning = SignatureWarning(agreed = false) { told++ }
+        warning.allows(signed = true)
+        warning.decline()
+        assertEquals("declining is not told", 0, told)
+        warning.allows(signed = true)
+        warning.agree()
+        assertEquals(1, told)
+
+        // After the screen was turned, a new warning is made from what the screen remembered.
+        val afterTurning = SignatureWarning(agreed = true)
+        assertTrue(afterTurning.allows(signed = true))
+        assertFalse(afterTurning.asking)
+    }
 }

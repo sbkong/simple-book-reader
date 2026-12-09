@@ -3,6 +3,8 @@ package com.irochi.simplebookreader.app
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.app.reader.heightWhileDrawing
 import com.irochi.simplebookreader.app.reader.ReaderScreen
@@ -91,6 +94,7 @@ class LockedBookTest {
         compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).assertIsNotEnabled()
         compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertDoesNotExist()
         compose.onNodeWithTag(AnnotateTags.TOGGLE).assertDoesNotExist()
+        compose.onNodeWithTag(BookTags.CONTENTS).assertDoesNotExist()
         assertEquals("nothing is drawn or saved while it is shut", 0, pages.boxes.size + desks)
     }
 
@@ -110,6 +114,22 @@ class LockedBookTest {
         compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()
         compose.onNodeWithTag(AnnotateTags.TOGGLE).assertIsDisplayed()
         assertEquals(listOf("a guess", SECRET), pages.tried)
+        assertEquals("the password stays on the book unless asked", listOf(false, false), pages.forGood)
+        compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+    }
+
+    @Test
+    fun theReaderCanHaveThePasswordTakenOffForGoodWhileOpeningTheBook() {
+        open(password = SECRET)
+        compose.onNodeWithTag(ReaderTags.PASSWORD_REMOVE).assertIsOff()
+        compose.onNodeWithText(text(R.string.locked_remove)).assertIsDisplayed()
+
+        compose.onNodeWithTag(ReaderTags.PASSWORD_REMOVE).performClick()
+        compose.onNodeWithTag(ReaderTags.PASSWORD_REMOVE).assertIsOn()
+        type(SECRET)
+
+        compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()
+        assertEquals(listOf(true), pages.forGood)
     }
 
     @Test

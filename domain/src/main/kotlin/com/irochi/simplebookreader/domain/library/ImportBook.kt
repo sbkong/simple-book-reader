@@ -102,11 +102,12 @@ class ImportBook(
     }
 
     /**
-     * The copy stays as it was picked. It gets no cover: a picture of its first page would show
-     * what the password is there to hide.
+     * The copy stays as it was picked. Its cover shows a padlock: a picture of its first page
+     * would show what the password is there to hide.
      */
     private suspend fun protectedStill(file: NewFile, picked: Picked): ImportResult {
         val pages = picked.key?.let { unlocker.pagesWith(file.stored, it.password) }
+        if (pages != null) storage.covers.createLocked(file.id)
         return if (pages == null) refuse(file.id, ImportResult.WrongPassword) else shelve(file, picked, pages)
     }
 
