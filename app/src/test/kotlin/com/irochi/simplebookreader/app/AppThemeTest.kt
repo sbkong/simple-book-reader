@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -77,6 +78,35 @@ class AppThemeTest {
 
         assertTrue("the paper is dark: ${Integer.toHexString(page)}", brightness(page) < DIM)
         assertTrue("the ink is light: ${Integer.toHexString(mark)}", brightness(mark) > BRIGHT)
+    }
+
+    private fun parts(color: Int) = Triple(
+        android.graphics.Color.red(color),
+        android.graphics.Color.green(color),
+        android.graphics.Color.blue(color),
+    )
+
+    @Test
+    fun onDarkPaperLightAndDarkChangePlacesAndTransparencyIsKept() {
+        assertEquals(android.graphics.Color.BLACK, onDarkPaper(android.graphics.Color.WHITE))
+        assertEquals(android.graphics.Color.WHITE, onDarkPaper(android.graphics.Color.BLACK))
+        assertEquals(0xFFE5E5E5.toInt(), onDarkPaper(0xFF1A1A1A.toInt()))
+        assertEquals("a see-through colour stays as see-through", 0x59, onDarkPaper(0x59FFEB3B) ushr 24)
+    }
+
+    @Test
+    fun onDarkPaperAColourKeepsItsHueInsteadOfTurningIntoItsOpposite() {
+        val (redR, redG, redB) = parts(onDarkPaper(0xFFD32F2F.toInt()))
+        assertTrue("red ink is still red, and lighter", redR > redG + 60 && redR > redB + 60 && redR > 211)
+
+        val (blueR, blueG, blueB) = parts(onDarkPaper(0xFF1976D2.toInt()))
+        assertTrue("blue ink is still blue", blueB > blueR + 60 && blueB > blueG + 60)
+
+        val (greenR, greenG, greenB) = parts(onDarkPaper(0xFF388E3C.toInt()))
+        assertTrue("green ink is still green", greenG > greenR + 60 && greenG > greenB + 60)
+
+        val (yellowR, yellowG, yellowB) = parts(onDarkPaper(0xFFFFEB3B.toInt()))
+        assertTrue("a yellow marker is still yellow, not blue", yellowR > yellowB && yellowG > yellowB)
     }
 
     @Test

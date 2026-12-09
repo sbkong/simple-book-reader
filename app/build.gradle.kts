@@ -44,7 +44,11 @@ android {
         }
     }
     buildTypes {
-        debug { enableUnitTestCoverage = true }
+        debug {
+            enableUnitTestCoverage = true
+            // The virtual tablet the tests run on is an x86 machine. The release stays ARM only.
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -55,6 +59,18 @@ android {
         }
     }
     testOptions {
+        // A virtual tablet that Gradle downloads, starts and stops by itself:
+        // gradlew tabletDebugAndroidTest runs the device tests with no tablet connected.
+        managedDevices {
+            localDevices {
+                create("tablet") {
+                    device = "Pixel Tablet"
+                    apiLevel = libs.versions.virtualTabletApi.get().toInt()
+                    systemImageSource = "aosp-atd"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
         // Screen tests run on the PC with Robolectric and need the app's resources.
         unitTests.isIncludeAndroidResources = true
         unitTests.all { it.useJUnitPlatform() }

@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.annotate
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
@@ -48,11 +49,10 @@ typealias WetInk = @Composable (WetLine, Modifier, (DrawnLine) -> Unit) -> Unit
 
 /**
  * The colour to draw with so the line looks, while it is being drawn, as it will once it is part
- * of the page: a dark page shows every colour as its opposite, so the opposite is drawn.
+ * of the page: a dark page shows colours by its own rule, so the line is drawn in what that rule
+ * makes of its colour.
  */
-fun wetArgb(argb: Int, paper: Paper): Int = if (paper == Paper.DARK) argb xor RGB_BITS else argb
-
-private const val RGB_BITS = 0x00FFFFFF
+fun wetArgb(argb: Int, paper: Paper): Int = if (paper == Paper.DARK) onDarkPaper(argb) else argb
 
 /** How each drawing tool marks the page. Widths are fractions of the page's width. */
 object PenStyles {

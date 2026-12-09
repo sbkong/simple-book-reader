@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,7 +65,7 @@ internal fun colorsFor(paper: Paper): ColorScheme = when (paper) {
  */
 fun Modifier.paper(paper: Paper): Modifier = when (paper) {
     Paper.LIGHT -> this
-    Paper.DARK -> graphicsLayer { colorFilter = ColorFilter.colorMatrix(ColorMatrix(INVERTED)) }
+    Paper.DARK -> graphicsLayer { colorFilter = ColorFilter.colorMatrix(ColorMatrix(ON_DARK_PAPER)) }
     Paper.SEPIA -> graphicsLayer { colorFilter = ColorFilter.tint(SEPIA_PAPER, BlendMode.Multiply) }
 }
 
@@ -101,10 +102,40 @@ private val SEPIA_SHADE = Color(SEPIA_SHADE_ARGB)
 private val SEPIA_INK = Color(SEPIA_INK_ARGB)
 private const val FULL = 255f
 
-/** Turns every colour into its opposite and leaves transparency alone. */
-private val INVERTED = floatArrayOf(
-    -1f, 0f, 0f, 0f, FULL,
-    0f, -1f, 0f, 0f, FULL,
-    0f, 0f, -1f, 0f, FULL,
+// What a colour of the page becomes on dark paper: light and dark change places, but a colour
+// stays the colour it was, so red ink is still red and a yellow highlight still yellow. It is the
+// opposite colour with its hue turned half-way round again; each row adds up to -1, which is what
+// makes white black and black white. Simply taking the opposite would show yellow as blue.
+private const val RED_FROM_RED = 0.574f
+private const val RED_FROM_GREEN = -1.430f
+private const val RED_FROM_BLUE = -0.144f
+private const val GREEN_FROM_RED = -0.426f
+private const val GREEN_FROM_GREEN = -0.430f
+private const val GREEN_FROM_BLUE = -0.144f
+private const val BLUE_FROM_RED = -0.426f
+private const val BLUE_FROM_GREEN = -1.430f
+private const val BLUE_FROM_BLUE = 0.856f
+
+/** The rule above as a colour filter. Transparency is left alone. */
+private val ON_DARK_PAPER = floatArrayOf(
+    RED_FROM_RED, RED_FROM_GREEN, RED_FROM_BLUE, 0f, FULL,
+    GREEN_FROM_RED, GREEN_FROM_GREEN, GREEN_FROM_BLUE, 0f, FULL,
+    BLUE_FROM_RED, BLUE_FROM_GREEN, BLUE_FROM_BLUE, 0f, FULL,
     0f, 0f, 0f, 1f, 0f,
 )
+
+/**
+ * The colour [argb] is shown as on dark paper, by the same rule as the filter. What is drawn
+ * outside the filtered page, like the line under the pen, uses it to look as it will on the page.
+ */
+fun onDarkPaper(argb: Int): Int {
+    val from = Color(argb)
+    val rows = ON_DARK_PAPER.toList().chunked(MATRIX_WIDTH).take(COLOR_ROWS)
+    val (red, green, blue) = rows.map { row ->
+        (row[0] * from.red + row[1] * from.green + row[2] * from.blue + 1f).coerceIn(0f, 1f)
+    }
+    return Color(red, green, blue, from.alpha).toArgb()
+}
+
+private const val MATRIX_WIDTH = 5
+private const val COLOR_ROWS = 3

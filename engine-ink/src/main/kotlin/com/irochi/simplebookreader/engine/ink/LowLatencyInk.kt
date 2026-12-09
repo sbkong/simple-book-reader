@@ -24,26 +24,30 @@ import androidx.ink.strokes.Stroke
 @Composable
 fun LowLatencyInk(
     brush: WetBrush,
-    modifier: Modifier = Modifier,
-    guard: PalmGuard = remember { PalmGuard() },
+    modifier: Modifier,
+    guard: PalmGuard,
     onStroke: (DrawnStroke) -> Unit,
 ) {
-    val brushes = remember(brush) { Brushes(brush) }
     val pointers = remember(guard) { Pointers(guard) }
-    Box(
-        // Seen before the drawing surface sees it: a touch consumed here is one the surface leaves alone.
-        modifier.pointerInput(pointers) {
-            awaitPointerEventScope {
-                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach(pointers::seen)
-            }
-        },
-    ) {
-        InProgressStrokes(
-            defaultBrush = brushes.plain,
-            nextBrush = { brushes.forPointer(pointers.latestDown) },
-            onStrokesFinished = { finished -> finished.forEach { onStroke(drawn(it, brush.pressure)) } },
-        )
+    Box(modifier.watchedBy(pointers)) { Surface(brush, pointers, onStroke) }
+}
+
+/** Touches are seen here before the drawing surface sees them: one consumed here is one the surface leaves alone. */
+private fun Modifier.watchedBy(pointers: Pointers): Modifier = pointerInput(pointers) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach(pointers::seen)
     }
+}
+
+/** The drawing surface itself: it draws under the pen and hands over each line as it ends. */
+@Composable
+private fun Surface(brush: WetBrush, pointers: Pointers, onStroke: (DrawnStroke) -> Unit) {
+    val brushes = remember(brush) { Brushes(brush) }
+    InProgressStrokes(
+        defaultBrush = brushes.plain,
+        nextBrush = { brushes.forPointer(pointers.latestDown) },
+        onStrokesFinished = { finished -> finished.forEach { onStroke(drawn(it, brush.pressure)) } },
+    )
 }
 
 /** The brush for a finger, and the one for a pen that tells how hard it presses. */

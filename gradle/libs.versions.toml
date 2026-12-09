@@ -17,6 +17,10 @@ readium = "3.4.0"
 pdfiumBuild = "8193"
 # SHA-256 of pdfium-android-arm64.tgz for that tag, as published by GitHub. Update together with pdfiumBuild.
 pdfiumArm64Sha256 = "669a927863bb2b2d827ed928dee7badef7c3ee2d42693a3d6b19d7e170e78768"
+# The same for pdfium-android-x64.tgz. Only test builds use it, to run on a virtual tablet on the PC.
+pdfiumX64Sha256 = "a3e1089adbd6a2bf7ad2cd33335eb00699bd66ce39568515d1eba037b4c3cfcc"
+# The virtual tablet the tests run on: an Android version the app supports that has a slim test image.
+virtualTabletApi = "35"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 androidxTestCore = "1.7.0"
