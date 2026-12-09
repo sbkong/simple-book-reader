@@ -97,8 +97,14 @@ private fun TurnedPages(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // While a tool is in hand the finger draws; pages are turned from the toolbar.
-                .then(if (ink.state.tool == Tool.NONE) Modifier.readerGestures(gestures) else Modifier)
+                // While a tool is in hand one finger draws, so the page is moved with two.
+                .then(
+                    if (ink.state.tool == Tool.NONE) {
+                        Modifier.readerGestures(gestures)
+                    } else {
+                        Modifier.twoFingerGestures(gestures)
+                    },
+                )
                 .semantics { stateDescription = percent }
                 .testTag(ReaderTags.PAGE),
             contentAlignment = Alignment.Center,

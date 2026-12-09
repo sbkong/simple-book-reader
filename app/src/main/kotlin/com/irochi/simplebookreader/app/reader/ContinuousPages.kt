@@ -48,7 +48,11 @@ internal fun ContinuousPages(
         FollowScrolling(list, reading.page, turning.onScrolledTo)
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize().testTag(ReaderTags.PAGE),
+            modifier = Modifier
+                .fillMaxSize()
+                // While a tool is in hand one finger draws, so the column is scrolled with two.
+                .then(if (ink.state.tool == Tool.NONE) Modifier else Modifier.twoFingerScroll(list))
+                .testTag(ReaderTags.PAGE),
             userScrollEnabled = ink.state.tool == Tool.NONE,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(GAP.dp),

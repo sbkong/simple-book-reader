@@ -55,16 +55,22 @@ class EpubExchange internal constructor(private val publication: Publication, pr
 
     /** The first words printed at or after a place, or null when the book has none there to read. */
     @OptIn(ExperimentalReadiumApi::class)
-    private suspend fun wordsAt(locator: Locator): String? {
-        val reading = publication.content(locator)?.iterator()
-        var words: String? = null
-        var looked = 0
-        while (reading != null && words == null && looked++ < ELEMENTS_TO_LOOK_AT) {
-            val element = reading.nextOrNull() ?: break
-            words = (element as? Content.TextualElement)?.text?.trim()?.takeIf { it.isNotEmpty() }
+    private suspend fun wordsAt(locator: Locator): String? =
+        publication.content(locator)?.iterator()?.let { firstWords(it) }
+
+    /** A picture or an empty element may come first, so a few are passed over before giving up. */
+    @OptIn(ExperimentalReadiumApi::class)
+    private suspend fun firstWords(reading: Content.Iterator): String? {
+        repeat(ELEMENTS_TO_LOOK_AT) {
+            val words = wordsOf(reading.nextOrNull())
+            if (words != null) return words
         }
-        return words?.take(QUOTE_LENGTH)
+        return null
     }
+
+    @OptIn(ExperimentalReadiumApi::class)
+    private fun wordsOf(element: Content.Element?): String? =
+        (element as? Content.TextualElement)?.text?.trim()?.takeIf { it.isNotEmpty() }?.take(QUOTE_LENGTH)
 
     /** Where a bookmark from another reader is in this book, or null when the book has no such file. */
     fun placeOf(shared: SharedBookmark): EpubLocation? =
@@ -106,7 +112,6 @@ class EpubExchange internal constructor(private val publication: Publication, pr
     }
 }
 
-/** A picture or an empty element may come first; this many are passed over before giving up. */
 private const val ELEMENTS_TO_LOOK_AT = 20
 
 /** Enough words to find the place by, without copying out a whole paragraph. */

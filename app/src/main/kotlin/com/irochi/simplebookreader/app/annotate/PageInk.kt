@@ -95,8 +95,9 @@ private fun BoxScope.FingerArea(
                         onLive(live)
                         if (tool == Tool.ERASER) finger.erase(spot, size)
                     },
-                    onLift = {
-                        finger.lift(tool, DrawnLine(live), size)
+                    onEnd = { lifted ->
+                        // A line the page was moved out from under is not kept.
+                        if (lifted) finger.lift(tool, DrawnLine(live), size)
                         live = emptyList()
                         onLive(live)
                     },
@@ -141,25 +142,32 @@ private class FingerOn(
  * Follows one finger from the moment it touches until it lifts. The first spot is where it lands,
  * not where it has moved far enough to count as a drag, so a line starts exactly under the finger.
  */
-private suspend fun PointerInputScope.trackFinger(onMove: (Offset) -> Unit, onLift: () -> Unit) {
+private suspend fun PointerInputScope.trackFinger(onMove: (Offset) -> Unit, onEnd: (lifted: Boolean) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown()
         onMove(down.position)
-        var stillDown = true
-        while (stillDown) stillDown = followStep(down.id, onMove)
-        onLift()
+        var step = Step.MOVED
+        while (step == Step.MOVED) step = followStep(down.id, onMove)
+        onEnd(step == Step.LIFTED)
     }
 }
 
-/** Waits for the finger's next movement and reports it. False once the finger has lifted. */
-private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove: (Offset) -> Unit): Boolean {
+/** What the finger did next: moved on, lifted, or was taken away by a second finger moving the page. */
+private enum class Step { MOVED, LIFTED, TAKEN }
+
+/** Waits for the finger's next movement and reports it. */
+private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove: (Offset) -> Unit): Step {
     val touch = awaitPointerEvent().changes.firstOrNull { it.id == finger }
-    val down = touch?.pressed == true
-    if (touch != null && down) {
-        touch.consume()
-        onMove(touch.position)
+    return when {
+        // Whoever sees touches first has kept this one: two fingers are moving the page.
+        touch?.isConsumed == true -> Step.TAKEN
+        touch?.pressed != true -> Step.LIFTED
+        else -> {
+            touch.consume()
+            onMove(touch.position)
+            Step.MOVED
+        }
     }
-    return down
 }
 
 /** Where a finished line is reported, and the pens it was drawn with. */
