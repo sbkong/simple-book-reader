@@ -268,6 +268,15 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun anEpubSaysWhatItIsInsteadOfANumberOfPagesItDoesNotHave() {
+        runBlocking { library.add(Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(212), 1L)) }
+        show()
+
+        compose.onNodeWithText(context.getString(R.string.book_kind_epub)).assertIsDisplayed()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.book_pages, 212, 212)).assertDoesNotExist()
+    }
+
+    @Test
     fun booksShowTheirTitleAndLengthAndOpenWhenTapped() {
         val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(373), 1L)
         runBlocking { library.add(book) }

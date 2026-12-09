@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.encryption.encryption
+import org.readium.r2.shared.publication.services.isRestricted
 import org.readium.r2.shared.publication.services.coverFitting
 import org.readium.r2.shared.publication.services.positions
 import org.readium.r2.shared.publication.services.search.StringSearchService
@@ -69,13 +71,24 @@ class EpubBooks(
     override suspend fun probe(file: StoredBookFile, format: BookFormat): ProbeResult {
         require(format == BookFormat.EPUB) { "This probe only reads EPUB files, not $format" }
         val publication = open(file.path) ?: return ProbeResult.Corrupted
-        return publication.thenClose { ProbeResult.Readable(PageCount(it.positions().size.coerceAtLeast(1))) }
+        return publication.thenClose {
+            if (it.lockedByItsSeller()) ProbeResult.RightsProtected else ProbeResult.Readable(it.length())
+        }
     }
 
     /** The picture that stands for the book in the library: its cover image fitted inside [box], if it has one. */
     suspend fun coverImage(file: StoredBookFile, box: PixelSize): Bitmap? =
         open(file.path)?.thenClose { it.coverFitting(Size(box.width, box.height)) }
 }
+
+private suspend fun Publication.length() = PageCount(positions().size.coerceAtLeast(1))
+
+/**
+ * Whether the text itself is encrypted (DRM). Readium knows the common schemes; for the others,
+ * a chapter marked as encrypted is the sign. Scrambled fonts alone are ordinary and do not count.
+ */
+private fun Publication.lockedByItsSeller(): Boolean =
+    isRestricted || readingOrder.any { it.properties.encryption != null }
 
 private inline fun <R> Publication.thenClose(use: (Publication) -> R): R =
     try {

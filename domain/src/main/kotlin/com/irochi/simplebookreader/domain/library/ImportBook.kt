@@ -15,6 +15,9 @@ sealed interface ImportResult {
     /** The password given does not open the file. Nothing was added; the reader may try another. */
     data object WrongPassword : ImportResult
 
+    /** The seller locked the book to its own app (DRM). Nothing was added. */
+    data object RightsProtected : ImportResult
+
     data object Corrupted : ImportResult
 
     /**
@@ -80,6 +83,7 @@ class ImportBook(
                 shelve(file, picked, probed.pageCount)
             }
             ProbeResult.PasswordProtected -> unlock(file, picked)
+            ProbeResult.RightsProtected -> refuse(file.id, ImportResult.RightsProtected)
             ProbeResult.Corrupted -> refuse(file.id, ImportResult.Corrupted)
         }
 

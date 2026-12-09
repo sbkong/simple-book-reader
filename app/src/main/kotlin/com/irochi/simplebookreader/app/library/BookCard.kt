@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
+import com.irochi.simplebookreader.domain.library.BookFormat
 
 /** One book in the library. A ticked book has a frame and a tick in its corner. */
 @Composable
@@ -55,13 +56,17 @@ internal fun BookCard(book: Book, covers: BookCovers, state: CardState) {
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleSmall,
                 )
-                Text(
-                    pluralStringResource(R.plurals.book_pages, book.pageCount.value, book.pageCount.value),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Text(lengthOf(book), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
+}
+
+/** A PDF says how many pages it has. An EPUB has no fixed pages, so it only says what it is. */
+@Composable
+private fun lengthOf(book: Book): String = when (book.format) {
+    BookFormat.PDF -> pluralStringResource(R.plurals.book_pages, book.pageCount.value, book.pageCount.value)
+    BookFormat.EPUB -> stringResource(R.string.book_kind_epub)
 }
 
 @Composable

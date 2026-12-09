@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -83,10 +84,27 @@ class EpubReaderScreenTest {
         compose.waitForIdle()
     }
 
+    private fun menuShows(option: Int) =
+        compose.onAllNodes(hasText(context.getString(option))).fetchSemanticsNodes().isNotEmpty()
+
+    /** Opens the text menu unless it is still open, and picks from it. */
     private fun chooseText(option: Int) {
-        compose.onNodeWithTag(EpubTags.TEXT_OPTIONS).performClick()
+        if (!menuShows(option)) compose.onNodeWithTag(EpubTags.TEXT_OPTIONS).performClick()
         compose.onNodeWithText(context.getString(option)).performClick()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun theTextMenuStaysOpenWhileTheSizeIsChangedAndClosesOnAnyOtherChoice() {
+        show()
+
+        chooseText(R.string.epub_text_larger)
+        assertTrue("open for the next step", menuShows(R.string.epub_text_smaller))
+        chooseText(R.string.epub_text_larger)
+        assertEquals("two steps up", 120, typography.current.value.fontSizePercent)
+
+        chooseText(R.string.epub_font_serif)
+        assertFalse(menuShows(R.string.epub_text_smaller))
     }
 
     @Test
