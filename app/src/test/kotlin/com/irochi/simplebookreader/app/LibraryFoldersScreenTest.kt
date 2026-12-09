@@ -104,6 +104,19 @@ class LibraryFoldersScreenTest {
     }
 
     @Test
+    fun theChipThatMakesAFolderComesRightAfterAllBooksAndBeforeTheFolders() {
+        show(study)
+
+        // Chips run across on a narrow screen and down on a wide one; either way they are in reading order.
+        fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.let { it.top + it.left }
+        val all = place(LibraryTags.ALL_BOOKS)
+        val new = place(LibraryTags.NEW_FOLDER)
+        val folder = place(LibraryTags.folder(study.id))
+
+        assertTrue("all books $all, new folder $new, the folder $folder", all < new && new < folder)
+    }
+
+    @Test
     fun aFolderNameThatCannotBeUsedIsRefusedWithAReason() {
         show(study)
         tap(LibraryTags.NEW_FOLDER)

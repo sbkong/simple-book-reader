@@ -146,3 +146,18 @@ interface Folders {
     /** Puts the books in the folder, taking them out of whichever they were in; null means in no folder. */
     suspend fun move(books: Set<BookId>, to: FolderId?)
 }
+
+/** Remembers which shelf the reader was looking at, so the library opens on it again. */
+interface ShelfMemory {
+    /** The shelf looked at last time; every book when nothing was remembered. */
+    suspend fun remembered(): Shelf
+
+    suspend fun remember(shelf: Shelf)
+}
+
+/** For where nothing needs remembering: the library always opens on every book. */
+object NoShelfMemory : ShelfMemory {
+    override suspend fun remembered(): Shelf = Shelf.Everything
+
+    override suspend fun remember(shelf: Shelf) = Unit
+}

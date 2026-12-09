@@ -7,7 +7,9 @@ import com.irochi.simplebookreader.domain.library.FolderMove
 import com.irochi.simplebookreader.domain.library.FolderName
 import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.NamePlace
+import com.irochi.simplebookreader.domain.library.NoShelfMemory
 import com.irochi.simplebookreader.domain.library.Shelf
+import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.Shelving
 import com.irochi.simplebookreader.domain.library.folderName
 import com.irochi.simplebookreader.domain.library.moveFolder
@@ -39,15 +41,21 @@ class Shelves(
     private val scope: CoroutineScope,
     private val folders: Folders,
     private val stamp: FolderStamp = FolderStamp(),
+    private val memory: ShelfMemory = NoShelfMemory,
 ) {
     private val mutableState = MutableStateFlow(ShelvesState())
     val state: StateFlow<ShelvesState> = mutableState.asStateFlow()
 
     init {
         scope.launch { folders.shelving().collect { kept -> mutableState.update { it.copy(shelving = kept) } } }
+        // The library opens on the shelf looked at last time. A folder gone meanwhile shows every book.
+        scope.launch { memory.remembered().let { last -> mutableState.update { it.copy(shelf = last) } } }
     }
 
-    fun show(shelf: Shelf) = mutableState.update { it.copy(shelf = shelf) }
+    fun show(shelf: Shelf) {
+        mutableState.update { it.copy(shelf = shelf) }
+        scope.launch { memory.remember(shelf) }
+    }
 
     /**
      * Makes a folder with the name typed, when the name can be used; the answer says whether it

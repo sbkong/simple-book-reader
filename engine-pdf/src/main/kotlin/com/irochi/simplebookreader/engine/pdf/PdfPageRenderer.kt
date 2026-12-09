@@ -12,7 +12,6 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.CropPlan
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
-import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.cropPlan
@@ -79,15 +78,10 @@ class PdfPageRenderer internal constructor(
      * Every place [query] appears, from the front of the book to the back, found page by page as the
      * flow is collected. Stops after [limit] matches.
      */
-    fun search(
-        query: String,
-        limit: Int = MAX_HITS,
-        spacing: Spacing = Spacing.AS_TYPED,
-    ): Flow<SearchHit<PageIndex>> = flow {
+    fun search(query: String, limit: Int = MAX_HITS): Flow<SearchHit<PageIndex>> = flow {
         // No pages to look through for an empty search or a file that does not open.
         val pages = if (query.isBlank()) 0 else withContext(dispatcher) { file.use { it?.pageCount?.value ?: 0 } }
-        val wanted = Wanted(query, spacing)
-        emitUpTo(limit, pages) { page -> hitsIn(text(page), page, wanted) }
+        emitUpTo(limit, pages) { page -> hitsIn(text(page), page, query) }
     }
 
     /** The part of the page that [render] shows: the whole page, or its content when margins are cropped. */
@@ -152,12 +146,9 @@ private suspend fun FlowCollector<SearchHit<PageIndex>>.emitUpTo(
     }
 }
 
-/** What is searched for, and how its spaces count. */
-private class Wanted(val words: String, val spacing: Spacing)
-
 /** Every match on one page, each with the text around it. */
-private fun hitsIn(text: String, page: PageIndex, wanted: Wanted): List<SearchHit<PageIndex>> =
-    findMatches(text, wanted.words, wanted.spacing).map { match ->
+private fun hitsIn(text: String, page: PageIndex, words: String): List<SearchHit<PageIndex>> =
+    findMatches(text, words).map { match ->
         SearchHit(page, match, snippetAround(text, match, SNIPPET_AROUND))
     }
 

@@ -36,7 +36,6 @@ import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
-import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TypographySettings
@@ -253,15 +252,7 @@ class FakePages(
     override suspend fun outline(): List<TocEntry<PageIndex>> = contents
 
     /** Finds the prepared hits whose snippet holds the query. */
-    /** How each search was asked to treat spaces, in order. */
-    val spacings = mutableListOf<Spacing>()
-
-    override fun search(query: String, spacing: Spacing): Flow<SearchHit<PageIndex>> {
-        spacings += spacing
-        return found(query)
-    }
-
-    private fun found(query: String): Flow<SearchHit<PageIndex>> =
+    override fun search(query: String): Flow<SearchHit<PageIndex>> =
         hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
 
     override fun close() {

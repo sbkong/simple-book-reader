@@ -185,6 +185,25 @@ class EpubReaderScreenTest {
     }
 
     @Test
+    fun aBookmarkSaysWhichChapterItIsInWhenTheContentsNameIt() {
+        val inChapterTwo = EpubLocation("{\"href\":\"c2.xhtml\"}", 0.7f)
+        val elsewhere = EpubLocation("{\"href\":\"notes.xhtml\"}", 0.9f)
+        runBlocking {
+            bookmarks.add(Bookmark(book.id, BookmarkPlace.Epub(inChapterTwo), 1L))
+            bookmarks.add(Bookmark(book.id, BookmarkPlace.Epub(elsewhere), 2L))
+        }
+        show()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_bookmarks)).performClick()
+
+        compose.onNodeWithText("Chapter 2").assertIsDisplayed()
+        compose.onNodeWithText("70%").assertIsDisplayed()
+        compose.onNodeWithText("90%").assertIsDisplayed()
+        compose.onNodeWithText("Chapter 1").assertDoesNotExist()
+    }
+
+    @Test
     fun aBookmarkCanBeDeletedFromTheList() {
         runBlocking { bookmarks.add(Bookmark(book.id, BookmarkPlace.Epub(halfway), 1L)) }
         show()
@@ -219,8 +238,6 @@ class EpubReaderScreenTest {
         compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("fox")
         compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
         compose.waitForIdle()
-        // The EPUB engine searches its own way, so exact matching is not offered.
-        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertDoesNotExist()
         compose.onNodeWithText("62%").assertIsDisplayed()
         compose.onNodeWithText("The quick brown fox").performClick()
         compose.waitForIdle()

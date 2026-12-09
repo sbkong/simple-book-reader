@@ -3,6 +3,8 @@ package com.irochi.simplebookreader.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.app.AppContainer
+import com.irochi.simplebookreader.domain.library.NoShelfMemory
+import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.DeleteBook
@@ -49,6 +51,7 @@ class LibraryActions(
     val history: ReadingHistory,
     /** Makes the covers that are missing and says how many it made. */
     val restoreCovers: suspend () -> Int = { 0 },
+    val shelf: ShelfMemory = NoShelfMemory,
 )
 
 @HiltViewModel
@@ -67,7 +70,7 @@ class LibraryViewModel(
     val picking = BookPicking(viewModelScope, actions.deleteBook)
 
     /** The folders, and which shelf is on screen. */
-    val shelves = Shelves(viewModelScope, actions.folders)
+    val shelves = Shelves(viewModelScope, actions.folders, memory = actions.shelf)
 
     val books: StateFlow<List<Book>> =
         library.books().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())

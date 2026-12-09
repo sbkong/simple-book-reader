@@ -42,13 +42,13 @@ private fun step(inText: Char, wanted: Char): Int? = when {
     else -> null
 }
 
-internal fun fold(text: String, spacing: Spacing): Folded {
+internal fun fold(text: String): Folded {
     val letters = StringBuilder()
     val starts = mutableListOf<Int>()
     val ends = mutableListOf<Int>()
     var at = 0
     while (at < text.length) {
-        val piece = pieceAt(text, at, spacing)
+        val piece = pieceAt(text, at)
         letters.append(piece.made)
         repeat(piece.made.length) {
             starts += at
@@ -62,11 +62,11 @@ internal fun fold(text: String, spacing: Spacing): Folded {
 /** The next stretch of a text: what it counts as when compared, and where it ends. */
 private class Piece(val made: String, val end: Int)
 
-private fun pieceAt(text: String, at: Int, spacing: Spacing): Piece {
+private fun pieceAt(text: String, at: Int): Piece {
     val broken = endOfWordBreak(text, at)
     return when {
         broken > at -> Piece(WORD_BREAK.toString(), broken)
-        text[at].isWhitespace() -> endOfGap(text, at).let { Piece(gapAs(text.substring(at, it), spacing), it) }
+        text[at].isWhitespace() -> endOfGap(text, at).let { Piece(gapAs(text.substring(at, it)), it) }
         else -> {
             val end = endOfLetter(text, at)
             Piece(Normalizer.normalize(text.substring(at, end), Normalizer.Form.NFC), end)
@@ -94,12 +94,9 @@ private fun endOfLineAfter(text: String, at: Int): Int? {
     return gapEnd.takeIf { text.substring(at + 1, gapEnd).any { it == '\n' || it == '\r' } }
 }
 
-/** What a run of spaces counts as: nothing when spacing is ignored, else a line end or one space. */
-private fun gapAs(gap: String, spacing: Spacing): String = when {
-    spacing == Spacing.IGNORED -> ""
-    gap.any { it == '\n' || it == '\r' } -> LINE_END.toString()
-    else -> SPACE.toString()
-}
+/** What a run of spaces counts as: a line end when a line ends in it, else one space. */
+private fun gapAs(gap: String): String =
+    if (gap.any { it == '\n' || it == '\r' }) LINE_END.toString() else SPACE.toString()
 
 private fun endOfGap(text: String, start: Int): Int {
     var end = start + 1

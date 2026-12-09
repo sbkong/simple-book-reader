@@ -23,15 +23,6 @@ data class Snippet(val text: String, val match: TextRange)
 /** One place the searched words were found. [target] says where, in whatever form the book's engine uses. */
 data class SearchHit<out T>(val target: T, val range: TextRange, val snippet: Snippet)
 
-/** How much the spaces in the search words count. */
-enum class Spacing {
-    /** A space must be where one was typed, and nowhere else. */
-    AS_TYPED,
-
-    /** Spaces are not looked at: the words are found however they are spaced. */
-    IGNORED,
-}
-
 /**
  * Every place [query] appears in [text], whatever the letter case. Matches do not overlap.
  *
@@ -39,13 +30,13 @@ enum class Spacing {
  * full, in the middle of a word as readily as between two, and Korean syllables may come as
  * separate letters. So letters are joined into whole characters, and a line break counts as a
  * space where the search has one and as nothing where it has none. A hyphen that ends a line is
- * where a word was broken, so the word is found with or without it. With [Spacing.IGNORED] no
- * space counts at all. A match is reported as it lies in [text], line break included.
+ * where a word was broken, so the word is found with or without it. Any other space must be
+ * where one was typed, and nowhere else. A match is reported as it lies in [text], line break included.
  */
-fun findMatches(text: String, query: String, spacing: Spacing = Spacing.AS_TYPED): List<TextRange> {
-    val words = fold(query, spacing).letters.replace(LINE_END, SPACE).trim()
+fun findMatches(text: String, query: String): List<TextRange> {
+    val words = fold(query).letters.replace(LINE_END, SPACE).trim()
     if (words.isEmpty()) return emptyList()
-    val folded = fold(text, spacing)
+    val folded = fold(text)
     val found = mutableListOf<TextRange>()
     var at = 0
     while (at < folded.letters.length) {

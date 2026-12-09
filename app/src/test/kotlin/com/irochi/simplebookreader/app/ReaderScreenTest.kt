@@ -58,7 +58,6 @@ import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import com.irochi.simplebookreader.domain.reading.SearchHit
-import com.irochi.simplebookreader.domain.reading.Spacing
 import com.irochi.simplebookreader.domain.reading.Snippet
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
@@ -514,29 +513,6 @@ class ReaderScreenTest {
 
         compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.search_cut_short, MOST_MATCHES)).assertDoesNotExist()
-    }
-
-    @Test
-    fun wordsAreSearchedAsTypedUnlessTheReaderTurnsExactMatchingOff() {
-        val pages = FakePages(hits = foxes)
-        show(pages, of = tenPages)
-
-        searchFor("fox")
-        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertIsOn()
-        compose.onNodeWithText(context.getString(R.string.search_exact)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.search_exact_hint)).assertIsDisplayed()
-        assertEquals(listOf(Spacing.AS_TYPED), pages.spacings)
-
-        compose.onNodeWithTag(BookTags.SEARCH_EXACT).performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithTag(BookTags.SEARCH_EXACT).assertIsOff()
-        assertEquals("the same words are searched again the other way", Spacing.IGNORED, pages.spacings.last())
-        compose.onNodeWithText("The quick brown fox jumps").assertIsDisplayed()
-
-        compose.onNodeWithTag(BookTags.SEARCH_EXACT).performClick()
-        compose.waitForIdle()
-        assertEquals(Spacing.AS_TYPED, pages.spacings.last())
     }
 
     @Test

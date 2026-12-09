@@ -20,6 +20,7 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.RememberedTabs
+import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
@@ -420,6 +421,17 @@ class LibraryStorageTest {
 
         assertEquals(chosen, storage.pens.pens().first())
         assertEquals(ReaderTheme.DARK, storage.theme.theme().first())
+    }
+
+    @Test
+    fun theShelfLookedAtIsRememberedAndItIsEveryBookAtFirst() = runTest {
+        assertEquals(Shelf.Everything, storage.shelf.remembered())
+
+        storage.shelf.remember(Shelf.InFolder(FolderId("study")))
+        assertEquals(Shelf.InFolder(FolderId("study")), storage.shelf.remembered())
+
+        storage.shelf.remember(Shelf.Everything)
+        assertEquals(Shelf.Everything, storage.shelf.remembered())
     }
 
     @Test

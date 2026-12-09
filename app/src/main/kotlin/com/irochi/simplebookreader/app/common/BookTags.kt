@@ -9,7 +9,6 @@ object BookTags {
     const val SEARCH_FIELD = "book-search-field"
     const val LICENSES_BACK = "licenses-back"
     const val LICENSES_LIST = "licenses-list"
-    const val SEARCH_EXACT = "book-search-exact"
     const val TAB_STRIP = "tab-strip"
     const val THEME = "theme-menu"
     const val TAB_LIBRARY = "tab-library"

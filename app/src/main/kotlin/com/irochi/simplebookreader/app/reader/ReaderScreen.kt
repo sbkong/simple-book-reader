@@ -43,7 +43,6 @@ import com.irochi.simplebookreader.app.common.AnnotationListing
 import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
-import com.irochi.simplebookreader.app.common.BookSearch
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.PanelTab
@@ -224,7 +223,7 @@ private fun Panel(
             },
             PanelTab(R.string.book_search) {
                 SearchTab(
-                    search = BookSearch(pages::search, choosesSpacing = true),
+                    find = pages::search,
                     place = { page -> stringResource(R.string.book_page, page.pageNumber) },
                     onPick = { hit -> goTo(hit.target, hit) },
                 )
