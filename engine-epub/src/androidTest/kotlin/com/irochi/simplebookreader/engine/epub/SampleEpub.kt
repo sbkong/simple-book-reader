@@ -18,11 +18,21 @@ object SampleEpub {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** A book with [chapters] chapters of a few paragraphs each and, optionally, a solid red cover image. */
-    fun withChapters(chapters: Int, cover: Boolean = true, name: String = "sample-$chapters-$cover.epub"): File {
+    fun withChapters(chapters: Int, cover: Boolean = true, name: String = "sample-$chapters-$cover.epub"): File =
+        written(name, chapters, cover, encrypted = null)
+
+    /** A book whose first chapter is marked as encrypted, the way a seller's lock (DRM) marks the text. */
+    fun lockedBySeller(): File = written("locked.epub", chapters = 2, cover = true, encrypted = encryption(TEXT_LOCK, "chapter1.xhtml"))
+
+    /** A book where only a picture is marked as scrambled, the way embedded fonts ordinarily are. */
+    fun withScrambledExtras(): File = written("scrambled.epub", chapters = 2, cover = true, encrypted = encryption(FONT_SCRAMBLING, "cover.png"))
+
+    private fun written(name: String, chapters: Int, cover: Boolean, encrypted: String?): File {
         val file = File(context.filesDir, name)
         ZipOutputStream(file.outputStream()).use { zip ->
             zip.stored("mimetype", "application/epub+zip".toByteArray())
             zip.deflated("META-INF/container.xml", CONTAINER)
+            if (encrypted != null) zip.deflated("META-INF/encryption.xml", encrypted)
             zip.deflated("OEBPS/content.opf", packageDocument(chapters, cover))
             zip.deflated("OEBPS/nav.xhtml", navigation(chapters))
             repeat(chapters) { index -> zip.deflated("OEBPS/chapter${index + 1}.xhtml", chapter(index + 1)) }
@@ -112,6 +122,16 @@ $paragraphs
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>"""
+    private fun encryption(algorithm: String, resource: String) = """<?xml version="1.0" encoding="UTF-8"?>
+<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="$algorithm"/>
+    <enc:CipherData><enc:CipherReference URI="OEBPS/$resource"/></enc:CipherData>
+  </enc:EncryptedData>
+</encryption>"""
+
+    private const val TEXT_LOCK = "http://www.w3.org/2001/04/xmlenc#aes256-cbc"
+    private const val FONT_SCRAMBLING = "http://www.idpf.org/2008/embedding"
     private const val PARAGRAPHS = 12
     private const val SENTENCES = 6
     private const val FULL_QUALITY = 100

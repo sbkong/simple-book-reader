@@ -33,6 +33,15 @@ class EpubBooksTest {
     }
 
     @Test
+    fun aBookWhoseTextIsLockedByItsSellerIsReportedAsSuchAndScrambledExtrasAloneAreNot() = runTest {
+        val locked = books.probe(stored(SampleEpub.lockedBySeller()), BookFormat.EPUB)
+        val scrambled = books.probe(stored(SampleEpub.withScrambledExtras()), BookFormat.EPUB)
+
+        assertEquals(ProbeResult.RightsProtected, locked)
+        assertTrue("fonts are ordinarily scrambled in books anyone may read: $scrambled", scrambled is ProbeResult.Readable)
+    }
+
+    @Test
     fun aFileThatIsNotAnEpubIsReportedAsCorrupted() = runTest {
         assertEquals(ProbeResult.Corrupted, books.probe(stored(SampleEpub.garbage()), BookFormat.EPUB))
         assertEquals(ProbeResult.Corrupted, books.probe(StoredBookFile("/does/not/exist.epub"), BookFormat.EPUB))

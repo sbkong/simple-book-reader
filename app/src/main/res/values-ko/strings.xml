@@ -168,4 +168,6 @@
     <string name="licenses_title">오픈소스 라이선스</string>
     <string name="licenses_back">뒤로</string>
     <string name="locked_remove">암호 해제하기: 다음부터 묻지 않아요. 서재 사본과 내보낸 파일에 암호가 없어져요.</string>
+    <string name="import_rights_protected">서점이 잠근 책(DRM)이라 열 수 없어요. 구입한 서점의 앱에서만 읽을 수 있어요.</string>
+    <string name="book_kind_epub">EPUB</string>
 </resources>

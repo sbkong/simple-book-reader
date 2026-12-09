@@ -166,4 +166,5 @@ private fun ImportNotice.message(): Int = when (this) {
     ImportNotice.UNSUPPORTED -> R.string.import_unsupported
     ImportNotice.UNREADABLE -> R.string.import_unreadable
     ImportNotice.CORRUPTED -> R.string.import_corrupted
+    ImportNotice.RIGHTS_PROTECTED -> R.string.import_rights_protected
 }

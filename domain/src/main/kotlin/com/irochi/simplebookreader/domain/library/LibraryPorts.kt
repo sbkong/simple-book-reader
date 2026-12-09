@@ -115,6 +115,9 @@ sealed interface ProbeResult {
 
     data object PasswordProtected : ProbeResult
 
+    /** The seller locked the book to its own app (DRM). No password the reader has opens it. */
+    data object RightsProtected : ProbeResult
+
     data object Corrupted : ProbeResult
 }
 

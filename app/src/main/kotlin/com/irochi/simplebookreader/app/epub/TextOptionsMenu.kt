@@ -38,12 +38,17 @@ fun TextOptionsMenu(typography: EpubTypography, choices: TextChoices) {
         Text(stringResource(R.string.epub_text_button))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        MenuChoice(R.string.epub_text_larger, enabled = typography.fontSizePercent < EpubTypography.MAX_PERCENT) {
-            pick(choices::larger)
-        }
-        MenuChoice(R.string.epub_text_smaller, enabled = typography.fontSizePercent > EpubTypography.MIN_PERCENT) {
-            pick(choices::smaller)
-        }
+        // The size is usually changed several steps at a time, so the menu stays open for it.
+        MenuChoice(
+            R.string.epub_text_larger,
+            enabled = typography.fontSizePercent < EpubTypography.MAX_PERCENT,
+            onClick = choices::larger,
+        )
+        MenuChoice(
+            R.string.epub_text_smaller,
+            enabled = typography.fontSizePercent > EpubTypography.MIN_PERCENT,
+            onClick = choices::smaller,
+        )
         HorizontalDivider()
         FONTS.forEach { (font, name) ->
             MenuChoice(name, checked = typography.font == font) { pick { choices.use(font) } }

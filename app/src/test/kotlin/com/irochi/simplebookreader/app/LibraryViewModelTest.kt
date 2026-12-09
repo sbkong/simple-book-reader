@@ -231,6 +231,17 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `a book locked by its seller tells the reader so and adds nothing`() = runTest {
+        probeResult = ProbeResult.RightsProtected
+        val viewModel = viewModel()
+
+        viewModel.import(ImportCandidate("bought.pdf", "content://2"))
+
+        assertEquals(ImportNotice.RIGHTS_PROTECTED, viewModel.notice.value)
+        assertEquals(emptyList<String>(), library.books().first().map { it.title })
+    }
+
+    @Test
     fun `a picked file that cannot be read tells the reader`() = runTest {
         val viewModel = viewModel(readableFiles = false)
 

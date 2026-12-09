@@ -39,7 +39,7 @@ data class PasswordAsked(
 )
 
 /** Why the last import did not add a book. */
-enum class ImportNotice { UNSUPPORTED, UNREADABLE, CORRUPTED }
+enum class ImportNotice { UNSUPPORTED, UNREADABLE, CORRUPTED, RIGHTS_PROTECTED }
 
 /** What the library screen can do to the library besides showing it. */
 class LibraryActions(
@@ -163,6 +163,7 @@ class LibraryViewModel(
         ImportResult.Unsupported -> ImportNotice.UNSUPPORTED
         ImportResult.Unreadable -> ImportNotice.UNREADABLE
         ImportResult.Corrupted -> ImportNotice.CORRUPTED
+        ImportResult.RightsProtected -> ImportNotice.RIGHTS_PROTECTED
         // These are answered with a question or with the book itself, not with a notice.
         else -> null
     }

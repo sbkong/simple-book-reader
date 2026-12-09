@@ -173,6 +173,17 @@ class ImportBookTest {
     }
 
     @Test
+    fun `a book locked by its seller is refused as such and leaves nothing behind`() = runTest {
+        probe.result = ProbeResult.RightsProtected
+
+        val result = importBook(ImportCandidate("bought.pdf", "content://picked/2"))
+
+        assertEquals(ImportResult.RightsProtected, result)
+        assertTrue(library.books.isEmpty())
+        assertTrue(files.stored.isEmpty())
+    }
+
+    @Test
     fun `a corrupted file is refused and leaves nothing behind`() = runTest {
         probe.result = ProbeResult.Corrupted
 
