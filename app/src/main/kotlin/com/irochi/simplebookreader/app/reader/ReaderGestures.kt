@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
@@ -29,20 +30,20 @@ import kotlin.math.abs
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
     return pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            // Something on the page, a tape for one, may have taken the touch: then it is not a tap to turn by.
-            val taken = down.isConsumed
-            val start = down.position
-            val swipesTurnPages = !current.pageIsWiderThanScreen()
-            val touch = Touch(viewConfiguration.touchSlop)
-            followUntilFingersLift(touch) { step ->
-                current.transform(step.measuredFrom(size))
-                current.pulled(touch.pullWhen(swipesTurnPages))
-            }
-            touch.report(Lifted(start, size, swipesTurnPages, taken), current)
-        }
+        awaitEachGesture { followTouch(awaitFirstDown(requireUnconsumed = false)) { current } }
     }
+}
+
+/** Follows the touch that began with [down] until the fingers lift, and tells the handler what it came to. */
+private suspend fun AwaitPointerEventScope.followTouch(down: PointerInputChange, handler: () -> ReaderGestureHandler) {
+    val swipesTurnPages = !handler().pageIsWiderThanScreen()
+    val touch = Touch(viewConfiguration.touchSlop)
+    followUntilFingersLift(touch) { step ->
+        handler().transform(step.measuredFrom(size))
+        handler().pulled(touch.pullWhen(swipesTurnPages))
+    }
+    // Something on the page, a tape for one, may have taken the touch: then it is not a tap to turn by.
+    touch.report(Lifted(down.position, size, swipesTurnPages, down.isConsumed), handler())
 }
 
 private suspend fun AwaitPointerEventScope.followUntilFingersLift(touch: Touch, onStep: (Pinch) -> Unit) {

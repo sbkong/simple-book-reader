@@ -125,6 +125,8 @@ private suspend fun AwaitPointerEventScope.follow(
     val down = awaitFirstDown()
     val spots = mutableListOf(down.position)
     if (!drawing().takes(down)) return swallowed()
+    // The pen has only touched so far: that is already a dot, or a spot rubbed.
+    onLine(drawing().along(spots.toList()))
     do {
         val event = awaitPointerEvent()
         val moved = event.changes.first()

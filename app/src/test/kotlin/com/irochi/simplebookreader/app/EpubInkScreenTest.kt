@@ -57,7 +57,8 @@ class EpubInkScreenTest {
         val marks = EpubMarksViewModel(book.id, InMemoryEpubHighlights())
         val ink = EpubInkViewModel(book.id, inks, pens, MarkStamp(newId = { "i${++made}" }, now = { 9L }))
         val tools = EpubTools({ _, _ -> session }, marks, ink) { }
-        compose.setContent { EpubReaderScreen(EpubReaderViewModel(book.id, storage), tools, onClose = {}) }
+        val reader = EpubReaderViewModel(book.id, storage)
+        compose.setContent { EpubReaderScreen(reader, tools, onClose = {}) }
         compose.waitForIdle()
     }
 

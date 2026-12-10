@@ -144,8 +144,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val change: (OpenTabs) -> Unit = open::change
     val toLibrary = { open.change(tabs.library()) }
     val shown = tabs.shown
-    val bars = LocalBarsChoice.current?.shown != false
-    val reading = Reading(shown != null, bars, LocalFullScreenChoice.current?.on == true)
+    val reading = readingNow(book = shown != null)
     Column {
         if (reading.showsOpenBooks) OpenBooksRow(tabs, container.keys, change)
         Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
@@ -158,6 +157,13 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
             }
         }
     }
+}
+
+/** What the reader is doing just now, from the choices in effect. */
+@Composable
+private fun readingNow(book: Boolean): Reading {
+    val bars = LocalBarsChoice.current?.shown != false
+    return Reading(book, bars, LocalFullScreenChoice.current?.on == true)
 }
 
 /**

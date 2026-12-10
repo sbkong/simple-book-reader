@@ -37,6 +37,7 @@ import com.irochi.simplebookreader.domain.reading.other
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -174,8 +175,16 @@ internal suspend fun pictureOf(view: View): ImageBitmap? {
         val done = PixelCopy.OnPixelCopyFinishedListener { result ->
             waiting.resume(copy.asImageBitmap().takeIf { result == PixelCopy.SUCCESS })
         }
-        PixelCopy.request(window, area, copy, done, Handler(Looper.getMainLooper()))
+        copyOrNot(waiting) { PixelCopy.request(window, area, copy, done, Handler(Looper.getMainLooper())) }
     }
+}
+
+/** A window with nothing drawn yet refuses to be copied from: then there is no picture, and the pages simply turn. */
+private fun copyOrNot(waiting: CancellableContinuation<ImageBitmap?>, copy: () -> Unit) = try {
+    copy()
+} catch (expectedWithoutASurface: IllegalArgumentException) {
+    android.util.Log.w("EpubTurn", "No picture of the pages could be taken", expectedWithoutASurface)
+    waiting.resume(null)
 }
 
 private tailrec fun activityOf(context: Context): Activity? = when (context) {

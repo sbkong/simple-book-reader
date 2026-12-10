@@ -202,7 +202,6 @@ internal interface EpubHighlightDao {
 /** A line the reader drew by hand in an EPUB, tied to a letter of its text. */
 @Entity(
     tableName = "epub_ink",
-    primaryKeys = ["bookId", "id"],
     foreignKeys = [
         ForeignKey(
             entity = BookRow::class,
@@ -211,16 +210,17 @@ internal interface EpubHighlightDao {
             onDelete = ForeignKey.CASCADE,
         ),
     ],
+    primaryKeys = ["bookId", "id"],
 )
 internal data class EpubInkRow(
-    val bookId: String,
     val id: String,
-    val locator: String,
-    val progress: Float,
+    val bookId: String,
     val spots: String,
     val argb: Int,
     val width: Float,
     val seeThrough: Boolean,
+    val locator: String,
+    val progress: Float,
     val createdAt: Long,
 )
 
