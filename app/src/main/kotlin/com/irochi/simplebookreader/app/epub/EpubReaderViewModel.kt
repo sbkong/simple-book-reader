@@ -4,7 +4,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.irochi.simplebookreader.app.AppContainer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.library.Book
@@ -79,9 +78,9 @@ class EpubReaderViewModel(
     private val storage: EpubStorage,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), TextChoices {
-    /** How the app makes it: the book comes from the screen, the rest from what Hilt built. */
+    /** How the app makes it: the book comes from the screen. */
     @AssistedInject
-    constructor(@Assisted bookId: String, container: AppContainer) : this(BookId(bookId), container.epubStorage)
+    constructor(@Assisted bookId: String, storage: EpubStorage) : this(BookId(bookId), storage)
 
     @AssistedFactory
     interface Factory {

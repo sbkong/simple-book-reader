@@ -1,20 +1,14 @@
 package com.irochi.simplebookreader.app
 
-import com.irochi.simplebookreader.app.epub.EpubStorage
-import com.irochi.simplebookreader.app.library.LibraryActions
-import com.irochi.simplebookreader.app.reader.ReaderStorage
-import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import javax.inject.Singleton
 import android.app.Application
-import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.BookExporter
-import com.irochi.simplebookreader.app.annotate.DrawnLine
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubFinding
@@ -25,8 +19,6 @@ import com.irochi.simplebookreader.app.reader.Doors
 import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.app.reader.unlock
 import com.irochi.simplebookreader.app.reader.PageSource
-import com.irochi.simplebookreader.data.CoverFiles
-import com.irochi.simplebookreader.data.CoverImageSource
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
@@ -37,15 +29,11 @@ import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
-import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookUnlocker
 import com.irochi.simplebookreader.domain.library.NoUnlocker
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
-import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.ImportBook
-import com.irochi.simplebookreader.domain.library.ImportStorage
-import com.irochi.simplebookreader.domain.library.RestoreCovers
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
@@ -54,20 +42,12 @@ import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
-import com.irochi.simplebookreader.engine.epub.EpubBooks
 import com.irochi.simplebookreader.engine.epub.EpubReading
-import com.irochi.simplebookreader.engine.ink.LowLatencyInk
-import com.irochi.simplebookreader.engine.ink.PalmGuard
-import com.irochi.simplebookreader.engine.ink.WetBrush
 import com.irochi.simplebookreader.engine.pdf.PdfBook
-import com.irochi.simplebookreader.engine.pdf.PdfiumBookProbe
-import com.irochi.simplebookreader.engine.pdf.PdfiumUnlocker
-import com.irochi.simplebookreader.engine.pdf.pdfCoverImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import java.util.UUID
 
 /** What a picked file is checked with before it becomes a book, and what takes a password off it. */
 class BookChecks(
@@ -85,11 +65,16 @@ class Engines(
     val wetInk: WetInk? = null,
 )
 
-/** The app's long-lived objects. Hilt builds them once and hands them to the screens. */
+/**
+ * What the screens are handed that is not a view model's business: the engines that draw books,
+ * and the long-lived helpers that write files. Hilt builds it once. The view models do not take
+ * it; each is given the parts it uses.
+ */
 @Singleton
 class AppContainer @Inject constructor(
     val storage: LibraryStorage,
     val covers: BookCovers,
+    val importBook: ImportBook,
     checks: BookChecks,
     engines: Engines,
 ) {
@@ -115,41 +100,6 @@ class AppContainer @Inject constructor(
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
         AnnotationDesk(book.id, storage.annotationJournal, file, longLived, storage.pens, storage.lastTool)
-
-    private val shelves = ImportStorage(storage.library, storage.files, covers, storage.fingerprints)
-
-    val deleteBook = DeleteBook(shelves)
-
-    val importBook = ImportBook(
-        storage = shelves,
-        probe = checks.probe,
-        newId = { BookId(UUID.randomUUID().toString()) },
-        now = System::currentTimeMillis,
-        supported = checks.probe.formats,
-        unlocker = checks.unlocker,
-    )
-
-    /** What the library screen does to the library. */
-    val libraryActions = LibraryActions(
-        importBook,
-        deleteBook,
-        storage.folders,
-        storage.history,
-        RestoreCovers(shelves, checks.probe)::invoke,
-        storage.shelf,
-    )
-
-    /** Where a paged book's place and layout are kept; [startingLayout] is for a book never opened before. */
-    fun readerStorage(startingLayout: ReadingLayout) = ReaderStorage(
-        storage.library,
-        storage.readingPositions,
-        storage.readingLayouts,
-        storage.bookmarks,
-        startingLayout,
-    )
-
-    /** Where an EPUB's place and the text setting are kept. */
-    val epubStorage = EpubStorage(storage.library, storage.epubLocations, storage.typography, storage.bookmarks)
 }
 
 internal class PdfPages(

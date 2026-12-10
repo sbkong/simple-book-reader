@@ -21,11 +21,7 @@ import javax.inject.Inject
  * the one that was on screen. Books that have left the library meanwhile do not come back.
  */
 @HiltViewModel
-class TabsViewModel(private val memory: TabMemory, library: Library) : ViewModel() {
-    /** How the app makes it: from the long-lived objects Hilt built. */
-    @Inject
-    constructor(container: AppContainer) : this(container.storage.tabs, container.storage.library)
-
+class TabsViewModel @Inject constructor(private val memory: TabMemory, library: Library) : ViewModel() {
     /**
      * Null for the moment it takes to read what was open last time. It is screen state, so a
      * change is on screen at once and not a frame later.
