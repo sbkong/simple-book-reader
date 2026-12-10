@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -29,7 +30,7 @@ class TabsViewModelTest {
 
     /** Remembers the open books; reading them can be held back to see what happens meanwhile. */
     private class Memory(var kept: RememberedTabs = RememberedTabs()) : TabMemory {
-        val reading = CompletableDeferred(Unit)
+        var reading = CompletableDeferred(Unit)
         val written = mutableListOf<RememberedTabs>()
 
         override suspend fun remembered(): RememberedTabs {
@@ -115,5 +116,44 @@ class TabsViewModelTest {
         held.complete(Unit)
 
         assertEquals(OpenTabs(listOf(tabOf(pdf)), pdf.id), viewModel.tabs)
+    }
+
+    @Test
+    fun `two books deleted together both lose their tabs, and their passwords are forgotten`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val open = TabsViewModel(Memory(RememberedTabs(listOf(pdf.id, epub.id), current = null)), library)
+        val keys = OpenKeys().apply { keep(pdf.id, "secret") }
+        val shelf = shelfActions(open::alter, keys, onAdd = {})
+
+        // The library tells of each deleted book in turn, before the screen has drawn the tabs anew.
+        shelf.onDeleted(pdf)
+        shelf.onDeleted(epub)
+
+        assertEquals(OpenTabs(), open.tabs)
+        assertNull(keys.of(pdf.id))
+    }
+
+    @Test
+    fun `a book opened from the library gets a tab and is the one on screen`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val open = TabsViewModel(Memory(), library)
+        val shelf = shelfActions(open::alter, OpenKeys(), onAdd = {})
+
+        shelf.onOpen(pdf)
+        shelf.onOpen(epub)
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf), tabOf(epub)), current = epub.id), open.tabs)
+    }
+
+    @Test
+    fun `nothing is altered before what was open has been read`() = runTest {
+        val memory = Memory().apply { reading = CompletableDeferred() }
+        val open = TabsViewModel(memory, library)
+
+        open.alter { it.opened(tabOf(pdf)) }
+
+        assertNull(open.tabs)
     }
 }

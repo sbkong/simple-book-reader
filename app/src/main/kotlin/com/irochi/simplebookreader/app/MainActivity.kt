@@ -149,7 +149,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
         if (reading.showsOpenBooks) OpenBooksRow(tabs, container.keys, change)
         Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
             if (shown == null) {
-                val shelf = shelfActions(tabs, container.keys, change) { picker.launch(BOOK_MIME_TYPES) }
+                val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
                 LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
             } else {
                 // Each open book is its own piece of screen, so switching never mixes two books' state.

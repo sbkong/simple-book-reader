@@ -51,4 +51,13 @@ class TabsViewModel @Inject constructor(private val memory: TabMemory, library: 
         tabs = to
         toRemember.trySend(to.remembered())
     }
+
+    /**
+     * Changes the open books from what they are at this moment. Two changes one right after the
+     * other, as when two books are deleted together, then build on each other; a change worked
+     * out from the tabs as the screen last drew them would undo the one before it.
+     */
+    fun alter(by: (OpenTabs) -> OpenTabs) {
+        tabs?.let { change(by(it)) }
+    }
 }
