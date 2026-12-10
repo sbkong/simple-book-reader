@@ -23,13 +23,19 @@ import com.irochi.simplebookreader.domain.reading.ThemeSettings
 import com.irochi.simplebookreader.domain.reading.TurnEffectSettings
 import com.irochi.simplebookreader.domain.reading.TypographySettings
 import java.io.Closeable
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 
 /** Everything the app keeps on the device: the library, reading positions and the book files. */
 class LibraryStorage private constructor(
     private val database: ReaderDatabase,
     context: Context,
+    /** The folder the library's files are kept under: the book copies and the cover pictures. */
+    kept: File,
 ) : Closeable {
+    /** Where the cover pictures are kept, next to the book copies. */
+    val coversFolder: File = kept.resolve("covers")
+
     val library: Library = RoomLibrary(database.books())
     val readingPositions: ReadingPositions = RoomReadingPositions(database.readingPositions())
     val readingLayouts: ReadingLayouts = RoomReadingLayouts(database.readingLayouts())
@@ -49,7 +55,7 @@ class LibraryStorage private constructor(
     val turnEffect: TurnEffectSettings = RoomTurnEffectSettings(database.settings())
     val tabs: TabMemory = RoomTabMemory(database.settings())
     val shelf: ShelfMemory = RoomShelfMemory(database.settings())
-    val files: BookFiles = AppBookFiles(context.filesDir.resolve("books"), context.contentResolver, Dispatchers.IO)
+    val files: BookFiles = AppBookFiles(kept.resolve("books"), context.contentResolver, Dispatchers.IO)
 
     override fun close() = database.close()
 
@@ -57,14 +63,19 @@ class LibraryStorage private constructor(
         fun onDevice(context: Context): LibraryStorage {
             val appContext = context.applicationContext
             val database = Room.databaseBuilder(appContext, ReaderDatabase::class.java, "reader.db").build()
-            return LibraryStorage(database, appContext)
+            return LibraryStorage(database, appContext, appContext.filesDir)
         }
 
-        /** For tests: the library is forgotten when closed. Book files still go to real storage. */
+        /**
+         * For tests: the library is forgotten when closed. Its files are kept apart from the app's
+         * own and cleared each time, so that running tests on a device with a real library leaves
+         * nothing behind in it.
+         */
         fun inMemory(context: Context): LibraryStorage {
             val appContext = context.applicationContext
             val database = Room.inMemoryDatabaseBuilder(appContext, ReaderDatabase::class.java).build()
-            return LibraryStorage(database, appContext)
+            val apart = appContext.cacheDir.resolve("library-for-tests").apply { deleteRecursively() }
+            return LibraryStorage(database, appContext, apart)
         }
     }
 }

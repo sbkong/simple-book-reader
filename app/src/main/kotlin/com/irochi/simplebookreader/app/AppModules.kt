@@ -137,8 +137,8 @@ object EnginesModule {
 
     @Provides
     @Singleton
-    fun covers(@ApplicationContext context: Context, epubs: EpubBooks): BookCovers = CoverFiles(
-        folder = context.filesDir.resolve("covers"),
+    fun covers(storage: LibraryStorage, epubs: EpubBooks): BookCovers = CoverFiles(
+        folder = storage.coversFolder,
         sources = mapOf(
             BookFormat.PDF to CoverImageSource { file, box -> pdfCoverImage(file.path, box) },
             BookFormat.EPUB to CoverImageSource(epubs::coverImage),
