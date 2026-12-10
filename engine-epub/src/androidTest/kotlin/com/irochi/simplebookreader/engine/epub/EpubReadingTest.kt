@@ -3,19 +3,20 @@ package com.irochi.simplebookreader.engine.epub
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
+import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
-import com.irochi.simplebookreader.domain.annotation.SharedPassage
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.LineSpacing
 import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -366,4 +367,13 @@ class EpubReadingTest {
         const val POLL_MILLIS = 100L
         const val SHORT_MILLIS = 1_500L
     }
+}
+
+/** Turns on in a book read from left to right, or stays at its end. */
+private fun EpubReading.next() {
+    if (!turn(Side.RIGHT)) return
+}
+
+private fun EpubReading.previous() {
+    if (!turn(Side.LEFT)) return
 }

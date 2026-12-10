@@ -11,12 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,11 +35,13 @@ import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
+import com.irochi.simplebookreader.app.common.sheet
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
@@ -44,6 +49,7 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.TocEntry
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
 import com.irochi.simplebookreader.domain.reading.chapterTitleAt
 
@@ -212,8 +218,11 @@ private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): Str
 private fun PagesWithProgress(open: OpenBook, shown: Shown) {
     val reading = open.reading
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            Pages(open.session, reading.typography, shown.onMoved)
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            val turn = remember(open.session) { EpubTurn() }
+            var width by remember { mutableIntStateOf(0) }
+            Pages(open.session, reading.typography, PagesShown(shown.onMoved, turn) { width = it })
+            TurnCurtain(turn, width)
             if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
             FoundBar(open.finding)
         }
@@ -225,13 +234,20 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
 /** How the pages are shown: with the bars and the progress label or without, and who hears where the reader is. */
 private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit)
 
+/** Who hears where the reader is, the turn the pages are part of, and who hears how wide they are. */
+private class PagesShown(val onMoved: (EpubLocation) -> Unit, val turn: EpubTurn, val onWidth: (Int) -> Unit)
+
 /**
  * The engine draws the pages into an ordinary view. They are on screen only while the app is
  * visible: taking them off when it stops keeps the engine's screen parts out of saved state, which
  * could not be restored without the open book.
  */
 @Composable
-private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (EpubLocation) -> Unit) {
+private fun Pages(session: EpubSession, typography: EpubTypography, shown: PagesShown) {
+    val onMoved = shown.onMoved
+    val turn = shown.turn
+    val effect by rememberUpdatedState(LocalTurnChoice.current?.effect ?: TurnEffect.NONE)
+    var width by remember { mutableIntStateOf(0) }
     val latestTypography by rememberUpdatedState(typography)
     val paper = LocalPaper.current
     val latestPaper by rememberUpdatedState(paper)
@@ -247,8 +263,20 @@ private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (Ep
     LaunchedEffect(session, paper) { session.paper = paper }
     AndroidView(
         factory = { context -> FrameLayout(context).apply { id = View.generateViewId() }.also { container = it } },
-        modifier = Modifier.fillMaxSize().testTag(EpubTags.PAGES),
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged {
+                width = it.width
+                shown.onWidth(it.width)
+            }
+            .sheet(width) { turn.look().arriving.single() }
+            .testTag(EpubTags.PAGES),
     )
+    container?.let { view ->
+        LaunchedEffect(session, view) {
+            turn.follow(session.asks, TurnStage({ effect }, { width }, { pictureOf(view) }, session::turn))
+        }
+    }
     container?.let { view ->
         LifecycleStartEffect(session, view) {
             view.doOnAttach {

@@ -15,4 +15,7 @@ object ReaderTags {
     const val PASSWORD_CHECKING = "reader-password-checking"
 
     fun pageImage(page: PageIndex) = "reader-page-image-${page.pageNumber}"
+
+    /** A page kept ready beside the one being read, which a turn brings in. */
+    fun pageBeside(page: PageIndex) = "reader-page-beside-${page.pageNumber}"
 }

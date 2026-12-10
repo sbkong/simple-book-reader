@@ -40,7 +40,9 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TextRange
@@ -222,6 +224,9 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override val marked: Flow<MarkedText> = reading.marks.marked
     override val tapped: Flow<String> = reading.marks.tapped
     override val middleTaps: Flow<Unit> = reading.middleTaps
+    override val asks: Flow<PageAsk> = reading.asks
+
+    override fun turn(toward: Side): Boolean = reading.turn(toward)
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 

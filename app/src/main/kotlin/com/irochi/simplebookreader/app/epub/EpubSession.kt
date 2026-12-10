@@ -9,11 +9,14 @@ import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TocEntry
-import kotlinx.coroutines.flow.Flow
 import java.io.Closeable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * One EPUB open for reading. The real one is backed by the EPUB engine, which draws the pages and
@@ -56,6 +59,12 @@ interface EpubSession : Closeable {
 
     /** Each tap on the middle of the page, away from the sides that turn it. */
     val middleTaps: Flow<Unit>
+
+    /** What the reader's hand asks of the pages: a tap at a side, or a finger dragging them. */
+    val asks: Flow<PageAsk> get() = emptyFlow()
+
+    /** Turns to the pages lying toward [toward], at once. False when there are none that way. */
+    fun turn(toward: Side): Boolean = false
 
     /** Draws these highlights over the text, replacing the ones drawn before. */
     fun show(highlights: List<EpubHighlight>)

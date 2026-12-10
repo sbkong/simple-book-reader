@@ -75,6 +75,13 @@ private fun Modifier.tapeTaps(active: Boolean, where: Any, finger: FingerOn): Mo
         }
     }
 
+/** What is drawn on a page as it stands, for a page on its way in or out, which takes no touches. */
+@Composable
+fun StillInk(page: PageIndex, part: ContentBounds, state: DeskState, modifier: Modifier = Modifier) {
+    val shown = remember(state.drafts.pending, state.tapesLifted) { shownOn(page, state) }
+    Box(modifier) { DryInk(Dry(shown, PagePlacement(part), live = null), state.pens) }
+}
+
 /**
  * Who takes the pen for the tool in hand: the low-latency surface takes the pen and the
  * highlighter when there is one, and the ordinary way takes everything else.

@@ -170,6 +170,7 @@
     <string name="book_kind_epub">EPUB</string>
     <string name="search_cut_short">Only the first %1$d matches are shown. Try longer words.</string>
     <string name="note_edit">Change the note</string>
+    <string name="turn_flip">Page turn: like a book</string>
     <string name="turn_slide">Page turn: slide</string>
     <string name="turn_fade">Page turn: fade</string>
     <string name="turn_none">Page turn: no effect</string>

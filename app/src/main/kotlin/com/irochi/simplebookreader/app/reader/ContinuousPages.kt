@@ -77,7 +77,7 @@ internal fun ContinuousPages(
                     fileRevision = ink.state.fileRevision,
                 )
                 val waiting = with(density) { Modifier.height(heightWhileDrawing(shapes, index, width).toDp()) }
-                AnnotatedPage(pages, request, PageRoom(box, waiting), ink)
+                AnnotatedPage(pages, request, PageRoom(box, waiting), ink, ink.state)
             }
         }
     }

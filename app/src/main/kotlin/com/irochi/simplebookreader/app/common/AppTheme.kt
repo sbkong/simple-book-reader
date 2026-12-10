@@ -139,6 +139,7 @@ private fun TurnChoices(onChosen: () -> Unit) {
 }
 
 private val TURNS = listOf(
+    TurnEffect.FLIP to R.string.turn_flip,
     TurnEffect.SLIDE to R.string.turn_slide,
     TurnEffect.FADE to R.string.turn_fade,
     TurnEffect.NONE to R.string.turn_none,

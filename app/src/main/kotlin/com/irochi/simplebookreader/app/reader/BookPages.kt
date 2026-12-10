@@ -1,24 +1,18 @@
 package com.irochi.simplebookreader.app.reader
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,8 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
+import com.irochi.simplebookreader.app.annotate.StillInk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
@@ -41,13 +37,13 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
 import com.irochi.simplebookreader.domain.reading.Zoom
 import com.irochi.simplebookreader.domain.reading.ZoomFrame
-import com.irochi.simplebookreader.domain.reading.sideEnteredFrom
-import com.irochi.simplebookreader.domain.reading.visiblePages
+import com.irochi.simplebookreader.domain.reading.sideOfTurn
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -79,37 +75,24 @@ private fun TurnedPages(
     turning: PageTurning,
     ink: InkLayer,
 ) {
+    val layout = reading.layout
+    val scene = sceneOf(reading)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val layout = reading.layout
         val screen = PixelSize(constraints.maxWidth, constraints.maxHeight)
         var content by remember { mutableStateOf(PixelSize(0, 0)) }
         val frame = ZoomFrame(content, screen)
         // Locking or unlocking leaves the page as it is; the lock shows on the next page that comes up.
-        var zoom by remember(reading.page, layout.copy(lockedZoom = null), frame) {
+        val zoomed = remember(reading.page, layout.copy(lockedZoom = null), frame) {
             mutableStateOf(layout.zoomOn(frame))
         }
-        val locked = layout.lockedZoom != null
+        val zoom by zoomed
         SideEffect { turning.seen.zoom = zoom }
         // Pages are redrawn finer only once the fingers have settled on a size.
         val settledScale by produceState(Zoom.MIN_SCALE, zoom.scale) {
             delay(SETTLE_MILLIS)
             value = zoom.scale
         }
-        val gestures = object : ReaderGestureHandler {
-            /** A locked page stays put: fingers then only turn it. */
-            override fun transform(pinch: Pinch) {
-                if (!locked) zoom = zoom.changedBy(pinch, frame)
-            }
-
-            override fun turnToward(side: Side) =
-                if (side == layout.direction.forwardSide) turning.onNext() else turning.onPrevious()
-
-            override fun pageIsWiderThanScreen() = !locked && zoom.overflowsSideways(frame)
-
-            override fun tappedMiddle() = turning.onMiddleTap()
-        }
-        val shown = layout.direction.leftToRight(reading.visible)
-        val pageBox = PixelSize(screen.width / shown.size, screen.height)
+        val gestures = TurnedHands(Zoomed(zoomed, frame, layout), turning, scene)
         val percent = stringResource(R.string.reader_zoom_percent, (zoom.scale * PERCENT).roundToInt())
         Box(
             modifier = Modifier
@@ -137,64 +120,89 @@ private fun TurnedPages(
                         translationY = zoom.panY
                     },
             ) {
-                PagesInTurn(reading) { visible ->
-                    Row {
-                        layout.direction.leftToRight(visible).forEach { page ->
-                            val marked = found?.takeIf { it.target == page }?.range
-                            val request =
-                                PageRequest(page, layout.cropMargins, settledScale, marked, ink.state.fileRevision)
-                            AnnotatedPage(pages, request, PageRoom(pageBox), ink)
-                        }
-                    }
+                PagesInTurn(scene, screen.width) { page, view ->
+                    val read = view === scene.base
+                    val marked = found?.takeIf { it.target == page }?.range
+                    // A page waiting beside the one being read is drawn as large as it will first be shown.
+                    val scale = if (read) settledScale else layout.zoomOn(frame).scale
+                    val request = PageRequest(page, layout.cropMargins, scale, marked, ink.state.fileRevision)
+                    val box = PixelSize(screen.width / view.pages.size, screen.height)
+                    AnnotatedPage(pages, request, PageRoom(box), ink.takeIf { read }, ink.state)
                 }
             }
         }
     }
 }
 
-/** One page's picture with the unsaved annotations and the reader's finger on top of it. */
+/**
+ * The views on screen for what is being read, and the turn they are part of. When the page being
+ * read changes to one a turn away, the pages turn there with the effect the reader chose.
+ */
 @Composable
-internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRoom, ink: InkLayer) {
-    val part by produceState(ContentBounds.WHOLE_PAGE, pages, request.page, request.cropMargins) {
-        value = pages.partShown(request.page, request.cropMargins)
+private fun sceneOf(reading: ReaderState.Reading): TurnScene {
+    val scope = rememberCoroutineScope()
+    val layout = reading.layout
+    val effect = LocalTurnChoice.current?.effect ?: TurnEffect.NONE
+    val turn = remember(layout.mode, layout.direction) { PageTurn(reading.page, scope) }
+    LaunchedEffect(turn, reading.page) {
+        val count = reading.book.pageCount
+        val toward = sideOfTurn(turn.base, reading.page, count, layout).takeIf { effect != TurnEffect.NONE }
+        turn.arriveAt(reading.page, toward)
     }
-    Box(Modifier.testTag(ReaderTags.pageImage(request.page)).paper(LocalPaper.current)) {
-        PageImage(pages, request, room)
-        PageInk(request.page, part, ink, Modifier.matchParentSize())
+    return TurnScene(turn, viewsAround(turn.base, reading, effect), effect, layout.direction.forwardSide)
+}
+
+/** How the pages are enlarged just now, on what, and how the book is laid out. */
+private class Zoomed(val zoom: MutableState<Zoom>, val frame: ZoomFrame, val layout: ReadingLayout) {
+    /** A locked page stays put: fingers then only turn it. */
+    val locked: Boolean get() = layout.lockedZoom != null
+}
+
+/** What fingers on pages that are turned do to them. */
+private class TurnedHands(
+    private val zoomed: Zoomed,
+    private val turning: PageTurning,
+    private val scene: TurnScene,
+) : ReaderGestureHandler {
+    override fun transform(pinch: Pinch) {
+        if (!zoomed.locked) zoomed.zoom.value = zoomed.zoom.value.changedBy(pinch, zoomed.frame)
     }
+
+    override fun turnToward(side: Side) =
+        if (side == zoomed.layout.direction.forwardSide) turning.onNext() else turning.onPrevious()
+
+    override fun pageIsWiderThanScreen() = !zoomed.locked && zoomed.zoom.value.overflowsSideways(zoomed.frame)
+
+    override fun tappedMiddle() = turning.onMiddleTap()
+
+    /**
+     * Dragging the pages to the left pulls in what lies to the right. A finger that crosses the
+     * pages turns them all the way, so the lifted edge keeps up with it.
+     */
+    override fun pulled(dragged: Float) =
+        scene.turn.pull(-dragged / zoomed.frame.content.width.coerceAtLeast(1), scene.sides)
+
+    override fun letGo() = scene.turn.letGo()
 }
 
 /**
- * Shows the pages on screen through [content]. When the reader chose an effect, the pages of the
- * view being left give way to the new ones with it; otherwise they simply change.
+ * One page's picture with the unsaved annotations on top of it. With [ink] it is the page being
+ * read and takes the reader's finger and pen; without, it is a page on its way in or out, which
+ * only shows what is on it.
  */
 @Composable
-private fun PagesInTurn(reading: ReaderState.Reading, content: @Composable (List<PageIndex>) -> Unit) {
-    val effect = LocalTurnChoice.current?.effect ?: TurnEffect.NONE
-    if (effect == TurnEffect.NONE) {
-        content(reading.visible)
-        return
+internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRoom, ink: InkLayer?, state: DeskState) {
+    val part by produceState(ContentBounds.WHOLE_PAGE, pages, request.page, request.cropMargins) {
+        value = pages.partShown(request.page, request.cropMargins)
     }
-    val book = reading.book
-    val layout = reading.layout
-    AnimatedContent(
-        targetState = reading.page,
-        transitionSpec = { turnWith(effect, sideEnteredFrom(initialState, targetState, layout.direction)) },
-        label = "page turn",
-    ) { page ->
-        content(visiblePages(page, book.pageCount, layout.mode))
-    }
-}
-
-/** How the pages change places: sliding in from [from], or fading. Their room changes at once. */
-internal fun turnWith(effect: TurnEffect, from: Side): ContentTransform {
-    val toward = if (from == Side.RIGHT) 1 else -1
-    val room = SizeTransform(clip = false) { _, _ -> snap() }
-    return if (effect == TurnEffect.SLIDE) {
-        val incoming = slideInHorizontally { it * toward }
-        ContentTransform(incoming, slideOutHorizontally { -it * toward }, sizeTransform = room)
-    } else {
-        ContentTransform(fadeIn(), fadeOut(), sizeTransform = room)
+    val tag = if (ink != null) ReaderTags.pageImage(request.page) else ReaderTags.pageBeside(request.page)
+    Box(Modifier.testTag(tag).paper(LocalPaper.current)) {
+        PageImage(pages, request, room)
+        if (ink != null) {
+            PageInk(request.page, part, ink, Modifier.matchParentSize())
+        } else {
+            StillInk(request.page, part, state, Modifier.matchParentSize())
+        }
     }
 }
 

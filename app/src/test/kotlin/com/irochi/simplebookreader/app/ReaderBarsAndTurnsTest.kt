@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -55,10 +56,12 @@ class ReaderBarsAndTurnsTest {
         },
     )
 
+    private lateinit var viewModel: ReaderViewModel
+
     /** Shows the book; with [turn] the screen is told which effect the reader chose, as the app tells it. */
     private fun show(turn: TurnChoice? = null) {
         runBlocking { library.add(book) }
-        val viewModel = ReaderViewModel(book.id, storage)
+        viewModel = ReaderViewModel(book.id, storage)
         compose.setContent {
             CompositionLocalProvider(LocalTurnChoice provides turn) { ReaderScreen(viewModel, tools, onClose = {}) }
         }
@@ -143,5 +146,121 @@ class ReaderBarsAndTurnsTest {
         indicator().assertTextEquals("2 / 3")
         compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(1))).assertIsDisplayed()
         compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).assertDoesNotExist()
+    }
+
+    private fun read(page: Int) = compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(page)))
+
+    private fun beside(page: Int) = compose.onNodeWithTag(ReaderTags.pageBeside(PageIndex(page)))
+
+    @Test
+    fun turningLikeABookTheNextPageIsKeptReadyAndComesUpUnderTheOneThatLifts() {
+        showTurningWith(TurnEffect.FLIP)
+        read(0).assertIsDisplayed()
+        beside(1).assertIsNotDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        page().performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
+        compose.mainClock.advanceTimeBy(150)
+
+        read(0).assertIsDisplayed()
+        beside(1).assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        indicator().assertTextEquals("2 / 3")
+        read(1).assertIsDisplayed()
+        beside(0).assertIsNotDisplayed()
+        beside(2).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aFingerPullsThePageOverPartOfTheWayAndLettingGoEarlyLetsItFallBack() {
+        showTurningWith(TurnEffect.FLIP)
+
+        page().performTouchInput {
+            down(center)
+            moveBy(Offset(-30f, 0f))
+            moveBy(Offset(-30f, 0f))
+        }
+        compose.waitForIdle()
+        beside(1).assertIsDisplayed()
+        indicator().assertTextEquals("1 / 3")
+
+        page().performTouchInput { up() }
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("1 / 3")
+        read(0).assertIsDisplayed()
+        beside(1).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aFingerThatPullsThePageFarEnoughTurnsIt() {
+        showTurningWith(TurnEffect.FLIP)
+
+        page().performTouchInput {
+            down(center)
+            moveBy(Offset(-60f, 0f))
+            moveBy(Offset(-60f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("2 / 3")
+        read(1).assertIsDisplayed()
+    }
+
+    @Test
+    fun nothingFollowsAFingerPullingPastTheFrontOfTheBookOrUpAndDown() {
+        showTurningWith(TurnEffect.SLIDE)
+
+        page().performTouchInput {
+            down(center)
+            moveBy(Offset(60f, 0f))
+        }
+        compose.waitForIdle()
+        beside(1).assertIsNotDisplayed()
+
+        page().performTouchInput {
+            moveBy(Offset(-70f, 90f))
+        }
+        compose.waitForIdle()
+        beside(1).assertIsNotDisplayed()
+        page().performTouchInput { up() }
+    }
+
+    @Test
+    fun withoutAnEffectNoPageIsKeptBesideTheOneBeingReadAndNoneFollowsTheFinger() {
+        showTurningWith(TurnEffect.NONE)
+        beside(1).assertDoesNotExist()
+
+        page().performTouchInput {
+            down(center)
+            moveBy(Offset(-60f, 0f))
+        }
+        compose.waitForIdle()
+        beside(1).assertDoesNotExist()
+        page().performTouchInput { up() }
+    }
+
+    @Test
+    fun aJumpThroughTheBookIsSimplyThereAndTurningBackRightAfterATurnEndsOnThePageBefore() {
+        showTurningWith(TurnEffect.FLIP)
+
+        compose.runOnIdle { viewModel.goTo(PageIndex(2)) }
+        compose.waitForIdle()
+        read(2).assertIsDisplayed()
+        indicator().assertTextEquals("3 / 3")
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { viewModel.previous() }
+        compose.mainClock.advanceTimeBy(100)
+        compose.runOnUiThread { viewModel.next() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        indicator().assertTextEquals("3 / 3")
+        read(2).assertIsDisplayed()
+        beside(1).assertIsNotDisplayed()
     }
 }

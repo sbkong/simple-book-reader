@@ -45,7 +45,9 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
@@ -306,6 +308,13 @@ class FakeEpubSession(
     /** Taps on the middle of the page, sent by the test. */
     val middle = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val middleTaps: Flow<Unit> = middle
+
+    /** What the reader's hand asks of the pages, sent by the test, and the turns that came of it. */
+    val asked = MutableSharedFlow<PageAsk>(extraBufferCapacity = 64)
+    override val asks: Flow<PageAsk> = asked
+    val turned = mutableListOf<Side>()
+
+    override fun turn(toward: Side): Boolean = turned.add(toward)
 
     override fun show(container: View, typography: EpubTypography) {
         showing = true
