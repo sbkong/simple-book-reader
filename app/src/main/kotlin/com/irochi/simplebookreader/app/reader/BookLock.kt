@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookBar
@@ -56,7 +58,8 @@ class BookLock(private val pages: PageSource) {
 
     /** Tries the password; [forGood] also takes the protection off the library's copy. */
     suspend fun tryWith(password: String, forGood: Boolean) {
-        if (trying) return
+        // An empty field is not a password; the keyboard's own key can send one.
+        if (trying || password.isEmpty()) return
         trying = true
         try {
             if (pages.unlock(password, forGood)) state = LockState.OPEN else failed++
@@ -81,6 +84,7 @@ private fun PasswordForm(lock: BookLock) {
     // After a wrong password the field starts empty again.
     val typed = remember(lock.failed) { TextFieldState() }
     var forGood by remember { mutableStateOf(false) }
+    val open: () -> Unit = { scope.launch { lock.tryWith(typed.text.toString(), forGood) } }
     Column(
         // The form moves up above the keyboard, so the button stays reachable on a small screen.
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -95,10 +99,14 @@ private fun PasswordForm(lock: BookLock) {
             label = { Text(stringResource(R.string.password_field)) },
             isError = lock.failed > 0,
             supportingText = wrongNote(lock.failed > 0),
+            // The keyboard's own key opens the book too: on a wide screen held sideways the
+            // keyboard can leave the button below what is on screen.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            onKeyboardAction = { open() },
         )
         RemoveForGood(forGood) { forGood = it }
         Button(
-            onClick = { scope.launch { lock.tryWith(typed.text.toString(), forGood) } },
+            onClick = open,
             modifier = Modifier.testTag(ReaderTags.PASSWORD_OPEN),
             enabled = typed.text.isNotEmpty() && !lock.trying,
         ) {

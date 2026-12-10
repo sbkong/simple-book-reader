@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
@@ -132,6 +133,22 @@ class LockedBookTest {
         compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).assertIsNotEnabled()
 
         slow.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()
+        assertEquals(listOf(SECRET), pages.tried)
+    }
+
+    @Test
+    fun theKeyboardsOwnKeyOpensTheBookTooAndDoesNothingOnAnEmptyField() {
+        open(password = SECRET)
+
+        compose.onNodeWithTag(ReaderTags.PASSWORD).performImeAction()
+        compose.waitForIdle()
+        assertEquals("nothing typed, nothing tried", emptyList<String>(), pages.tried)
+
+        compose.onNodeWithTag(ReaderTags.PASSWORD).performTextInput(SECRET)
+        compose.onNodeWithTag(ReaderTags.PASSWORD).performImeAction()
         compose.waitForIdle()
 
         compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).assertIsDisplayed()

@@ -22,6 +22,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -55,6 +57,14 @@ fun <T : Any> SearchTab(
     onPick: (FoundAmong<T>) -> Unit,
 ) {
     var words by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    // The keyboard would stay up over the page the match is on, so it is put away with the choice.
+    val pick: (FoundAmong<T>) -> Unit = { picked ->
+        focus.clearFocus()
+        keyboard?.hide()
+        onPick(picked)
+    }
     WordsField { words = it }
     val found by produceState(Found<T>(emptyList(), searching = false), words) {
         val hits = mutableListOf<SearchHit<T>>()
@@ -68,7 +78,7 @@ fun <T : Any> SearchTab(
         value = Found(hits.toList(), searching = false)
     }
     when {
-        found.hits.isNotEmpty() -> Matches(found, place, onPick)
+        found.hits.isNotEmpty() -> Matches(found, place, pick)
         found.searching -> Note(stringResource(R.string.search_running))
         words.isNotBlank() -> Note(stringResource(R.string.search_none))
     }

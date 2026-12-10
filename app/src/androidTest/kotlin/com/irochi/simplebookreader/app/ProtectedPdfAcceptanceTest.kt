@@ -169,7 +169,8 @@ class ProtectedPdfAcceptanceTest {
 
     private fun typePassword(password: String) {
         compose.onNodeWithTag(ReaderTags.PASSWORD).performTextInput(password)
-        compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).performClick()
+        // With the keyboard up on a wide screen the button may be below what is on screen.
+        compose.onNodeWithTag(ReaderTags.PASSWORD_OPEN).performScrollTo().performClick()
     }
 
     @Test
