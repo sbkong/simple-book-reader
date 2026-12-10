@@ -10,6 +10,7 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import android.graphics.Bitmap
 import android.view.View
+import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
@@ -327,11 +328,26 @@ class FakeEpubSession(
         wentTo += target
     }
 
-    override fun search(query: String): Flow<SearchHit<EpubLocation>> =
-        hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+    /** How often the mark on found words was taken off. */
+    var foundCleared = 0
 
-    override fun showFound(place: EpubLocation) {
-        shownFound += place
+    override val finding = object : EpubFinding {
+        override fun search(query: String): Flow<SearchHit<EpubLocation>> =
+            hits.filter { it.snippet.text.contains(query.trim(), ignoreCase = true) }.asFlow()
+
+        override fun showFound(place: EpubLocation) {
+            shownFound += place
+        }
+
+        override fun clearFound() {
+            foundCleared++
+        }
+    }
+
+    val wentToProgress = mutableListOf<Float>()
+
+    override fun goToProgress(progress: Float) {
+        wentToProgress += progress
     }
 
     val returnedTo = mutableListOf<EpubLocation>()

@@ -17,6 +17,7 @@ import com.irochi.simplebookreader.app.annotate.BookExporter
 import com.irochi.simplebookreader.app.annotate.DrawnLine
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.epub.EpubNotes
+import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
 import com.irochi.simplebookreader.app.epub.NotesPlaces
@@ -213,9 +214,15 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override fun tableOfContents(): List<TocEntry<String>> = reading.content.tableOfContents()
 
-    override fun search(query: String): Flow<SearchHit<EpubLocation>> = reading.content.search(query)
+    override val finding = object : EpubFinding {
+        override fun search(query: String): Flow<SearchHit<EpubLocation>> = reading.content.search(query)
 
-    override fun showFound(place: EpubLocation) = reading.showFound(place)
+        override fun showFound(place: EpubLocation) = reading.found.show(place)
+
+        override fun clearFound() = reading.found.clear()
+    }
+
+    override fun goToProgress(progress: Float) = reading.goToProgress(progress)
 
     override fun goTo(target: String) = reading.goTo(target)
 

@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.reading.FoundAmong
 import com.irochi.simplebookreader.domain.reading.MOST_MATCHES
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.Snippet
@@ -44,13 +45,14 @@ private data class Found<T>(val hits: List<SearchHit<T>>, val searching: Boolean
 
 /**
  * Search inside the open book: a field for the words, then every match as it is found with where
- * it is ([place]) and the text around it. Choosing a match calls [onPick].
+ * it is ([place]) and the text around it. Choosing a match calls [onPick] with it and the
+ * others found so far, so the reader can step on from it.
  */
 @Composable
 fun <T : Any> SearchTab(
     find: (String) -> Flow<SearchHit<T>>,
     place: @Composable (T) -> String,
-    onPick: (SearchHit<T>) -> Unit,
+    onPick: (FoundAmong<T>) -> Unit,
 ) {
     var words by rememberSaveable { mutableStateOf("") }
     WordsField { words = it }
@@ -94,12 +96,13 @@ private fun WordsField(onAsk: (String) -> Unit) {
 private fun <T : Any> Matches(
     found: Found<T>,
     place: @Composable (T) -> String,
-    onPick: (SearchHit<T>) -> Unit,
+    onPick: (FoundAmong<T>) -> Unit,
 ) {
     LazyColumn {
         if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
-        items(found.hits) { hit ->
-            Column(Modifier.fillMaxWidth().clickable { onPick(hit) }.padding(horizontal = 28.dp, vertical = 10.dp)) {
+        itemsIndexed(found.hits) { at, hit ->
+            val row = Modifier.fillMaxWidth().clickable { onPick(FoundAmong(found.hits, at)) }
+            Column(row.padding(horizontal = 28.dp, vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
             }

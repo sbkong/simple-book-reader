@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -14,14 +17,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
-import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubSession
+import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.epub.EpubTools
 import com.irochi.simplebookreader.app.epub.MarkStamp
@@ -262,6 +266,58 @@ class EpubReaderScreenTest {
     }
 
     @Test
+    fun aMatchChosenInAnEpubCanBeSteppedFromAndBeingDoneTakesItsMarkOff() {
+        show()
+        compose.onNodeWithTag(BookTags.FOUND_BAR).assertDoesNotExist()
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_search)).performClick()
+        compose.onNodeWithTag(BookTags.SEARCH_FIELD).performTextInput("fox")
+        compose.onNodeWithContentDescription(context.getString(R.string.search_go)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The quick brown fox").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(context.getString(R.string.search_found_of, 1, 1)).assertIsDisplayed()
+        compose.onNodeWithTag(BookTags.FOUND_NEXT).assertIsNotEnabled()
+
+        compose.onNodeWithTag(BookTags.FOUND_CLOSE).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BookTags.FOUND_BAR).assertDoesNotExist()
+        assertEquals(1, session.foundCleared)
+    }
+
+    @Test
+    fun theBarAlongTheBottomShowsHowFarTheReaderIsAndGoesWhereItIsDraggedTo() {
+        show()
+        session.moves.tryEmit(halfway)
+        compose.waitForIdle()
+        val slider = compose.onNodeWithTag(BookTags.PROGRESS_SLIDER)
+        slider.assertIsDisplayed()
+        assertEquals(0.5f, slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, NEAR)
+
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.8f)) }
+        compose.waitForIdle()
+
+        assertEquals(listOf(0.8f), session.wentToProgress)
+    }
+
+    @Test
+    fun theBarAlongTheBottomGoesAwayAndComesBackWithTheOthers() {
+        show()
+        compose.onNodeWithTag(BookTags.PROGRESS_SLIDER).assertIsDisplayed()
+
+        session.middle.tryEmit(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.PROGRESS_SLIDER).assertDoesNotExist()
+
+        session.middle.tryEmit(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.PROGRESS_SLIDER).assertIsDisplayed()
+        compose.onNodeWithTag(EpubTags.PROGRESS).assertIsDisplayed()
+    }
+
+    @Test
     fun aBookThatCannotBeOpenedSaysSo() {
         show(readable = false)
 
@@ -321,5 +377,9 @@ class EpubReaderScreenTest {
 
         assertFalse(session.showing)
         assertTrue(session.closed)
+    }
+
+    private companion object {
+        const val NEAR = 0.01f
     }
 }

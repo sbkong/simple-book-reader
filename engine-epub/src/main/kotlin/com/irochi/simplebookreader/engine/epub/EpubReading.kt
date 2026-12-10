@@ -32,6 +32,7 @@ import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.locateProgression
 
 /**
  * One EPUB open for reading. [show] puts its pages into a container on screen; the reader turns
@@ -118,14 +119,14 @@ class EpubReading internal constructor(
         content.linkFor(target)?.let { navigator.value?.go(it, animated = false) }
     }
 
-    /** Goes to a place found by a search and marks the found words there until another place is shown. */
-    @OptIn(ExperimentalReadiumApi::class)
-    fun showFound(place: EpubLocation) {
+    /** The words a search found, marked where they stand. */
+    val found = FoundWords { navigator.value }
+
+    /** Goes to the place that is [progress] of the way through the whole book, from 0 to 1. */
+    fun goToProgress(progress: Float) {
         val shown = navigator.value ?: return
-        val locator = place.toLocator() ?: return
-        shown.go(locator, animated = false)
-        val mark = Decoration(FOUND, locator, Decoration.Style.Highlight(tint = HIGHLIGHT_YELLOW))
-        shown.lifecycleScope.launch { shown.applyDecorations(listOf(mark), group = FOUND) }
+        val share = progress.toDouble().coerceIn(0.0, 1.0)
+        shown.lifecycleScope.launch { publication.locateProgression(share)?.let { shown.go(it, animated = false) } }
     }
 
     /** Jumps to a place the reader was at before, such as a bookmark. An address that does not parse is ignored. */
@@ -154,6 +155,29 @@ class EpubReading internal constructor(
     private companion object {
         const val TAG = "epub-reading"
         const val CLOSING_GRACE_MILLIS = 2_000L
+    }
+}
+
+/** Marks the words a search found on the pages [shown] gives, when the book is on screen. */
+class FoundWords internal constructor(private val shown: () -> EpubNavigatorFragment?) {
+    /** Goes to a place found by a search and marks the found words there until another place is shown. */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun show(place: EpubLocation) {
+        val pages = shown() ?: return
+        val locator = place.toLocator() ?: return
+        pages.go(locator, animated = false)
+        val mark = Decoration(FOUND, locator, Decoration.Style.Highlight(tint = HIGHLIGHT_YELLOW))
+        pages.lifecycleScope.launch { pages.applyDecorations(listOf(mark), group = FOUND) }
+    }
+
+    /** Takes the mark off again. */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun clear() {
+        val pages = shown() ?: return
+        pages.lifecycleScope.launch { pages.applyDecorations(emptyList(), group = FOUND) }
+    }
+
+    private companion object {
         const val FOUND = "found"
         const val HIGHLIGHT_YELLOW = 0xFFFFEB3B.toInt()
     }

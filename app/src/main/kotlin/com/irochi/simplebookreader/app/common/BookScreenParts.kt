@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -22,16 +24,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
@@ -146,3 +153,26 @@ fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean
     )
 }
 
+/**
+ * A bar along the bottom for moving quickly through a book that has no pages to count: the handle
+ * stands at how far through the book the reader is. Dragging only moves the handle; the book goes
+ * there when the finger lets go.
+ */
+@Composable
+fun ProgressSlider(progress: Float, onGoTo: (Float) -> Unit) {
+    val handle = remember(progress) { SliderState(progress.coerceIn(0f, 1f)) }
+    val label = stringResource(R.string.book_progress_slider)
+    Slider(
+        state = handle,
+        onValueChange = { handle.value = it },
+        onValueChangeFinished = { onGoTo(handle.value.coerceIn(0f, 1f)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SLIDER_HEIGHT.dp)
+            .padding(horizontal = 16.dp)
+            .semantics { contentDescription = label }
+            .testTag(BookTags.PROGRESS_SLIDER),
+    )
+}
+
+private const val SLIDER_HEIGHT = 36
