@@ -27,8 +27,8 @@ internal fun PdfiumDocument.add(annotation: PageAnnotation): Boolean = locked { 
             page,
             annotation.stroke.points.flatMap { listOf(it.x, it.y) }.toFloatArray(),
             annotation.stroke.color.argb,
-            annotation.stroke.widthOfPage,
-            annotation.stroke.widths.takeIf { annotation.stroke.pressures.isNotEmpty() }?.toFloatArray(),
+            annotation.stroke.widths.first(),
+            annotation.stroke.widths.takeIf { annotation.stroke.variesInWidth }?.toFloatArray(),
         )
         is PageAnnotation.Highlight -> PdfiumAnnotationNative.addHighlight(
             handle,

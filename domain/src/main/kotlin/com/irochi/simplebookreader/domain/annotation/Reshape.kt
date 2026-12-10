@@ -68,9 +68,9 @@ fun PageAnnotation.scaled(factor: Float, anchor: PagePoint): PageAnnotation {
 fun PageAnnotation.recoloured(color: InkColor): PageAnnotation =
     if (this is PageAnnotation.Ink) copy(stroke = stroke.recoloured(color)) else this
 
-/** The line as thick as [width] makes a line of its kind; anything else stays. */
-fun PageAnnotation.lineWidth(width: PenWidth): PageAnnotation =
-    if (this is PageAnnotation.Ink) copy(stroke = stroke.copy(widthOfPage = Pens.widthOf(stroke.kind, width))) else this
+/** The line as thick as [size] makes a line of its kind; anything else stays. */
+fun PageAnnotation.lineSize(size: Int): PageAnnotation =
+    if (this is PageAnnotation.Ink) copy(stroke = stroke.copy(widthOfPage = Pens.widthOf(stroke.kind, size))) else this
 
 private fun PageAnnotation.reshaped(place: (PagePoint) -> PagePoint): PageAnnotation =
     if (this is PageAnnotation.Ink) copy(stroke = stroke.copy(points = stroke.points.map(place))) else this

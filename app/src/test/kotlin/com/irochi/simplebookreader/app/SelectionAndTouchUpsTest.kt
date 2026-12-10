@@ -8,11 +8,10 @@ import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.Loop
 import com.irochi.simplebookreader.domain.annotation.MoreTools
+import com.irochi.simplebookreader.domain.annotation.Nib
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.PenColor
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.PenWidth
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.Stroke
@@ -37,6 +36,9 @@ class SelectionAndTouchUpsTest {
     private val journal = InMemoryJournal()
     private val file = FakeAnnotationFile()
     private val pens = InMemoryPens()
+    private val plainTape = Pens(more = MoreTools(tapePattern = null))
+    private val red = InkColor(0xFFD32F2F.toInt())
+    private val green = InkColor(0xFF388E3C.toInt())
 
     private fun desk() = AnnotationDesk(book, journal, file, CoroutineScope(UnconfinedTestDispatcher()), pens)
 
@@ -121,9 +123,9 @@ class SelectionAndTouchUpsTest {
         desk.selecting.selectAll(page)
         val before = desk.state.value.fileRevision
 
-        desk.selecting.change { it.recoloured(InkColor(PenColor.RED.argb)) }
+        desk.selecting.change { it.recoloured(red) }
 
-        assertEquals(listOf(inFile.recoloured(InkColor(PenColor.RED.argb))), pending(desk))
+        assertEquals(listOf(inFile.recoloured(red)), pending(desk))
         assertEquals(emptyList<PageAnnotation>(), file.shown)
         assertEquals(setOf(FileMark(page, 0)), journal.erased[book])
         assertEquals(before + 1, desk.state.value.fileRevision)
@@ -231,7 +233,7 @@ class SelectionAndTouchUpsTest {
 
     @Test
     fun `the style tool gives the line it touches its colour and thickness and a whole pass is one step`() {
-        pens.kept.value = Pens(more = MoreTools(styleColor = PenColor.GREEN, styleWidth = PenWidth.THICK))
+        pens.kept.value = Pens(more = MoreTools(style = Nib(green, 32)))
         val desk = desk()
         listOf(upper, lower).forEach(desk::drew)
 
@@ -240,7 +242,6 @@ class SelectionAndTouchUpsTest {
         desk.touchUps.restyleAt(page, PagePoint(0.3f, 0.6f), pageAspect = 1f, starts = false)
 
         assertEquals(2, pending(desk).size, "touching a line twice does not style it twice")
-        val green = InkColor(PenColor.GREEN.argb)
         assertTrue(pending(desk).all { strokeOf(it).color == green && strokeOf(it).widthOfPage == 0.008f })
         desk.undo()
         assertEquals(setOf(upper, lower), pending(desk).toSet(), "one undo takes the whole pass back")
@@ -269,12 +270,13 @@ class SelectionAndTouchUpsTest {
 
         assertTrue(lower in pending(desk), "only the second pass is taken back")
         assertFalse(upper in pending(desk))
+        assertEquals(MoreTools().style.color, strokeOf(pending(desk).first { it != lower }).color)
     }
 
     @Test
     fun `touching a tape turns it over and touching it again covers again`() {
         val desk = desk()
-        val tape = PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
+        val tape = PageAnnotation.Ink(page, plainTape.tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
         desk.drew(tape)
         desk.drew(upper)
         assertTrue(desk.touchUps.tapeAt(page, PagePoint(0.5f, 0.51f), pageAspect = 1f))
@@ -295,7 +297,7 @@ class SelectionAndTouchUpsTest {
     @Test
     fun `tapes can be lifted for a while without turning any over`() {
         val desk = desk()
-        val tape = PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
+        val tape = PageAnnotation.Ink(page, plainTape.tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
         desk.drew(tape)
 
         desk.touchUps.liftTapes(true)
@@ -308,7 +310,7 @@ class SelectionAndTouchUpsTest {
 
     @Test
     fun `every line on a page, or every tape, goes in one step and other pages are left alone`() {
-        val tape = PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
+        val tape = PageAnnotation.Ink(page, plainTape.tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
         val note = PageAnnotation.Note(page, PagePoint(0.5f, 0.5f), "stays")
         val elsewhere = line(0.2f, on = PageIndex(2))
         val inFile = line(0.9f)
@@ -334,7 +336,7 @@ class SelectionAndTouchUpsTest {
 
     @Test
     fun `an eraser set to take only tapes or only highlighting passes over everything else`() {
-        val tape = PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.4f, 0.2f))))
+        val tape = PageAnnotation.Ink(page, plainTape.tape(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.4f, 0.2f))))
         val marker = PageAnnotation.Ink(page, Pens().highlighter(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.4f, 0.2f))))
         pens.kept.value = Pens(more = MoreTools(erases = Erasable.TAPE))
         val desk = desk()

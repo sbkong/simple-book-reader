@@ -25,8 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.NoteDialog
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 
 /**
@@ -123,10 +123,16 @@ private fun describe(line: ListedAnnotation): String {
     val annotation = line.annotation
     val kind = when (annotation) {
         is PageAnnotation.Ink ->
-            stringResource(if (annotation.stroke.kind == PenKind.PEN) R.string.tool_pen else R.string.tool_highlighter)
+            stringResource(LINE_NAMES.getValue(annotation.stroke.kind.family))
         is PageAnnotation.Highlight -> stringResource(R.string.tool_text_highlighter)
         is PageAnnotation.Note -> stringResource(R.string.annotation_note, annotation.text)
     }
     val place = stringResource(R.string.book_page, annotation.page.pageNumber)
     return "$place · $kind"
 }
+
+private val LINE_NAMES = mapOf(
+    LineFamily.PEN to R.string.tool_pen,
+    LineFamily.MARKER to R.string.tool_highlighter,
+    LineFamily.TAPE to R.string.tool_tape,
+)

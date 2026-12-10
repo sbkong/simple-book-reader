@@ -9,6 +9,7 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.TapePattern
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.Paper
 
@@ -115,7 +116,36 @@ object AnnotateTags {
     const val PASTE = "annotate-paste"
     const val SELECTION_AREA = "annotate-selection-area"
 
-    fun quick(name: String) = "annotate-quick-$name"
+    const val SETTINGS = "annotate-settings"
+    const val SETTINGS_CLOSE = "annotate-settings-close"
+    const val PALETTE = "annotate-palette"
+    const val ANY_COLOR = "annotate-any-color"
+    const val PICKER = "annotate-picker"
+    const val PICKER_FREE = "annotate-picker-free"
+    const val PICKER_GRID = "annotate-picker-grid"
+    const val PICKER_FIELD = "annotate-picker-field"
+    const val PICKER_DARKNESS = "annotate-picker-darkness"
+    const val PICKER_NEW = "annotate-picker-new"
+    const val PICKER_CODE = "annotate-picker-code"
+    const val PICKER_DONE = "annotate-picker-done"
+    const val FAVORITES = "annotate-favorites"
+    const val FAVORITE_ADD = "annotate-favorite-add"
+    const val SIZE = "annotate-size"
+    const val STRENGTH = "annotate-strength"
+    const val FIT_TEXT = "annotate-fit-text"
+    const val TAPE_PLAIN = "annotate-tape-plain"
+    const val TAPE_PRINTED = "annotate-tape-printed"
+    const val TAPE_SAMPLE = "annotate-tape-sample"
+    const val QUICK_SIZE = "annotate-quick-size"
+    const val STYLE_SELECTION = "annotate-style-selection"
+
+    fun quick(index: Int) = "annotate-quick-$index"
+
+    fun palettePage(page: Int) = "annotate-palette-page-$page"
+
+    fun kind(kind: PenKind) = "annotate-kind-${kind.name}"
+
+    fun pattern(pattern: TapePattern) = "annotate-pattern-${pattern.name}"
 
     fun erases(name: String) = "annotate-erases-$name"
 

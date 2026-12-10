@@ -12,8 +12,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
+import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.domain.annotation.PenKind
 
 /**
  * The small pictures on the tool box's buttons. Each is written down as a few strokes in a square
@@ -27,6 +28,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
  *     F x y w h           a rectangle filled with the tool's own colour
  *     C x y r             a circle
  *     O x y w h           an oval in dashes
+ *     G x y x y ...       a shape filled with the tool's own colour
+ *     S x y x y ...       a shape filled softly, as a pen's barrel is
+ *
+ * The pictures of the pens are two units tall and stand with their tips up.
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     PEN("L .2 .8 .75 .25 .14;A .14 .86 .2 .8 .08"),
@@ -42,7 +47,20 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
 
     /** Undo's arrow, turned the other way. */
     REDO(TURN_BACK, mirrored = true),
+    SIZE("L .15 .5 .85 .5 .14"),
+    LOOP("O .12 .2 .76 .6"),
+    BOX("P .15 .25 .85 .25 .85 .75 .15 .75 z"),
+    FOUNTAIN_PEN(BARREL + ";S .5 .2 .7 1 .3 1;A .5 .2 .5 .45 .07;L .5 .5 .5 .85 .04"),
+    CALLIGRAPHY_PEN(BARREL + ";S .34 .3 .66 .3 .7 1 .3 1;A .34 .3 .66 .3 .08"),
+    BALL_PEN(BARREL + ";S .5 .32 .7 1 .3 1;A .5 .3 .5 .42 .1"),
+    PENCIL("G .3 1 .7 1 .7 2 .3 2;S .5 .4 .7 1 .3 1;G .5 .3 .58 .52 .42 .52"),
+    BRUSH("S .34 .9 .66 .9 .7 2 .3 2;G .5 .15 .66 .7 .6 .9 .4 .9 .34 .7"),
+    CHISEL_MARKER("S .28 .9 .72 .9 .72 2 .28 2;G .36 .25 .64 .42 .64 .9 .36 .9"),
+    ROUND_MARKER("S .28 .9 .72 .9 .72 2 .28 2;G .4 .38 .6 .38 .64 .9 .36 .9;A .5 .32 .5 .4 .2"),
 }
+
+/** A pen's barrel, soft above and in the pen's own colour below. */
+private const val BARREL = "S .3 1 .7 1 .7 2 .3 2;G .3 1.3 .7 1.3 .7 2 .3 2"
 
 /** An arrow that turns back on itself. */
 private const val TURN_BACK = "B .8 .75 .8 .35 .5 .35 .22 .4;P .4 .2 .2 .4 .4 .6"
@@ -64,10 +82,22 @@ internal val Tool.glyph: Glyph
  * colour, if it has one.
  */
 @Composable
-internal fun ToolGlyph(glyph: Glyph, accent: Color? = null) {
+internal fun ToolGlyph(glyph: Glyph, accent: Color? = null, modifier: Modifier = Modifier.size(GLYPH.dp)) {
     val ink = LocalContentColor.current
-    Canvas(Modifier.size(GLYPH.dp)) { glyphStrokes(glyph).forEach { draw(it, GlyphColors(ink, accent ?: ink)) } }
+    Canvas(modifier) { glyphStrokes(glyph).forEach { draw(it, GlyphColors(ink, accent ?: ink)) } }
 }
+
+/** The picture of each kind of pen and highlighter. */
+internal val PenKind.picture: Glyph
+    get() = when (this) {
+        PenKind.CALLIGRAPHY -> Glyph.CALLIGRAPHY_PEN
+        PenKind.BALLPOINT -> Glyph.BALL_PEN
+        PenKind.PENCIL -> Glyph.PENCIL
+        PenKind.BRUSH -> Glyph.BRUSH
+        PenKind.HIGHLIGHTER -> Glyph.CHISEL_MARKER
+        PenKind.MARKER -> Glyph.ROUND_MARKER
+        PenKind.PEN, PenKind.TAPE -> Glyph.FOUNTAIN_PEN
+    }
 
 /** One stroke of a picture: its kind and its numbers, already turned the other way if the picture is mirrored. */
 internal class GlyphStroke(val kind: Char, val numbers: List<Float>, val closed: Boolean)
@@ -88,18 +118,32 @@ private fun mirroredAcross(index: Int, number: Float): Float = if (index % 2 == 
 
 private fun DrawScope.draw(stroke: GlyphStroke, colors: GlyphColors) {
     val unit = size.width
-    val n = stroke.numbers.map { it * unit }
-    val thin = StrokeStyle(LINE * unit, cap = StrokeCap.Round)
-    when (stroke.kind) {
-        'L' -> drawLine(colors.ink, Offset(n[0], n[1]), Offset(n[2], n[THIRD]), n[FOURTH], StrokeCap.Round)
-        'A' -> drawLine(colors.accent, Offset(n[0], n[1]), Offset(n[2], n[THIRD]), n[FOURTH], StrokeCap.Round)
-        'R' -> drawRect(colors.ink, Offset(n[0], n[1]), Size(n[2], n[THIRD]), style = thin)
-        'F' -> drawRect(colors.accent, Offset(n[0], n[1]), Size(n[2], n[THIRD]))
-        'C' -> drawCircle(colors.ink, n[2], Offset(n[0], n[1]), style = thin)
-        'O' -> drawOval(colors.ink, Offset(n[0], n[1]), Size(n[2], n[THIRD]), style = dashes(unit))
-        else -> drawPath(pathThrough(stroke, n), colors.ink, style = thin)
-    }
+    val drawn = Drawn(stroke, stroke.numbers.map { it * unit }, colors, unit)
+    (KINDS[stroke.kind] ?: OUTLINE)(this, drawn)
 }
+
+/** A stroke ready to be drawn: its numbers in pixels, the colours, and how many pixels a unit is. */
+private class Drawn(val stroke: GlyphStroke, val n: List<Float>, val colors: GlyphColors, val unit: Float) {
+    val thin get() = StrokeStyle(LINE * unit, cap = StrokeCap.Round)
+    val from get() = Offset(n[0], n[1])
+    val room get() = Size(n[2], n[THIRD])
+}
+
+/** A line through the stroke's points, drawn as an outline; what any kind not named below is. */
+private val OUTLINE: DrawScope.(Drawn) -> Unit =
+    { drawPath(pathThrough(it.stroke, it.n), it.colors.ink, style = it.thin) }
+
+/** How each kind of stroke is drawn. */
+private val KINDS: Map<Char, DrawScope.(Drawn) -> Unit> = mapOf(
+    'L' to { drawLine(it.colors.ink, it.from, Offset(it.n[2], it.n[THIRD]), it.n[FOURTH], StrokeCap.Round) },
+    'A' to { drawLine(it.colors.accent, it.from, Offset(it.n[2], it.n[THIRD]), it.n[FOURTH], StrokeCap.Round) },
+    'R' to { drawRect(it.colors.ink, it.from, it.room, style = it.thin) },
+    'F' to { drawRect(it.colors.accent, it.from, it.room) },
+    'C' to { drawCircle(it.colors.ink, it.n[2], it.from, style = it.thin) },
+    'O' to { drawOval(it.colors.ink, it.from, it.room, style = dashes(it.unit)) },
+    'G' to { drawPath(pathThrough(it.stroke, it.n), it.colors.accent) },
+    'S' to { drawPath(pathThrough(it.stroke, it.n), it.colors.ink.copy(alpha = SOFT)) },
+)
 
 private fun dashes(unit: Float) =
     StrokeStyle(LINE * unit, pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH * unit, GAP * unit)))
@@ -119,7 +163,8 @@ internal const val GLYPH = 24
 private const val CLOSED = "z"
 
 /** The kinds of stroke whose numbers are all points, so that mirroring them is turning each point over. */
-private const val POINTS_ONLY = "PB"
+private const val POINTS_ONLY = "PBGS"
+private const val SOFT = 0.22f
 private const val LINE = 0.08f
 private const val DASH = 0.12f
 private const val GAP = 0.1f

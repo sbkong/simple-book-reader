@@ -30,14 +30,19 @@ private fun spotOrNull(text: String): Spot? {
 /** The one number after a point's place, when it is a pressure from 0 to 1. */
 private fun pressureOrNull(rest: List<String>): Float? = rest.singleOrNull()?.toFloatOrNull()?.takeIf { it in 0f..1f }
 
-/** The colour, thickness and kind of pen a stroke was drawn with. */
-private class Pen(val color: InkColor, val width: Float, val kind: PenKind)
+/** The kind of pen as it is written down: its name, and after a colon the pattern of a patterned tape. */
+internal fun kindWritten(stroke: Stroke): String =
+    listOfNotNull(stroke.kind.name, stroke.pattern?.name).joinToString(PATTERN)
+
+/** The colour, thickness and kind of pen a stroke was drawn with, and the pattern on it if it has one. */
+private class Pen(val color: InkColor, val width: Float, val kind: PenKind, val pattern: TapePattern?)
 
 private fun penOrNull(fields: List<String>): Pen? {
     val color = fields[0].toIntOrNull()
     val width = fields[1].toFloatOrNull()?.takeIf { it > 0f }
-    val kind = PenKind.entries.firstOrNull { it.name == fields[2] }
-    return if (color == null || width == null || kind == null) null else Pen(InkColor(color), width, kind)
+    val kind = PenKind.entries.firstOrNull { it.name == fields[2].substringBefore(PATTERN) }
+    val pattern = TapePattern.entries.firstOrNull { it.name == fields[2].substringAfter(PATTERN, "") }
+    return if (color == null || width == null || kind == null) null else Pen(InkColor(color), width, kind, pattern)
 }
 
 /**
@@ -48,7 +53,8 @@ private fun strokeOrNull(spots: List<Spot?>, pen: Pen): Stroke? {
     val read = spots.filterNotNull()
     val pressures = read.mapNotNull { it.pressure }
     val whole = read.isNotEmpty() && read.size == spots.size && (pressures.isEmpty() || pressures.size == read.size)
-    return if (whole) Stroke(read.map { it.point }, pen.color, pen.width, pen.kind, pressures) else null
+    return if (whole) Stroke(read.map { it.point }, pen.color, pen.width, pen.kind, pressures, pen.pattern) else null
 }
 
 private const val INK_FIELDS = 4
+private const val PATTERN = ":"

@@ -8,14 +8,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.Shift
+import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
-import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 /** Converts between spots on the picture and spots on the page it shows a part of. */
 internal class PagePlacement(private val part: ContentBounds) {
@@ -52,22 +53,31 @@ internal class PagePlacement(private val part: ContentBounds) {
         Offset(move.dx / part.width * picture.width, move.dy / part.height * picture.height)
 }
 
-internal class LineStyle(val argb: Int, val width: Float) {
+/** How a line of one thickness is drawn: its colour, its width in pixels, and round or square ends. */
+internal class LineStyle(val argb: Int, val width: Float, val cap: StrokeCap = StrokeCap.Round) {
     val color: Color get() = Color(argb)
 }
 
 /**
  * How a colour is laid on the page. A see-through colour is a highlighter's: it multiplies with
  * what is under it, so paper takes the colour and letters stay as dark as they were, as they will
- * be once the line is saved into the book. An opaque colour simply covers.
+ * be once the line is written into a copy of the book. An opaque colour simply covers.
  */
 internal fun blendOf(color: Color): BlendMode = if (color.alpha < 1f) BlendMode.Multiply else BlendMode.SrcOver
 
-internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle = when (tool) {
-    Tool.HIGHLIGHTER -> LineStyle(pens.markerColor.argb, pens.markerWidthOfPage * pageWidth)
-    Tool.TAPE -> pens.tape(ONE_SPOT).let { LineStyle(it.color.argb, it.widthOfPage * pageWidth) }
-    else -> LineStyle(pens.penColor.argb, pens.penWidthOfPage * pageWidth)
+/** The style of the line [tool] draws as the pens are set, on a page [pageWidth] pixels wide. */
+internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle {
+    val line = when (tool) {
+        Tool.HIGHLIGHTER -> pens.highlighter(ONE_SPOT)
+        Tool.TAPE -> pens.tape(ONE_SPOT)
+        else -> pens.pen(ONE_SPOT)
+    }
+    return LineStyle(line.color.argb, line.widthOfPage * pageWidth, capOf(line.kind))
 }
+
+/** The highlighter with the flat tip and the tape end squarely; every other line ends round. */
+internal fun capOf(kind: PenKind): StrokeCap =
+    if (kind == PenKind.HIGHLIGHTER || kind == PenKind.TAPE) StrokeCap.Butt else StrokeCap.Round
 
 private val ONE_SPOT = listOf(PagePoint(0f, 0f))
 
@@ -87,20 +97,28 @@ internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
     }
 }
 
-/** A pen or highlighter line: one thickness all along, or thinner and thicker with the pen's pressure. */
+/**
+ * A drawn line. A tape is a band, plain or printed. Any other line is one thickness all along, or
+ * thinner and thicker as its kind makes it: with the pen's pressure, or with the slant of a broad nib.
+ */
 private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
     val spots = stroke.points.map { place.onPicture(it, size) }
     val pageWidth = place.pageWidth(size)
-    if (stroke.pressures.isEmpty()) {
-        drawLine(spots, LineStyle(stroke.color.argb, stroke.widthOfPage * pageWidth))
-    } else {
-        // Drawn piece by piece, each as wide as the pen was between its two ends, as the saved file does.
-        val color = Color(stroke.color.argb)
-        val widths = stroke.widths
-        for (end in 1 until spots.size) {
-            val width = (widths[end - 1] + widths[end]) / 2 * pageWidth
-            drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round)
-        }
+    when {
+        stroke.kind == PenKind.TAPE -> drawTape(Band(stroke, spots, stroke.widthOfPage * pageWidth))
+        stroke.variesInWidth -> drawSwelling(stroke, spots, pageWidth)
+        // One thickness all along, which for a slanted nib is not the pen's own but what its slant makes of it.
+        else -> drawLine(spots, LineStyle(stroke.color.argb, stroke.widths.first() * pageWidth, capOf(stroke.kind)))
+    }
+}
+
+/** Drawn piece by piece, each as wide as the line is between its two ends, as a written copy has it. */
+private fun DrawScope.drawSwelling(stroke: Stroke, spots: List<Offset>, pageWidth: Float) {
+    val color = Color(stroke.color.argb)
+    val widths = stroke.widths
+    for (end in 1 until spots.size) {
+        val width = (widths[end - 1] + widths[end]) / 2 * pageWidth
+        drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round, blendMode = blendOf(color))
     }
 }
 
@@ -115,7 +133,7 @@ internal fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {
         moveTo(points.first().x, points.first().y)
         points.drop(1).forEach { lineTo(it.x, it.y) }
     }
-    val line = StrokeStyle(style.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val line = StrokeStyle(style.width, cap = style.cap, join = StrokeJoin.Round)
     drawPath(path, style.color, style = line, blendMode = blendOf(style.color))
 }
 

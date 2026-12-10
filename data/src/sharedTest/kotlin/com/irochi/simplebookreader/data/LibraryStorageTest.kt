@@ -8,12 +8,10 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.InkColor
-import com.irochi.simplebookreader.domain.annotation.MarkerColor
+import com.irochi.simplebookreader.domain.annotation.Nib
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.PenColor
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.PenWidth
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Book
@@ -579,7 +577,7 @@ class LibraryStorageTest {
     fun thePensAreAsAtFirstUntilTheReaderSetsThemAndTheChoiceIsKeptApartFromTheTheme() = runTest {
         assertEquals(Pens(), storage.pens.pens().first())
 
-        val chosen = Pens(PenColor.RED, PenWidth.THICK, MarkerColor.GREEN, PenWidth.THIN)
+        val chosen = Pens(penType = PenKind.BRUSH, penOnly = true).with(PenKind.BRUSH, Nib(InkColor(-65536), 70))
         storage.pens.save(chosen)
         storage.theme.save(ReaderTheme.DARK)
 

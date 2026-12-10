@@ -1,0 +1,120 @@
+package com.irochi.simplebookreader.app.annotate
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.R
+
+/** The tools in a row, or in a column when the box stands [upright]. */
+@Composable
+internal fun Strip(upright: Boolean, tools: @Composable () -> Unit) {
+    if (upright) {
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { tools() }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { tools() }
+    }
+}
+
+/** How a button on the box looks and what tests and screen readers know it by. */
+internal class Look(
+    val glyph: Glyph,
+    val name: Int,
+    val tag: String,
+    val chosen: Boolean = false,
+    val accent: Color? = null,
+    val enabled: Boolean = true,
+)
+
+@Composable
+internal fun BoxButton(look: Look, onClick: () -> Unit) {
+    val name = stringResource(look.name)
+    val back = if (look.chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    Box(
+        modifier = Modifier
+            .size(BUTTON.dp)
+            .clip(CircleShape)
+            .background(back)
+            .clickable(enabled = look.enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (look.enabled) 1f else FADED)
+            .testTag(look.tag)
+            .semantics {
+                contentDescription = name
+                selected = look.chosen
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            ToolGlyph(look.glyph, look.accent)
+        }
+    }
+}
+
+@Composable
+internal fun PageSteps(actions: ToolbarActions) {
+    PlainButton(R.string.annotate_previous_page, null, actions.onPrevious) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
+    }
+    PlainButton(R.string.annotate_next_page, null, actions.onNext) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+    }
+    PlainButton(R.string.annotate_done, AnnotateTags.DONE, actions.onDone) { Icon(Icons.Filled.Check, null) }
+}
+
+@Composable
+private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    val says = stringResource(name)
+    Box(
+        modifier = Modifier
+            .size(BUTTON.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (tag == null) Modifier else Modifier.testTag(tag))
+            .semantics { contentDescription = says },
+        contentAlignment = Alignment.Center,
+    ) { picture() }
+}
+
+internal const val BUTTON = 44
+private const val FADED = 0.38f

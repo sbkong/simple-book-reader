@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -23,6 +26,7 @@ import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolGlyph
+import com.irochi.simplebookreader.app.annotate.picture
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.MoreTools
@@ -31,10 +35,9 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.TapePattern
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.reading.ContentBounds
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -96,9 +99,10 @@ class ToolDrawingTest {
 
     @Test
     fun everyPictureOnTheToolBoxDrawsSomethingAndATapeShowsItsColour() {
+        val onButtons = Glyph.entries.filter { glyph -> PenKind.entries.none { it.picture == glyph } }
         compose.setContent {
             Column {
-                Glyph.entries.forEach { glyph ->
+                onButtons.forEach { glyph ->
                     Box(Modifier.size(26.dp).background(Color.White).testTag("glyph-$glyph")) {
                         ToolGlyph(glyph, Color(0xFFF57C00))
                     }
@@ -106,7 +110,7 @@ class ToolDrawingTest {
             }
         }
 
-        Glyph.entries.forEach { glyph ->
+        onButtons.forEach { glyph ->
             val picture = compose.onNodeWithTag("glyph-$glyph").captureToImage().asAndroidBitmap()
 
             val marked = pixels(picture) { isInk(it) || isOrange(it) }
@@ -223,6 +227,102 @@ class ToolDrawingTest {
         assertTrue("$across", across.first in 52..68 && across.second in 217..233)
         assertTrue("its sides are straight: there is blue along the top", loop.count { it.second in 56..64 } > 20)
         compose.onNodeWithTag(AnnotateTags.SELECTION_AREA).performTouchInput { up() }
+    }
+
+    @Test
+    fun everyKindOfPenHasAPictureThatShowsItsColour() {
+        compose.setContent {
+            Row {
+                PenKind.entries.forEach { kind ->
+                    Box(Modifier.size(44.dp, 88.dp).background(Color.White).testTag("pen-$kind")) {
+                        ToolGlyph(kind.picture, Color(0xFFF57C00), Modifier.size(44.dp, 88.dp))
+                    }
+                }
+            }
+        }
+
+        PenKind.entries.forEach { kind ->
+            val picture = compose.onNodeWithTag("pen-$kind").captureToImage().asAndroidBitmap()
+            assertTrue("$kind shows the colour it is set to", pixels(picture, ::isOrange).size > 10)
+        }
+    }
+
+    /** Shows a page 300 x 300 with these lines on it, as the page shows them while reading. */
+    private fun pageWith(vararg lines: Stroke): Bitmap {
+        lines.forEach { desk.drew(PageAnnotation.Ink(page, it)) }
+        compose.setContent {
+            val state by desk.state.collectAsState()
+            Box(Modifier.size(SIDE.dp).background(Color.White).testTag("paper")) {
+                PageInk(page, ContentBounds.WHOLE_PAGE, InkLayer(state, nothing), Modifier.matchParentSize())
+            }
+        }
+        return paper()
+    }
+
+    private fun across(y: Float, kind: PenKind, pattern: TapePattern? = null, color: Int = 0xFFD32F2F.toInt()) =
+        Stroke(listOf(PagePoint(0.1f, y), PagePoint(0.9f, y)), InkColor(color), 0.1f, kind, pattern = pattern)
+
+    @Test
+    fun everyTapePatternIsPrintedOnItsGround() {
+        val tapes = TapePattern.entries.mapIndexed { row, pattern ->
+            Stroke(
+                listOf(PagePoint(0.05f, 0.06f + row * 0.105f), PagePoint(0.95f, 0.06f + row * 0.105f)),
+                InkColor(pattern.ground),
+                0.09f,
+                PenKind.TAPE,
+                pattern = pattern,
+            )
+        }
+
+        val picture = pageWith(*tapes.toTypedArray())
+
+        fun near(color: Int, wanted: Int) =
+            kotlin.math.abs(red(color) - red(wanted)) < 30 && kotlin.math.abs(green(color) - green(wanted)) < 30 &&
+                kotlin.math.abs(blue(color) - blue(wanted)) < 30
+        TapePattern.entries.forEachIndexed { row, pattern ->
+            val band = pixels(picture) { true }.filter { it.second in (row * 31 + 8)..(row * 31 + 28) }
+            val colors = band.map { picture.getPixel(it.first, it.second) }
+            assertTrue("$pattern has its ground", colors.count { near(it, pattern.ground) } > 300)
+            assertTrue("$pattern has its marks", colors.count { near(it, pattern.marks) } > 15)
+        }
+    }
+
+    @Test
+    fun aTapeTurnedOverLetsThePaperShowAndAPlainTapeCoversInItsColour() {
+        val covering = pageWith(across(0.3f, PenKind.TAPE))
+        assertTrue(pixels(covering, ::isRed).size > 2000)
+
+        desk.touchUps.flipTapeAt(page, PagePoint(0.5f, 0.3f), pageAspect = 1f)
+        compose.waitForIdle()
+
+        val shown = paper()
+        assertEquals("no solid red is left", 0, pixels(shown, ::isRed).size)
+        val pale = pixels(shown) { red(it) > 200 && green(it) in 150..245 }
+        assertTrue("a pale trace and an edge remain", pale.size > 500)
+    }
+
+    @Test
+    fun aHighlighterWithAFlatTipEndsSquarelyAndAMarkerEndsRound() {
+        val picture = pageWith(across(0.3f, PenKind.HIGHLIGHTER), across(0.7f, PenKind.MARKER))
+
+        val flat = pixels(picture, ::isRed).filter { it.second < 150 }
+        val round = pixels(picture, ::isRed).filter { it.second > 150 }
+        assertTrue("the flat tip stops where the line stops: ${flat.minOf { it.first }}", flat.minOf { it.first } >= 29)
+        val roundFrom = round.minOf { it.first }
+        assertTrue("the round one runs on by half its width: $roundFrom", roundFrom < 22)
+    }
+
+    @Test
+    fun aCalligraphyLineIsBroadGoingDownToTheRightAndFineGoingUp() {
+        val red = InkColor(0xFFD32F2F.toInt())
+        val down = Stroke(listOf(PagePoint(0.1f, 0.1f), PagePoint(0.4f, 0.4f)), red, 0.06f, PenKind.CALLIGRAPHY)
+        val up = Stroke(listOf(PagePoint(0.6f, 0.4f), PagePoint(0.9f, 0.1f)), red, 0.06f, PenKind.CALLIGRAPHY)
+
+        val picture = pageWith(down, up)
+
+        val broad = pixels(picture, ::isRed).count { it.first < 150 }
+        val fine = pixels(picture, ::isRed).count { it.first > 150 }
+        assertTrue("$broad against $fine", broad > fine * 3)
     }
 
     private companion object {

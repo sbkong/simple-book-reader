@@ -14,22 +14,32 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.Around
 import com.irochi.simplebookreader.app.annotate.DeskState
-import com.irochi.simplebookreader.app.annotate.PagePlacement
 import com.irochi.simplebookreader.app.annotate.Glyph
-import com.irochi.simplebookreader.app.annotate.glyph
-import com.irochi.simplebookreader.app.annotate.glyphStrokes
+import com.irochi.simplebookreader.app.annotate.MORE
+import com.irochi.simplebookreader.app.annotate.PagePlacement
 import com.irochi.simplebookreader.app.annotate.Selection
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.accentOf
+import com.irochi.simplebookreader.app.annotate.colorAt
+import com.irochi.simplebookreader.app.annotate.glyph
+import com.irochi.simplebookreader.app.annotate.glyphStrokes
+import com.irochi.simplebookreader.app.annotate.penHas
+import com.irochi.simplebookreader.app.annotate.picture
+import com.irochi.simplebookreader.app.annotate.placeBeside
 import com.irochi.simplebookreader.app.annotate.placesFor
-import com.irochi.simplebookreader.app.annotate.selectionOptions
+import com.irochi.simplebookreader.app.annotate.quickChanged
+import com.irochi.simplebookreader.app.annotate.quickSized
 import com.irochi.simplebookreader.app.annotate.shownOn
 import com.irochi.simplebookreader.app.annotate.sideAfterDrop
+import com.irochi.simplebookreader.app.annotate.stepped
+import com.irochi.simplebookreader.app.annotate.swatchAt
 import com.irochi.simplebookreader.app.annotate.toolAfterTouch
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.reader.ReaderScreen
@@ -37,20 +47,25 @@ import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
+import com.irochi.simplebookreader.app.reader.fitsText
+import com.irochi.simplebookreader.app.reader.fittedToText
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 import com.irochi.simplebookreader.domain.annotation.Drafts
 import com.irochi.simplebookreader.domain.annotation.Erasable
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.MoreTools
+import com.irochi.simplebookreader.domain.annotation.Nib
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.PenColor
+import com.irochi.simplebookreader.domain.annotation.Palettes
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.PenWidth
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.TapePattern
 import com.irochi.simplebookreader.domain.annotation.covers
+import com.irochi.simplebookreader.domain.annotation.solid
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -67,6 +82,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The tool box: taking tools, setting them, moving the box, and the tools that came with it. */
 @RunWith(RobolectricTestRunner::class)
@@ -148,30 +164,51 @@ class ToolBoxTest {
         compose.onNodeWithTag(AnnotateTags.STRAIGHT).assertIsDisplayed()
 
         touch(AnnotateTags.STRAIGHT)
-        assertTrue(pens.kept.value.more.straight)
+        assertEquals(setOf(LineFamily.MARKER), pens.kept.value.more.straight)
+    }
+
+    /** On a screen with room for the whole picker, so that its grid can be touched. */
+    @Config(qualifiers = "w800dp-h1200dp")
+    @Test
+    fun aQuickColourTakesThePenInThatColourAndTouchedAgainCanItselfBeChanged() {
+        show()
+        touch(AnnotateTags.tool(Tool.ERASER))
+        val quick = pens.kept.value.more.quick
+
+        touch(AnnotateTags.quick(1))
+        assertEquals(Tool.PEN, state().tool)
+        assertEquals(quick[1], pens.kept.value.nibOf(PenKind.PEN).color)
+        compose.onNodeWithTag(AnnotateTags.PICKER).assertDoesNotExist()
+
+        touch(AnnotateTags.quick(1))
+        compose.onNodeWithTag(AnnotateTags.PICKER).assertIsDisplayed()
+        compose.onNodeWithTag(AnnotateTags.PICKER_GRID).performTouchInput {
+            down(center)
+            up()
+        }
+        compose.onNodeWithTag(AnnotateTags.PICKER_DONE).performClick()
+        compose.waitForIdle()
+
+        val picked = InkColor(0xFF00FF80.toInt())
+        assertEquals(listOf(quick[0], picked, quick[2]), pens.kept.value.more.quick)
+        assertEquals("the pen takes the new colour too", picked, pens.kept.value.nibOf(PenKind.PEN).color)
+        assertEquals(listOf(picked), pens.kept.value.more.recent)
     }
 
     @Test
-    fun aQuickColourTakesThePenInThatColour() {
+    fun theQuickSizeTakesThePenAtThatSizeAndTouchedAgainCanItselfBeChanged() {
         show()
         touch(AnnotateTags.tool(Tool.ERASER))
 
-        touch(AnnotateTags.quick(PenColor.RED.name))
-
+        touch(AnnotateTags.QUICK_SIZE)
         assertEquals(Tool.PEN, state().tool)
-        assertEquals(PenColor.RED, pens.kept.value.penColor)
-    }
+        assertEquals(12, pens.kept.value.nibOf(PenKind.PEN).size)
+        compose.onNodeWithTag(AnnotateTags.SIZE).assertDoesNotExist()
 
-    @Test
-    fun aColourChosenForThePenBecomesTheFirstQuickColour() {
-        show()
-        touch(AnnotateTags.tool(Tool.PEN))
-
-        touch(AnnotateTags.color(PenColor.GREEN.name))
-
-        assertEquals(PenColor.GREEN, pens.kept.value.penColor)
-        assertEquals(PenColor.GREEN, pens.kept.value.more.quick.first())
-        compose.onNodeWithTag(AnnotateTags.quick(PenColor.GREEN.name)).assertExists()
+        touch(AnnotateTags.QUICK_SIZE)
+        touch(AnnotateTags.SIZE + MORE)
+        assertEquals(13, pens.kept.value.more.quickSize)
+        assertEquals(13, pens.kept.value.nibOf(PenKind.PEN).size)
     }
 
     @Test
@@ -210,10 +247,12 @@ class ToolBoxTest {
         compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertIsDisplayed()
         compose.onNodeWithTag(AnnotateTags.SELECT_ALL).assertDoesNotExist()
 
-        touch(AnnotateTags.color(PenColor.RED.name))
-        assertTrue(drawn().all { strokeOf(it).color == InkColor(PenColor.RED.argb) })
-        touch(AnnotateTags.width(PenWidth.THICK.name))
-        assertTrue(drawn().all { strokeOf(it).widthOfPage == 0.008f })
+        compose.onNodeWithTag(AnnotateTags.color("FF3B30")).assertDoesNotExist()
+        touch(AnnotateTags.STYLE_SELECTION, scroll = false)
+        touch(AnnotateTags.color("FF3B30"), scroll = false)
+        assertTrue(drawn().all { strokeOf(it).color == InkColor(0xFFFF3B30.toInt()) })
+        touch(AnnotateTags.SIZE + MORE, scroll = false)
+        assertTrue(drawn().all { strokeOf(it).widthOfPage == 31 * 0.00025f })
         assertEquals("still picked", 2, state().selection?.all?.size)
 
         touch(AnnotateTags.DELETE, scroll = false)
@@ -328,6 +367,13 @@ class ToolBoxTest {
         tapPage(0.5f, 0.5f)
         assertFalse(strokeOf(drawn().single()).covers)
         assertEquals("no second band was laid", 1, drawn().size)
+
+        touch(AnnotateTags.tool(Tool.PEN))
+        tapPage(0.5f, 0.5f)
+        assertTrue("with the pen in hand a touch on the tape turns it over too", strokeOf(drawn().single()).covers)
+        assertEquals("and draws no dot", 1, drawn().size)
+        tapPage(0.5f, 0.8f)
+        assertEquals("away from any tape the pen makes its dot", 2, drawn().size)
     }
 
     @Test
@@ -361,14 +407,14 @@ class ToolBoxTest {
 
     @Test
     fun theStyleToolGivesTheLineItIsDraggedOverItsColour() {
-        pens.kept.value = Pens(more = MoreTools(styleColor = PenColor.BLUE))
+        pens.kept.value = Pens(more = MoreTools(style = Nib(InkColor(0xFF1447FF.toInt()), 30)))
         show()
         desk.drew(line(0.5f, from = 0.2f, to = 0.8f))
         touch(AnnotateTags.tool(Tool.STYLE))
 
         drag(0.3f, 0.5f, 0.7f, 0.5f)
 
-        assertEquals(InkColor(PenColor.BLUE.argb), strokeOf(drawn().single()).color)
+        assertEquals(InkColor(0xFF1447FF.toInt()), strokeOf(drawn().single()).color)
     }
 
     @Test
@@ -455,29 +501,111 @@ class ToolBoxTest {
 
     @Test
     fun aToolsButtonShowsTheColourTheToolIsSetTo() {
-        val set = Pens(
-            penColor = PenColor.RED,
-            more = MoreTools(tapeColor = PenColor.GREEN, styleColor = PenColor.PURPLE),
-        )
+        val red = InkColor(0xFFD32F2F.toInt())
+        val green = InkColor(0xFF388E3C.toInt())
+        val set = Pens(penType = PenKind.BRUSH, more = MoreTools(tapePattern = null, style = Nib(green, 30)))
+            .with(PenKind.BRUSH, Nib(red, 40))
+            .with(PenKind.TAPE, Nib(green, 50))
 
-        assertEquals(Color(PenColor.RED.argb), accentOf(Tool.PEN, set))
+        assertEquals(Color(red.argb), accentOf(Tool.PEN, set))
         assertEquals(Color(0xFFFFEB3B), accentOf(Tool.HIGHLIGHTER, set))
         assertEquals(Color(0xFFFFEB3B), accentOf(Tool.TEXT_HIGHLIGHTER, set))
-        assertEquals(Color(PenColor.GREEN.argb), accentOf(Tool.TAPE, set))
-        assertEquals(Color(PenColor.PURPLE.argb), accentOf(Tool.STYLE, set))
+        assertEquals(Color(green.argb), accentOf(Tool.TAPE, set))
+        val dotted = set.copy(more = MoreTools(tapePattern = TapePattern.DOTS))
+        assertEquals(Color(TapePattern.DOTS.ground), accentOf(Tool.TAPE, dotted))
+        assertEquals(Color(green.argb), accentOf(Tool.STYLE, set))
         assertNull(accentOf(Tool.ERASER, set))
     }
 
     @Test
-    fun whatIsPickedCanBeGivenAnyColourOrThicknessAndNoneIsShownAsChosen() {
-        val options = selectionOptions()
+    fun touchingAQuickColourAgainAsksToChangeItOnlyWhileThePenHasThatColour() {
+        val coral = MoreTools().quick[0]
+        val withCoral = Pens().with(PenKind.PEN, Nib(coral, 16))
 
-        assertEquals(PenColor.entries.size + PenWidth.entries.size, options.size)
-        assertTrue(options.none { it.chosen })
-        val blue = options.first { it.tag == AnnotateTags.color(PenColor.BLUE.name) }.pick()
-        val thin = options.first { it.tag == AnnotateTags.width(PenWidth.THIN.name) }.pick()
-        assertEquals(InkColor(PenColor.BLUE.argb), strokeOf(blue(line(0.2f))).color)
-        assertEquals(0.002f, strokeOf(thin(line(0.2f))).widthOfPage)
+        assertTrue(penHas(DeskState(tool = Tool.PEN, pens = withCoral), coral))
+        assertFalse("another tool is in hand", penHas(DeskState(tool = Tool.ERASER, pens = withCoral), coral))
+        assertFalse("the pen has another colour", penHas(DeskState(tool = Tool.PEN, pens = Pens()), coral))
+
+        val changed = quickChanged(withCoral, 2, InkColor(0xFF00FF00.toInt()))
+        assertEquals(InkColor(0xFF00FF00.toInt()), changed.more.quick[2])
+        assertEquals(coral, changed.more.quick[0])
+        assertEquals(InkColor(0xFF00FF00.toInt()), changed.nibOf(PenKind.PEN).color)
+        assertEquals(16, changed.nibOf(PenKind.PEN).size)
+        assertEquals(listOf(InkColor(0xFF00FF00.toInt())), changed.more.recent)
+
+        val sized = quickSized(Pens(penType = PenKind.BRUSH), 70)
+        assertEquals(70, sized.more.quickSize)
+        assertEquals(70, sized.nibOf(PenKind.BRUSH).size)
+        assertEquals(Pens().nibOf(PenKind.BRUSH).color, sized.nibOf(PenKind.BRUSH).color)
+        assertEquals(Pens().nibOf(PenKind.PEN), sized.nibOf(PenKind.PEN))
+    }
+
+    @Test
+    fun aPanelOpensOnTheSideOfItsToolThatFacesThePageAndStaysInTheWindow() {
+        val window = IntSize(1000, 800)
+        val panel = IntSize(300, 400)
+        fun around(tool: IntRect) = Around(tool, window, gap = 10)
+
+        assertEquals(IntOffset(100, 70), placeBeside(BoxSide.TOP, around(IntRect(100, 0, 160, 60)), panel))
+        assertEquals(IntOffset(100, 330), placeBeside(BoxSide.BOTTOM, around(IntRect(100, 740, 160, 800)), panel))
+        assertEquals(IntOffset(70, 200), placeBeside(BoxSide.LEFT, around(IntRect(0, 200, 60, 260)), panel))
+        assertEquals(IntOffset(630, 200), placeBeside(BoxSide.RIGHT, around(IntRect(940, 200, 1000, 260)), panel))
+        val farRight = placeBeside(BoxSide.TOP, around(IntRect(900, 0, 960, 60)), panel)
+        assertEquals("kept from running off the right", IntOffset(700, 70), farRight)
+        val farDown = placeBeside(BoxSide.LEFT, around(IntRect(0, 700, 60, 760)), panel)
+        assertEquals("and off the bottom", IntOffset(70, 400), farDown)
+        val tooLarge = placeBeside(BoxSide.BOTTOM, around(IntRect(0, 100, 60, 160)), IntSize(2000, 2000))
+        assertEquals(IntOffset(0, 0), tooLarge)
+    }
+
+    @Test
+    fun aColourIsPickedFromTheGridByWhereItIsTouchedAndFromTheFieldByHueAndPaleness() {
+        val grid = Palettes.swatches()
+        val picture = IntSize(130, 130)
+
+        assertEquals(grid[0][0], swatchAt(grid, Offset(1f, 1f), picture))
+        assertEquals(grid[12][12], swatchAt(grid, Offset(129f, 129f), picture))
+        assertEquals(grid[6][1], swatchAt(grid, Offset(15f, 65f), picture))
+        val pastTheEdge = swatchAt(grid, Offset(500f, 500f), picture)
+        assertEquals("a touch past the edge is the nearest colour", grid[12][12], pastTheEdge)
+        assertEquals(grid[0][0], swatchAt(grid, Offset(-5f, -5f), picture))
+
+        val field = IntSize(360, 100)
+        assertEquals(solid(255, 0, 0), colorAt(Offset(0f, 100f), field, value = 1f))
+        assertEquals(solid(0, 255, 0), colorAt(Offset(120f, 100f), field, value = 1f))
+        assertEquals(solid(255, 255, 255), colorAt(Offset(120f, 0f), field, value = 1f))
+        assertEquals(solid(0, 128, 0), colorAt(Offset(120f, 100f), field, value = 0.5f))
+        assertEquals(solid(0, 51, 0), colorAt(Offset(120f, 100f), field, value = 0.2f))
+        val fromBlack = colorAt(Offset(120f, 100f), field, value = 0.19f)
+        assertEquals("from nearly black the colour is taken bright", solid(0, 255, 0), fromBlack)
+        assertEquals(colorAt(Offset(360f, 100f), field, 1f), colorAt(Offset(900f, 400f), field, 1f))
+        assertEquals(5, stepped(4, 1))
+        assertEquals(1, stepped(1, -1))
+        assertEquals(100, stepped(100, 1))
+    }
+
+    @Test
+    fun aHighlighterOrTapeLineIsFittedToTheTextItIsDrawnOverWhenThatIsAskedFor() = runBlocking<Unit> {
+        val marker = PageAnnotation.Ink(page, Pens().highlighter(listOf(PagePoint(0.1f, 0.2f), PagePoint(0.6f, 0.2f))))
+        val text = FakePages().apply {
+            textBoxes = listOf(ContentBounds(0.1f, 0.18f, 0.6f, 0.2f))
+            shapes = listOf(1.5f)
+        }
+        val fits = MoreTools(fitText = setOf(LineFamily.MARKER))
+
+        assertTrue(fitsText(marker, fits))
+        assertFalse(fitsText(marker, MoreTools()))
+        val tape = PageAnnotation.Ink(page, Pens().tape(marker.stroke.points))
+        assertFalse("only highlighters were asked for", fitsText(tape, fits))
+        assertFalse(fitsText(PageAnnotation.Note(page, PagePoint(0.1f, 0.1f), "note"), fits))
+
+        val fitted = fittedToText(marker, text) as PageAnnotation.Ink
+        val asTallAsTheText = 0.02f * 1.5f * 1.15f
+        assertEquals("the text's height across the page, and more", asTallAsTheText, fitted.stroke.widthOfPage, 0.0001f)
+        assertEquals(marker.stroke.points, fitted.stroke.points)
+        assertEquals("over no text the line stays as drawn", marker, fittedToText(marker, FakePages()))
+        val shapeless = FakePages().apply { textBoxes = text.textBoxes }
+        assertEquals("the page's shape is not known", marker, fittedToText(marker, shapeless))
     }
 
     @Test
@@ -504,17 +632,20 @@ class ToolBoxTest {
     @Test
     fun everyPictureOnTheBoxIsWrittenInStrokesThatCanBeDrawn() {
         val needed = mapOf('L' to 5, 'A' to 5, 'R' to 4, 'F' to 4, 'C' to 3, 'O' to 4, 'B' to 8)
+        val shapes = setOf('P', 'G', 'S')
 
         Glyph.entries.forEach { glyph ->
             glyphStrokes(glyph).forEach { stroke ->
                 val wanted = needed[stroke.kind]
-                val complete = wanted?.let { it == stroke.numbers.size } ?: (stroke.numbers.size >= 4)
+                val shaped = stroke.kind in shapes && stroke.numbers.size >= 4
+                val complete = wanted?.let { it == stroke.numbers.size } ?: shaped
                 assertTrue("$glyph ${stroke.kind}", complete)
-                assertTrue("$glyph stays inside its square", stroke.numbers.all { it in 0f..1f })
+                assertTrue("$glyph stays inside its room", stroke.numbers.all { it in 0f..2f })
             }
         }
         assertEquals(Glyph.PEN, Tool.PEN.glyph)
         assertEquals(Tool.entries.size - 1, Tool.entries.map { it.glyph }.distinct().size)
+        assertEquals(7, PenKind.entries.map { it.picture }.distinct().size)
     }
 
     @Test
