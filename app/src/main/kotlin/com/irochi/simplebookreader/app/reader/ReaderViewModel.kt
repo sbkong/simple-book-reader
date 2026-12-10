@@ -1,10 +1,5 @@
 package com.irochi.simplebookreader.app.reader
 
-import dagger.assisted.Assisted
-import dagger.assisted.AssistedFactory
-import dagger.assisted.AssistedInject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import com.irochi.simplebookreader.app.AppContainer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.domain.PageIndex
@@ -25,10 +20,14 @@ import com.irochi.simplebookreader.domain.reading.previousAnchor
 import com.irochi.simplebookreader.domain.reading.startingPage
 import com.irochi.simplebookreader.domain.reading.togglePages
 import com.irochi.simplebookreader.domain.reading.visiblePages
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface ReaderState {
@@ -67,16 +66,28 @@ class ReaderStorage(
     }
 }
 
+/** Where paged books keep their place, layout and bookmarks, before it is known how a new book starts. */
+class ReaderKept @Inject constructor(
+    private val library: Library,
+    private val positions: ReadingPositions,
+    private val layouts: ReadingLayouts,
+    private val bookmarks: Bookmarks,
+) {
+    /** [startingLayout] is what a book never opened before is laid out as; it depends on the screen. */
+    fun storageStartingWith(startingLayout: ReadingLayout) =
+        ReaderStorage(library, positions, layouts, bookmarks, startingLayout)
+}
+
 @HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
 class ReaderViewModel(
     private val bookId: BookId,
     private val storage: ReaderStorage,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), ViewChoices {
-    /** How the app makes it: the book comes from the screen, the rest from what Hilt built. */
+    /** How the app makes it: the book and the layout for a book never opened come from the screen. */
     @AssistedInject
-    constructor(@Assisted bookId: String, @Assisted startingLayout: ReadingLayout, container: AppContainer) :
-        this(BookId(bookId), container.readerStorage(startingLayout))
+    constructor(@Assisted bookId: String, @Assisted startingLayout: ReadingLayout, kept: ReaderKept) :
+        this(BookId(bookId), kept.storageStartingWith(startingLayout))
 
     @AssistedFactory
     interface Factory {

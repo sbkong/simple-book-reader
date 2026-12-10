@@ -22,16 +22,11 @@ import kotlinx.coroutines.launch
  * shows its first picture.
  */
 @HiltViewModel
-class ThemeViewModel(
+class ThemeViewModel @Inject constructor(
     private val settings: ThemeSettings,
     private val turns: TurnEffectSettings,
     private val bars: BarSettings,
 ) : ViewModel() {
-    /** How the app makes it: from the long-lived objects Hilt built. */
-    @Inject
-    constructor(container: AppContainer) :
-        this(container.storage.theme, container.storage.turnEffect, container.storage.bars)
-
     /** Whether the bars around an open book are on screen. Null for the moment it takes to read the choice. */
     var barsShown: Boolean? by mutableStateOf(null)
         private set

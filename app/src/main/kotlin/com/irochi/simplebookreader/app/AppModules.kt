@@ -2,14 +2,30 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import com.irochi.simplebookreader.app.annotate.DrawnLine
+import com.irochi.simplebookreader.app.epub.EpubStorage
+import com.irochi.simplebookreader.app.library.LibraryActions
+import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.data.CoverFiles
 import com.irochi.simplebookreader.data.CoverImageSource
-import com.irochi.simplebookreader.app.reader.OpenKeys
 import com.irochi.simplebookreader.data.LibraryStorage
+import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.library.BookCovers
-import com.irochi.simplebookreader.domain.library.UnlockForGood
 import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.DeleteBook
+import com.irochi.simplebookreader.domain.library.ImportBook
+import com.irochi.simplebookreader.domain.library.ImportStorage
+import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
+import com.irochi.simplebookreader.domain.library.RestoreCovers
+import com.irochi.simplebookreader.domain.library.TabMemory
+import com.irochi.simplebookreader.domain.library.UnlockForGood
+import com.irochi.simplebookreader.domain.reading.BarSettings
+import com.irochi.simplebookreader.domain.reading.Bookmarks
+import com.irochi.simplebookreader.domain.reading.ReadingLayouts
+import com.irochi.simplebookreader.domain.reading.ReadingPositions
+import com.irochi.simplebookreader.domain.reading.ThemeSettings
+import com.irochi.simplebookreader.domain.reading.TurnEffectSettings
 import com.irochi.simplebookreader.engine.epub.EpubBooks
 import com.irochi.simplebookreader.engine.ink.LowLatencyInk
 import com.irochi.simplebookreader.engine.ink.PalmGuard
@@ -22,6 +38,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.UUID
 import javax.inject.Singleton
 
 /** Where the library is kept. Tests replace this with storage that is forgotten afterwards. */
@@ -31,6 +48,78 @@ object StorageModule {
     @Provides
     @Singleton
     fun storage(@ApplicationContext context: Context): LibraryStorage = LibraryStorage.onDevice(context)
+}
+
+/**
+ * The parts of the library's storage, one by one, so that each view model is given just the ones
+ * it uses. They all come from the one [LibraryStorage], which tests replace.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object KeptModule {
+    @Provides
+    fun library(storage: LibraryStorage): Library = storage.library
+
+    @Provides
+    fun tabs(storage: LibraryStorage): TabMemory = storage.tabs
+
+    @Provides
+    fun theme(storage: LibraryStorage): ThemeSettings = storage.theme
+
+    @Provides
+    fun turnEffect(storage: LibraryStorage): TurnEffectSettings = storage.turnEffect
+
+    @Provides
+    fun bars(storage: LibraryStorage): BarSettings = storage.bars
+
+    @Provides
+    fun readingPositions(storage: LibraryStorage): ReadingPositions = storage.readingPositions
+
+    @Provides
+    fun readingLayouts(storage: LibraryStorage): ReadingLayouts = storage.readingLayouts
+
+    @Provides
+    fun bookmarks(storage: LibraryStorage): Bookmarks = storage.bookmarks
+
+    @Provides
+    fun epubHighlights(storage: LibraryStorage): EpubHighlights = storage.epubHighlights
+}
+
+/** What is done to the library, built from its storage and the checks a picked file goes through. */
+@Module
+@InstallIn(SingletonComponent::class)
+object LibraryModule {
+    @Provides
+    fun shelves(storage: LibraryStorage, covers: BookCovers): ImportStorage =
+        ImportStorage(storage.library, storage.files, covers, storage.fingerprints)
+
+    @Provides
+    @Singleton
+    fun importBook(shelves: ImportStorage, checks: BookChecks): ImportBook = ImportBook(
+        storage = shelves,
+        probe = checks.probe,
+        newId = { BookId(UUID.randomUUID().toString()) },
+        now = System::currentTimeMillis,
+        supported = checks.probe.formats,
+        unlocker = checks.unlocker,
+    )
+
+    /** What the library screen does to the library. */
+    @Provides
+    fun libraryActions(importBook: ImportBook, shelves: ImportStorage, kept: LibraryStorage, checks: BookChecks) =
+        LibraryActions(
+            importBook,
+            DeleteBook(shelves),
+            kept.folders,
+            kept.history,
+            RestoreCovers(shelves, checks.probe)::invoke,
+            kept.shelf,
+        )
+
+    /** Where an EPUB's place and the text setting are kept. */
+    @Provides
+    fun epubStorage(kept: LibraryStorage): EpubStorage =
+        EpubStorage(kept.library, kept.epubLocations, kept.typography, kept.bookmarks)
 }
 
 /** The real engines: PDFium and Readium read the books, androidx.ink draws the pen. */

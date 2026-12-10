@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.irochi.simplebookreader.app.AppContainer
 import com.irochi.simplebookreader.domain.library.NoShelfMemory
 import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.Book
@@ -60,9 +59,9 @@ class LibraryViewModel(
     private val actions: LibraryActions,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
-    /** How the app makes it: from the long-lived objects Hilt built. */
+    /** How the app makes it: with the device's clock. */
     @Inject
-    constructor(container: AppContainer) : this(container.storage.library, container.libraryActions)
+    constructor(library: Library, actions: LibraryActions) : this(library, actions, System::currentTimeMillis)
 
     private val importBook get() = actions.importBook
 
