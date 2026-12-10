@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -72,6 +73,14 @@ internal class EpubTurn {
     private var effect by mutableStateOf(TurnEffect.NONE)
     private var progress by mutableFloatStateOf(0f)
 
+    /**
+     * True from just before a picture of the pages is taken until the turn is over: whatever lies
+     * over the pages, like the label that says how far the reader is, steps aside meanwhile, or
+     * it would be in the picture and be carried off with it.
+     */
+    var bare by mutableStateOf(false)
+        private set
+
     /** Whether the finger now on the pages has been answered, with a picture or without. */
     private var answered = false
 
@@ -90,7 +99,7 @@ internal class EpubTurn {
     /** Turns toward [side] and holds a picture of the pages left over the new ones. False when nothing is held. */
     private suspend fun raise(side: Side, stage: TurnStage): Boolean {
         val chosen = stage.effect()
-        val shot = if (chosen == TurnEffect.NONE) null else stage.picture()
+        val shot = if (chosen == TurnEffect.NONE) null else pictureOfBarePages(stage)
         if (!stage.go(side) || shot == null) return false
         Snapshot.withMutableSnapshot {
             toward = side
@@ -101,9 +110,17 @@ internal class EpubTurn {
         return true
     }
 
+    /** The picture is taken two frames after everything over the pages was asked to step aside: by then it has. */
+    private suspend fun pictureOfBarePages(stage: TurnStage): ImageBitmap? {
+        bare = true
+        repeat(FRAMES_TO_CLEAR) { withFrameNanos { } }
+        return stage.picture()
+    }
+
     private fun drop() {
         picture = null
         answered = false
+        bare = false
     }
 
     private suspend fun turn(side: Side, stage: TurnStage) {
@@ -146,6 +163,7 @@ internal class EpubTurn {
     private companion object {
         val AT_REST = TurnLook(listOf(Sheet()), listOf(Sheet()), arrivingOnTop = false)
         const val TURN_MILLIS = 380
+        const val FRAMES_TO_CLEAR = 2
 
         /** Long enough for the pages to be back where they were before the picture over them is taken away. */
         const val BACK_MILLIS = 150L

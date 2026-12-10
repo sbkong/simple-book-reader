@@ -237,7 +237,8 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             Pages(open.session, reading.typography, PagesShown(onMoved, turn) { width = it })
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
-            if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
+            val labelled = shown.bars && !turn.bare
+            if (labelled) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
             FoundBar(open.finding)
             InkOnPages(shown.inking)
         }

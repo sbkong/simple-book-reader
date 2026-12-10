@@ -54,6 +54,7 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -112,12 +113,14 @@ class EpubTurnTest {
 
         assertEquals(listOf(Side.RIGHT), went)
         curtain().assertExists()
+        assertTrue("what lies over the pages has stepped aside", turn.bare)
         assertTrue("part of the way: ${lifted()}", lifted() > 5f && lifted() < 90f)
         assertEquals("hinged away from the side turned to", 0f, turn.look().leaving.single().hinge)
 
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         curtain().assertDoesNotExist()
+        assertFalse(turn.bare)
         assertEquals(Sheet(), turn.look().arriving.single())
     }
 
