@@ -109,6 +109,9 @@ class PdfBook(
     /** Reads and writes the annotations kept inside the file. */
     val annotations = PdfAnnotations(file, dispatcher)
 
+    /** Puts in, takes out and turns the pages of the file itself. */
+    val pageEdits = PdfPageEdits(file, dispatcher)
+
     override fun close() = file.close()
 }
 

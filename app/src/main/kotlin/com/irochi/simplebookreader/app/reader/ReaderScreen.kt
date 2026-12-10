@@ -57,6 +57,7 @@ import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PageEdit
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.throughout
@@ -86,7 +87,7 @@ private fun OpenBook(
     tools: ReaderTools,
     onClose: () -> Unit,
 ) {
-    val pages = openedPages(reading.book, tools.openPages)
+    val pages = openedPages(reading, tools.openPages)
     val lock = remember(pages) { BookLock(pages) }
     LaunchedEffect(lock) { lock.check() }
     if (lock.state == LockState.OPEN) {
@@ -111,6 +112,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
+    val pageEditing = remember(parts.viewModel, annotating) { PageEditing(scope, parts, annotating) }
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
     val barsChoice = barsChoice()
     val bars = barsChoice.shown || annotating.on
@@ -130,9 +132,10 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
             ZoomLockButton(reading.layout, zoomSeen, viewModel)
-            ViewOptionsMenu(reading.layout, viewModel) {
+            val export: () -> Unit = {
                 scope.launch { tools.onExport(ExportRequest(reading.book, pages.signed(), desk::settled)) }
             }
+            ViewOptionsMenu(reading.layout, viewModel, BookDeeds(pageEditing::ask, export))
         },
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -151,6 +154,39 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         }
     }
     NoteQuestion(noteAt, desk) { noteAt = null }
+    PageEditDialog(pageEditing.asked(reading))
+}
+
+/**
+ * Changing the pages of the book on screen. What was drawn is written down first, since it goes
+ * with the pages; then the change is made and the screen told what the book is now.
+ */
+private class PageEditing(
+    private val scope: CoroutineScope,
+    private val parts: ReaderParts,
+    private val annotating: Annotating,
+) {
+    private var step by mutableStateOf(PageEditStep.AWAY)
+
+    fun ask() {
+        step = PageEditStep.CHOOSING
+    }
+
+    fun asked(reading: ReaderState.Reading): PageEditAsk {
+        val book = reading.book
+        return PageEditAsk(reading.visible, book.pageCount, step, { make(it, book) }) { step = PageEditStep.AWAY }
+    }
+
+    private fun make(edit: PageEdit, book: Book) {
+        step = PageEditStep.WORKING
+        scope.launch {
+            annotating.finish()
+            annotating.desk.settled().join()
+            val after = parts.tools.editPages(book, edit)
+            step = if (after == null) PageEditStep.FAILED else PageEditStep.AWAY
+            if (after != null) parts.viewModel.pagesChanged(after, edit.shownAfter(book.pageCount))
+        }
+    }
 }
 
 /** What the tool box around the pages works with, and whether it is out. */
@@ -183,7 +219,7 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
  * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book
  * or the pen, and ends with the tool put down. What was drawn is kept as it is drawn.
  */
-private class Annotating(private val desk: AnnotationDesk, now: MutableState<Boolean>) {
+private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) {
     var on by now
         private set
 
@@ -241,10 +277,10 @@ private fun inkActions(
     override fun askNote(page: PageIndex, at: PagePoint) = askNote(page, at)
 }
 
-/** The book's pages, opened once for as long as the book is on screen. */
+/** The book's pages, opened once for as long as the book is on screen, and anew when its file was changed. */
 @Composable
-private fun openedPages(book: Book, openPages: (Book) -> PageSource): PageSource {
-    val pages = remember(book.id) { openPages(book) }
+private fun openedPages(reading: ReaderState.Reading, openPages: (Book) -> PageSource): PageSource {
+    val pages = remember(reading.book.id, reading.revision) { openPages(reading.book) }
     DisposableEffect(pages) { onDispose { pages.close() } }
     return pages
 }

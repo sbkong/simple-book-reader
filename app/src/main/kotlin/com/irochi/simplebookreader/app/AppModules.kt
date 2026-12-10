@@ -172,6 +172,7 @@ object EnginesModule {
                 LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
             },
             writeCopy = PdfCopies(storage.files, keys)::write,
+            writePages = PdfPageWriter(storage.files, keys),
         )
     }
 }

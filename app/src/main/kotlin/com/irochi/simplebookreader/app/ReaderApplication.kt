@@ -26,6 +26,7 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.NoteChanges
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PageEdit
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
@@ -34,17 +35,21 @@ import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookUnlocker
+import com.irochi.simplebookreader.domain.library.EditPages
 import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.NoUnlocker
+import com.irochi.simplebookreader.domain.library.PageKeepers
+import com.irochi.simplebookreader.domain.library.PageWriter
+import com.irochi.simplebookreader.domain.library.PagesWritten
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
-import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubReading
@@ -73,6 +78,8 @@ class Engines(
     val wetInk: WetInk? = null,
     /** Writes a changed copy of a PDF book to a path; see [ExportParts.writeCopy]. */
     val writeCopy: suspend (Book, String, NoteChanges) -> Boolean = { _, _, _ -> false },
+    /** Changes the pages in a PDF book's own file. */
+    val writePages: PageWriter = PageWriter { _, _ -> null },
 )
 
 /** A journal for a book nothing was ever erased from. */
@@ -86,6 +93,17 @@ private object NoErasing : AnnotationJournal {
 internal class PdfCopies(private val files: BookFiles, private val keys: OpenKeys) {
     suspend fun write(book: Book, target: String, changes: NoteChanges): Boolean =
         writePdfCopy(files.locate(book.id, book.format).path, keys.of(book.id), target, changes)
+}
+
+/**
+ * Changes the pages in the library's copy of a PDF book. The file is opened for it apart from the
+ * one being read, with the password the book is open with.
+ */
+internal class PdfPageWriter(private val files: BookFiles, private val keys: OpenKeys) : PageWriter {
+    override suspend fun write(book: Book, edit: PageEdit): PagesWritten? {
+        val path = files.locate(book.id, book.format).path
+        return PdfBook(path, Dispatchers.IO, keys.of(book.id)).use { it.pageEdits.rewrite(edit) }
+    }
 }
 
 /**
@@ -122,6 +140,17 @@ class AppContainer @Inject constructor(
         NotesPlaces(storage.outside, storage.files, storage.epubHighlights, storage.bookmarks),
         longLived,
     )
+
+    private val pageEditing = EditPages(
+        engines.writePages,
+        PageKeepers(storage.library, storage.files, covers, storage.bookmarks, storage.readingPositions),
+    )
+
+    /**
+     * Puts a blank page into the book, takes a page out or turns one, and has everything kept by
+     * page number follow. The book as it is afterwards, or null when it could not be done.
+     */
+    suspend fun editPages(book: Book, edit: PageEdit): Book? = pageEditing(book, edit, journalOf(book.id))
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =

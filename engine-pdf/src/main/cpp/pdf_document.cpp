@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "fpdf_doc.h"
+#include "fpdf_edit.h"
 #include "fpdf_signature.h"
 #include "fpdf_text.h"
 #include "fpdfview.h"
@@ -263,6 +264,40 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumNative_outline(JNIEnv* env, jc
     if (!add) return;
     OutlineSink out{env, sink, add, kMaxOutlineEntries};
     WalkOutline(AsDocument(handle), nullptr, 0, &out);
+}
+
+// Puts a blank page the size of the page at `like` in at `at`; the pages from there on move back by one.
+// Nothing reaches a file until the document is saved.
+JNIEXPORT jboolean JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumPageNative_insertBlankPage(JNIEnv*, jclass, jlong handle,
+                                                                       jint at, jint like) {
+    FS_SIZEF size{};
+    if (!FPDF_GetPageSizeByIndexF(AsDocument(handle), like, &size)) return JNI_FALSE;
+    FPDF_PAGE page = FPDFPage_New(AsDocument(handle), at, size.width, size.height);
+    if (!page) return JNI_FALSE;
+    FPDF_ClosePage(page);
+    return JNI_TRUE;
+}
+
+// Takes the page out of the open document. The pages after it move up by one.
+JNIEXPORT jboolean JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumPageNative_deletePage(JNIEnv*, jclass, jlong handle, jint index) {
+    const int before = FPDF_GetPageCount(AsDocument(handle));
+    if (index < 0 || index >= before) return JNI_FALSE;
+    FPDFPage_Delete(AsDocument(handle), index);
+    return FPDF_GetPageCount(AsDocument(handle)) == before - 1 ? JNI_TRUE : JNI_FALSE;
+}
+
+// Turns the page by so many quarter turns the way a clock's hands go; a negative number turns it the other way.
+JNIEXPORT jboolean JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumPageNative_rotatePage(JNIEnv*, jclass, jlong handle, jint index,
+                                                                  jint quarters) {
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return JNI_FALSE;
+    const int turned = ((FPDFPage_GetRotation(page) + quarters) % 4 + 4) % 4;
+    FPDFPage_SetRotation(page, turned);
+    FPDF_ClosePage(page);
+    return JNI_TRUE;
 }
 
 JNIEXPORT void JNICALL

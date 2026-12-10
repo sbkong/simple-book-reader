@@ -41,6 +41,8 @@ sealed interface ReaderState {
         val page: PageIndex,
         val layout: ReadingLayout,
         val bookmarks: List<Bookmark>,
+        /** Goes up each time the book's file is changed, so that it is opened anew. */
+        val revision: Int = 0,
     ) : ReaderState {
         val visible: List<PageIndex> get() = visiblePages(page, book.pageCount, layout.mode)
 
@@ -122,6 +124,15 @@ class ReaderViewModel(
 
     /** Jumps to the view that shows [page]. */
     fun goTo(page: PageIndex) = change { it.copy(page = anchorOf(page, it.book.pageCount, it.layout.mode)) }
+
+    /**
+     * The book's pages were changed in its file: [after] is the book as it is now. The file is
+     * opened anew and the view that shows [show] is on screen.
+     */
+    fun pagesChanged(after: Book, show: PageIndex) = change { reading ->
+        val page = anchorOf(show, after.pageCount, reading.layout.mode)
+        reading.copy(book = after, page = page, revision = reading.revision + 1)
+    }
 
     /** Changes how many pages are on screen, keeping the page being read visible. */
     override fun show(mode: ViewMode) = change { reading ->

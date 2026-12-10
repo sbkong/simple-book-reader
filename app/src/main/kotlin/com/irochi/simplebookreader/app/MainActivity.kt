@@ -229,7 +229,8 @@ private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) 
     val reader = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(key = book.value) {
         it.create(book.value, ReadingLayout.startingOn(screen))
     }
-    val tools = ReaderTools(container.openPages, container::deskFor, exportThroughPicker(container), container.wetInk)
+    val export = exportThroughPicker(container)
+    val tools = ReaderTools(container.openPages, container::deskFor, export, container.wetInk, container::editPages)
     ReaderScreen(reader, tools, close)
 }
 
