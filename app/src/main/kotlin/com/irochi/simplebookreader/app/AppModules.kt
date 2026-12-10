@@ -9,6 +9,8 @@ import com.irochi.simplebookreader.data.CoverFiles
 import com.irochi.simplebookreader.data.CoverImageSource
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
+import com.irochi.simplebookreader.domain.annotation.EpubInks
+import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -48,6 +50,17 @@ object StorageModule {
     @Provides
     @Singleton
     fun storage(@ApplicationContext context: Context): LibraryStorage = LibraryStorage.onDevice(context)
+}
+
+/** What drawing by hand on an EPUB is kept in and done with; it too comes from the one [LibraryStorage]. */
+@Module
+@InstallIn(SingletonComponent::class)
+object DrawingModule {
+    @Provides
+    fun epubInks(storage: LibraryStorage): EpubInks = storage.epubInks
+
+    @Provides
+    fun pens(storage: LibraryStorage): PenSettings = storage.pens
 }
 
 /**
@@ -172,6 +185,7 @@ object EnginesModule {
                 LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
             },
             writeCopy = PdfCopies(storage.files, keys)::write,
+            writePages = PdfPageWriter(storage.files, keys),
         )
     }
 }

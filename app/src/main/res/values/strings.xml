@@ -2,6 +2,16 @@
 <resources>
     <string name="app_name" translatable="false">Simple Book Reader</string>
     <string name="library_title">Library</string>
+    <string name="library_search">Find a book</string>
+    <string name="library_search_hint">Find by title</string>
+    <string name="library_search_close">Stop finding</string>
+    <string name="library_arrange">Order and view</string>
+    <string name="order_added">Newest first</string>
+    <string name="order_read">Last read first</string>
+    <string name="order_title">By title</string>
+    <string name="look_grid">Show covers</string>
+    <string name="look_list">Show a list</string>
+    <string name="library_none_found">No book has that in its title.</string>
     <string name="library_empty">Your library is empty. Tap + to add a PDF or EPUB.</string>
     <string name="library_add">Add a book</string>
     <plurals name="book_pages">
@@ -72,6 +82,22 @@
     <string name="annotations_empty">No annotations yet.</string>
     <string name="annotation_note">Note: %1$s</string>
     <string name="annotation_delete">Delete this annotation</string>
+    <string name="page_edit">Edit pages</string>
+    <string name="page_edit_close">Close</string>
+    <string name="page_edit_blank_before">Add a blank page before</string>
+    <string name="page_edit_blank_after">Add a blank page after</string>
+    <string name="page_edit_turn_left">Turn to the left</string>
+    <string name="page_edit_turn_right">Turn to the right</string>
+    <string name="page_edit_remove">Delete this page</string>
+    <string name="page_edit_remove_title">Delete page %1$d?</string>
+    <string name="page_edit_remove_message">The page and what you drew on it are deleted. This cannot be undone.</string>
+    <string name="page_edit_remove_confirm">Delete</string>
+    <string name="page_edit_remove_cancel">Cancel</string>
+    <string name="page_edit_failed">The pages could not be changed.</string>
+    <string name="page_edit_about">The copy in your library is changed. The file you first added stays as it is.</string>
+    <string name="epub_ink_undo">Undo</string>
+    <string name="epub_ink_turn_left">Turn to the left</string>
+    <string name="epub_ink_turn_right">Turn to the right</string>
     <string name="export_annotated">Export with annotations</string>
     <string name="export_done">Exported.</string>
     <string name="export_working">Making the copy…</string>
@@ -170,6 +196,8 @@
     <string name="book_kind_epub">EPUB</string>
     <string name="search_cut_short">Only the first %1$d matches are shown. Try longer words.</string>
     <string name="note_edit">Change the note</string>
+    <string name="full_screen">Full screen</string>
+    <string name="turn_flip">Page turn: like a book</string>
     <string name="turn_slide">Page turn: slide</string>
     <string name="turn_fade">Page turn: fade</string>
     <string name="turn_none">Page turn: no effect</string>

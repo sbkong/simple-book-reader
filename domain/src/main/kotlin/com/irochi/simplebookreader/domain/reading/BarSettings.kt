@@ -12,4 +12,12 @@ interface BarSettings {
     fun shown(): Flow<Boolean>
 
     suspend fun save(shown: Boolean)
+
+    /**
+     * Whether the device's own bars are put away too: the clock and notices along the top and the
+     * buttons along the bottom, so that the app has the whole screen. Off until the reader chooses.
+     */
+    fun fullScreen(): Flow<Boolean>
+
+    suspend fun saveFullScreen(on: Boolean)
 }

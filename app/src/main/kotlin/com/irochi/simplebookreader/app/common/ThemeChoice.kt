@@ -9,5 +9,8 @@ class ThemeChoice(val theme: ReaderTheme, val onChoose: (ReaderTheme) -> Unit)
 /** Whether the bars around an open book are on screen, and what a tap on the middle of the page does about it. */
 class BarsChoice(val shown: Boolean, val onToggle: () -> Unit)
 
+/** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
+class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)
+
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

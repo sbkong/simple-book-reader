@@ -90,6 +90,17 @@ class EpubReaderScreenTest {
         compose.waitForIdle()
     }
 
+    @Test
+    fun untilThePagesHaveTheirTextOnScreenASignSaysTheyAreComing() {
+        show()
+        compose.onNodeWithTag(EpubTags.LOADING).assertIsDisplayed()
+
+        session.moves.tryEmit(EpubLocation("c1.xhtml", 0.1f))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(EpubTags.LOADING).assertDoesNotExist()
+    }
+
     private fun menuShows(option: Int) =
         compose.onAllNodes(hasText(context.getString(option))).fetchSemanticsNodes().isNotEmpty()
 

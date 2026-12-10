@@ -24,7 +24,7 @@ import com.irochi.simplebookreader.domain.reading.ViewMode
 
 /** The top-bar button and menu where the reader picks how the book is laid out. */
 @Composable
-fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, onExport: () -> Unit) {
+fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, deeds: BookDeeds) {
     var open by remember { mutableStateOf(false) }
     val pick: (() -> Unit) -> Unit = { action ->
         action()
@@ -66,7 +66,8 @@ fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, onExport: () ->
             pick { choices.fit(PageFit.WIDTH) }
         }
         HorizontalDivider()
-        MenuChoice(R.string.export_annotated) { pick(onExport) }
+        MenuChoice(R.string.page_edit) { pick(deeds.onEditPages) }
+        MenuChoice(R.string.export_annotated) { pick(deeds.onExport) }
     }
 }
 

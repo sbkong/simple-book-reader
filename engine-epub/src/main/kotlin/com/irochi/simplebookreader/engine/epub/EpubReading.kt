@@ -8,9 +8,12 @@ import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.LineSpacing
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.Side
 import java.io.Closeable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,9 +27,11 @@ import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.FontFamily
+import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
@@ -50,6 +55,9 @@ class EpubReading internal constructor(
     /** The reader's highlights: drawing them, and hearing about new and tapped ones. */
     val marks = EpubMarks(content)
 
+    /** The lines the reader drew by hand on the pages. */
+    val ink = EpubInkLayer()
+
     private var typography = EpubTypography.DEFAULT
 
     /** The look of the pages: light, dark or sepia. Changing it repaints the pages on screen. */
@@ -57,6 +65,7 @@ class EpubReading internal constructor(
         set(chosen) {
             field = chosen
             navigator.value?.submitPreferences(typography.toPreferences(chosen))
+            ink.dark = chosen == Paper.DARK
         }
 
     private val middleTapped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -64,6 +73,14 @@ class EpubReading internal constructor(
     private val middle = object : InputListener {
         override fun onTap(event: TapEvent): Boolean = middleTapped.tryEmit(Unit)
     }
+
+    private val asked = MutableSharedFlow<PageAsk>(extraBufferCapacity = ASKS_KEPT, onBufferOverflow = DROP_OLDEST)
+
+    /**
+     * What the reader's hand asks of the pages: a tap at a side, or a finger dragging them. The
+     * pages do nothing about it themselves; whoever listens turns them with [turn].
+     */
+    val asks: Flow<PageAsk> get() = asked
 
     /** Each tap on the middle of the page, away from the sides that turn it. */
     val middleTaps: Flow<Unit> get() = middleTapped
@@ -86,16 +103,24 @@ class EpubReading internal constructor(
             initialPreferences = typography.toPreferences(paper),
             configuration = EpubNavigatorFragment.Configuration().apply {
                 selectionActionModeCallback = SelectionMenu(marks::selectionChosen)
+                decorationTemplates[InkStyle::class] = EpubInkLayer.TEMPLATE
+                // The container is already placed clear of the device's bars. Left to itself the
+                // engine would keep the pages clear of them once more, and a spot on the container
+                // would no longer be the same spot on the pages.
+                shouldApplyInsetsPadding = false
             },
         )
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
         val fragment = created as? EpubNavigatorFragment ?: error("Readium made an unexpected fragment: $created")
         fragments.beginTransaction().replace(containerId, fragment, TAG).commitNow()
-        // Taps at the sides turn the page and stop there; any other tap is one on the middle.
-        fragment.addInputListener(DirectionalNavigationAdapter(fragment))
+        // Taps at the sides and drags are passed on and stop there; any other tap is one on the middle.
+        fragment.addInputListener(Hands({ fragment.view?.width ?: 0 }, asked::tryEmit))
+        // Keys still turn pages the engine's own way.
+        fragment.addInputListener(DirectionalNavigationAdapter(fragment, tapEdges = emptySet()))
         fragment.addInputListener(middle)
         navigator.value = fragment
         marks.shownIn(fragment)
+        ink.shownIn(fragment)
     }
 
     /** Must be called on the main thread. Takes the pages off the screen; the book stays open. */
@@ -106,12 +131,16 @@ class EpubReading internal constructor(
         if (shown.isAdded) fragments.beginTransaction().remove(shown).commitNowAllowingStateLoss()
     }
 
-    fun next() {
-        navigator.value?.goForward(animated = false)
-    }
-
-    fun previous() {
-        navigator.value?.goBackward(animated = false)
+    /**
+     * Turns to the pages lying toward [toward], at once and without any effect of the engine's.
+     * False when there are none that way, or the book is not on screen.
+     */
+    @OptIn(ExperimentalReadiumApi::class)
+    fun turn(toward: Side): Boolean {
+        val pages = navigator.value ?: return false
+        val rightToLeft = pages.overflow.value.readingProgression == ReadingProgression.RTL
+        val goesOn = toward == (if (rightToLeft) Side.LEFT else Side.RIGHT)
+        return if (goesOn) pages.goForward(animated = false) else pages.goBackward(animated = false)
     }
 
     /** Jumps to a target from the book's table of contents. A target the book does not have is ignored. */
@@ -155,6 +184,35 @@ class EpubReading internal constructor(
     private companion object {
         const val TAG = "epub-reading"
         const val CLOSING_GRACE_MILLIS = 2_000L
+
+        /** A drag reports every move of the finger; more than this many waiting are not worth keeping. */
+        const val ASKS_KEPT = 64
+    }
+}
+
+/**
+ * Passes on taps at the sides of the pages and every drag across them, and says they are dealt
+ * with, so that the engine does not scroll or turn the pages itself.
+ */
+@OptIn(ExperimentalReadiumApi::class)
+private class Hands(private val width: () -> Int, private val ask: (PageAsk) -> Boolean) : InputListener {
+    private var dragging = false
+
+    override fun onTap(event: TapEvent): Boolean {
+        val side = PageAsk.sideTappedAt(event.point.x, width()) ?: return false
+        return ask(PageAsk.Turn(side))
+    }
+
+    /**
+     * The engine also reports the end of a drag when a finger only tapped, and gives the tap up
+     * when that is said to be dealt with. So only a drag that began is taken.
+     */
+    override fun onDrag(event: DragEvent): Boolean {
+        val began = dragging || event.type == DragEvent.Type.Start
+        val ended = event.type == DragEvent.Type.End
+        dragging = began && !ended
+        val by = event.offset.x
+        return began && ask(if (ended) PageAsk.Released(by) else PageAsk.Pulled(by))
     }
 }
 

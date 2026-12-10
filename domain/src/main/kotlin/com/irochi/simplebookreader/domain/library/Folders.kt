@@ -153,6 +153,11 @@ interface ShelfMemory {
     suspend fun remembered(): Shelf
 
     suspend fun remember(shelf: Shelf)
+
+    /** How the reader arranged the library last time; as it is before they choose when nothing was remembered. */
+    suspend fun arrangement(): Arrangement = Arrangement()
+
+    suspend fun remember(arrangement: Arrangement) = Unit
 }
 
 /** For where nothing needs remembering: the library always opens on every book. */

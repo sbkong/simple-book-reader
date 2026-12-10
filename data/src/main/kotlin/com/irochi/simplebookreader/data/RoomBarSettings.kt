@@ -10,9 +10,17 @@ internal class RoomBarSettings(private val dao: SettingDao) : BarSettings {
 
     override suspend fun save(shown: Boolean) = dao.upsert(SettingRow(BARS, if (shown) SHOWN else AWAY))
 
+    /** Only switching it on is taken for on. */
+    override fun fullScreen(): Flow<Boolean> = dao.valueOf(FULL_SCREEN).map { it == ON }
+
+    override suspend fun saveFullScreen(on: Boolean) = dao.upsert(SettingRow(FULL_SCREEN, if (on) ON else OFF))
+
     private companion object {
         const val BARS = "bars"
         const val SHOWN = "shown"
         const val AWAY = "away"
+        const val FULL_SCREEN = "full-screen"
+        const val ON = "on"
+        const val OFF = "off"
     }
 }

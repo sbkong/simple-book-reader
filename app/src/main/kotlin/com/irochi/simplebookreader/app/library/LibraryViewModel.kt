@@ -2,9 +2,8 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.irochi.simplebookreader.domain.library.NoShelfMemory
-import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.DeleteBook
 import com.irochi.simplebookreader.domain.library.Folders
@@ -12,9 +11,12 @@ import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
 import com.irochi.simplebookreader.domain.library.Library
+import com.irochi.simplebookreader.domain.library.NoShelfMemory
 import com.irochi.simplebookreader.domain.library.ReadingHistory
+import com.irochi.simplebookreader.domain.library.ShelfMemory
 import com.irochi.simplebookreader.domain.library.recentBooks
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** The picked file, the title of the book it matches, and a name that is free for a second copy. */
 data class DuplicateFound(val candidate: ImportCandidate, val existingTitle: String, val suggestedTitle: String)
@@ -86,6 +87,13 @@ class LibraryViewModel(
     /** The books read most recently, latest first. */
     val recent: StateFlow<List<Book>> = combine(library.books(), actions.history.lastReads(), ::recentBooks)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** When each book was last opened, for putting the shelf in that order. */
+    val lastReads: StateFlow<Map<BookId, Long>> = actions.history.lastReads()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
+
+    /** The order of the books, covers or lines, and looking for a title. */
+    val arranging = Arranging(viewModelScope, actions.shelf)
 
     /** The reader opened the book: it becomes the one read most recently. */
     fun opened(book: Book) {

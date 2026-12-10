@@ -186,7 +186,43 @@ internal interface EpubHighlightDao {
 
     @Query("SELECT * FROM epub_highlights WHERE bookId = :bookId ORDER BY progress, createdAt")
     fun of(bookId: String): Flow<List<EpubHighlightRow>>
+
+    // The lines drawn by hand in an EPUB are kept beside its highlights.
+
+    @Upsert
+    suspend fun upsertInk(ink: EpubInkRow)
+
+    @Query("DELETE FROM epub_ink WHERE bookId = :bookId AND id IN (:ids)")
+    suspend fun deleteInk(bookId: String, ids: Set<String>)
+
+    @Query("SELECT * FROM epub_ink WHERE bookId = :bookId ORDER BY createdAt, id")
+    fun inkOf(bookId: String): Flow<List<EpubInkRow>>
 }
+
+/** A line the reader drew by hand in an EPUB, tied to a letter of its text. */
+@Entity(
+    tableName = "epub_ink",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    primaryKeys = ["bookId", "id"],
+)
+internal data class EpubInkRow(
+    val id: String,
+    val bookId: String,
+    val spots: String,
+    val argb: Int,
+    val width: Float,
+    val seeThrough: Boolean,
+    val locator: String,
+    val progress: Float,
+    val createdAt: Long,
+)
 
 /** One app-wide choice, kept as text under a name. */
 @Entity(tableName = "settings")
@@ -434,13 +470,14 @@ internal interface EpubDao {
         PendingAnnotationRow::class,
         HiddenFileAnnotationRow::class,
         EpubHighlightRow::class,
+        EpubInkRow::class,
         SettingRow::class,
         BookFingerprintRow::class,
         FolderRow::class,
         BookFolderRow::class,
         BookReadRow::class,
     ],
-    version = 15,
+    version = 16,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -456,6 +493,7 @@ internal interface EpubDao {
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

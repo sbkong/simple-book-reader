@@ -28,6 +28,7 @@ import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.common.FullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeMenu
@@ -247,6 +248,27 @@ class AppThemeTest {
     }
 
     @Test
+    fun theMenuSwitchesFullScreenOnAndOffAndShowsWhichItIs() {
+        val chosen = mutableListOf<Boolean>()
+        var on by mutableStateOf(false)
+        compose.setContent {
+            val fullScreen = FullScreenChoice(on) {
+                chosen += it
+                on = it
+            }
+            AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}, fullScreen = fullScreen) { ThemeMenu() }
+        }
+
+        repeat(2) {
+            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.onNodeWithText(context.getString(R.string.full_screen)).performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(listOf(true, false), chosen)
+    }
+
+    @Test
     fun theMenuSaysNothingAboutTurningPagesWhereThatCannotBeChosen() {
         compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}) { ThemeMenu() } }
 
@@ -254,6 +276,7 @@ class AppThemeTest {
 
         compose.onNodeWithText(context.getString(R.string.theme_sepia)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.turn_slide)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.full_screen)).assertDoesNotExist()
     }
 
     @Test

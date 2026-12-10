@@ -6,17 +6,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,11 +37,13 @@ import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
+import com.irochi.simplebookreader.app.common.sheet
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
@@ -44,6 +51,7 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.TocEntry
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
 import com.irochi.simplebookreader.domain.reading.chapterTitleAt
 
@@ -62,6 +70,8 @@ private sealed interface OpenedEpub {
 class EpubTools(
     val openSession: suspend (Book, EpubLocation?) -> EpubSession?,
     val marks: EpubMarksViewModel,
+    /** Drawing by hand on the pages; null where that is not offered. */
+    val ink: EpubInkViewModel? = null,
     val onShare: (NotesRequest) -> Unit,
 )
 
@@ -72,17 +82,20 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val reading = state as? EpubReaderState.Reading
     val opened = reading?.let { openedEpub(it, tools.openSession) }
     val open = openBook(reading, opened, marks)
-    val bars = barsShown(open?.session)
+    val inking = inkingOn(open?.session, tools.ink)
+    val bars = barsShown(open?.session) || inking.drawing
     BookScaffold(
         bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
         panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
         options = {
+            InkButton(inking)
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
             open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
         },
     ) {
-        Body(state, opened, open, Shown(bars, viewModel::moved))
+        Body(state, opened, open, Shown(bars, viewModel::moved, inking))
         open?.let { Marks(it.session, marks, tools.marks) }
+        DrawnInk(inking)
     }
 }
 
@@ -212,18 +225,35 @@ private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): Str
 private fun PagesWithProgress(open: OpenBook, shown: Shown) {
     val reading = open.reading
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            Pages(open.session, reading.typography, shown.onMoved)
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            val turn = remember(open.session) { EpubTurn() }
+            var width by remember { mutableIntStateOf(0) }
+            // The pages say where the reader is once their text is on screen; until then they are still coming.
+            var arrived by remember(open.session) { mutableStateOf(false) }
+            val onMoved: (EpubLocation) -> Unit = {
+                arrived = true
+                shown.onMoved(it)
+            }
+            Pages(open.session, reading.typography, PagesShown(onMoved, turn) { width = it })
+            TurnCurtain(turn, width)
+            if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
             if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
             FoundBar(open.finding)
+            InkOnPages(shown.inking)
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
         if (shown.bars) ProgressSlider(reading.place?.progress ?: 0f, open.session::goToProgress)
     }
 }
 
-/** How the pages are shown: with the bars and the progress label or without, and who hears where the reader is. */
-private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit)
+/**
+ * How the pages are shown: with the bars and the progress label or without, who hears where the
+ * reader is, and the drawing by hand on them, where that is offered.
+ */
+private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val inking: Inking)
+
+/** Who hears where the reader is, the turn the pages are part of, and who hears how wide they are. */
+private class PagesShown(val onMoved: (EpubLocation) -> Unit, val turn: EpubTurn, val onWidth: (Int) -> Unit)
 
 /**
  * The engine draws the pages into an ordinary view. They are on screen only while the app is
@@ -231,7 +261,11 @@ private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit)
  * could not be restored without the open book.
  */
 @Composable
-private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (EpubLocation) -> Unit) {
+private fun Pages(session: EpubSession, typography: EpubTypography, shown: PagesShown) {
+    val onMoved = shown.onMoved
+    val turn = shown.turn
+    val effect by rememberUpdatedState(LocalTurnChoice.current?.effect ?: TurnEffect.NONE)
+    var width by remember { mutableIntStateOf(0) }
     val latestTypography by rememberUpdatedState(typography)
     val paper = LocalPaper.current
     val latestPaper by rememberUpdatedState(paper)
@@ -247,8 +281,20 @@ private fun Pages(session: EpubSession, typography: EpubTypography, onMoved: (Ep
     LaunchedEffect(session, paper) { session.paper = paper }
     AndroidView(
         factory = { context -> FrameLayout(context).apply { id = View.generateViewId() }.also { container = it } },
-        modifier = Modifier.fillMaxSize().testTag(EpubTags.PAGES),
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged {
+                width = it.width
+                shown.onWidth(it.width)
+            }
+            .sheet(width) { turn.look().arriving.single() }
+            .testTag(EpubTags.PAGES),
     )
+    container?.let { view ->
+        LaunchedEffect(session, view) {
+            turn.follow(session.asks, TurnStage({ effect }, { width }, { pictureOf(view) }, session::turn))
+        }
+    }
     container?.let { view ->
         LifecycleStartEffect(session, view) {
             view.doOnAttach {

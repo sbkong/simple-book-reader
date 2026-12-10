@@ -14,5 +14,14 @@ object ReaderTags {
     const val PASSWORD_REMOVE = "reader-password-remove"
     const val PASSWORD_CHECKING = "reader-password-checking"
 
+    const val PAGE_EDIT = "reader-page-edit"
+    const val PAGE_EDIT_WORKING = "reader-page-edit-working"
+
+    /** One of two pages on screen, offered as the page to change. */
+    fun pageToEdit(page: PageIndex) = "reader-page-to-edit-${page.pageNumber}"
+
     fun pageImage(page: PageIndex) = "reader-page-image-${page.pageNumber}"
+
+    /** A page kept ready beside the one being read, which a turn brings in. */
+    fun pageBeside(page: PageIndex) = "reader-page-beside-${page.pageNumber}"
 }

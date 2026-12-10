@@ -33,4 +33,11 @@ object LibraryTags {
     const val STOP_PICKING = "library-stop-picking"
     const val DELETE_PICKED = "library-delete-picked"
     const val ADD = "library-add"
+    const val SEARCH = "library-search"
+    const val SEARCH_FIELD = "library-search-field"
+    const val SEARCH_CLOSE = "library-search-close"
+    const val ARRANGE = "library-arrange"
+
+    /** A book shown as a line of the list. */
+    fun line(id: BookId) = "library-line-${id.value}"
 }

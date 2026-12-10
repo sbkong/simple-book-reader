@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.irochi.simplebookreader.app.common.LocalBarsChoice
+import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.domain.library.OpenTabs
@@ -66,6 +67,15 @@ class ThemedAppTest {
         override suspend fun save(shown: Boolean) {
             saved += shown
         }
+
+        val wholeScreen = MutableSharedFlow<Boolean>(replay = 1)
+        val savedWholeScreen = mutableListOf<Boolean>()
+
+        override fun fullScreen(): Flow<Boolean> = wholeScreen
+
+        override suspend fun saveFullScreen(on: Boolean) {
+            savedWholeScreen += on
+        }
     }
 
     private val bars = Bars()
@@ -92,6 +102,33 @@ class ThemedAppTest {
         compose.waitForIdle()
         assertEquals(listOf(false, true), bars.saved)
         assertEquals(true, offered)
+    }
+
+    @Test
+    fun fullScreenIsOffUntilChosenIsOfferedToTheScreensAndIsKept() {
+        val look = ThemeViewModel(settings, turns, bars)
+        var offered: Boolean? = null
+        compose.setContent { ThemedApp(look) { offered = LocalFullScreenChoice.current?.on } }
+        compose.waitForIdle()
+        assertEquals(false, offered)
+
+        bars.wholeScreen.tryEmit(true)
+        compose.waitForIdle()
+        assertEquals("as it was left last time", true, offered)
+
+        look.fullScreenChoice().onChoose(false)
+        compose.waitForIdle()
+        assertEquals(false, offered)
+        assertEquals(listOf(false), bars.savedWholeScreen)
+    }
+
+    @Test
+    fun theRowOfOpenBooksGoesOnlyWhenTheWholeScreenIsGivenToABookWhoseBarsAreAway() {
+        assertFalse(Reading(book = true, bars = false, fullScreen = true).showsOpenBooks)
+
+        assertTrue(Reading(book = true, bars = true, fullScreen = true).showsOpenBooks)
+        assertTrue(Reading(book = true, bars = false, fullScreen = false).showsOpenBooks)
+        assertTrue("the library always has it", Reading(book = false, bars = false, fullScreen = true).showsOpenBooks)
     }
 
     @Test

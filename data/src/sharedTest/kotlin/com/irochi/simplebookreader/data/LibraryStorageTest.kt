@@ -5,24 +5,29 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.InkSpot
 import com.irochi.simplebookreader.domain.annotation.Nib
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.library.Arrangement
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.BookOrder
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.RememberedTabs
 import com.irochi.simplebookreader.domain.library.Shelf
+import com.irochi.simplebookreader.domain.library.ShelfLook
 import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -610,6 +615,18 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun theAppLeavesTheDevicesOwnBarsAloneUntilFullScreenIsChosenAndThatIsKept() = runTest {
+        assertEquals(false, storage.bars.fullScreen().first())
+
+        storage.bars.saveFullScreen(true)
+        assertEquals(true, storage.bars.fullScreen().first())
+        assertEquals("the app's own bars are another matter", true, storage.bars.shown().first())
+
+        storage.bars.saveFullScreen(false)
+        assertEquals(false, storage.bars.fullScreen().first())
+    }
+
+    @Test
     fun thePageTurnEffectIsKeptAndItIsTheDefaultAtFirst() = runTest {
         assertEquals(TurnEffect.DEFAULT, storage.turnEffect.effect().first())
 
@@ -640,6 +657,41 @@ class LibraryStorageTest {
 
         storage.shelf.remember(Shelf.Everything)
         assertEquals(Shelf.Everything, storage.shelf.remembered())
+    }
+
+    @Test
+    fun howTheLibraryIsArrangedIsRememberedAndItStartsWithTheNewestBookAsCovers() = runTest {
+        assertEquals(Arrangement(BookOrder.ADDED, ShelfLook.GRID), storage.shelf.arrangement())
+
+        storage.shelf.remember(Arrangement(BookOrder.TITLE, ShelfLook.LIST))
+        assertEquals(Arrangement(BookOrder.TITLE, ShelfLook.LIST), storage.shelf.arrangement())
+        assertEquals("the shelf looked at is another matter", Shelf.Everything, storage.shelf.remembered())
+    }
+
+    @Test
+    fun linesDrawnInAnEpubAreKeptInTheOrderDrawnRemovedByIdAndGoWithTheirBook() = runTest {
+        val novel = Book(BookId("ink-novel"), "Novel", BookFormat.EPUB, PageCount(1), 1L)
+        storage.library.add(novel)
+        fun line(id: String, at: Long) = EpubInk(
+            id,
+            EpubLocation("{\"href\":\"c1.xhtml\"}", 0.5f),
+            listOf(InkSpot(0f, 0f), InkSpot(1.5f, -0.25f)),
+            InkColor(0xFF1447FF.toInt()),
+            width = 0.2f,
+            seeThrough = id == "marker",
+            createdAt = at,
+        )
+
+        storage.epubInks.add(novel.id, line("second", 20))
+        storage.epubInks.add(novel.id, line("marker", 30))
+        storage.epubInks.add(novel.id, line("first", 10))
+        assertEquals(listOf(line("first", 10), line("second", 20), line("marker", 30)), storage.epubInks.of(novel.id).first())
+
+        storage.epubInks.remove(novel.id, setOf("second", "never-there"))
+        assertEquals(listOf("first", "marker"), storage.epubInks.of(novel.id).first().map { it.id })
+
+        storage.library.remove(novel.id)
+        assertEquals(emptyList<EpubInk>(), storage.epubInks.of(novel.id).first())
     }
 
     @Test

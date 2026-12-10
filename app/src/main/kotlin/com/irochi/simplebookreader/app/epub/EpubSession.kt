@@ -9,11 +9,14 @@ import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TocEntry
-import kotlinx.coroutines.flow.Flow
 import java.io.Closeable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * One EPUB open for reading. The real one is backed by the EPUB engine, which draws the pages and
@@ -57,8 +60,17 @@ interface EpubSession : Closeable {
     /** Each tap on the middle of the page, away from the sides that turn it. */
     val middleTaps: Flow<Unit>
 
+    /** What the reader's hand asks of the pages: a tap at a side, or a finger dragging them. */
+    val asks: Flow<PageAsk> get() = emptyFlow()
+
+    /** Turns to the pages lying toward [toward], at once. False when there are none that way. */
+    fun turn(toward: Side): Boolean = false
+
     /** Draws these highlights over the text, replacing the ones drawn before. */
     fun show(highlights: List<EpubHighlight>)
+
+    /** The lines drawn by hand on the pages: drawing them, and finding letters and lines under a finger. */
+    val ink: InkPages get() = NoInkPages
 
     /** Turns this book's highlights into the form other readers exchange, and back. */
     val sharing: EpubSharing
@@ -92,4 +104,9 @@ interface EpubSharing {
 
     /** Where the bookmark is in this book, or null when the book has no such file. */
     fun placeOf(shared: SharedBookmark): EpubLocation?
+}
+
+/** Turns toward a side when pages lie that way; whether they do is not asked. */
+fun EpubSession.turnTo(toward: Side) {
+    if (!turn(toward)) return
 }

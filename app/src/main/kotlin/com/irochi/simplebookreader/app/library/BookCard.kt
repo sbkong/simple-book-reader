@@ -2,12 +2,15 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -19,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -62,6 +66,27 @@ internal fun BookCard(book: Book, covers: BookCovers, state: CardState) {
     }
 }
 
+/** One book as a line of the list: a small cover, the title and what it is. A ticked book has a tick at the end. */
+@Composable
+internal fun BookLine(book: Book, covers: BookCovers, state: CardState) {
+    val pick = stringResource(R.string.library_pick)
+    val line = Modifier
+        .fillMaxWidth()
+        .semantics { selected = state.picked }
+        .combinedClickable(onLongClick = state.onLongPress, onLongClickLabel = pick, onClick = state.onTouch)
+        .testTag(LibraryTags.line(book.id))
+        .padding(horizontal = 16.dp, vertical = 8.dp)
+    Row(line, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        CoverImage(covers.locate(book.id), book.title, Modifier.width(LINE_COVER.dp).aspectRatio(COVER_ASPECT_RATIO))
+        Column(Modifier.weight(1f)) {
+            val title = MaterialTheme.typography.titleMedium
+            Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = title)
+            Text(lengthOf(book), style = MaterialTheme.typography.bodySmall)
+        }
+        if (state.picked) Tick(Modifier)
+    }
+}
+
 /** A PDF says how many pages it has. An EPUB has no fixed pages, so it only says what it is. */
 @Composable
 private fun lengthOf(book: Book): String = when (book.format) {
@@ -79,3 +104,4 @@ private fun Tick(modifier: Modifier) {
 private const val COVER_ASPECT_RATIO = 0.72f
 private const val FRAME = 3
 private const val TICK = 28
+private const val LINE_COVER = 48

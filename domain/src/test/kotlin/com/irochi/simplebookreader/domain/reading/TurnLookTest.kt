@@ -1,0 +1,263 @@
+package com.irochi.simplebookreader.domain.reading
+
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.library.PageCount
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.math.cos
+
+class TurnLookTest {
+    private val twoToTwo = PagesTurned(leaving = 2, arriving = 2)
+    private val oneToOne = PagesTurned(leaving = 1, arriving = 1)
+
+    private fun flip(toward: Side, progress: Float, pages: PagesTurned = twoToTwo, forward: Side = Side.RIGHT) =
+        lookOf(Turning(TurnEffect.FLIP, toward, progress, pages, forward))
+
+    private fun assertSheet(expected: Sheet, actual: Sheet) {
+        assertEquals(expected.lifted, actual.lifted, 0.001f, "lifted")
+        assertEquals(expected.hinge, actual.hinge, 0.001f, "hinge")
+        assertEquals(expected.slid, actual.slid, 0.001f, "slid")
+        assertEquals(expected.strength, actual.strength, 0.001f, "strength")
+        assertEquals(expected.shade, actual.shade, 0.001f, "shade")
+    }
+
+    @Test
+    fun `before an open book is turned its pages lie flat and hide those to come`() {
+        val look = flip(Side.RIGHT, 0f)
+
+        assertFalse(look.arrivingOnTop)
+        assertSheet(Sheet(), look.leaving[0])
+        assertSheet(Sheet(lifted = 0f, hinge = 0f), look.leaving[1])
+        assertSheet(Sheet(strength = 0f), look.arriving[0])
+        assertSheet(Sheet(shade = 0.12f), look.arriving[1])
+    }
+
+    @Test
+    fun `in the first half the right page of an open book lifts about the spine`() {
+        val look = flip(Side.RIGHT, 0.25f)
+
+        assertFalse(look.arrivingOnTop)
+        assertSheet(Sheet(), look.leaving[0])
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), look.leaving[1])
+        assertSheet(Sheet(strength = 0f), look.arriving[0])
+        assertSheet(Sheet(shade = 0.06f), look.arriving[1])
+    }
+
+    @Test
+    fun `in the second half its other side comes down as the new left page`() {
+        val look = flip(Side.RIGHT, 0.75f)
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), look.arriving[0])
+        assertSheet(Sheet(), look.arriving[1])
+        assertSheet(Sheet(shade = 0.06f), look.leaving[0])
+        assertSheet(Sheet(strength = 0f), look.leaving[1])
+    }
+
+    @Test
+    fun `half-way the turning page stands on edge`() {
+        val look = flip(Side.RIGHT, 0.5f)
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(lifted = 90f, hinge = 1f, shade = 0.2f), look.arriving[0])
+        assertSheet(Sheet(shade = 0f), look.leaving[0])
+    }
+
+    @Test
+    fun `once turned the new pages lie flat and hide the old`() {
+        val look = flip(Side.RIGHT, 1f)
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(lifted = 0f, hinge = 1f), look.arriving[0])
+        assertSheet(Sheet(), look.arriving[1])
+        assertSheet(Sheet(strength = 0f), look.leaving[1])
+    }
+
+    @Test
+    fun `turning an open book the other way is the same seen in a mirror`() {
+        val first = flip(Side.LEFT, 0.25f)
+        assertFalse(first.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), first.leaving[0])
+        assertSheet(Sheet(), first.leaving[1])
+        assertSheet(Sheet(shade = 0.06f), first.arriving[0])
+        assertSheet(Sheet(strength = 0f), first.arriving[1])
+
+        val second = flip(Side.LEFT, 0.75f)
+        assertTrue(second.arrivingOnTop)
+        assertSheet(Sheet(), second.arriving[0])
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), second.arriving[1])
+        assertSheet(Sheet(strength = 0f), second.leaving[0])
+        assertSheet(Sheet(shade = 0.06f), second.leaving[1])
+    }
+
+    @Test
+    fun `going on a single page lifts about the edge it is bound at and shows the next under it`() {
+        val look = flip(Side.RIGHT, 0.5f, oneToOne)
+
+        assertFalse(look.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), look.leaving.single())
+        assertSheet(Sheet(shade = 0.06f), look.arriving.single())
+    }
+
+    @Test
+    fun `going back the page before comes down over the one being read`() {
+        val look = flip(Side.LEFT, 0.25f, oneToOne)
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(lifted = 75.522f, hinge = 0f, shade = 0.15f), look.arriving.single())
+        assertSheet(Sheet(shade = 0.03f), look.leaving.single())
+    }
+
+    @Test
+    fun `a book read from right to left is bound at the right edge`() {
+        val on = flip(Side.LEFT, 0.5f, oneToOne, forward = Side.LEFT)
+        assertFalse(on.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), on.leaving.single())
+
+        val back = flip(Side.RIGHT, 0.5f, oneToOne, forward = Side.LEFT)
+        assertTrue(back.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), back.arriving.single())
+    }
+
+    @Test
+    fun `a cover standing alone opens as one sheet and two pages close as one over it`() {
+        val opening = flip(Side.RIGHT, 0.5f, PagesTurned(leaving = 1, arriving = 2))
+        assertEquals(1, opening.leaving.size)
+        assertEquals(2, opening.arriving.size)
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), opening.leaving.single())
+        opening.arriving.forEach { assertSheet(Sheet(shade = 0.06f), it) }
+
+        val turningOn = flip(Side.RIGHT, 0.5f, PagesTurned(leaving = 2, arriving = 1))
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), turningOn.leaving[0])
+        assertSheet(Sheet(lifted = 60f, hinge = -1f, shade = 0.1f), turningOn.leaving[1])
+
+        val rightToLeft = flip(Side.LEFT, 0.5f, PagesTurned(leaving = 2, arriving = 1), forward = Side.LEFT)
+        assertSheet(Sheet(lifted = 60f, hinge = 2f, shade = 0.1f), rightToLeft.leaving[0])
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), rightToLeft.leaving[1])
+    }
+
+    @Test
+    fun `the free edge of a lifting page is seen to cross it evenly, keeping up with the finger`() {
+        listOf(0.1f, 0.3f, 0.6f, 0.9f).forEach { progress ->
+            val lifted = flip(Side.RIGHT, progress, oneToOne).leaving.single().lifted
+            assertEquals(1f - progress, cos(Math.toRadians(lifted.toDouble())).toFloat(), 0.001f)
+        }
+    }
+
+    @Test
+    fun `sliding pages cross the screen together`() {
+        val toRight = lookOf(Turning(TurnEffect.SLIDE, Side.RIGHT, 0.25f, twoToTwo, Side.RIGHT))
+        assertTrue(toRight.arrivingOnTop)
+        toRight.leaving.forEach { assertSheet(Sheet(slid = -0.25f), it) }
+        toRight.arriving.forEach { assertSheet(Sheet(slid = 0.75f), it) }
+
+        val toLeft = lookOf(Turning(TurnEffect.SLIDE, Side.LEFT, 0.25f, oneToOne, Side.RIGHT))
+        assertSheet(Sheet(slid = 0.25f), toLeft.leaving.single())
+        assertSheet(Sheet(slid = -0.75f), toLeft.arriving.single())
+    }
+
+    @Test
+    fun `fading pages grow stronger over the ones they replace`() {
+        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.4f, oneToOne, Side.RIGHT))
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(), look.leaving.single())
+        assertSheet(Sheet(strength = 0.4f), look.arriving.single())
+    }
+
+    @Test
+    fun `without an effect the new pages are simply there`() {
+        val look = lookOf(Turning(TurnEffect.NONE, Side.RIGHT, 0.4f, PagesTurned(2, 1), Side.RIGHT))
+
+        assertTrue(look.arrivingOnTop)
+        look.leaving.forEach { assertSheet(Sheet(strength = 0f), it) }
+        assertSheet(Sheet(), look.arriving.single())
+    }
+
+    @Test
+    fun `a turn never goes past its ends`() {
+        assertSheet(Sheet(lifted = 0f, hinge = 0f), flip(Side.RIGHT, -0.5f, oneToOne).leaving.single())
+        assertSheet(Sheet(lifted = 90f, hinge = 0f, shade = 0.2f), flip(Side.RIGHT, 1.5f, oneToOne).leaving.single())
+        val slid = lookOf(Turning(TurnEffect.SLIDE, Side.RIGHT, 3f, oneToOne, Side.RIGHT))
+        assertSheet(Sheet(slid = 0f), slid.arriving.single())
+    }
+
+    private val ten = PageCount(10)
+    private val facing = ReadingLayout(ViewMode.Spread(coverAlone = true), PageTurnDirection.LEFT_TO_RIGHT)
+
+    @Test
+    fun `the view a turn away lies where the book goes on, or back the other way`() {
+        assertEquals(PageIndex(3), anchorToward(Side.RIGHT, PageIndex(1), ten, facing))
+        assertEquals(PageIndex(0), anchorToward(Side.LEFT, PageIndex(1), ten, facing))
+        assertEquals(PageIndex(3), anchorToward(Side.RIGHT, PageIndex(2), ten, facing), "from either page of a view")
+
+        val rightToLeft = facing.copy(direction = PageTurnDirection.RIGHT_TO_LEFT)
+        assertEquals(PageIndex(3), anchorToward(Side.LEFT, PageIndex(1), ten, rightToLeft))
+        assertEquals(PageIndex(0), anchorToward(Side.RIGHT, PageIndex(1), ten, rightToLeft))
+    }
+
+    @Test
+    fun `nothing lies beyond either end of the book`() {
+        assertNull(anchorToward(Side.LEFT, PageIndex(0), ten, facing))
+        assertNull(anchorToward(Side.RIGHT, PageIndex(9), ten, facing))
+        assertNull(anchorToward(Side.RIGHT, PageIndex(0), PageCount(1), ReadingLayout.DEFAULT))
+    }
+
+    @Test
+    fun `a change of page is a turn only when the views are neighbours`() {
+        val single = ReadingLayout.DEFAULT
+
+        assertEquals(Side.RIGHT, sideOfTurn(PageIndex(4), PageIndex(5), ten, single))
+        assertEquals(Side.LEFT, sideOfTurn(PageIndex(4), PageIndex(3), ten, single))
+        assertNull(sideOfTurn(PageIndex(4), PageIndex(6), ten, single))
+        assertNull(sideOfTurn(PageIndex(4), PageIndex(4), ten, single))
+        assertEquals(Side.RIGHT, sideOfTurn(PageIndex(1), PageIndex(3), ten, facing))
+        assertNull(sideOfTurn(PageIndex(1), PageIndex(5), ten, facing))
+    }
+
+    @Test
+    fun `a picture of the pages being left lifts away from the side it is pushed to`() {
+        val on = curtainLookOf(TurnEffect.FLIP, Side.RIGHT, 0.5f)
+        assertFalse(on.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), on.leaving.single())
+        assertSheet(Sheet(shade = 0.06f), on.arriving.single())
+
+        val back = curtainLookOf(TurnEffect.FLIP, Side.LEFT, 0.5f)
+        assertFalse(back.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), back.leaving.single())
+    }
+
+    @Test
+    fun `the picture slides off with the arriving pages behind it, or fades over them`() {
+        val slid = curtainLookOf(TurnEffect.SLIDE, Side.LEFT, 0.25f)
+        assertSheet(Sheet(slid = 0.25f), slid.leaving.single())
+        assertSheet(Sheet(slid = -0.75f), slid.arriving.single())
+
+        val faded = curtainLookOf(TurnEffect.FADE, Side.RIGHT, 0.25f)
+        assertFalse(faded.arrivingOnTop)
+        assertSheet(Sheet(strength = 0.75f), faded.leaving.single())
+        assertSheet(Sheet(), faded.arriving.single())
+        assertSheet(Sheet(strength = 0f), curtainLookOf(TurnEffect.FADE, Side.RIGHT, 2f).leaving.single())
+    }
+
+    @Test
+    fun `a tap in an outer third of the pages asks for a turn toward that side`() {
+        assertEquals(Side.LEFT, PageAsk.sideTappedAt(299f, 900))
+        assertNull(PageAsk.sideTappedAt(300f, 900))
+        assertNull(PageAsk.sideTappedAt(600f, 900))
+        assertEquals(Side.RIGHT, PageAsk.sideTappedAt(601f, 900))
+    }
+
+    @Test
+    fun `a drag pulls pages in from the side it moves away from, once it is long enough`() {
+        assertEquals(Side.RIGHT, PageAsk.sidePulled(-80f))
+        assertEquals(Side.LEFT, PageAsk.sidePulled(80f))
+        assertNull(PageAsk.sidePulled(-79f))
+        assertNull(PageAsk.sidePulled(79f))
+        assertEquals(Side.LEFT, Side.RIGHT.other)
+        assertEquals(Side.RIGHT, Side.LEFT.other)
+    }
+}
