@@ -40,8 +40,8 @@ class AnnotationListTest {
     private val drawn = mutableListOf<PageAnnotation>()
 
     private fun listing() = AnnotationListing(
-        saved = listOf(SavedAnnotation(0, inFile), SavedAnnotation(1, highlight)),
-        waiting = listOf(waiting),
+        inFile = listOf(SavedAnnotation(0, inFile), SavedAnnotation(1, highlight)),
+        drawn = listOf(waiting),
         onErase = { gone, other ->
             done += "erase ${gone.index}"
             other?.let { drawn += it }

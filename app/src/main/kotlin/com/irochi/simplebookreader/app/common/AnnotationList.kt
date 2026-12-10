@@ -35,25 +35,26 @@ import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
  */
 class ListedAnnotation(
     val annotation: PageAnnotation,
-    val unsaved: Boolean,
     val onDelete: () -> Unit,
     val onRewrite: ((String) -> Unit)? = null,
 )
 
 /** What the list needs to know about the book's annotations and what can be done with them. */
 class AnnotationListing(
-    val saved: List<SavedAnnotation>,
-    val waiting: List<PageAnnotation>,
-    /** Takes a saved annotation out of the file; with a second one, that one takes its place. */
+    /** The annotations that were inside the book's file all along and are still shown. */
+    val inFile: List<SavedAnnotation>,
+    /** What the reader has drawn. */
+    val drawn: List<PageAnnotation>,
+    /** Erases one of the file's own; with a second one, that one takes its place. */
     val onErase: (SavedAnnotation, PageAnnotation?) -> Unit,
-    /** Drops an annotation still waiting; with a second one, that one takes its place. */
+    /** Drops one the reader drew; with a second one, that one takes its place. */
     val onDiscard: (PageAnnotation, PageAnnotation?) -> Unit,
 ) {
-    /** Everything in the book from front to back; on a page, what is saved comes before what is waiting. */
+    /** Everything in the book from front to back; on a page, the file's own come before the reader's. */
     fun lines(): List<ListedAnnotation> =
         (
-            saved.map { listed(it.annotation, unsaved = false) { other -> onErase(it, other) } } +
-                waiting.map { listed(it, unsaved = true) { other -> onDiscard(it, other) } }
+            inFile.map { listed(it.annotation) { other -> onErase(it, other) } } +
+                drawn.map { listed(it) { other -> onDiscard(it, other) } }
             ).sortedBy { it.annotation.page.value }
 
     /**
@@ -61,14 +62,10 @@ class AnnotationListing(
      * one. A note is rewritten that way: one with the new words takes the old one's place in the
      * same spot, as a single step to undo.
      */
-    private fun listed(
-        annotation: PageAnnotation,
-        unsaved: Boolean,
-        change: (PageAnnotation?) -> Unit,
-    ): ListedAnnotation {
+    private fun listed(annotation: PageAnnotation, change: (PageAnnotation?) -> Unit): ListedAnnotation {
         val note = annotation as? PageAnnotation.Note
         val rewrite = note?.let { old -> { words: String -> if (words != old.text) change(old.copy(text = words)) } }
-        return ListedAnnotation(annotation, unsaved, { change(null) }, rewrite)
+        return ListedAnnotation(annotation, { change(null) }, rewrite)
     }
 }
 
@@ -120,7 +117,7 @@ private fun NoteRewriting(line: ListedAnnotation?, onDone: () -> Unit) {
     )
 }
 
-/** "Page 6 · Note: check this", with a mark when it has not reached the file yet. */
+/** "Page 6 · Note: check this". */
 @Composable
 private fun describe(line: ListedAnnotation): String {
     val annotation = line.annotation
@@ -131,6 +128,5 @@ private fun describe(line: ListedAnnotation): String {
         is PageAnnotation.Note -> stringResource(R.string.annotation_note, annotation.text)
     }
     val place = stringResource(R.string.book_page, annotation.page.pageNumber)
-    val unsaved = if (line.unsaved) " " + stringResource(R.string.annotation_unsaved) else ""
-    return "$place · $kind$unsaved"
+    return "$place · $kind"
 }

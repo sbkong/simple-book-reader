@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.engine.pdf
 
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -55,6 +56,10 @@ internal fun PdfiumDocument.annotations(page: PageIndex): List<SavedAnnotation> 
     }
     found
 }
+
+/** Hides or shows again one annotation of the open document. The file is not touched. */
+internal fun PdfiumDocument.setHidden(mark: FileMark, hidden: Boolean): Boolean =
+    locked { PdfiumAnnotationNative.setHidden(it, mark.page.value, mark.index, hidden) }
 
 internal fun PdfiumDocument.remove(saved: SavedAnnotation): Boolean =
     locked { PdfiumAnnotationNative.remove(it, saved.annotation.page.value, saved.index) }

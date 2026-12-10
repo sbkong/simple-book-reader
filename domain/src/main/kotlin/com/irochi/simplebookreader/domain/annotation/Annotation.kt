@@ -15,7 +15,11 @@ data class PagePoint(val x: Float, val y: Float) {
 @JvmInline
 value class InkColor(val argb: Int)
 
-enum class PenKind { PEN, HIGHLIGHTER }
+/**
+ * What a line was drawn with. A tape is a broad band laid over something to cover it: it covers
+ * while its colour is solid, and shows what is under it once it has been made see-through.
+ */
+enum class PenKind { PEN, HIGHLIGHTER, TAPE }
 
 /**
  * One line drawn without lifting the pen. [widthOfPage] is the line's thickness as a fraction of

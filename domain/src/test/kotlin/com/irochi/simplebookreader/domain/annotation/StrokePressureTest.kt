@@ -64,12 +64,4 @@ class StrokePressureTest {
         assertNull(decodeAnnotation(page, pen + "0.1,0.2,hard 0.3,0.4,0.5"), "pressure that is not a number")
         assertNull(decodeAnnotation(page, pen + "0.1,0.2,0.5,0.5 0.3,0.4,0.5,0.5"), "too many numbers")
     }
-
-    @Test
-    fun `two lines along the same path are the same line whatever the pressure`() {
-        val light = PageAnnotation.Ink(page, pressed(0.1f, 0.1f, 0.1f))
-        val asReadFromAFile = PageAnnotation.Ink(page, Stroke(points, black, 0.01f, PenKind.PEN))
-
-        assertTrue(light.isSameAs(asReadFromAFile), "a file gives back the path, not the pressure")
-    }
 }

@@ -113,7 +113,25 @@ internal data class BookmarkRow(
     val createdAt: Long,
 )
 
-/** One annotation waiting to be written into its book's file. Rows are read back in the order they were added. */
+/**
+ * An annotation that was inside a book's file all along and that the reader has erased. The file
+ * still holds it; this says not to show it, and to leave it out of an exported copy.
+ */
+@Entity(
+    tableName = "hidden_file_annotations",
+    primaryKeys = ["bookId", "page", "position"],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class HiddenFileAnnotationRow(val bookId: String, val page: Int, val position: Int)
+
+/** One annotation the reader made. Rows are read back in the order they were added. */
 @Entity(
     tableName = "pending_annotations",
     foreignKeys = [
@@ -342,14 +360,39 @@ internal interface PendingAnnotationDao {
     @Query("DELETE FROM pending_annotations WHERE bookId = :bookId")
     suspend fun clear(bookId: String)
 
+    /** The numbers the new rows were given, in the order of [rows]. */
     @Insert
-    suspend fun add(rows: List<PendingAnnotationRow>)
+    suspend fun add(rows: List<PendingAnnotationRow>): List<Long>
 
-    /** Swaps the whole waiting list in one step, so it is never seen half replaced. */
+    @Query("DELETE FROM pending_annotations WHERE id IN (:ids)")
+    suspend fun remove(ids: List<Long>)
+
+    /** Takes some rows out and puts others in, in one step, so the list is never seen half changed. */
     @Transaction
-    suspend fun replace(bookId: String, rows: List<PendingAnnotationRow>) {
-        clear(bookId)
-        add(rows)
+    suspend fun change(removed: List<Long>, added: List<PendingAnnotationRow>): List<Long> {
+        removed.chunked(MOST_IDS_AT_ONCE).forEach { remove(it) }
+        return add(added)
+    }
+
+    /** The file's own annotations the reader of this book has erased. */
+    @Query("SELECT * FROM hidden_file_annotations WHERE bookId = :bookId")
+    suspend fun hiddenOf(bookId: String): List<HiddenFileAnnotationRow>
+
+    @Query("DELETE FROM hidden_file_annotations WHERE bookId = :bookId")
+    suspend fun clearHidden(bookId: String)
+
+    @Insert
+    suspend fun addHidden(rows: List<HiddenFileAnnotationRow>)
+
+    @Transaction
+    suspend fun replaceHidden(bookId: String, rows: List<HiddenFileAnnotationRow>) {
+        clearHidden(bookId)
+        addHidden(rows)
+    }
+
+    companion object {
+        /** A query takes only so many values at once. */
+        const val MOST_IDS_AT_ONCE = 500
     }
 }
 
@@ -389,6 +432,7 @@ internal interface EpubDao {
         EpubTypographyRow::class,
         BookmarkRow::class,
         PendingAnnotationRow::class,
+        HiddenFileAnnotationRow::class,
         EpubHighlightRow::class,
         SettingRow::class,
         BookFingerprintRow::class,
@@ -396,7 +440,7 @@ internal interface EpubDao {
         BookFolderRow::class,
         BookReadRow::class,
     ],
-    version = 14,
+    version = 15,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -411,6 +455,7 @@ internal interface EpubDao {
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

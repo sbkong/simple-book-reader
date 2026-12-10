@@ -283,6 +283,26 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun annotationsFromBeforeTheyStayedInTheAppAreKeptAndNothingIsErasedYet() {
+        helper.createDatabase(14).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('b1', 'Kept', 'PDF', 10, 5)")
+            old.execSQL("INSERT INTO pending_annotations (bookId, page, payload) VALUES ('b1', 3, 'N|0.5,0.5|kept')")
+        }
+
+        helper.runMigrationsAndValidate(15).use { migrated ->
+            migrated.prepare("SELECT page, payload FROM pending_annotations WHERE bookId = 'b1'").use { rows ->
+                assertTrue(rows.step())
+                assertEquals(3, rows.getInt(0))
+                assertEquals("N|0.5,0.5|kept", rows.getText(1))
+            }
+            migrated.prepare("SELECT COUNT(*) FROM hidden_file_annotations").use { rows ->
+                assertTrue(rows.step())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

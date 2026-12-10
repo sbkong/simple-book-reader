@@ -158,10 +158,11 @@ object EnginesModule {
     fun engines(storage: LibraryStorage, epubs: EpubBooks, keys: OpenKeys, covers: BookCovers): Engines {
         // One for the whole app, so a pen just used on one page is known on the next.
         val hands = PalmGuard()
-        val unlockForGood = UnlockForGood(PdfiumUnlocker(), storage.files, covers)
+        val unlockForGood = UnlockForGood(PdfiumUnlocker(), storage.files, covers, storage.noteUnsealer)
         return Engines(
             openPages = { book ->
-                PdfPages(storage.files.locate(book.id, book.format).path, book.id, keys, unlockForGood.of(book))
+                val path = storage.files.locate(book.id, book.format).path
+                PdfPages(path, book.id, keys, unlockForGood.of(book), storage.annotationJournal)
             },
             openEpub = { book, from ->
                 epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
@@ -170,6 +171,7 @@ object EnginesModule {
                 val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly)
                 LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
             },
+            writeCopy = PdfCopies(storage.files, keys)::write,
         )
     }
 }

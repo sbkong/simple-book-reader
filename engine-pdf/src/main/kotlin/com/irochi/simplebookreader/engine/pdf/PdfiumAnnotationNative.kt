@@ -39,6 +39,10 @@ internal object PdfiumAnnotationNative {
     @JvmStatic
     external fun remove(handle: Long, page: Int, annotation: Int): Boolean
 
+    /** Marks an annotation of the open document as hidden, or not; the file is not touched. */
+    @JvmStatic
+    external fun setHidden(handle: Long, page: Int, annotation: Int, hidden: Boolean): Boolean
+
     @JvmStatic
     external fun save(handle: Long, path: String): Boolean
 

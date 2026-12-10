@@ -1,39 +1,42 @@
 package com.irochi.simplebookreader.app
 
-import dagger.hilt.android.HiltAndroidApp
-import javax.inject.Inject
-import javax.inject.Singleton
 import android.app.Application
 import android.graphics.Bitmap
 import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.BookExporter
+import com.irochi.simplebookreader.app.annotate.ExportParts
 import com.irochi.simplebookreader.app.annotate.WetInk
-import com.irochi.simplebookreader.app.epub.EpubNotes
+import com.irochi.simplebookreader.app.common.ErasedHidden
 import com.irochi.simplebookreader.app.epub.EpubFinding
+import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
 import com.irochi.simplebookreader.app.epub.NotesPlaces
 import com.irochi.simplebookreader.app.reader.Doors
 import com.irochi.simplebookreader.app.reader.OpenKeys
-import com.irochi.simplebookreader.app.reader.unlock
 import com.irochi.simplebookreader.app.reader.PageSource
+import com.irochi.simplebookreader.app.reader.unlock
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
+import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.MarkedText
+import com.irochi.simplebookreader.domain.annotation.NoteChanges
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
+import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.BookUnlocker
+import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.library.NoUnlocker
 import com.irochi.simplebookreader.domain.library.ProbeByFormat
-import com.irochi.simplebookreader.domain.library.ImportBook
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
@@ -44,6 +47,9 @@ import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubReading
 import com.irochi.simplebookreader.engine.pdf.PdfBook
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,7 +69,22 @@ class Engines(
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
     /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
     val wetInk: WetInk? = null,
+    /** Writes a changed copy of a PDF book to a path; see [ExportParts.writeCopy]. */
+    val writeCopy: suspend (Book, String, NoteChanges) -> Boolean = { _, _, _ -> false },
 )
+
+/** A journal for a book nothing was ever erased from. */
+private object NoErasing : AnnotationJournal {
+    override suspend fun waiting(book: BookId): List<PageAnnotation> = emptyList()
+
+    override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) = Unit
+}
+
+/** Writes copies of the library's PDF books with changes made in them, each with the password it is open with. */
+internal class PdfCopies(private val files: BookFiles, private val keys: OpenKeys) {
+    suspend fun write(book: Book, target: String, changes: NoteChanges): Boolean =
+        writePdfCopy(files.locate(book.id, book.format).path, keys.of(book.id), target, changes)
+}
 
 /**
  * What the screens are handed that is not a view model's business: the engines that draw books,
@@ -85,11 +106,14 @@ class AppContainer @Inject constructor(
     /** The passwords of the protected books that are open; a closed book's is to be forgotten. */
     val keys: OpenKeys = checks.keys
 
-    /** Saves started as a screen closes must be able to finish, so desks do their work in this scope. */
+    /** What is being written down as a screen closes must still get there, so desks do their work in this scope. */
     private val longLived = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Copies books out of the library for the reader. */
-    val exporter = BookExporter(storage.files, longLived)
+    /** Copies books out of the library for the reader, with their annotations written into the copy. */
+    val exporter = BookExporter(
+        ExportParts(storage.files, storage.outside, ::journalOf, engines.writeCopy, storage.exportsFolder),
+        longLived,
+    )
 
     /** Takes EPUB highlights and notes out of the app and brings others in. */
     val epubNotes = EpubNotes(
@@ -99,7 +123,10 @@ class AppContainer @Inject constructor(
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
-        AnnotationDesk(book.id, storage.annotationJournal, file, longLived, storage.pens, storage.lastTool)
+        AnnotationDesk(book.id, journalOf(book.id), file, longLived, storage.pens, storage.lastTool)
+
+    /** A protected book that is open keeps its annotations under the password it was opened with. */
+    private fun journalOf(book: BookId) = storage.journalOf(book, keys.of(book))
 }
 
 internal class PdfPages(
@@ -108,6 +135,8 @@ internal class PdfPages(
     private val keys: OpenKeys,
     /** Takes the protection off the library's copy with its password; false when the password is wrong. */
     private val removeProtection: suspend (String) -> Boolean = { false },
+    /** Where it is kept which of the file's own annotations the reader has erased. */
+    journal: AnnotationJournal = NoErasing,
 ) : PageSource {
     private val book = PdfBook(path, password = keys.of(id))
 
@@ -121,6 +150,8 @@ internal class PdfPages(
 
     override val annotations: AnnotationFile = book.annotations
 
+    private val erasedHidden = ErasedHidden(book.annotations, journal, id)
+
     override suspend fun signed(): Boolean = book.annotations.signed()
 
     override suspend fun render(
@@ -128,7 +159,10 @@ internal class PdfPages(
         box: PixelSize,
         cropMargins: Boolean,
         highlight: TextRange?,
-    ): Bitmap? = book.pages.render(page, box, cropMargins, highlight)
+    ): Bitmap? {
+        erasedHidden.done()
+        return book.pages.render(page, box, cropMargins, highlight)
+    }
 
     override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = book.pages.partShown(page, cropMargins)
 
@@ -141,6 +175,13 @@ internal class PdfPages(
 
     override fun close() = book.close()
 }
+
+/**
+ * Writes a copy of the PDF at [original] to [target] with [changes] made in it. The original is
+ * opened a second time for this, apart from the one being read, and is itself left as it is.
+ */
+internal suspend fun writePdfCopy(original: String, password: String?, target: String, changes: NoteChanges): Boolean =
+    PdfBook(original, Dispatchers.IO, password).use { it.annotations.copyTo(target, changes.gone, changes.added) }
 
 /** Shows a Readium EPUB in whatever screen the container view belongs to. */
 internal class ReadiumSession(private val reading: EpubReading) : EpubSession {

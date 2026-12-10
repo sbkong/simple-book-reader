@@ -114,7 +114,7 @@ class EraserAndToolMemoryTest {
     }
 
     @Test
-    fun `cutting a line already in the file takes it out of the file and leaves the pieces waiting`() {
+    fun `cutting a line of the file's own hides it and leaves the pieces as the reader's`() {
         pens.kept.value = Pens(eraserCuts = true)
         file.inFile += long
         val desk = desk()
@@ -122,7 +122,8 @@ class EraserAndToolMemoryTest {
 
         desk.eraseAt(page, PagePoint(0.5f, 0.2f), pageAspect = 1f)
 
-        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(emptyList<PageAnnotation>(), file.shown)
+        assertEquals(listOf<PageAnnotation>(long), file.inFile, "the file itself is not written to")
         assertEquals(2, pending(desk).size)
         assertTrue(desk.state.value.fileRevision > before, "the page is drawn again without the line")
         desk.undo()

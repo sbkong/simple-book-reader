@@ -31,7 +31,15 @@ interface InkActions {
  * and highlighter lines are drawn by the low-latency surface while the pen is down; without it
  * they are drawn the ordinary way, a frame behind the pen.
  */
-class InkLayer(val state: DeskState, val actions: InkActions, val wet: WetInk? = null)
+class InkLayer(
+    val state: DeskState,
+    val actions: InkActions,
+    val wet: WetInk? = null,
+    /** Picks lines out and changes them; without it the selection tool does nothing. */
+    val selecting: SelectionDesk? = null,
+    /** Restyles lines and turns tapes over; without it those tools do nothing. */
+    val touchUps: TouchUps? = null,
+)
 
 /**
  * A line as the low-latency surface should draw it; [widthPx] is its width on screen under a
@@ -87,13 +95,29 @@ object AnnotateTags {
     const val REDO = "annotate-redo"
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
-    const val SAVE_FAILED = "annotate-save-failed"
     const val PEN_ONLY = "annotate-pen-only"
     const val ERASER_WHOLE = "annotate-eraser-whole"
     const val ERASER_PART = "annotate-eraser-part"
-    const val SAVE_RETRY = "annotate-save-retry"
-    const val SIGNED_CONTINUE = "annotate-signed-continue"
-    const val SIGNED_CANCEL = "annotate-signed-cancel"
+    const val TOOL_BOX = "annotate-tool-box"
+    const val SHAPES = "annotate-shapes"
+    const val STRAIGHT = "annotate-straight"
+    const val ERASE_PAGE = "annotate-erase-page"
+    const val SELECT_ALL = "annotate-select-all"
+    const val SELECT_BOX = "annotate-select-box"
+    const val SELECT_FREE = "annotate-select-free"
+    const val SELECT_PARTLY = "annotate-select-partly"
+    const val TAPES_LIFTED = "annotate-tapes-lifted"
+    const val TAPES_CLEAR = "annotate-tapes-clear"
+    const val SELECTION_BAR = "annotate-selection-bar"
+    const val CUT = "annotate-cut"
+    const val COPY = "annotate-copy"
+    const val DELETE = "annotate-delete"
+    const val PASTE = "annotate-paste"
+    const val SELECTION_AREA = "annotate-selection-area"
+
+    fun quick(name: String) = "annotate-quick-$name"
+
+    fun erases(name: String) = "annotate-erases-$name"
 
     fun tool(tool: Tool) = "annotate-tool-${tool.name}"
 

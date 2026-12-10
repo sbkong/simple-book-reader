@@ -58,7 +58,7 @@ class SearchStepsTest {
         ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
     private val tools = ReaderTools(
         openPages = { pages },
-        onExport = { _, _ -> },
+        onExport = { },
         deskFor = { book, file ->
             AnnotationDesk(book.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), InMemoryPens())
         },

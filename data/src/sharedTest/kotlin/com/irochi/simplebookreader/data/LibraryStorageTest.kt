@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.MarkerColor
@@ -180,15 +181,17 @@ class LibraryStorageTest {
         assertEquals(emptyList<Bookmark>(), storage.bookmarks.of(older.id).first())
     }
 
+    private val line = PageAnnotation.Ink(
+        PageIndex(3),
+        Stroke(listOf(PagePoint(0.1f, 0.2f), PagePoint(0.4f, 0.2f)), InkColor(-65536), 0.004f, PenKind.PEN),
+    )
+    private val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "메모 | note")
+    private val other = PageAnnotation.Note(PageIndex(1), PagePoint(0.2f, 0.2f), "other")
+
     @Test
-    fun annotationsWaitingToBeSavedAreKeptPerBookInTheOrderDrawnAndReplacedTogether() = runTest {
+    fun whatTheReaderDrewIsKeptPerBookInTheOrderDrawnAndReplacedTogether() = runTest {
         storage.library.add(older)
         storage.library.add(newer)
-        val line = PageAnnotation.Ink(
-            PageIndex(3),
-            Stroke(listOf(PagePoint(0.1f, 0.2f), PagePoint(0.4f, 0.2f)), InkColor(-65536), 0.004f, PenKind.PEN),
-        )
-        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "메모 | note")
 
         assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
         storage.annotationJournal.replace(older.id, listOf(line, note))
@@ -199,6 +202,163 @@ class LibraryStorageTest {
         assertEquals(listOf(note), storage.annotationJournal.waiting(older.id))
         storage.annotationJournal.replace(older.id, emptyList())
         assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+    }
+
+    @Test
+    fun manyChangesOneAfterAnotherLeaveExactlyWhatWasLastAskedFor() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val journal = storage.annotationJournal
+
+        journal.replace(older.id, listOf(line))
+        journal.replace(older.id, listOf(line, note))
+        journal.replace(newer.id, listOf(other))
+        journal.replace(older.id, listOf(line, note, line))
+        assertEquals("the same line drawn twice is kept twice", listOf(line, note, line), journal.waiting(older.id))
+
+        journal.replace(older.id, listOf(note, line))
+        journal.replace(older.id, listOf(note, line, other))
+        assertEquals(listOf(note, line, other), journal.waiting(older.id))
+        assertEquals(listOf(other), journal.waiting(newer.id))
+    }
+
+    @Test
+    fun whatWasReadBackCanBeChangedFurtherWithoutLosingAnything() = runTest {
+        storage.library.add(older)
+        storage.annotationJournal.replace(older.id, listOf(line, note))
+
+        val read = storage.annotationJournal.waiting(older.id)
+        storage.annotationJournal.replace(older.id, read + other)
+        storage.annotationJournal.replace(older.id, read.drop(1) + other)
+
+        assertEquals(listOf(note, other), storage.annotationJournal.waiting(older.id))
+    }
+
+    @Test
+    fun theFilesOwnAnnotationsTheReaderErasedAreRememberedPerBookAndGoWithTheBook() = runTest {
+        storage.library.add(older)
+        storage.library.add(newer)
+        val marks = setOf(FileMark(PageIndex(0), 2), FileMark(PageIndex(4), 0))
+
+        assertEquals(emptySet<FileMark>(), storage.annotationJournal.hidden(older.id))
+        storage.annotationJournal.hide(older.id, marks)
+        assertEquals(marks, storage.annotationJournal.hidden(older.id))
+        assertEquals(emptySet<FileMark>(), storage.annotationJournal.hidden(newer.id))
+
+        storage.annotationJournal.hide(older.id, marks + FileMark(PageIndex(4), 1))
+        assertEquals(3, storage.annotationJournal.hidden(older.id).size)
+
+        storage.library.remove(older.id)
+        assertEquals(emptySet<FileMark>(), storage.annotationJournal.hidden(older.id))
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+    }
+
+    @Test
+    fun aProtectedBooksAnnotationsCannotBeReadWithoutItsPassword() = runTest {
+        storage.library.add(older)
+        storage.journalOf(older.id, "secret").replace(older.id, listOf(line, note))
+
+        assertEquals(listOf(line, note), storage.journalOf(older.id, "secret").waiting(older.id))
+        assertEquals(emptyList<PageAnnotation>(), storage.journalOf(older.id, "guess").waiting(older.id))
+        assertEquals(emptyList<PageAnnotation>(), storage.journalOf(older.id, null).waiting(older.id))
+    }
+
+    @Test
+    fun whoeverCannotReadAProtectedBooksAnnotationsDoesNotDestroyThemEither() = runTest {
+        storage.library.add(older)
+        storage.journalOf(older.id, "secret").replace(older.id, listOf(line, note))
+
+        storage.noteUnsealer.unseal(older.id, "guess")
+        storage.journalOf(older.id, null).replace(older.id, emptyList())
+        storage.journalOf(older.id, "guess").replace(older.id, emptyList())
+
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+        assertEquals(listOf(line, note), storage.journalOf(older.id, "secret").waiting(older.id))
+    }
+
+    @Test
+    fun whenABooksProtectionIsTakenOffItsAnnotationsAreReadWithoutThePasswordInTheSameOrder() = runTest {
+        storage.library.add(older)
+        storage.journalOf(older.id, "secret").replace(older.id, listOf(line, note, other))
+
+        storage.noteUnsealer.unseal(older.id, "secret")
+
+        assertEquals(listOf(line, note, other), storage.journalOf(older.id, null).waiting(older.id))
+        storage.noteUnsealer.unseal(older.id, "secret")
+        val again = storage.annotationJournal.waiting(older.id)
+        assertEquals("doing it again changes nothing", listOf(line, note, other), again)
+    }
+
+    @Test
+    fun annotationsLeftOpenInAProtectedBookAreSealedWhenItIsNextOpened() = runTest {
+        // The app was cut short after the annotations were freed and before the file was.
+        storage.library.add(older)
+        storage.annotationJournal.replace(older.id, listOf(line, note))
+
+        val sealed = storage.journalOf(older.id, "secret")
+        assertEquals(listOf(line, note), sealed.waiting(older.id))
+        sealed.replace(older.id, listOf(line, note, other))
+
+        assertEquals(emptyList<PageAnnotation>(), storage.annotationJournal.waiting(older.id))
+        assertEquals(listOf(line, note, other), storage.journalOf(older.id, "secret").waiting(older.id))
+    }
+
+    @Test
+    fun sealedTextShowsNothingOfWhatItHoldsAndOpensOnlyWithTheSamePasswordForTheSameBook() {
+        val seal = NoteSeal("secret", "notes:a", rounds = 1_000)
+        val sealed = seal.seal("N|0.5,0.5|메모 words")
+
+        assertTrue(NoteSeal.isSealed(sealed))
+        assertFalse(NoteSeal.isSealed("N|0.5,0.5|메모 words"))
+        assertFalse(sealed.contains("words"))
+        assertEquals("N|0.5,0.5|메모 words", seal.open(sealed))
+        assertTrue("sealed anew each time", sealed != seal.seal("N|0.5,0.5|메모 words"))
+        assertNull(NoteSeal("other", "notes:a", rounds = 1_000).open(sealed))
+        assertNull(NoteSeal("secret", "notes:b", rounds = 1_000).open(sealed))
+        assertNull(NoteSeal("secret", "notes:a", rounds = 999).open(sealed))
+        assertNull("damaged", seal.open(sealed.dropLast(6) + "AAAAAA"))
+        assertNull("cut short", seal.open("S|AAAA"))
+        assertNull("not sealed text at all", seal.open("S|not base64 !!"))
+    }
+
+    @Test
+    fun aSealIsMadeOnceForTheBookInHandAndAnewForAnotherBookOrPassword() {
+        val seals = NoteSeals(rounds = 1_000)
+        val first = seals.of("a", "secret")
+
+        assertTrue(first === seals.of("a", "secret"))
+        assertTrue(first !== seals.of("a", "other"))
+        assertTrue(first !== seals.of("b", "secret"))
+        assertNull(seals.of("b", "secret").open(first.seal("text")))
+        assertEquals("text", seals.of("a", "secret").open(first.seal("text")))
+    }
+
+    @Test
+    fun onlyWhatDiffersIsWrittenWhenTheJournalChanges() {
+        fun text(name: String) = Written(0, name)
+        val kept = listOf(Kept(1, text("a")), Kept(2, text("b")), Kept(3, text("a")))
+
+        val same = changeFrom(kept, listOf(text("a"), text("b"), text("a")))
+        assertEquals(emptyList<Long>(), same.gone)
+        assertEquals(emptyList<Written>(), same.fresh)
+
+        val oneMore = changeFrom(kept, listOf(text("a"), text("b"), text("a"), text("c"), text("a")))
+        assertEquals(emptyList<Long>(), oneMore.gone)
+        assertEquals(listOf(text("c"), text("a")), oneMore.fresh)
+
+        val oneLess = changeFrom(kept, listOf(text("b"), text("a")))
+        assertEquals("the rows that stay read in the order asked for", listOf(1L), oneLess.gone)
+        assertEquals(emptyList<Written>(), oneLess.fresh)
+
+        val moved = changeFrom(kept, listOf(text("a"), text("a"), text("b")))
+        assertEquals(listOf(2L), moved.gone)
+        assertEquals(listOf(text("b")), moved.fresh)
+
+        val swapped = changeFrom(kept, listOf(text("d")))
+        assertEquals(listOf(1L, 2L, 3L), swapped.gone)
+        assertEquals(listOf(text("d")), swapped.fresh)
+
+        assertEquals(listOf(Written(1, "a")), changeFrom(kept, listOf(Written(1, "a"))).fresh)
     }
 
     @Test

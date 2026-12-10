@@ -4,6 +4,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.test.platform.app.InstrumentationRegistry
+import com.irochi.simplebookreader.domain.annotation.FileMark
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import java.io.File
 
 /** Test files, written into the app's private storage. */
@@ -80,4 +82,20 @@ object SamplePdf {
     const val LINE_STEP = 40f
     private const val SQUARE_START = 100f
     private const val SQUARE_END = 200f
+}
+
+/**
+ * Changes the PDF at [path] the way an exported copy is written, and puts the copy in the file's
+ * place: [added] are in it and [gone] are not. Tests use it to make a file that came with
+ * annotations inside, as one from another app does. False when the file could not be written.
+ */
+internal suspend fun rewritten(
+    path: String,
+    password: String? = null,
+    gone: Set<FileMark> = emptySet(),
+    added: List<PageAnnotation> = emptyList(),
+): Boolean {
+    val copy = File("$path.copy")
+    val written = PdfBook(path, password = password).use { it.annotations.copyTo(copy.path, gone, added) }
+    return written && copy.renameTo(File(path))
 }

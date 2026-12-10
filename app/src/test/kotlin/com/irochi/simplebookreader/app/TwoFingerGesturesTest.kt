@@ -54,7 +54,7 @@ class TwoFingerGesturesTest {
         val viewModel = ReaderViewModel(book.id, storage)
         val tools = ReaderTools(
             openPages = { FakePages() },
-            onExport = { _, _ -> },
+            onExport = { },
             deskFor = { book, file ->
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 AnnotationDesk(book.id, InMemoryJournal(), file, scope, InMemoryPens()).also { desk = it }

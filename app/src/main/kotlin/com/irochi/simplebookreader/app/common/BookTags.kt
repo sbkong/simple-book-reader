@@ -21,4 +21,7 @@ object BookTags {
     const val TAB_CLOSE = "tab-close-"
 
     fun pagePreview(page: PageIndex) = "book-page-preview-${page.pageNumber}"
+
+    /** What the reader drew on a page, as it is shown on that page's small picture. */
+    fun previewInk(page: PageIndex) = "book-page-preview-ink-${page.pageNumber}"
 }

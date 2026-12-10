@@ -3,8 +3,9 @@ package com.irochi.simplebookreader.domain.annotation
 import com.irochi.simplebookreader.domain.PageIndex
 
 /**
- * What the reader has drawn since the book was last saved, and the steps that can be undone.
- * [pending] is waiting to be written into the file.
+ * What the reader has drawn in a book, and the steps taken since the book was opened that can be
+ * undone and redone. [pending] is all of it: the app keeps it, and it goes into a PDF only when
+ * one is exported.
  */
 data class Drafts(
     val pending: List<PageAnnotation>,
@@ -41,6 +42,13 @@ data class Drafts(
         return Drafts(pending - gone + left, done.dropLast(1) + before.then(gone, left), undone = emptyList())
     }
 
+    /**
+     * The reader changed several annotations at once, as when a selection is moved or recoloured:
+     * [gone] give way to [added] in one step, and one undo brings them back as they were. One of
+     * [gone] that is not the reader's but the file's own is the caller's to take out of sight.
+     */
+    fun changed(gone: List<PageAnnotation>, added: List<PageAnnotation>): Drafts = did(Step.Rubbed(gone, added))
+
     fun undo(): Drafts {
         val step = done.lastOrNull() ?: return this
         return Drafts(step.undoneOn(pending), done.dropLast(1), undone + step)
@@ -50,9 +58,6 @@ data class Drafts(
         val step = undone.lastOrNull() ?: return this
         return Drafts(step.doneOn(pending), done + step, undone.dropLast(1))
     }
-
-    /** Everything pending has been written into the file: nothing waits and nothing can be undone. */
-    fun saved(): Drafts = NONE
 
     private fun did(step: Step) = Drafts(step.doneOn(pending), done + step, undone = emptyList())
 
@@ -81,7 +86,10 @@ data class Drafts(
             override fun undoneOn(pending: List<PageAnnotation>) = pending - annotation + old
         }
 
-        /** One pass of the eraser: what it took away, and the pieces it left of that. */
+        /**
+         * Several annotations giving way to others: one pass of the eraser and the pieces it left, or a
+         * change to a selection.
+         */
         data class Rubbed(val gone: List<PageAnnotation>, val left: List<PageAnnotation>) : Step {
             override fun doneOn(pending: List<PageAnnotation>) = pending - gone.toSet() + left
 

@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app
 
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,9 +15,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
@@ -25,33 +26,37 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.geometry.Offset
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
+import com.irochi.simplebookreader.app.annotate.ExportOutcome
+import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.BookTags
-import com.irochi.simplebookreader.domain.PageIndex
-import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.data.LibraryStorage
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.ImportResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import com.irochi.simplebookreader.engine.pdf.PdfBook
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Acceptance scenarios 1 (import), 2 (resume), 3 (spread), 4 (turning) and 9 (corrupted file), end to end. */
 @HiltAndroidTest
@@ -205,13 +210,14 @@ class LibraryAndReaderAcceptanceTest {
     }
 
     @Test
-    fun aLineDrawnWithThePenIsInsideTheBooksFileAfterPressingDoneAndStillThereOnReopening() {
+    fun aLineDrawnWithThePenIsKeptByTheAppLeavesTheBooksFileAloneAndGoesIntoACopyHandedOut() {
         val book = (import(pdfWithPages(2, "Drawn.pdf")) as ImportResult.Imported).book
         val file = container.storage.files.locate(book.id, book.format).path
+        val untouched = File(file).readBytes()
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary("Drawn").performClick()
-            // Annotating begins with the pen in hand; choosing it again would put it down.
+            // Annotating begins with the pen in hand.
             compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
             compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertIsSelected()
             compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
@@ -219,18 +225,39 @@ class LibraryAndReaderAcceptanceTest {
             }
             compose.onNodeWithTag(AnnotateTags.DONE).performScrollTo().performClick()
 
-            compose.waitUntil(TIMEOUT_MILLIS) { inFile(file).isNotEmpty() }
-            val line = (inFile(file).single().annotation as PageAnnotation.Ink).stroke
+            compose.waitUntil(TIMEOUT_MILLIS) { drawnIn(book).isNotEmpty() }
+            val line = (drawnIn(book).single() as PageAnnotation.Ink).stroke
             assertEquals(0.2f, line.points.first().x, 0.03f)
             assertEquals(0.8f, line.points.last().x, 0.03f)
             assertEquals(0.4f, line.points.last().y, 0.03f)
+            assertEquals("nothing is written into the book's file", 0, inFile(file).size)
+            assertArrayEquals(untouched, File(file).readBytes())
 
             compose.onNodeWithContentDescription(context.getString(R.string.reader_back)).performClick()
             bookInLibrary("Drawn").performClick()
             indicator().assertTextEquals("1 / 2")
-            assertEquals("nothing is written twice on reopening", 1, inFile(file).size)
+            assertEquals("it is still there on reopening, once", 1, drawnIn(book).size)
+
+            val out = File(context.cacheDir, "drawn-out.pdf")
+            assertEquals(ExportOutcome.WITH_NOTES, exported(book, out))
+            val written = (inFile(out.path).single().annotation as PageAnnotation.Ink).stroke
+            assertEquals(0.2f, written.points.first().x, 0.03f)
+            assertEquals(0.8f, written.points.last().x, 0.03f)
+            assertArrayEquals("exporting only reads the book", untouched, File(file).readBytes())
         }
     }
+
+    /** Exports the book to a file the way the app does once the reader has chosen a place, and says how it went. */
+    private fun exported(book: Book, to: File, signed: Boolean = false): ExportOutcome {
+        var outcome: ExportOutcome? = null
+        val settled = { Job().apply { complete() } }
+        container.exporter.export(ExportRequest(book, signed, settled), Uri.fromFile(to).toString()) { outcome = it }
+        compose.waitUntil(TIMEOUT_MILLIS) { outcome != null }
+        return checkNotNull(outcome)
+    }
+
+    /** What the reader has drawn in the book, as the app keeps it. */
+    private fun drawnIn(book: Book): List<PageAnnotation> = runBlocking { storage.annotationJournal.waiting(book.id) }
 
     /** What is inside the book's file right now, read with a fresh look at the file. */
     private fun inFile(path: String) = runBlocking { PdfBook(path).use { it.annotations.on(PageIndex(0)) } }
@@ -246,7 +273,11 @@ class LibraryAndReaderAcceptanceTest {
             com.irochi.simplebookreader.domain.annotation.PenKind.PEN,
         )
         val copy = container.storage.files.locate(first.id, first.format).path
-        runBlocking { PdfBook(copy).use { it.annotations.write(listOf(PageAnnotation.Ink(PageIndex(0), line))) } }
+        // The library's copy is made to differ from the file picked, as a book unlocked for good differs.
+        val changed = File("$copy.changed")
+        val added = listOf(PageAnnotation.Ink(PageIndex(0), line))
+        assertTrue(runBlocking { PdfBook(copy).use { it.annotations.copyTo(changed.path, emptySet(), added) } })
+        assertTrue(changed.renameTo(File(copy)))
 
         val again = import(picked)
 
