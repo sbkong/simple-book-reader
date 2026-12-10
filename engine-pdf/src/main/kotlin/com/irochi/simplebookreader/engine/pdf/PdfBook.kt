@@ -2,13 +2,14 @@ package com.irochi.simplebookreader.engine.pdf
 
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
+import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.Closeable
-import java.io.File
 
 /**
  * One PDF file, opened on first use and shared by everything that works on it, so what is written
@@ -19,6 +20,7 @@ internal class OpenPdf(val path: String, private var password: String? = null) {
     private var document: PdfiumDocument? = null
     private var closed = false
     private var askedForPassword = false
+    private var hidden: Set<FileMark> = emptySet()
 
     /** Runs [work] with the open document, or with null when the file cannot be opened or is closed. */
     fun <T> use(work: (PdfiumDocument?) -> T): T = synchronized(lock) { work(open()) }
@@ -40,10 +42,28 @@ internal class OpenPdf(val path: String, private var password: String? = null) {
         open() != null
     }
 
+    /** What is hidden now. Each mark stays hidden however often the file is opened anew. */
+    fun hidden(): Set<FileMark> = synchronized(lock) { hidden }
+
+    /** Hides these annotations and shows again the ones hidden before that are not among them. */
+    fun hide(marks: Set<FileMark>) {
+        synchronized(lock) {
+            val open = document
+            if (open != null) {
+                (hidden - marks).forEach { open.setHidden(it, hidden = false) }
+                (marks - hidden).forEach { open.setHidden(it, hidden = true) }
+            }
+            hidden = marks
+        }
+    }
+
     private fun open(): PdfiumDocument? {
         if (closed) return null
         return document ?: when (val result = PdfiumDocument.open(path, password)) {
-            is PdfOpenResult.Opened -> result.document.also { document = it }
+            is PdfOpenResult.Opened -> result.document.also { fresh ->
+                document = fresh
+                hidden.forEach { fresh.setHidden(it, hidden = true) }
+            }
             PdfOpenResult.PasswordProtected -> null.also { askedForPassword = true }
             PdfOpenResult.Corrupted -> null
         }
@@ -92,37 +112,44 @@ class PdfBook(
     override fun close() = file.close()
 }
 
-/** The pen lines, highlights and notes kept inside a PDF file. */
+/**
+ * The pen lines, highlights and notes kept inside a PDF file. Reading a book only looks at them
+ * and hides some; the file is never written to. [copyTo] makes a changed copy to hand out.
+ */
 class PdfAnnotations internal constructor(
     private val file: OpenPdf,
     private val dispatcher: CoroutineDispatcher,
 ) : AnnotationFile {
-    /** What is on the page, in the file's order. Empty when the file cannot be opened. */
+    /** What is on the page and not hidden, in the file's order. Empty when the file cannot be opened. */
     override suspend fun on(page: PageIndex): List<SavedAnnotation> = withContext(dispatcher) {
+        val hidden = file.hidden()
         file.use { open -> open?.takeIf { page.value < it.pageCount.value }?.annotations(page).orEmpty() }
+            .filterNot { it.mark in hidden }
     }
 
-    /** Puts the annotations into the file. True when every one was added and the file was saved. */
-    override suspend fun write(annotations: List<PageAnnotation>): Boolean = withContext(dispatcher) {
-        file.use { open -> open != null && annotations.all(open::add) && saveInPlace(open) }
-    }
-
-    /** Whether the file is digitally signed, so that saving anything into it makes the signature invalid. */
-    suspend fun signed(): Boolean = withContext(dispatcher) { file.use { open -> open?.isSigned == true } }
-
-    /** Takes an annotation out of the file. True when it was removed and the file was saved. */
-    override suspend fun erase(saved: SavedAnnotation): Boolean = withContext(dispatcher) {
-        file.use { open -> open != null && open.remove(saved) && saveInPlace(open) }
-    }
+    /** Stops drawing and listing these. The file itself is left as it is. */
+    override suspend fun hide(marks: Set<FileMark>) = withContext(dispatcher) { file.hide(marks) }
 
     /**
-     * Writes to a temporary file and then swaps it in, so the book is never left half written:
-     * if saving fails or the app dies midway, the file is as it was.
+     * Writes a copy of the file to [target] in which [gone] are taken out and [added] put in. True
+     * when all of it was done. The file itself is not changed; this open book is, so it is to be
+     * closed afterwards and not read from again.
      */
-    private fun saveInPlace(open: PdfiumDocument): Boolean {
-        val temporary = File("${file.path}.saving")
-        val saved = open.saveTo(temporary.path) && temporary.renameTo(File(file.path))
-        if (!saved) temporary.delete()
-        return saved
-    }
+    suspend fun copyTo(target: String, gone: Set<FileMark>, added: List<PageAnnotation>): Boolean =
+        withContext(dispatcher) {
+            file.use { open -> open != null && open.removeAll(gone) && added.all(open::add) && open.saveTo(target) }
+        }
+
+    /** Whether the file is digitally signed. A copy with annotations written into it is no longer validly signed. */
+    suspend fun signed(): Boolean = withContext(dispatcher) { file.use { open -> open?.isSigned == true } }
 }
+
+/**
+ * Removes the marked annotations. On each page the later ones go first, since taking one out
+ * moves the ones after it up.
+ */
+private fun PdfiumDocument.removeAll(gone: Set<FileMark>): Boolean =
+    gone.sortedWith(compareBy<FileMark> { it.page.value }.thenByDescending { it.index })
+        .all { mark -> remove(SavedAnnotation(mark.index, PageAnnotation.Note(mark.page, ORIGIN, ""))) }
+
+private val ORIGIN = PagePoint(0f, 0f)

@@ -396,6 +396,25 @@ Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_remove(JNIEnv
     return removed ? JNI_TRUE : JNI_FALSE;
 }
 
+// Sets or clears the "hidden" flag of one annotation in the open document. A hidden annotation is
+// not drawn with the page. Only the document in memory changes; the file stays as it is.
+JNIEXPORT jboolean JNICALL
+Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_setHidden(JNIEnv*, jclass, jlong handle, jint index,
+                                                                      jint annotation, jboolean hidden) {
+    FPDF_PAGE page = FPDF_LoadPage(AsDocument(handle), index);
+    if (!page) return JNI_FALSE;
+    FPDF_ANNOTATION found = FPDFPage_GetAnnot(page, annotation);
+    bool changed = false;
+    if (found) {
+        const int flags = FPDFAnnot_GetFlags(found);
+        const int wanted = hidden ? (flags | FPDF_ANNOT_FLAG_HIDDEN) : (flags & ~FPDF_ANNOT_FLAG_HIDDEN);
+        changed = FPDFAnnot_SetFlags(found, wanted);
+        FPDFPage_CloseAnnot(found);
+    }
+    FPDF_ClosePage(page);
+    return changed ? JNI_TRUE : JNI_FALSE;
+}
+
 // Writes the whole document, with everything added to it, to a new file.
 JNIEXPORT jboolean JNICALL
 Java_com_irochi_simplebookreader_engine_pdf_PdfiumAnnotationNative_save(JNIEnv* env, jclass, jlong handle, jstring path) {

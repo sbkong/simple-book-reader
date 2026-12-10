@@ -50,45 +50,6 @@ class SavingTest {
     }
 
     @Test
-    fun `saving writes what is waiting into the file and then nothing is waiting`() = runTest {
-        journal.replace(book, listOf(line, note))
-
-        assertTrue(saveWaiting(book, journal, file))
-
-        assertEquals(listOf(line, note), file.written)
-        assertEquals(emptyList<PageAnnotation>(), journal.waiting(book))
-    }
-
-    @Test
-    fun `when the file cannot be written everything keeps waiting`() = runTest {
-        journal.replace(book, listOf(line))
-        file.writable = false
-
-        assertFalse(saveWaiting(book, journal, file))
-
-        assertEquals(listOf(line), journal.waiting(book))
-    }
-
-    @Test
-    fun `saving with nothing waiting does not touch the file`() = runTest {
-        assertTrue(saveWaiting(book, journal, file))
-
-        assertEquals(0, file.writes)
-    }
-
-    @Test
-    fun `what already reached the file before a crash is not written a second time`() = runTest {
-        // The file was written but the app died before the waiting list was cleared.
-        journal.replace(book, listOf(line, note))
-        file.saved += SavedAnnotation(0, nudged(line))
-
-        assertTrue(saveWaiting(book, journal, file))
-
-        assertEquals(listOf(note), file.written)
-        assertEquals(emptyList<PageAnnotation>(), journal.waiting(book))
-    }
-
-    @Test
     fun `everything in the file is listed from the first page to the last`() = runTest {
         file.saved += SavedAnnotation(0, note)
         file.saved += SavedAnnotation(0, line)
@@ -100,26 +61,28 @@ class SavingTest {
     }
 
     @Test
-    fun `annotations are the same when they differ by less than can be seen`() {
-        val moved = nudged(line)
-        val farEnd = listOf(PagePoint(0.1f, 0.2f), PagePoint(0.5f, 0.4f))
-        val elsewhere = line.copy(stroke = line.stroke.copy(points = farEnd))
-
-        assertTrue(line.isSameAs(moved))
-        assertFalse(line.isSameAs(elsewhere))
-        assertFalse(line.isSameAs(line.copy(page = PageIndex(1))))
-        assertFalse(line.isSameAs(line.copy(stroke = line.stroke.copy(color = InkColor(0xFF0000FF.toInt())))))
-        assertTrue(note.isSameAs(note.copy(at = nudged(note.at))))
-        assertFalse(note.isSameAs(note.copy(text = "other")))
-        assertTrue(highlight.isSameAs(highlight))
-        assertFalse(highlight.isSameAs(highlight.copy(boxes = highlight.boxes.take(1))))
-        assertFalse(line.isSameAs(note))
+    fun `an annotation in the file is known by its page and its place on that page`() {
+        assertEquals(FileMark(PageIndex(2), 5), SavedAnnotation(5, note).mark)
+        assertEquals(FileMark(PageIndex(0), 0), SavedAnnotation(0, line).mark)
     }
 
-    private fun nudged(point: PagePoint) = PagePoint(point.x + 0.001f, point.y - 0.001f)
+    @Test
+    fun `a book nothing was drawn in and nothing erased from goes out as it is`() {
+        assertTrue(NoteChanges(emptySet(), emptyList()).none)
+    }
 
-    private fun nudged(ink: PageAnnotation.Ink) =
-        ink.copy(stroke = ink.stroke.copy(points = ink.stroke.points.map(::nudged)))
+    @Test
+    fun `a copy differs when something was drawn or something of the file's was erased`() {
+        assertFalse(NoteChanges(emptySet(), listOf(line)).none, "something drawn")
+        assertFalse(NoteChanges(setOf(FileMark(PageIndex(0), 0)), emptyList()).none, "something erased")
+    }
+
+    @Test
+    fun `a journal that keeps no account of erased file annotations says none are erased`() = runTest {
+        journal.hide(book, setOf(FileMark(PageIndex(0), 0)))
+
+        assertEquals(emptySet<FileMark>(), journal.hidden(book))
+    }
 }
 
 private class FakeJournal : AnnotationJournal {
@@ -133,17 +96,8 @@ private class FakeJournal : AnnotationJournal {
 
 private class FakeFile : AnnotationFile {
     val saved = mutableListOf<SavedAnnotation>()
-    val written = mutableListOf<PageAnnotation>()
-    var writable = true
-    var writes = 0
 
     override suspend fun on(page: PageIndex) = saved.filter { it.annotation.page == page }
 
-    override suspend fun write(annotations: List<PageAnnotation>): Boolean {
-        writes++
-        if (writable) written += annotations
-        return writable
-    }
-
-    override suspend fun erase(saved: SavedAnnotation) = this.saved.remove(saved)
+    override suspend fun hide(marks: Set<FileMark>) = Unit
 }

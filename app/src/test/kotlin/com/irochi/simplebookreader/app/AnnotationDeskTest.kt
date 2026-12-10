@@ -3,16 +3,19 @@ package com.irochi.simplebookreader.app
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.domain.PageIndex
-import com.irochi.simplebookreader.domain.annotation.PenColor
-import com.irochi.simplebookreader.domain.annotation.PenWidth
-import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenColor
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.PenWidth
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.BookId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,7 +40,9 @@ class AnnotationDeskTest {
 
     private val pens = InMemoryPens()
 
-    private fun desk() = AnnotationDesk(book, journal, file, CoroutineScope(UnconfinedTestDispatcher()), pens)
+    private fun scope() = CoroutineScope(UnconfinedTestDispatcher())
+
+    private fun desk() = AnnotationDesk(book, journal, file, scope(), pens)
 
     private fun pending(desk: AnnotationDesk) = desk.state.value.drafts.pending
 
@@ -116,7 +121,7 @@ class AnnotationDeskTest {
 
         desk.eraseAt(PageIndex(0), PagePoint(0.3f, 0.2f), pageAspect = 1f)
 
-        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(emptyList<PageAnnotation>(), file.shown)
         assertTrue(desk.state.value.fileRevision > before, "pages are redrawn after the file changes")
 
         desk.undo()
@@ -145,7 +150,7 @@ class AnnotationDeskTest {
 
         desk.erase(SavedAnnotation(0, old), replacement = new)
 
-        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(emptyList<PageAnnotation>(), file.shown)
         assertEquals(listOf(new), pending(desk))
         assertEquals(listOf(new), journal.kept[book], "the new words are written down at once")
         desk.undo()
@@ -167,7 +172,7 @@ class AnnotationDeskTest {
     }
 
     @Test
-    fun `an annotation chosen from a list is erased from the file or dropped from what is waiting`() {
+    fun `an annotation chosen from a list is hidden when it is the file's own and dropped when the reader drew it`() {
         file.inFile += first
         val desk = desk()
         desk.drew(second)
@@ -176,44 +181,110 @@ class AnnotationDeskTest {
         desk.erase(SavedAnnotation(0, first))
         desk.discard(second)
 
-        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(emptyList<PageAnnotation>(), file.shown)
+        assertEquals(listOf<PageAnnotation>(first), file.inFile, "the file itself is as it was")
+        assertEquals(setOf(FileMark(PageIndex(0), 0)), journal.erased[book], "and it stays erased")
         assertEquals(emptyList<PageAnnotation>(), pending(desk))
-        assertTrue(desk.state.value.fileRevision > before)
+        assertEquals(before + 1, desk.state.value.fileRevision, "the page is drawn again without it")
         desk.undo()
         desk.undo()
         assertEquals(setOf(first, second), pending(desk).toSet(), "both can be brought back")
     }
 
     @Test
-    fun `saving puts what is waiting into the file and redraws the pages`() {
+    fun `dropping what the reader drew does not have the pages drawn again from the file`() {
         val desk = desk()
         desk.drew(first)
         val before = desk.state.value.fileRevision
 
-        desk.save()
+        desk.discard(first)
+        desk.eraseAt(PageIndex(0), PagePoint(0.9f, 0.9f), pageAspect = 1f)
 
-        assertEquals(listOf(first), file.inFile)
-        assertEquals(emptyList<PageAnnotation>(), pending(desk))
-        assertEquals(emptyList<PageAnnotation>(), journal.kept[book])
-        assertFalse(desk.state.value.drafts.canUndo)
-        assertTrue(desk.state.value.fileRevision > before)
+        assertEquals(before, desk.state.value.fileRevision)
+        assertEquals(null, journal.erased[book], "nothing of the file's was erased")
     }
 
     @Test
-    fun `when the file cannot be written everything keeps waiting`() {
-        file.writable = false
+    fun `nothing is ever written into the book's file`() {
         val desk = desk()
+        desk.pick(Tool.PEN)
+        desk.drew(first)
+        desk.drew(second)
+        desk.pick(Tool.NONE)
+
+        assertEquals(emptyList<PageAnnotation>(), file.inFile)
+        assertEquals(listOf(first, second), pending(desk), "it all stays the reader's, to be undone at will")
+        assertEquals(listOf(first, second), journal.kept[book])
+        assertTrue(desk.state.value.drafts.canUndo)
+    }
+
+    @Test
+    fun `what the reader erased of the file's own stays erased when the book opens again`() {
+        file.inFile += first
+        file.inFile += second
+        journal.erased[book] = setOf(FileMark(PageIndex(0), 0))
+
+        val desk = desk()
+
+        assertEquals(listOf<PageAnnotation>(second), file.shown)
+        assertEquals(1, desk.state.value.fileRevision, "pages drawn before this are drawn again")
+        val untouched = AnnotationDesk(BookId("other"), journal, FakeAnnotationFile(), scope(), pens)
+        assertEquals(0, untouched.state.value.fileRevision)
+    }
+
+    @Test
+    fun `erasing a second one of the file's own keeps the first erased`() {
+        file.inFile += first
+        file.inFile += second
+        val desk = desk()
+
+        desk.erase(SavedAnnotation(1, second))
+        desk.erase(SavedAnnotation(0, first))
+
+        assertEquals(setOf(FileMark(PageIndex(0), 0), FileMark(PageIndex(0), 1)), journal.erased[book])
+        assertEquals(setOf(FileMark(PageIndex(0), 0), FileMark(PageIndex(0), 1)), file.hidden)
+    }
+
+    @Test
+    fun `what the reader gets in place of an erased one is written down before the erasing is`() {
+        val steps = mutableListOf<String>()
+        val watched = object : AnnotationJournal by journal {
+            override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) {
+                steps += "wrote ${waiting.size}"
+                journal.replace(book, waiting)
+            }
+
+            override suspend fun hide(book: BookId, marks: Set<FileMark>) {
+                steps += "erased ${marks.size}"
+                journal.hide(book, marks)
+            }
+        }
+        val old = PageAnnotation.Note(PageIndex(0), PagePoint(0.2f, 0.2f), "old words")
+        file.inFile += old
+        val desk = AnnotationDesk(book, watched, file, scope(), pens)
+
+        desk.erase(SavedAnnotation(0, old), replacement = old.copy(text = "new words"))
+
+        assertEquals(listOf("wrote 1", "erased 1"), steps)
+    }
+
+    @Test
+    fun `settling ends only once everything drawn has been written down`() {
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : AnnotationJournal by journal {
+            override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) {
+                gate.await()
+                journal.replace(book, waiting)
+            }
+        }
+        val desk = AnnotationDesk(book, slow, file, scope(), pens)
         desk.drew(first)
 
-        desk.save()
+        val settled = desk.settled()
+        assertFalse(settled.isCompleted, "the line is still on its way to the journal")
 
-        assertEquals(listOf(first), pending(desk))
+        gate.complete(Unit)
+        assertTrue(settled.isCompleted)
         assertEquals(listOf(first), journal.kept[book])
-        assertTrue(desk.state.value.saveFailed)
-
-        file.writable = true
-        desk.save()
-        assertEquals(listOf(first), file.inFile)
-        assertFalse(desk.state.value.saveFailed)
     }
 }

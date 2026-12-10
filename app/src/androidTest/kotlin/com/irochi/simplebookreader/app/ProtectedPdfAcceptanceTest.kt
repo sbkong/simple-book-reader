@@ -18,10 +18,15 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
+import com.irochi.simplebookreader.app.annotate.ExportMessage
+import com.irochi.simplebookreader.app.annotate.ExportOutcome
+import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookKey
 import com.irochi.simplebookreader.domain.library.ImportCandidate
@@ -29,13 +34,15 @@ import com.irochi.simplebookreader.domain.library.ImportResult
 import com.irochi.simplebookreader.engine.pdf.PdfBook
 import com.irochi.simplebookreader.engine.pdf.PdfOpenResult
 import com.irochi.simplebookreader.engine.pdf.PdfiumDocument
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -45,9 +52,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
-/** Acceptance scenario 8 (password PDF) and the warning before a signed PDF is annotated, end to end. */
+/** Acceptance scenario 8 (password PDF) and annotating a signed PDF, end to end. */
 @HiltAndroidTest
 @UninstallModules(StorageModule::class)
 @RunWith(AndroidJUnit4::class)
@@ -93,17 +99,18 @@ class ProtectedPdfAcceptanceTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary(book.title).assertIsDisplayed().performClick()
-            val before = inFile(copy)
+            val untouched = File(copy).readBytes()
             compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
             drawALineAndFinish()
-            compose.waitUntil(TIMEOUT_MILLIS) { inFile(copy) == before + 1 }
+            compose.waitUntil(TIMEOUT_MILLIS) { drawnIn(book).size == 1 }
+            assertArrayEquals("what is drawn is kept by the app, not written into the book", untouched, File(copy).readBytes())
         }
-        assertTrue("still an ordinary file after saving into it", openable(copy))
+        assertTrue("still an ordinary file", openable(copy))
         assertEquals("the same file is recognised next time", book, (import(picked, null) as ImportResult.AlreadyInLibrary).existing)
     }
 
     @Test
-    fun aPdfKeptProtectedAsksForItsPasswordEachTimeItIsOpenedAndSavesNotesWithoutLosingIt() {
+    fun aPdfKeptProtectedAsksForItsPasswordEachTimeAndKeepsItsNotesUnderThatPassword() {
         val picked = fromAssets("password-protected.pdf")
         assertEquals(ImportResult.WrongPassword, import(picked, "a guess", remove = false))
 
@@ -114,6 +121,7 @@ class ProtectedPdfAcceptanceTest {
         val padlock = File(container.covers.locate(book.id).path).readBytes()
         assertTrue("its cover is a padlock, not its first page", padlock.isNotEmpty())
         val before = inFile(copy, PASSWORD)
+        val untouched = File(copy).readBytes()
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary(book.title).performClick()
@@ -129,10 +137,17 @@ class ProtectedPdfAcceptanceTest {
             }
             compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
             drawALineAndFinish()
-            compose.waitUntil(TIMEOUT_MILLIS) { inFile(copy, PASSWORD) == before + 1 }
+            compose.waitUntil(TIMEOUT_MILLIS) { drawnIn(book, PASSWORD).size == 1 }
             assertEquals(PASSWORD, container.keys.of(book.id))
+            assertTrue("without the password the notes cannot be read", drawnIn(book).isEmpty())
+            assertArrayEquals(untouched, File(copy).readBytes())
+
+            val out = File(context.cacheDir, "kept-out.pdf")
+            assertEquals(ExportOutcome.WITH_NOTES, exported(book, out))
+            assertEquals("the copy handed out is as protected as the book", PdfOpenResult.PasswordProtected, PdfiumDocument.open(out.path))
+            assertEquals(before + 1, inFile(out.path, PASSWORD))
         }
-        assertEquals("saving notes does not take the password off", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
+        assertEquals("annotating does not take the password off", PdfOpenResult.PasswordProtected, PdfiumDocument.open(copy))
         assertEquals(book, (import(picked, null) as ImportResult.AlreadyInLibrary).existing)
     }
 
@@ -142,6 +157,9 @@ class ProtectedPdfAcceptanceTest {
         val book = (import(picked, PASSWORD, remove = false) as ImportResult.Imported).book
         val copy = container.storage.files.locate(book.id, book.format).path
         val padlock = File(container.covers.locate(book.id).path).readBytes()
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "kept under the password")
+        runBlocking { storage.journalOf(book.id, PASSWORD).replace(book.id, listOf(note)) }
+        assertTrue(drawnIn(book).isEmpty())
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary(book.title).performClick()
@@ -155,6 +173,7 @@ class ProtectedPdfAcceptanceTest {
 
         assertTrue("the library's copy opens without a password from now on", openable(copy))
         assertNull("no password is kept for it", container.keys.of(book.id))
+        assertEquals("its notes no longer need the password either", listOf<PageAnnotation>(note), drawnIn(book))
         val cover = File(container.covers.locate(book.id).path).readBytes()
         assertTrue("its own first page takes the padlock's place", !cover.contentEquals(padlock))
         assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(picked.path))
@@ -174,28 +193,42 @@ class ProtectedPdfAcceptanceTest {
     }
 
     @Test
-    fun aSignedPdfWarnsBeforeAnnotatingAndNothingIsWrittenUnlessTheReaderAgrees() {
+    fun aSignedPdfIsAnnotatedWithoutAWarningAndOnlyACopyHandedOutLosesItsValidSignature() {
         val book = (import(fromAssets("signed.pdf"), null) as ImportResult.Imported).book
         val copy = container.storage.files.locate(book.id, book.format).path
         val untouched = File(copy).readBytes()
 
         ActivityScenario.launch(MainActivity::class.java).use {
             bookInLibrary(book.title).performClick()
-            compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
-            waitFor(context.getString(R.string.signed_title)).assertIsDisplayed()
-            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertDoesNotExist()
-
-            compose.onNodeWithTag(AnnotateTags.SIGNED_CANCEL).performClick()
-            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertDoesNotExist()
-            assertArrayEquals("declining leaves the file as it was", untouched, File(copy).readBytes())
+            val asIs = File(context.cacheDir, "signed-as-is.pdf")
+            assertEquals(ExportOutcome.AS_IT_WAS, exported(book, asIs, signed = true))
+            assertArrayEquals("with nothing drawn the book goes out byte for byte, signature and all", untouched, asIs.readBytes())
 
             compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
-            waitFor(context.getString(R.string.signed_title))
-            compose.onNodeWithTag(AnnotateTags.SIGNED_CONTINUE).performClick()
+            compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).assertIsDisplayed()
             drawALineAndFinish()
-            compose.waitUntil(TIMEOUT_MILLIS) { inFile(copy) == 1 }
+            compose.waitUntil(TIMEOUT_MILLIS) { drawnIn(book).size == 1 }
+            assertArrayEquals("the signed file in the library is left as it was", untouched, File(copy).readBytes())
+
+            val out = File(context.cacheDir, "signed-out.pdf")
+            assertEquals(ExportOutcome.WITH_NOTES, exported(book, out, signed = true))
+            assertEquals(1, inFile(out.path))
+            assertEquals(R.string.export_done_unsigned, textOf(ExportMessage.after(ExportOutcome.WITH_NOTES, signed = true)))
         }
     }
+
+    /** Exports the book to a file the way the app does once the reader has chosen a place, and says how it went. */
+    private fun exported(book: Book, to: File, signed: Boolean = false): ExportOutcome {
+        var outcome: ExportOutcome? = null
+        val settled = { Job().apply { complete() } }
+        container.exporter.export(ExportRequest(book, signed, settled), Uri.fromFile(to).toString()) { outcome = it }
+        compose.waitUntil(TIMEOUT_MILLIS) { outcome != null }
+        return checkNotNull(outcome)
+    }
+
+    /** What the reader has drawn in the book, as the app keeps it; under [password] for a book that keeps one. */
+    private fun drawnIn(book: Book, password: String? = null): List<PageAnnotation> =
+        runBlocking { storage.journalOf(book.id, password).waiting(book.id) }
 
     private fun drawALineAndFinish() {
         compose.waitUntil(TIMEOUT_MILLIS) {

@@ -10,8 +10,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -34,6 +32,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.reader.ReaderScreen
@@ -95,14 +94,14 @@ class ReaderScreenTest {
     }
 
     private val journal = InMemoryJournal()
-    private val exported = mutableListOf<Book>()
+    private val exported = mutableListOf<ExportRequest>()
     private var desk: AnnotationDesk? = null
     private val pens = InMemoryPens()
 
     /** The desk is made the way the app makes it, but with a journal the test can read. */
     private fun toolsFor(pages: FakePages) = ReaderTools(
         openPages = { pages },
-        onExport = { book, _ -> exported += book },
+        onExport = { exported += it },
         deskFor = { book, file ->
             AnnotationDesk(book.id, journal, file, CoroutineScope(Dispatchers.Unconfined), pens).also { desk = it }
         },
@@ -114,7 +113,7 @@ class ReaderScreenTest {
     private fun pick(tool: Tool) {
         val chip = compose.onNodeWithTag(AnnotateTags.tool(tool))
         val inHand = chip.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
-        if (!inHand) chip.performClick()
+        if (!inHand) chip.performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -576,7 +575,7 @@ class ReaderScreenTest {
     }
 
     @Test
-    fun thePenDrawsALineWhereTheFingerGoesAndItIsSavedIntoTheBookWhenDone() {
+    fun thePenDrawsALineWhereTheFingerGoesAndItStaysTheReadersWhenDone() {
         val pages = FakePages()
         show(pages, of = tenPages)
 
@@ -596,8 +595,9 @@ class ReaderScreenTest {
         compose.onNodeWithTag(AnnotateTags.DONE).performScrollTo().performClick()
         compose.waitForIdle()
 
-        assertEquals(1, pages.annotations.inFile.size)
-        assertEquals(0, waiting().size)
+        assertEquals("nothing is written into the book's file", 0, pages.annotations.inFile.size)
+        assertEquals(1, waiting().size)
+        assertEquals(1, journal.kept[tenPages.id]?.size)
     }
 
     @Test
@@ -625,7 +625,7 @@ class ReaderScreenTest {
         compose.waitForIdle()
         assertEquals(2, waiting().size)
 
-        compose.onNodeWithTag(AnnotateTags.UNDO).performClick()
+        compose.onNodeWithTag(AnnotateTags.UNDO).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, waiting().size)
 
@@ -699,22 +699,59 @@ class ReaderScreenTest {
         compose.onNodeWithTag(BookTags.CONTENTS).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.annotation_delete)).performClick()
         compose.waitForIdle()
-        assertEquals(0, pages.annotations.inFile.size)
+        assertEquals(0, pages.annotations.shown.size)
+        assertEquals("the file still holds it", 1, pages.annotations.inFile.size)
         compose.onNodeWithText(context.getString(R.string.annotations_empty)).assertIsDisplayed()
     }
 
     @Test
-    fun exportingAsksForThePagesToBeSavedFirst() {
-        show(of = tenPages)
+    fun exportingAsksForACopyOfTheBookAndSaysWhetherTheBookIsSigned() {
+        val pages = FakePages()
+        show(pages, of = tenPages)
 
         compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
         compose.onNodeWithText(context.getString(R.string.export_annotated)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(tenPages), exported.map { it.book })
+        assertFalse(exported.single().signed)
 
-        assertEquals(listOf(tenPages), exported)
+        pages.isSigned = true
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.onNodeWithText(context.getString(R.string.export_annotated)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(exported.last().signed)
     }
 
     @Test
-    fun leavingTheBookSavesWhatWasDrawn() {
+    fun anExportWaitsUntilEverythingDrawnIsWrittenDown() {
+        show(of = tenPages)
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        pick(Tool.PEN)
+        drawOnFirstPage(0.2f, 0.5f, 0.8f, 0.5f)
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.onNodeWithText(context.getString(R.string.export_annotated)).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val settled = exported.single().settle()
+
+        assertTrue(settled.isCompleted)
+        assertEquals(1, journal.kept[tenPages.id]?.size)
+    }
+
+    @Test
+    fun aSignedBookIsAnnotatedWithoutAWarningSinceItsFileIsLeftAlone() {
+        val pages = FakePages().apply { isSigned = true }
+        show(pages, of = tenPages)
+
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(AnnotateTags.DONE).assertExists()
+        assertEquals(Tool.PEN, checkNotNull(desk).state.value.tool)
+    }
+
+    @Test
+    fun leavingTheBookKeepsWhatWasDrawnAndLeavesTheFileAlone() {
         val pages = FakePages()
         var showing by mutableStateOf(true)
         runBlocking { library.add(tenPages) }
@@ -729,7 +766,8 @@ class ReaderScreenTest {
         showing = false
         compose.waitForIdle()
 
-        assertEquals(1, pages.annotations.inFile.size)
+        assertEquals(0, pages.annotations.inFile.size)
+        assertEquals(1, journal.kept[tenPages.id]?.size)
     }
 
     private fun firstPage() = compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0)))

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
@@ -18,9 +19,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 /** Converts between spots on the picture and spots on the page it shows a part of. */
 internal class PagePlacement(private val part: ContentBounds) {
+    /**
+     * The spot of the page under a spot of the picture. A picture that has no size yet, as a page
+     * still being drawn has none, gives the corner of the part shown rather than no point at all.
+     */
     fun onPage(spot: Offset, picture: IntSize) = PagePoint(
-        (part.left + spot.x / picture.width * part.width).coerceIn(0f, 1f),
-        (part.top + spot.y / picture.height * part.height).coerceIn(0f, 1f),
+        (part.left + spot.x / picture.width.coerceAtLeast(1) * part.width).coerceIn(0f, 1f),
+        (part.top + spot.y / picture.height.coerceAtLeast(1) * part.height).coerceIn(0f, 1f),
     )
 
     fun onPicture(point: PagePoint, picture: Size) = Offset(
@@ -35,6 +40,16 @@ internal class PagePlacement(private val part: ContentBounds) {
 
     /** The page's width divided by its height. */
     fun aspect(picture: IntSize): Float = pageWidth(picture) / (picture.height / part.height)
+
+    /** A move of so many pixels on the picture, as a move on the page. */
+    fun moveOnPage(move: Offset, picture: IntSize) = Shift(
+        move.x / picture.width.coerceAtLeast(1) * part.width,
+        move.y / picture.height.coerceAtLeast(1) * part.height,
+    )
+
+    /** A move on the page, as so many pixels on the picture. */
+    fun moveOnPicture(move: Shift, picture: Size) =
+        Offset(move.dx / part.width * picture.width, move.dy / part.height * picture.height)
 }
 
 internal class LineStyle(val argb: Int, val width: Float) {
@@ -48,12 +63,13 @@ internal class LineStyle(val argb: Int, val width: Float) {
  */
 internal fun blendOf(color: Color): BlendMode = if (color.alpha < 1f) BlendMode.Multiply else BlendMode.SrcOver
 
-internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle =
-    if (tool == Tool.HIGHLIGHTER) {
-        LineStyle(pens.markerColor.argb, pens.markerWidthOfPage * pageWidth)
-    } else {
-        LineStyle(pens.penColor.argb, pens.penWidthOfPage * pageWidth)
-    }
+internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle = when (tool) {
+    Tool.HIGHLIGHTER -> LineStyle(pens.markerColor.argb, pens.markerWidthOfPage * pageWidth)
+    Tool.TAPE -> pens.tape(ONE_SPOT).let { LineStyle(it.color.argb, it.widthOfPage * pageWidth) }
+    else -> LineStyle(pens.penColor.argb, pens.penWidthOfPage * pageWidth)
+}
+
+private val ONE_SPOT = listOf(PagePoint(0f, 0f))
 
 internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
     when (annotation) {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -30,8 +29,11 @@ import com.irochi.simplebookreader.domain.annotation.PenColor
 import com.irochi.simplebookreader.domain.annotation.PenWidth
 import com.irochi.simplebookreader.domain.annotation.Pens
 
-/** One thing the reader can set the tool in hand to: a colour or a thickness. */
-class PenOption(val name: Int, val tag: String, val chosen: Boolean, val look: OptionLook, val pick: () -> Pens)
+/** One thing the reader can choose: a colour or a thickness. [pick] gives what choosing it makes. */
+class Option<T>(val name: Int, val tag: String, val chosen: Boolean, val look: OptionLook, val pick: () -> T)
+
+/** One thing the reader can set the tool in hand to. */
+typealias PenOption = Option<Pens>
 
 /** How an option is drawn: a dot of its colour, or a dark dot as large as the line is thick. */
 class OptionLook(val argb: Int?, val dotDp: Int)
@@ -41,13 +43,17 @@ class OptionLook(val argb: Int?, val dotDp: Int)
  * Only the pen and the highlighter have anything to set.
  */
 fun penOptions(tool: Tool, pens: Pens): List<PenOption> = when (tool) {
-    Tool.PEN -> PenColor.entries.map { color ->
-        colorOption(PEN_COLORS.getValue(color), color.name, pens.penColor == color, color.argb) {
-            pens.copy(penColor = color)
-        }
-    } + PenWidth.entries.map { width ->
-        widthOption(width, pens.penWidth == width) { pens.copy(penWidth = width) }
-    }
+    Tool.PEN -> solidOptions(Chosen(pens.penColor, pens.penWidth), pens::withPenColor) { pens.copy(penWidth = it) }
+    Tool.TAPE -> solidOptions(
+        Chosen(pens.more.tapeColor, pens.more.tapeWidth),
+        { pens.copy(more = pens.more.copy(tapeColor = it)) },
+        { pens.copy(more = pens.more.copy(tapeWidth = it)) },
+    )
+    Tool.STYLE -> solidOptions(
+        Chosen(pens.more.styleColor, pens.more.styleWidth),
+        { pens.copy(more = pens.more.copy(styleColor = it)) },
+        { pens.copy(more = pens.more.copy(styleWidth = it)) },
+    )
     Tool.HIGHLIGHTER -> MarkerColor.entries.map { color ->
         // Shown at full strength: the see-through colour would hardly show on the bar.
         val shown = color.argb or OPAQUE
@@ -60,11 +66,26 @@ fun penOptions(tool: Tool, pens: Pens): List<PenOption> = when (tool) {
     else -> emptyList()
 }
 
+/** The colour and thickness a tool is set to. */
+internal class Chosen(val color: PenColor?, val width: PenWidth?)
+
+/** The solid colours and the thicknesses to choose from, each with what choosing it gives. */
+internal fun <T> solidOptions(now: Chosen, withColor: (PenColor) -> T, withWidth: (PenWidth) -> T): List<Option<T>> =
+    PenColor.entries.map { color ->
+        val look = OptionLook(color.argb, COLOR_DOT)
+        Option(PEN_COLORS.getValue(color), AnnotateTags.color(color.name), now.color == color, look) {
+            withColor(color)
+        }
+    } + PenWidth.entries.map { width ->
+        val look = OptionLook(null, WIDTH_DOTS.getValue(width))
+        Option(WIDTHS.getValue(width), AnnotateTags.width(width.name), now.width == width, look) { withWidth(width) }
+    }
+
 private fun colorOption(label: Int, name: String, chosen: Boolean, argb: Int, pick: () -> Pens) =
-    PenOption(label, AnnotateTags.color(name), chosen, OptionLook(argb, COLOR_DOT), pick)
+    Option(label, AnnotateTags.color(name), chosen, OptionLook(argb, COLOR_DOT), pick)
 
 private fun widthOption(width: PenWidth, chosen: Boolean, pick: () -> Pens) =
-    PenOption(
+    Option(
         WIDTHS.getValue(width),
         AnnotateTags.width(width.name),
         chosen,
@@ -72,24 +93,21 @@ private fun widthOption(width: PenWidth, chosen: Boolean, pick: () -> Pens) =
         pick,
     )
 
-/** The row under the tools where the pen's or the highlighter's colour and thickness are chosen. */
+/** A row of colours and thicknesses to choose from. */
 @Composable
-fun PenOptionsRow(options: List<PenOption>, onChoose: (Pens) -> Unit) {
+fun <T> OptionsRow(options: List<Option<T>>, onChoose: (T) -> Unit) {
     if (options.isEmpty()) return
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEach { option -> Option(option) { onChoose(option.pick()) } }
+        options.forEach { option -> OptionDot(option) { onChoose(option.pick()) } }
     }
 }
 
 @Composable
-private fun Option(option: PenOption, onPick: () -> Unit) {
+private fun <T> OptionDot(option: Option<T>, onPick: () -> Unit) {
     val name = stringResource(option.name)
     val ring = if (option.chosen) MaterialTheme.colorScheme.primary else Color.Transparent
     val fill = option.look.argb?.let { Color(it) } ?: MaterialTheme.colorScheme.onSurface

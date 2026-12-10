@@ -59,7 +59,7 @@ class LockedBookTest {
         val storage = ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
         val tools = ReaderTools(
             openPages = { pages },
-            onExport = { _, _ -> },
+            onExport = { },
             deskFor = { book, file ->
                 desks++
                 AnnotationDesk(book.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), InMemoryPens())

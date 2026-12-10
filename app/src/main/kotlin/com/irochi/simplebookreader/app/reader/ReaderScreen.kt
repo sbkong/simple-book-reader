@@ -1,9 +1,11 @@
 package com.irochi.simplebookreader.app.reader
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -20,25 +22,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
-import com.irochi.simplebookreader.app.annotate.AnnotationToolbar
 import com.irochi.simplebookreader.app.annotate.DeskState
+import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.NoteDialog
-import com.irochi.simplebookreader.app.annotate.PenStyles
-import com.irochi.simplebookreader.app.annotate.SaveFailedNotice
-import com.irochi.simplebookreader.app.annotate.SignatureQuestion
-import com.irochi.simplebookreader.app.annotate.SignatureWarning
+import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.annotate.ToolBox
+import com.irochi.simplebookreader.app.annotate.ToolBoxFrame
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
+import com.irochi.simplebookreader.app.annotate.shownOn
 import com.irochi.simplebookreader.app.common.AnnotationList
 import com.irochi.simplebookreader.app.common.AnnotationListing
 import com.irochi.simplebookreader.app.common.BookBar
@@ -93,7 +96,7 @@ private fun OpenBook(
     }
 }
 
-/** What an open book is turned, drawn on and saved with. */
+/** What an open book is turned and drawn on with. */
 private class ReaderParts(val viewModel: ReaderViewModel, val tools: ReaderTools)
 
 @Composable
@@ -102,18 +105,12 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val tools = parts.tools
     val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
     val deskState by desk.state.collectAsStateWithLifecycle()
-    // Whatever is waiting is saved when the reader leaves the book or the app goes to the background.
-    LifecycleStartEffect(desk) {
-        onStopOrDispose { desk.save() }
-    }
     // The search match the reader chose to look at; it stays marked on its page until the reader is done with it.
     val finding = remember(viewModel) { Finding<PageIndex>({ viewModel.goTo(it.target) }) }
     val annotatingNow = rememberSaveable { mutableStateOf(false) }
     val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     val scope = rememberCoroutineScope()
-    var agreedToSign by rememberSaveable { mutableStateOf(false) }
-    val signature = remember(pages) { SignatureWarning(agreedToSign) { agreedToSign = true } }
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
     val barsChoice = barsChoice()
     val bars = barsChoice.shown || annotating.on
@@ -128,38 +125,63 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             }
         },
         options = {
-            val begin: () -> Unit = { scope.launch { if (signature.allows(pages.signed())) annotating.start() } }
-            val toggle: () -> Unit = { if (annotating.on) annotating.finish() else begin() }
+            val toggle: () -> Unit = { if (annotating.on) annotating.finish() else annotating.start() }
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
             }
             ZoomLockButton(reading.layout, zoomSeen, viewModel)
-            ViewOptionsMenu(reading.layout, viewModel) { tools.onExport(reading.book, desk::save) }
+            ViewOptionsMenu(reading.layout, viewModel) {
+                scope.launch { tools.onExport(ExportRequest(reading.book, pages.signed(), desk::settled)) }
+            }
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            SaveFailedNotice(deskState.saveFailed, desk::save)
-            if (annotating.on) {
-                val actions = ToolbarActions(turning.onPrevious, turning.onNext, annotating::finish)
-                AnnotationToolbar(deskState, desk, actions)
-            }
+            val boxActions =
+                ToolbarActions(turning.onPrevious, turning.onNext, annotating::finish) { reading.visible.first() }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-                val ink = InkLayer(deskState, actions, tools.wetInk)
-                BookPages(reading, pages, finding.found?.hit, turning, ink)
-                FoundBar(finding)
-                if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
+                PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
+                    val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
+                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps)
+                    BookPages(reading, pages, finding.found?.hit, turning, ink)
+                    FoundBar(finding)
+                    if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
+                }
             }
             if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
         }
     }
-    SignatureQuestion(signature, annotating::start)
     NoteQuestion(noteAt, desk) { noteAt = null }
+}
+
+/** What the tool box around the pages works with, and whether it is out. */
+private class Tooled(val desk: AnnotationDesk, val state: DeskState, val out: Boolean, val actions: ToolbarActions)
+
+/**
+ * The pages with the tool box along one side of them while annotating, where the reader last put
+ * it, and over the pages the bar for what is picked out with the selection tool.
+ */
+@Composable
+private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Unit) {
+    val desk = tooled.desk
+    val pens = tooled.state.pens
+    ToolBoxFrame(
+        side = pens.more.side,
+        onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
+        box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            pages()
+            if (tooled.out) {
+                val overTheTop = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+                SelectionBar(tooled.state, desk, tooled.actions, overTheTop)
+            }
+        }
+    }
 }
 
 /**
  * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book
- * or the pen, and ends with the tool put down and everything drawn saved.
+ * or the pen, and ends with the tool put down. What was drawn is kept as it is drawn.
  */
 private class Annotating(private val desk: AnnotationDesk, now: MutableState<Boolean>) {
     var on by now
@@ -173,7 +195,6 @@ private class Annotating(private val desk: AnnotationDesk, now: MutableState<Boo
     fun finish() {
         on = false
         desk.pick(Tool.NONE)
-        desk.save()
     }
 }
 
@@ -197,11 +218,7 @@ private fun inkActions(
     scope: CoroutineScope,
     askNote: (PageIndex, PagePoint) -> Unit,
 ) = object : InkActions {
-    /** A line that arrives after the tools were put away has missed their save, so it is saved at once. */
-    override fun drew(annotation: PageAnnotation) {
-        desk.drew(annotation)
-        if (desk.state.value.tool == Tool.NONE) desk.save()
-    }
+    override fun drew(annotation: PageAnnotation) = desk.drew(annotation)
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =
         desk.eraseAt(page, at, pageAspect, starts)
@@ -258,21 +275,18 @@ private fun Panel(
                 )
             },
             PanelTab(R.string.book_pages_tab) {
-                PagePreviews(
-                    pages = pages,
-                    pageCount = reading.book.pageCount,
-                    showing = reading.visible,
-                    cropMargins = reading.layout.cropMargins,
-                    onPick = { goTo(it) },
-                )
+                val look = PreviewLook(reading.visible, reading.layout.cropMargins) { page ->
+                    shownOn(page, sources.deskState.copy(selection = null))
+                }
+                PagePreviews(pages, reading.book.pageCount, look) { goTo(it) }
             },
             PanelTab(R.string.book_annotations) {
-                val saved by produceState(emptyList<SavedAnnotation>(), pages, sources.deskState.fileRevision) {
+                val inFile by produceState(emptyList<SavedAnnotation>(), pages, sources.deskState.fileRevision) {
                     value = pages.annotations.throughout(reading.book.pageCount)
                 }
                 val desk = sources.desk
-                val waiting = sources.deskState.drafts.pending
-                AnnotationList(AnnotationListing(saved, waiting, desk::erase, desk::discard)) {
+                val drawn = sources.deskState.drafts.pending
+                AnnotationList(AnnotationListing(inFile, drawn, desk::erase, desk::discard)) {
                     goTo(it.page)
                 }
             },

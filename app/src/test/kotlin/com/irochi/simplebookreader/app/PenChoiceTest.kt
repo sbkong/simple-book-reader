@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
@@ -65,7 +66,7 @@ class PenChoiceTest {
         val viewModel = ReaderViewModel(book.id, storage)
         val tools = ReaderTools(
             openPages = { FakePages() },
-            onExport = { _, _ -> },
+            onExport = { },
             deskFor = { book, file ->
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 AnnotationDesk(book.id, InMemoryJournal(), file, scope, pens).also { desk = it }
@@ -77,16 +78,18 @@ class PenChoiceTest {
         compose.waitForIdle()
     }
 
-    /** Takes the tool in hand. Annotating begins with the pen, and choosing the tool in hand would put it down. */
+    /** Takes the tool in hand and touches it once more, which shows what can be set for it. */
     private fun take(tool: Tool) {
         val chip = compose.onNodeWithTag(AnnotateTags.tool(tool))
         val inHand = chip.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
-        if (!inHand) chip.performClick()
+        if (!inHand) chip.performScrollTo().performClick()
+        compose.waitForIdle()
+        chip.performScrollTo().performClick()
         compose.waitForIdle()
     }
 
     private fun tap(tag: String) {
-        compose.onNodeWithTag(tag).performClick()
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -103,7 +106,8 @@ class PenChoiceTest {
     fun colourAndThicknessAreOfferedOnlyWhileThePenOrTheHighlighterIsInHand() {
         show()
 
-        // Annotating begins with the pen in hand, so its colours are there at once.
+        // Annotating begins with the pen in hand; its colours come up when it is touched again.
+        compose.onNodeWithTag(AnnotateTags.color(PenColor.BLACK.name)).assertDoesNotExist()
         take(Tool.PEN)
         compose.onNodeWithTag(AnnotateTags.color(PenColor.BLACK.name)).assertIsSelected()
         compose.onNodeWithTag(AnnotateTags.width(PenWidth.MEDIUM.name)).assertIsSelected()
@@ -125,7 +129,7 @@ class PenChoiceTest {
         assertEquals(InkColor(PenColor.RED.argb), lastStroke().color)
         assertEquals(0.008f, lastStroke().widthOfPage)
         assertEquals(PenKind.PEN, lastStroke().kind)
-        assertEquals(Pens(penColor = PenColor.RED, penWidth = PenWidth.THICK), pens.kept.value)
+        assertEquals(Pens(penWidth = PenWidth.THICK).withPenColor(PenColor.RED), pens.kept.value)
         compose.onNodeWithTag(AnnotateTags.color(PenColor.RED.name)).assertIsSelected()
     }
 
@@ -205,7 +209,7 @@ class PenChoiceTest {
     }
 
     @Test
-    fun eachOptionSaysWhatThePensBecomeAndOnlyLineToolsHaveOptions() {
+    fun eachOptionSaysWhatThePensBecomeAndOnlyToolsWithAColourHaveOptions() {
         val set = Pens(penColor = PenColor.RED)
 
         val forPen = penOptions(Tool.PEN, set)
@@ -213,7 +217,7 @@ class PenChoiceTest {
         val chosen = forPen.filter { it.chosen }.map { it.tag }
         assertEquals(listOf(AnnotateTags.color("RED"), AnnotateTags.width("MEDIUM")), chosen)
         assertEquals(set.copy(penWidth = PenWidth.THICK), forPen.last().pick())
-        assertEquals(set.copy(penColor = PenColor.BLACK), forPen.first().pick())
+        assertEquals(set.withPenColor(PenColor.BLACK), forPen.first().pick())
 
         val forMarker = penOptions(Tool.HIGHLIGHTER, set)
         assertEquals(set.copy(markerColor = MarkerColor.PURPLE), forMarker[MarkerColor.PURPLE.ordinal].pick())
@@ -222,7 +226,21 @@ class PenChoiceTest {
         val dots = forMarker.takeLast(PenWidth.entries.size).map { it.look.dotDp }
         assertTrue(dots.zipWithNext().all { (a, b) -> a < b })
 
-        listOf(Tool.NONE, Tool.ERASER, Tool.NOTE, Tool.TEXT_HIGHLIGHTER).forEach {
+        val forTape = penOptions(Tool.TAPE, set)
+        val tapeChosen = forTape.filter { it.chosen }.map { it.tag }
+        assertEquals(listOf(AnnotateTags.color("ORANGE"), AnnotateTags.width("MEDIUM")), tapeChosen)
+        assertEquals(PenColor.BLACK, forTape.first().pick().more.tapeColor)
+        assertEquals(PenWidth.THICK, forTape.last().pick().more.tapeWidth)
+        assertEquals(PenColor.RED, forTape.last().pick().penColor)
+
+        val forStyle = penOptions(Tool.STYLE, set)
+        val styleChosen = forStyle.filter { it.chosen }.map { it.tag }
+        assertEquals(listOf(AnnotateTags.color("RED"), AnnotateTags.width("MEDIUM")), styleChosen)
+        assertEquals(PenColor.BLACK, forStyle.first().pick().more.styleColor)
+        assertEquals(PenWidth.THICK, forStyle.last().pick().more.styleWidth)
+        assertEquals(PenColor.ORANGE, forStyle.last().pick().more.tapeColor)
+
+        listOf(Tool.NONE, Tool.ERASER, Tool.NOTE, Tool.TEXT_HIGHLIGHTER, Tool.SELECT).forEach {
             assertTrue(penOptions(it, set).isEmpty())
         }
     }

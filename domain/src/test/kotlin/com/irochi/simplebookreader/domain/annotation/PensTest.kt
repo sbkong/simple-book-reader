@@ -62,7 +62,7 @@ class PensTest {
     fun `the choice is kept as text and read back the same`() {
         val chosen = Pens(PenColor.BLUE, PenWidth.THIN, MarkerColor.GREEN, PenWidth.THICK)
 
-        assertEquals("BLUE,THIN,GREEN,THICK,false,false", chosen.encoded())
+        assertTrue(chosen.encoded().startsWith("BLUE,THIN,GREEN,THICK,false,false,"), chosen.encoded())
         assertEquals(chosen, Pens.decoded(chosen.encoded()))
         assertEquals(Pens(), Pens.decoded(Pens().encoded()))
     }

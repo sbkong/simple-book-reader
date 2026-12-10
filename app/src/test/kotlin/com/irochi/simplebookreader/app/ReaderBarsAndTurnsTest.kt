@@ -49,7 +49,7 @@ class ReaderBarsAndTurnsTest {
         ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
     private val tools = ReaderTools(
         openPages = { FakePages() },
-        onExport = { _, _ -> },
+        onExport = { },
         deskFor = { book, file ->
             AnnotationDesk(book.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), InMemoryPens())
         },

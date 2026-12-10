@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,14 +38,41 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
     val tool = ink.state.tool
     val place = PagePlacement(part)
     val pens = ink.state.pens
-    val finger = FingerOn(page, place, ink.actions, pens)
+    val finger = FingerOn(page, place, ink, pens)
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
-    Box(modifier.penErases(active = tool != Tool.NONE, onErase = finger::erase)) {
-        DryInk(Dry(ink.state.drafts.pendingOn(page), place, hands.ordinaryLine(live)), pens)
+    val picked = ink.state.selection?.takeIf { it.page == page }
+    val drawn = ink.state.drafts.pending
+    val shown = remember(drawn, picked, ink.state.tapesLifted) { shownOn(page, ink.state) }
+    val taps = Modifier.tapeTaps(active = tool == Tool.NONE, where = Triple(page, part, drawn), finger = finger)
+    Box(modifier.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
+        DryInk(Dry(shown, place, hands.ordinaryLine(live)), pens)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
+        if (tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink))
     }
 }
+
+/**
+ * While no tool is in hand, a tap on a tape turns the tape over; a tap anywhere else is left for
+ * whoever turns pages and shows the bars.
+ */
+private fun Modifier.tapeTaps(active: Boolean, where: Any, finger: FingerOn): Modifier =
+    if (!active) {
+        this
+    } else {
+        pointerInput(where) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (finger.onTape(down.position, size)) {
+                    down.consume()
+                    waitForUpOrCancellation()?.let { up ->
+                        up.consume()
+                        finger.flipTape(down.position, size)
+                    }
+                }
+            }
+        }
+    }
 
 /**
  * Who takes the pen for the tool in hand: the low-latency surface takes the pen and the
@@ -53,7 +81,7 @@ fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modif
 private class Hands(private val tool: Tool, val wet: WetInk?) {
 
     /** The tool the ordinary way works with; none while the surface has the pen. */
-    val fingerTool: Tool = if (wet == null) tool else Tool.NONE
+    val fingerTool: Tool = if (wet == null && tool != Tool.SELECT) tool else Tool.NONE
 
     /** The line a finger is drawing the ordinary way, if that is what is happening. */
     fun ordinaryLine(live: List<Offset>): Pair<List<Offset>, Tool>? =
@@ -93,7 +121,7 @@ private fun BoxScope.FingerArea(
                     onMove = { spot ->
                         live = live + spot
                         onLive(live)
-                        if (tool == Tool.ERASER) finger.erase(Rubbing(spot, starts = live.size == 1), size)
+                        finger.touched(tool, Rubbing(spot, starts = live.size == 1), size)
                     },
                     onEnd = { lifted ->
                         // A line the page was moved out from under is not kept.
@@ -118,23 +146,54 @@ private fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     }
 }
 
-internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER
+internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER || this == Tool.TAPE
 
 /** Turns what a finger does on one page's picture into requests about that page. */
 private class FingerOn(
     private val page: PageIndex,
     private val place: PagePlacement,
-    private val actions: InkActions,
+    private val ink: InkLayer,
     val pens: Pens,
 ) {
+    private val actions = ink.actions
+
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
     fun erase(rubbing: Rubbing, picture: IntSize) =
         actions.eraseAt(page, place.onPage(rubbing.spot, picture), place.aspect(picture), rubbing.starts)
 
+    /** What a tool that works by touching lines does where the finger is: the eraser rubs, the style tool restyles. */
+    fun touched(tool: Tool, rubbing: Rubbing, picture: IntSize) {
+        val at = place.onPage(rubbing.spot, picture)
+        when (tool) {
+            Tool.ERASER -> erase(rubbing, picture)
+            Tool.STYLE -> ink.touchUps?.restyleAt(page, at, place.aspect(picture), rubbing.starts)
+            else -> Unit
+        }
+    }
+
+    /** Whether a tape lies under the spot. A page still being drawn has no picture yet, and so no tape to touch. */
+    fun onTape(spot: Offset, picture: IntSize): Boolean {
+        val drawn = picture.width > 0 && picture.height > 0
+        return drawn && ink.touchUps?.tapeAt(page, place.onPage(spot, picture), place.aspect(picture)) == true
+    }
+
+    fun flipTape(spot: Offset, picture: IntSize) {
+        ink.touchUps?.flipTapeAt(page, place.onPage(spot, picture), place.aspect(picture))
+    }
+
+    /**
+     * The finger or the pen has lifted. A line becomes what the tool draws; a mere touch with the
+     * tape in hand turns over the tape touched.
+     */
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
-        val line = LinePoints(page, drawn.spots.map { place.onPage(it, picture) }, drawn.pressures)
-        finish(tool, line, Drawing(actions, pens))
+        val points = drawn.spots.map { place.onPage(it, picture) }
+        val touch = tool == Tool.TAPE && isTouch(drawn.spots, place.pageWidth(picture))
+        if (touch) {
+            drawn.spots.firstOrNull()?.let { flipTape(it, picture) }
+        } else if (points.size >= 2) {
+            finish(tool, LinePoints(page, points, drawn.pressures, place.aspect(picture)), Drawing(actions, pens))
+        }
     }
 }
 
@@ -142,7 +201,7 @@ private class FingerOn(
  * Follows one finger from the moment it touches until it lifts. The first spot is where it lands,
  * not where it has moved far enough to count as a drag, so a line starts exactly under the finger.
  */
-private suspend fun PointerInputScope.trackFinger(onMove: (Offset) -> Unit, onEnd: (lifted: Boolean) -> Unit) {
+internal suspend fun PointerInputScope.trackFinger(onMove: (Offset) -> Unit, onEnd: (lifted: Boolean) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown()
         onMove(down.position)
@@ -173,18 +232,28 @@ private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove:
 /** Where a finished line is reported, and the pens it was drawn with. */
 private class Drawing(val actions: InkActions, val pens: Pens)
 
-/** A finished line in page terms: where it ran and how hard the pen pressed along it. */
-private class LinePoints(val page: PageIndex, val points: List<PagePoint>, val pressures: List<Float>)
+/** A finished line in page terms: where it ran, how hard the pen pressed along it, and the page's shape. */
+private class LinePoints(
+    val page: PageIndex,
+    val points: List<PagePoint>,
+    val pressures: List<Float>,
+    val pageAspect: Float,
+)
 
-/** What lifting the finger does with the line it drew. */
+/**
+ * What lifting the finger does with the line it drew. A line the reader's settings make into a
+ * neat shape or a straight line is kept as that, in one thickness all along.
+ */
 private fun finish(tool: Tool, line: LinePoints, with: Drawing) {
-    val points = line.points
     val actions = with.actions
-    if (points.size < 2) return
+    val pens = with.pens
+    val neat = pens.neat(line.points, line.pageAspect)
+    val pressures = if (neat === line.points) line.pressures else emptyList()
     when (tool) {
-        Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, with.pens.pen(points, line.pressures)))
-        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(line.page, with.pens.highlighter(points)))
-        Tool.TEXT_HIGHLIGHTER -> actions.markText(line.page, points.first(), points.last())
+        Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, pens.pen(neat, pressures)))
+        Tool.HIGHLIGHTER -> actions.drew(PageAnnotation.Ink(line.page, pens.highlighter(neat)))
+        Tool.TAPE -> actions.drew(PageAnnotation.Ink(line.page, pens.tape(neat)))
+        Tool.TEXT_HIGHLIGHTER -> actions.markText(line.page, line.points.first(), line.points.last())
         else -> Unit
     }
 }

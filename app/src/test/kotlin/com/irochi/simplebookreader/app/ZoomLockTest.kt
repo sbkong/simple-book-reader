@@ -55,7 +55,7 @@ class ZoomLockTest {
     private val storage = ReaderStorage(library, InMemoryReadingPositions(), layouts, InMemoryBookmarks())
     private val tools = ReaderTools(
         openPages = { FakePages() },
-        onExport = { _, _ -> },
+        onExport = { },
         deskFor = { book, file ->
             AnnotationDesk(book.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), InMemoryPens())
         },

@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
+import com.irochi.simplebookreader.domain.annotation.NoteUnsealer
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.ToolMemory
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookFingerprints
+import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folders
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.library.OutsideFiles
@@ -42,7 +44,26 @@ class LibraryStorage private constructor(
     val epubLocations: EpubLocations = RoomEpubLocations(database.epub())
     val typography: TypographySettings = RoomTypographySettings(database.epub())
     val bookmarks: Bookmarks = RoomBookmarks(database.bookmarks())
-    val annotationJournal: AnnotationJournal = RoomAnnotationJournal(database.pendingAnnotations())
+    private val journalRows = JournalRows(database.pendingAnnotations())
+    private val seals = NoteSeals()
+
+    /** Where the annotations of the books that open without a password are kept. */
+    val annotationJournal: AnnotationJournal = RoomAnnotationJournal(journalRows)
+
+    /**
+     * Where one book's annotations are kept. A book that keeps its [password] has them written so
+     * that they cannot be read without it; with the wrong password they are not there.
+     */
+    fun journalOf(book: BookId, password: String?): AnnotationJournal =
+        if (password == null) annotationJournal else RoomAnnotationJournal(journalRows, seals.of(book.value, password))
+
+    /** For a book whose protection is being taken off: its annotations no longer need the password either. */
+    val noteUnsealer = NoteUnsealer { book, password ->
+        RoomAnnotationJournal(journalRows, seals.of(book.value, password)).moveTo(book, to = null)
+    }
+
+    /** Where a copy being exported is put together before it is handed over. */
+    val exportsFolder: File = context.cacheDir.resolve("exports")
     val epubHighlights: EpubHighlights = RoomEpubHighlights(database.epubHighlights())
     val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
     val fingerprints: BookFingerprints = RoomBookFingerprints(database.bookFingerprints())

@@ -1,0 +1,562 @@
+package com.irochi.simplebookreader.app
+
+import android.content.Context
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.AnnotateTags
+import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.DeskState
+import com.irochi.simplebookreader.app.annotate.PagePlacement
+import com.irochi.simplebookreader.app.annotate.Glyph
+import com.irochi.simplebookreader.app.annotate.glyph
+import com.irochi.simplebookreader.app.annotate.glyphStrokes
+import com.irochi.simplebookreader.app.annotate.Selection
+import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.annotate.accentOf
+import com.irochi.simplebookreader.app.annotate.placesFor
+import com.irochi.simplebookreader.app.annotate.selectionOptions
+import com.irochi.simplebookreader.app.annotate.shownOn
+import com.irochi.simplebookreader.app.annotate.sideAfterDrop
+import com.irochi.simplebookreader.app.annotate.toolAfterTouch
+import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.reader.ReaderScreen
+import com.irochi.simplebookreader.app.reader.ReaderStorage
+import com.irochi.simplebookreader.app.reader.ReaderTags
+import com.irochi.simplebookreader.app.reader.ReaderTools
+import com.irochi.simplebookreader.app.reader.ReaderViewModel
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.BoxSide
+import com.irochi.simplebookreader.domain.annotation.Drafts
+import com.irochi.simplebookreader.domain.annotation.Erasable
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.MoreTools
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenColor
+import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.PenWidth
+import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.covers
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.ContentBounds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The tool box: taking tools, setting them, moving the box, and the tools that came with it. */
+@RunWith(RobolectricTestRunner::class)
+class ToolBoxTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val library = InMemoryLibrary()
+    private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(3), 1L)
+    private val storage =
+        ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
+    private val pens = InMemoryPens()
+    private val page = PageIndex(0)
+    private var made: AnnotationDesk? = null
+    private val desk get() = checkNotNull(made)
+    private val tools = ReaderTools(
+        openPages = { FakePages() },
+        onExport = { },
+        deskFor = { book, file ->
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            AnnotationDesk(book.id, InMemoryJournal(), file, scope, pens).also { made = it }
+        },
+    )
+
+    private fun show(annotating: Boolean = true) {
+        runBlocking { library.add(book) }
+        val viewModel = ReaderViewModel(book.id, storage)
+        compose.setContent { ReaderScreen(viewModel, tools, onClose = {}) }
+        compose.waitForIdle()
+        if (annotating) touch(AnnotateTags.TOGGLE, scroll = false)
+    }
+
+    private fun touch(tag: String, scroll: Boolean = true) {
+        val node = compose.onNodeWithTag(tag)
+        if (scroll) node.performScrollTo()
+        node.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun state() = desk.state.value
+
+    private fun drawn() = state().drafts.pending
+
+    private fun strokeOf(annotation: PageAnnotation) = (annotation as PageAnnotation.Ink).stroke
+
+    private fun line(y: Float, from: Float = 0.2f, to: Float = 0.4f) =
+        PageAnnotation.Ink(
+            page,
+            Stroke(listOf(PagePoint(from, y), PagePoint(to, y)), InkColor(-16777216), 0.004f, PenKind.PEN),
+        )
+
+    private fun firstPage() = compose.onNodeWithTag(ReaderTags.pageImage(page))
+
+    /** Drags a finger across the first page's picture; positions are fractions of the picture. */
+    private fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        firstPage().performTouchInput {
+            swipe(Offset(width * fromX, height * fromY), Offset(width * toX, height * toY))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun tapPage(x: Float, y: Float) {
+        firstPage().performTouchInput { click(Offset(width * x, height * y)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun touchingAToolTakesItAndTouchingItAgainShowsWhatCanBeSetForIt() {
+        show()
+        assertEquals(Tool.PEN, state().tool)
+
+        touch(AnnotateTags.tool(Tool.HIGHLIGHTER))
+        assertEquals(Tool.HIGHLIGHTER, state().tool)
+        compose.onNodeWithTag(AnnotateTags.STRAIGHT).assertDoesNotExist()
+
+        touch(AnnotateTags.tool(Tool.HIGHLIGHTER))
+        assertEquals("the tool stays in hand", Tool.HIGHLIGHTER, state().tool)
+        compose.onNodeWithTag(AnnotateTags.STRAIGHT).assertIsDisplayed()
+
+        touch(AnnotateTags.STRAIGHT)
+        assertTrue(pens.kept.value.more.straight)
+    }
+
+    @Test
+    fun aQuickColourTakesThePenInThatColour() {
+        show()
+        touch(AnnotateTags.tool(Tool.ERASER))
+
+        touch(AnnotateTags.quick(PenColor.RED.name))
+
+        assertEquals(Tool.PEN, state().tool)
+        assertEquals(PenColor.RED, pens.kept.value.penColor)
+    }
+
+    @Test
+    fun aColourChosenForThePenBecomesTheFirstQuickColour() {
+        show()
+        touch(AnnotateTags.tool(Tool.PEN))
+
+        touch(AnnotateTags.color(PenColor.GREEN.name))
+
+        assertEquals(PenColor.GREEN, pens.kept.value.penColor)
+        assertEquals(PenColor.GREEN, pens.kept.value.more.quick.first())
+        compose.onNodeWithTag(AnnotateTags.quick(PenColor.GREEN.name)).assertExists()
+    }
+
+    @Test
+    fun theShapeButtonTurnsNeatShapesOnAndOff() {
+        show()
+
+        touch(AnnotateTags.SHAPES)
+        assertTrue(pens.kept.value.more.shapes)
+
+        touch(AnnotateTags.SHAPES)
+        assertFalse(pens.kept.value.more.shapes)
+    }
+
+    @Test
+    fun withNeatShapesOnALineDrawnNearlyStraightIsKeptAsAStraightLine() {
+        pens.kept.value = Pens(more = MoreTools(shapes = true))
+        show()
+
+        drag(0.2f, 0.3f, 0.8f, 0.5f)
+
+        assertEquals(2, strokeOf(drawn().single()).points.size)
+    }
+
+    @Test
+    fun everyLineOnThePageIsPickedAtOnceAndRecolouredOrRemovedTogether() {
+        show()
+        desk.drew(line(0.2f))
+        desk.drew(line(0.4f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertDoesNotExist()
+
+        touch(AnnotateTags.tool(Tool.SELECT))
+        touch(AnnotateTags.SELECT_ALL)
+
+        assertEquals(2, state().selection?.all?.size)
+        compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertIsDisplayed()
+        compose.onNodeWithTag(AnnotateTags.SELECT_ALL).assertDoesNotExist()
+
+        touch(AnnotateTags.color(PenColor.RED.name))
+        assertTrue(drawn().all { strokeOf(it).color == InkColor(PenColor.RED.argb) })
+        touch(AnnotateTags.width(PenWidth.THICK.name))
+        assertTrue(drawn().all { strokeOf(it).widthOfPage == 0.008f })
+        assertEquals("still picked", 2, state().selection?.all?.size)
+
+        touch(AnnotateTags.DELETE, scroll = false)
+        assertTrue(drawn().isEmpty())
+        compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertDoesNotExist()
+
+        touch(AnnotateTags.UNDO)
+        assertEquals(2, drawn().size)
+    }
+
+    @Test
+    fun whatWasCopiedCanBePutDownAgainWhileTheSelectionToolIsInHand() {
+        show()
+        desk.drew(line(0.2f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        desk.selecting.selectAll(page)
+        compose.waitForIdle()
+
+        touch(AnnotateTags.COPY, scroll = false)
+        touch(AnnotateTags.PASTE, scroll = false)
+
+        assertEquals(2, drawn().size)
+        assertEquals(0.5f, strokeOf(drawn().last()).points.first().y, 0.001f)
+    }
+
+    @Test
+    fun draggingARectangleWithTheSelectionToolPicksTheLinesInsideAndDraggingThemMovesThem() {
+        pens.kept.value = Pens(more = MoreTools(boxSelect = true))
+        show()
+        // Low on the page, clear of the bar that comes up over its top once something is picked.
+        desk.drew(line(0.3f))
+        desk.drew(line(0.5f))
+        desk.drew(line(0.7f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+
+        drag(0.1f, 0.45f, 0.6f, 0.8f)
+        assertEquals(2, state().selection?.all?.size)
+
+        drag(0.3f, 0.6f, 0.5f, 0.8f)
+        val moved = checkNotNull(state().selection).all.map(::strokeOf)
+        assertEquals(0.4f, moved[0].points.first().x, 0.03f)
+        assertEquals(0.7f, moved[0].points.first().y, 0.03f)
+        assertEquals(0.9f, moved[1].points.first().y, 0.03f)
+        assertEquals("the line outside stayed", 0.3f, strokeOf(drawn().first()).points.first().y, 0.001f)
+    }
+
+    @Test
+    fun draggingACornerOfWhatIsPickedMakesItLargerFromTheOppositeCorner() {
+        pens.kept.value = Pens(more = MoreTools(boxSelect = true))
+        show()
+        desk.drew(line(0.5f))
+        desk.drew(line(0.7f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        drag(0.1f, 0.45f, 0.6f, 0.8f)
+
+        drag(0.4f, 0.7f, 0.6f, 0.9f)
+
+        val grown = checkNotNull(state().selection).all.map(::strokeOf)
+        assertEquals(0.2f, grown[0].points.first().x, 0.02f)
+        assertEquals(0.5f, grown[0].points.first().y, 0.02f)
+        assertEquals(0.6f, grown[1].points.last().x, 0.04f)
+        assertEquals(0.9f, grown[1].points.last().y, 0.04f)
+        assertEquals(0.008f, grown[0].widthOfPage, 0.001f)
+    }
+
+    @Test
+    fun aFreeLoopPicksWhatItGoesRoundAndTouchingEmptyPaperLetsGo() {
+        show()
+        desk.drew(line(0.3f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+
+        firstPage().performTouchInput {
+            down(Offset(width * 0.1f, height * 0.2f))
+            moveTo(Offset(width * 0.6f, height * 0.2f))
+            moveTo(Offset(width * 0.6f, height * 0.4f))
+            moveTo(Offset(width * 0.1f, height * 0.4f))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(1, state().selection?.all?.size)
+
+        drag(0.7f, 0.7f, 0.9f, 0.9f)
+        assertNull(state().selection)
+    }
+
+    @Test
+    fun theEraserIsSetToTakeOnlyTapesAndCanClearThePageAtOnce() {
+        show()
+        desk.drew(line(0.2f))
+        touch(AnnotateTags.tool(Tool.ERASER))
+        touch(AnnotateTags.tool(Tool.ERASER))
+
+        touch(AnnotateTags.erases(Erasable.TAPE.name))
+        assertEquals(Erasable.TAPE, pens.kept.value.more.erases)
+        touch(AnnotateTags.ERASER_PART)
+        assertTrue(pens.kept.value.eraserCuts)
+
+        touch(AnnotateTags.ERASE_PAGE)
+        assertTrue(drawn().isEmpty())
+    }
+
+    @Test
+    fun theTapeToolLaysABandAndATouchWithItTurnsTheBandOver() {
+        show()
+        touch(AnnotateTags.tool(Tool.TAPE))
+
+        drag(0.2f, 0.5f, 0.8f, 0.5f)
+        val band = strokeOf(drawn().single())
+        assertEquals(PenKind.TAPE, band.kind)
+        assertTrue(band.covers)
+
+        tapPage(0.5f, 0.5f)
+        assertFalse(strokeOf(drawn().single()).covers)
+        assertEquals("no second band was laid", 1, drawn().size)
+    }
+
+    @Test
+    fun theTapesCanBeLiftedAndClearedFromTheTapeSettings() {
+        show()
+        desk.drew(PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f)))))
+        touch(AnnotateTags.tool(Tool.TAPE))
+        touch(AnnotateTags.tool(Tool.TAPE))
+
+        touch(AnnotateTags.TAPES_LIFTED)
+        assertTrue(state().tapesLifted)
+
+        touch(AnnotateTags.TAPES_CLEAR)
+        assertTrue(drawn().isEmpty())
+    }
+
+    @Test
+    fun whileReadingATapOnATapeTurnsItOverAndTheBarsStayAsTheyWere() {
+        show(annotating = false)
+        desk.drew(PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f)))))
+        compose.waitForIdle()
+
+        tapPage(0.5f, 0.5f)
+
+        assertFalse(strokeOf(drawn().single()).covers)
+        compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
+
+        tapPage(0.5f, 0.5f)
+        assertTrue("tapped again it covers again", strokeOf(drawn().single()).covers)
+    }
+
+    @Test
+    fun theStyleToolGivesTheLineItIsDraggedOverItsColour() {
+        pens.kept.value = Pens(more = MoreTools(styleColor = PenColor.BLUE))
+        show()
+        desk.drew(line(0.5f, from = 0.2f, to = 0.8f))
+        touch(AnnotateTags.tool(Tool.STYLE))
+
+        drag(0.3f, 0.5f, 0.7f, 0.5f)
+
+        assertEquals(InkColor(PenColor.BLUE.argb), strokeOf(drawn().single()).color)
+    }
+
+    @Test
+    fun theToolBoxHeldAndCarriedToTheLeftSettlesThereAndIsRemembered() {
+        show()
+
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).performTouchInput {
+            down(Offset(60f, height / 2f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            moveTo(Offset(30f, height / 2f + 150f))
+            moveTo(Offset(4f, height / 2f + 300f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(BoxSide.LEFT, pens.kept.value.more.side)
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertIsDisplayed()
+        assertEquals("no tool was pressed by it", Tool.PEN, state().tool)
+    }
+
+    @Test
+    fun aMereTouchOfTheToolBoxDoesNotMoveIt() {
+        show()
+
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).performTouchInput {
+            down(Offset(4f, height / 2f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(BoxSide.TOP, pens.kept.value.more.side)
+    }
+
+    @Test
+    fun theBoxTakesItsSideOfTheRoomAndThePagesTakeTheRest() {
+        val room = IntSize(1000, 800)
+
+        placesFor(BoxSide.TOP, IntSize(1000, 60), room).let {
+            assertEquals(IntOffset(0, 0), it.box)
+            assertEquals(IntOffset(0, 60), it.pages)
+            assertEquals(IntSize(1000, 740), it.pagesSize)
+        }
+        placesFor(BoxSide.BOTTOM, IntSize(1000, 60), room).let {
+            assertEquals(IntOffset(0, 740), it.box)
+            assertEquals(IntOffset(0, 0), it.pages)
+            assertEquals(IntSize(1000, 740), it.pagesSize)
+        }
+        placesFor(BoxSide.LEFT, IntSize(50, 800), room).let {
+            assertEquals(IntOffset(0, 0), it.box)
+            assertEquals(IntOffset(50, 0), it.pages)
+            assertEquals(IntSize(950, 800), it.pagesSize)
+        }
+        placesFor(BoxSide.RIGHT, IntSize(50, 800), room).let {
+            assertEquals(IntOffset(950, 0), it.box)
+            assertEquals(IntOffset(0, 0), it.pages)
+            assertEquals(IntSize(950, 800), it.pagesSize)
+        }
+    }
+
+    @Test
+    fun aBoxLetGoSettlesAtTheNearestSideOfItsRoomUnlessItWasHardlyCarried() {
+        val room = Rect(100f, 200f, 1100f, 1000f)
+
+        assertEquals(BoxSide.RIGHT, sideAfterDrop(BoxSide.TOP, 300f, 96f, Offset(1080f, 600f), room))
+        assertEquals(BoxSide.LEFT, sideAfterDrop(BoxSide.TOP, 300f, 96f, Offset(130f, 600f), room))
+        assertEquals(BoxSide.BOTTOM, sideAfterDrop(BoxSide.TOP, 300f, 96f, Offset(600f, 990f), room))
+        val nearTheRoomsTop = sideAfterDrop(BoxSide.LEFT, 300f, 96f, Offset(600f, 230f), room)
+        assertEquals("measured from the room, not the screen", BoxSide.TOP, nearTheRoomsTop)
+        assertEquals(BoxSide.TOP, sideAfterDrop(BoxSide.TOP, 95f, 96f, Offset(1080f, 600f), room))
+        assertEquals(BoxSide.RIGHT, sideAfterDrop(BoxSide.TOP, 96f, 96f, Offset(1080f, 600f), room))
+    }
+
+    @Test
+    fun touchingTheToolInHandAsksForItsSettingsOnlyWhenItHasSome() {
+        val taken = mutableListOf<Tool>()
+
+        assertNull(toolAfterTouch(Tool.ERASER, inHand = Tool.PEN, taken::add))
+        assertEquals(listOf(Tool.ERASER), taken)
+        assertEquals(Tool.ERASER, toolAfterTouch(Tool.ERASER, inHand = Tool.ERASER, taken::add))
+        assertNull("a note has nothing to set", toolAfterTouch(Tool.NOTE, inHand = Tool.NOTE, taken::add))
+        assertEquals("the tool in hand is not taken again", listOf(Tool.ERASER), taken)
+    }
+
+    @Test
+    fun aToolsButtonShowsTheColourTheToolIsSetTo() {
+        val set = Pens(
+            penColor = PenColor.RED,
+            more = MoreTools(tapeColor = PenColor.GREEN, styleColor = PenColor.PURPLE),
+        )
+
+        assertEquals(Color(PenColor.RED.argb), accentOf(Tool.PEN, set))
+        assertEquals(Color(0xFFFFEB3B), accentOf(Tool.HIGHLIGHTER, set))
+        assertEquals(Color(0xFFFFEB3B), accentOf(Tool.TEXT_HIGHLIGHTER, set))
+        assertEquals(Color(PenColor.GREEN.argb), accentOf(Tool.TAPE, set))
+        assertEquals(Color(PenColor.PURPLE.argb), accentOf(Tool.STYLE, set))
+        assertNull(accentOf(Tool.ERASER, set))
+    }
+
+    @Test
+    fun whatIsPickedCanBeGivenAnyColourOrThicknessAndNoneIsShownAsChosen() {
+        val options = selectionOptions()
+
+        assertEquals(PenColor.entries.size + PenWidth.entries.size, options.size)
+        assertTrue(options.none { it.chosen })
+        val blue = options.first { it.tag == AnnotateTags.color(PenColor.BLUE.name) }.pick()
+        val thin = options.first { it.tag == AnnotateTags.width(PenWidth.THIN.name) }.pick()
+        assertEquals(InkColor(PenColor.BLUE.argb), strokeOf(blue(line(0.2f))).color)
+        assertEquals(0.002f, strokeOf(thin(line(0.2f))).widthOfPage)
+    }
+
+    @Test
+    fun thePageShowsTheReadersLinesButNotThosePickedAndLiftedTapesAsSeeThrough() {
+        val kept = line(0.2f)
+        val picked = line(0.4f)
+        val tape = PageAnnotation.Ink(page, Pens().tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
+        val elsewhere = PageAnnotation.Ink(PageIndex(1), kept.stroke)
+        val drafts = Drafts.waiting(listOf(kept, picked, tape, elsewhere))
+
+        assertEquals(listOf(kept, picked, tape), shownOn(page, DeskState(drafts = drafts)))
+        val withOnePicked = DeskState(drafts = drafts, selection = Selection(page, listOf(picked)))
+        assertEquals(listOf(kept, tape), shownOn(page, withOnePicked))
+        assertEquals(
+            "what is picked on another page does not matter here",
+            listOf(kept, picked, tape),
+            shownOn(page, DeskState(drafts = drafts, selection = Selection(PageIndex(1), listOf(elsewhere)))),
+        )
+        val lifted = shownOn(page, DeskState(drafts = drafts, tapesLifted = true))
+        assertFalse(strokeOf(lifted[2]).covers)
+        assertEquals(listOf(kept, picked), lifted.take(2))
+    }
+
+    @Test
+    fun everyPictureOnTheBoxIsWrittenInStrokesThatCanBeDrawn() {
+        val needed = mapOf('L' to 5, 'A' to 5, 'R' to 4, 'F' to 4, 'C' to 3, 'O' to 4, 'B' to 8)
+
+        Glyph.entries.forEach { glyph ->
+            glyphStrokes(glyph).forEach { stroke ->
+                val wanted = needed[stroke.kind]
+                val complete = wanted?.let { it == stroke.numbers.size } ?: (stroke.numbers.size >= 4)
+                assertTrue("$glyph ${stroke.kind}", complete)
+                assertTrue("$glyph stays inside its square", stroke.numbers.all { it in 0f..1f })
+            }
+        }
+        assertEquals(Glyph.PEN, Tool.PEN.glyph)
+        assertEquals(Tool.entries.size - 1, Tool.entries.map { it.glyph }.distinct().size)
+    }
+
+    @Test
+    fun redoIsUndosArrowTurnedTheOtherWay() {
+        val undo = glyphStrokes(Glyph.UNDO)
+        val redo = glyphStrokes(Glyph.REDO)
+
+        assertEquals(undo.map { it.kind }, redo.map { it.kind })
+        assertEquals(0.8f, undo.first().numbers[0], 0.0001f)
+        assertEquals(0.2f, redo.first().numbers[0], 0.0001f)
+        assertEquals("heights stay", undo.first().numbers[1], redo.first().numbers[1], 0.0001f)
+        assertTrue(glyphStrokes(Glyph.ERASER).first().closed)
+        assertFalse(undo.last().closed)
+    }
+
+    @Test
+    fun whatTheReaderDrewIsShownOnThePagesSmallPictureToo() {
+        show(annotating = false)
+        desk.drew(line(0.5f))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_pages_tab)).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // Each small picture is one thing to touch, so what is laid over it is looked for inside it.
+        compose.onNodeWithTag(BookTags.previewInk(page), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(BookTags.previewInk(PageIndex(1)), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTouchOnAPageThatHasNoPictureYetIsStillASpotOnThePage() {
+        val place = PagePlacement(ContentBounds(0.1f, 0.2f, 0.9f, 0.8f))
+
+        val spot = place.onPage(Offset(12f, 300f), IntSize.Zero)
+
+        assertTrue("a page still being drawn must not make a touch crash: $spot", spot.x in 0f..1f && spot.y in 0f..1f)
+        val middle = place.onPage(Offset(100f, 150f), IntSize(200, 300))
+        assertEquals(0.5f, middle.x, 0.0001f)
+        assertEquals(0.5f, middle.y, 0.0001f)
+        assertEquals(0f, place.moveOnPage(Offset(0f, 0f), IntSize.Zero).dx, 0f)
+        assertEquals(0.4f, place.moveOnPage(Offset(100f, 150f), IntSize(200, 300)).dx, 0.0001f)
+        assertEquals(0.3f, place.moveOnPage(Offset(100f, 150f), IntSize(200, 300)).dy, 0.0001f)
+    }
+}

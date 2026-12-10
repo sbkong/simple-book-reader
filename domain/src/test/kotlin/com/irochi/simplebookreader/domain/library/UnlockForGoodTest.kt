@@ -10,9 +10,11 @@ class UnlockForGoodTest {
     private val book = Book(BookId("kept"), "Kept", BookFormat.PDF, PageCount(4), 1L)
     private val covers = Covers(without = emptySet(), drawable = setOf(book.id))
     private val tried = mutableListOf<Pair<StoredBookFile, String>>()
+    private val steps = mutableListOf<String>()
     private val unlocker = object : BookUnlocker {
         override suspend fun unlock(file: StoredBookFile, password: String): Boolean {
             tried += file to password
+            steps += "file"
             return password == "right"
         }
 
@@ -42,5 +44,19 @@ class UnlockForGoodTest {
         assertFalse(forThisBook("wrong"))
         assertTrue(forThisBook("right"))
         assertEquals(listOf(book.id), covers.asked)
+    }
+
+    @Test
+    fun `what the reader drew is freed from the password before the file is`() = runTest {
+        val freed = mutableListOf<Pair<BookId, String>>()
+        val unlock = UnlockForGood(unlocker, Copies, covers) { book, password ->
+            freed += book to password
+            steps += "notes"
+        }
+
+        assertTrue(unlock(book, "right"))
+
+        assertEquals(listOf(book.id to "right"), freed)
+        assertEquals(listOf("notes", "file"), steps, "cut short in between, the password still opens everything")
     }
 }

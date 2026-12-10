@@ -4,20 +4,21 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.isSameAs
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.PixelSize
+import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Annotations must end up inside the PDF file: written, saved, and there when the file is opened again. */
 @RunWith(AndroidJUnit4::class)
@@ -52,7 +53,7 @@ class AnnotationWritingTest {
     @Test
     fun aPenStrokeIsInTheFileWhenItIsOpenedAgain() = runTest {
         val book = freshBook("ink.pdf")
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(redLine()))) }
+        assertTrue(rewritten(book.path, added = listOf(redLine())))
 
         PdfBook(book.path).use { reopened ->
             val saved = reopened.annotations.on(PageIndex(0)).single()
@@ -87,7 +88,7 @@ class AnnotationWritingTest {
                 pressures = listOf(0f, 0.5f, 1f),
             ),
         )
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(swelling))) }
+        assertTrue(rewritten(book.path, added = listOf(swelling)))
 
         PdfBook(book.path).use { reopened ->
             val picture = checkNotNull(reopened.pages.render(PageIndex(0), box))
@@ -98,7 +99,7 @@ class AnnotationWritingTest {
 
             val saved = reopened.annotations.on(PageIndex(0)).single().annotation as PageAnnotation.Ink
             assertEquals(3, saved.stroke.points.size)
-            assertTrue("the same line as the one drawn", swelling.isSameAs(saved))
+            assertTrue("the same line as the one drawn", sameLine(swelling, saved))
         }
     }
 
@@ -108,7 +109,7 @@ class AnnotationWritingTest {
         val marked = PageAnnotation.Highlight(PageIndex(0), listOf(ContentBounds(0.1f, 0.14f, 0.5f, 0.18f)), yellow)
         val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.8f, 0.2f), "메모 note")
 
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(redLine(), marked, note))) }
+        assertTrue(rewritten(book.path, added = listOf(redLine(), marked, note)))
 
         val bytes = book.readBytes().toString(Charsets.ISO_8859_1)
         assertEquals("one appearance per annotation", 3, bytes.split("/AP").size - 1)
@@ -120,9 +121,7 @@ class AnnotationWritingTest {
         val book = freshBook("highlight.pdf")
         val overTheText = ContentBounds(0.08f, 0.13f, 0.6f, 0.18f)
 
-        PdfBook(book.path).use {
-            assertTrue(it.annotations.write(listOf(PageAnnotation.Highlight(PageIndex(0), listOf(overTheText), yellow))))
-        }
+        assertTrue(rewritten(book.path, added = listOf(PageAnnotation.Highlight(PageIndex(0), listOf(overTheText), yellow))))
 
         PdfBook(book.path).use { reopened ->
             val highlight = reopened.annotations.on(PageIndex(0)).single().annotation as PageAnnotation.Highlight
@@ -167,9 +166,7 @@ class AnnotationWritingTest {
         assertTrue("the page has letters to look at: ${ink.size}", ink.size > 50)
         val overTheText = ContentBounds(0.08f, 0.13f, 0.6f, 0.18f)
 
-        PdfBook(book.path).use {
-            assertTrue(it.annotations.write(listOf(PageAnnotation.Highlight(PageIndex(0), listOf(overTheText), yellow))))
-        }
+        assertTrue(rewritten(book.path, added = listOf(PageAnnotation.Highlight(PageIndex(0), listOf(overTheText), yellow))))
 
         PdfBook(book.path).use { reopened ->
             val black = stillBlack(checkNotNull(reopened.pages.render(PageIndex(0), box)), ink)
@@ -193,7 +190,7 @@ class AnnotationWritingTest {
             ),
         )
 
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(line))) }
+        assertTrue(rewritten(book.path, added = listOf(line)))
         assertTrue("the file says the line multiplies", book.readText(Charsets.ISO_8859_1).contains("/Multiply"))
 
         PdfBook(book.path).use { reopened ->
@@ -208,7 +205,7 @@ class AnnotationWritingTest {
             assertEquals(0.06f, read.widthOfPage, 0.002f)
             assertEquals(0.08f, read.points.first().x, 0.005f)
             assertEquals(0.6f, read.points.last().x, 0.005f)
-            assertTrue(reopened.annotations.erase(saved))
+            assertTrue(rewritten(book.path, gone = setOf(saved.mark)))
         }
         PdfBook(book.path).use { erased ->
             assertEquals(0, erased.annotations.on(PageIndex(0)).size)
@@ -222,7 +219,7 @@ class AnnotationWritingTest {
         val book = freshBook("note.pdf")
         val note = PageAnnotation.Note(PageIndex(1), PagePoint(0.7f, 0.3f), "다시 볼 것: check this")
 
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(note))) }
+        assertTrue(rewritten(book.path, added = listOf(note)))
 
         PdfBook(book.path).use { reopened ->
             val read = reopened.annotations.on(PageIndex(1)).single().annotation as PageAnnotation.Note
@@ -236,11 +233,11 @@ class AnnotationWritingTest {
     fun anErasedAnnotationIsGoneFromTheFileAndTheOthersStay() = runTest {
         val book = freshBook("erase.pdf")
         val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.7f, 0.3f), "keep me")
-        PdfBook(book.path).use { assertTrue(it.annotations.write(listOf(redLine(), note))) }
+        assertTrue(rewritten(book.path, added = listOf(redLine(), note)))
 
         PdfBook(book.path).use { opened ->
             val line = opened.annotations.on(PageIndex(0)).first { it.annotation is PageAnnotation.Ink }
-            assertTrue(opened.annotations.erase(line))
+            assertTrue(rewritten(book.path, gone = setOf(line.mark)))
         }
 
         PdfBook(book.path).use { reopened ->
@@ -286,8 +283,86 @@ class AnnotationWritingTest {
     fun writingToABookThatCannotBeOpenedFailsWithoutCreatingAFile() = runTest {
         val missing = File(SamplePdf.garbage().parentFile, "never-existed.pdf")
 
-        PdfBook(missing.path).use { assertEquals(false, it.annotations.write(listOf(redLine()))) }
+        assertEquals(false, rewritten(missing.path, added = listOf(redLine())))
 
         assertEquals(false, missing.exists())
+    }
+
+    /** A line read back from a file runs where it was drawn, give or take what the file's rounding changes. */
+    private fun sameLine(drawn: PageAnnotation.Ink, read: PageAnnotation): Boolean {
+        val line = (read as? PageAnnotation.Ink)?.stroke ?: return false
+        val near = drawn.stroke.points.zip(line.points).all { (a, b) -> abs(a.x - b.x) <= 0.003f && abs(a.y - b.y) <= 0.003f }
+        return line.points.size == drawn.stroke.points.size && near && line.color == drawn.stroke.color
+    }
+
+    @Test
+    fun anAnnotationOfTheFilesIsHiddenWithoutTheFileBeingTouchedAndShownAgainWhenAskedTo() = runTest {
+        val book = freshBook("hidden.pdf")
+        assertTrue(rewritten(book.path, added = listOf(redLine())))
+        val bytes = book.readBytes()
+        val box = PixelSize(400, 566)
+
+        PdfBook(book.path).use { open ->
+            val line = open.annotations.on(PageIndex(0)).single()
+            val before = checkNotNull(open.pages.render(PageIndex(0), box))
+            assertTrue("the line is drawn with the page", (0 until before.width).any { x -> thicknessAt(before, x) > 0 })
+
+            open.annotations.hide(setOf(line.mark))
+
+            assertEquals(0, open.annotations.on(PageIndex(0)).size)
+            val hidden = checkNotNull(open.pages.render(PageIndex(0), box))
+            assertTrue("the page is drawn without it", (0 until hidden.width).none { x -> thicknessAt(hidden, x) > 0 })
+
+            open.annotations.hide(emptySet())
+            assertEquals(1, open.annotations.on(PageIndex(0)).size)
+            val back = checkNotNull(open.pages.render(PageIndex(0), box))
+            assertTrue((0 until back.width).any { x -> thicknessAt(back, x) > 0 })
+        }
+        assertTrue("the file is as it was, byte for byte", bytes.contentEquals(book.readBytes()))
+    }
+
+    @Test
+    fun whatIsToBeHiddenCanBeToldBeforeTheFileIsFirstRead() = runTest {
+        val book = freshBook("hidden-first.pdf")
+        assertTrue(rewritten(book.path, added = listOf(redLine())))
+
+        PdfBook(book.path).use { open ->
+            open.annotations.hide(setOf(FileMark(PageIndex(0), 0)))
+
+            assertEquals(0, open.annotations.on(PageIndex(0)).size)
+            val drawn = checkNotNull(open.pages.render(PageIndex(0), PixelSize(400, 566)))
+            assertTrue((0 until drawn.width).none { x -> thicknessAt(drawn, x) > 0 })
+        }
+    }
+
+    @Test
+    fun aCopyIsWrittenWithWhatWasAddedAndWithoutWhatWasErasedAndTheFileItselfStaysAsItWas() = runTest {
+        val book = freshBook("original.pdf")
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.5f, 0.5f), "added")
+        assertTrue(rewritten(book.path, added = listOf(redLine())))
+        val bytes = book.readBytes()
+        val copy = File(book.parentFile, "copy-out.pdf")
+
+        val written = PdfBook(book.path).use {
+            it.annotations.copyTo(copy.path, gone = setOf(FileMark(PageIndex(0), 0)), added = listOf(note))
+        }
+
+        assertTrue(written)
+        assertTrue("the book's own file is only read", bytes.contentEquals(book.readBytes()))
+        PdfBook(copy.path).use { made ->
+            assertEquals(listOf<PageAnnotation>(note), made.annotations.on(PageIndex(0)).map { it.annotation })
+        }
+        PdfBook(book.path).use { assertEquals(1, it.annotations.on(PageIndex(0)).size) }
+    }
+
+    @Test
+    fun aCopyThatCannotBeWrittenIsReportedAndSoIsOneOfAFileThatDoesNotOpen() = runTest {
+        val book = freshBook("unwritable.pdf")
+
+        val nowhere = PdfBook(book.path).use { it.annotations.copyTo("/no-such-folder/copy.pdf", emptySet(), listOf(redLine())) }
+        val gone = PdfBook(book.path).use { it.annotations.copyTo(File(book.parentFile, "x.pdf").path, setOf(FileMark(PageIndex(0), 9)), emptyList()) }
+
+        assertEquals(false, nowhere)
+        assertEquals("an annotation that is not there cannot be taken out", false, gone)
     }
 }

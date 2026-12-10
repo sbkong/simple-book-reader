@@ -57,7 +57,7 @@ class ProtectedAndSignedPdfTest {
 
         val before = PdfBook(file.path).use { it.annotations.on(PageIndex(0)).size }
 
-        PdfBook(file.path).use { assertTrue(it.annotations.write(listOf(line()))) }
+        assertTrue(rewritten(file.path, added = listOf(line())))
 
         PdfBook(file.path).use { reopened ->
             assertEquals(before + 1, reopened.annotations.on(PageIndex(0)).size)
@@ -97,7 +97,7 @@ class ProtectedAndSignedPdfTest {
         PdfBook(file.path).use { book ->
             assertTrue(book.needsPassword())
             assertEquals("nothing is read while it is shut", 0, book.annotations.on(PageIndex(0)).size)
-            assertFalse(book.annotations.write(listOf(line())))
+            assertFalse(book.annotations.copyTo(file.path + ".copy", emptySet(), listOf(line())))
 
             assertFalse(book.unlock("not the password"))
             assertTrue("a wrong password leaves it shut", book.needsPassword())
@@ -115,14 +115,14 @@ class ProtectedAndSignedPdfTest {
         val file = SamplePdf.passwordProtected()
         val before = PdfBook(file.path, password = SamplePdf.PASSWORD).use { it.annotations.on(PageIndex(0)).size }
 
-        PdfBook(file.path, password = SamplePdf.PASSWORD).use { assertTrue(it.annotations.write(listOf(line()))) }
+        assertTrue(rewritten(file.path, SamplePdf.PASSWORD, added = listOf(line())))
 
         assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(file.path))
         assertEquals(PdfOpenResult.PasswordProtected, PdfiumDocument.open(file.path, "not the password"))
         PdfBook(file.path, password = SamplePdf.PASSWORD).use { reopened ->
             val saved = reopened.annotations.on(PageIndex(0))
             assertEquals(before + 1, saved.size)
-            assertTrue(reopened.annotations.erase(saved.last()))
+            assertTrue(rewritten(file.path, SamplePdf.PASSWORD, gone = setOf(saved.last().mark)))
         }
         PdfBook(file.path, password = SamplePdf.PASSWORD).use {
             assertEquals(before, it.annotations.on(PageIndex(0)).size)
@@ -172,7 +172,7 @@ class ProtectedAndSignedPdfTest {
     fun aSignedPdfStillSaysItIsSignedAfterAnnotationsAreSavedIntoIt() = runTest {
         val file = SamplePdf.signed()
 
-        PdfBook(file.path).use { assertTrue(it.annotations.write(listOf(line()))) }
+        assertTrue(rewritten(file.path, added = listOf(line())))
 
         // The signature field stays in the file although it no longer matches the content, so the
         // reader is warned again the next time rather than never.

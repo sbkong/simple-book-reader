@@ -31,7 +31,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.irochi.simplebookreader.app.annotate.ExportMessage
 import com.irochi.simplebookreader.app.annotate.ExportRequest
+import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.TurnChoice
@@ -46,7 +48,6 @@ import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
-import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
@@ -57,7 +58,6 @@ import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** A FragmentActivity because the EPUB engine shows its pages through a fragment. */
@@ -198,26 +198,32 @@ private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) 
 
 /**
  * Exporting asks the system where to put the copy. The request is remembered until the reader has
- * answered, then handed to the exporter; a short message says how it went.
+ * answered, then handed on; short messages say that the copy is being made and how it went.
  */
 @Composable
-private fun exportThroughPicker(container: AppContainer): (Book, () -> Job) -> Unit {
+private fun exportThroughPicker(container: AppContainer): (ExportRequest) -> Unit {
     val context = LocalContext.current
     var asked by remember { mutableStateOf<ExportRequest?>(null) }
+    val telling = remember(container, context) {
+        ExportTelling(container.exporter) { Toast.makeText(context, textOf(it), Toast.LENGTH_SHORT).show() }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { place ->
-        container.exporter.answered(asked, place?.toString()) { written ->
-            Toast.makeText(context, exportMessage(written), Toast.LENGTH_SHORT).show()
-        }
+        telling.answered(asked, place?.toString())
         asked = null
     }
-    return { book, saveFirst ->
-        asked = ExportRequest(book, saveFirst)
-        picker.launch(book.title + PDF_EXTENSION)
+    return { request ->
+        asked = request
+        picker.launch(request.book.title + PDF_EXTENSION)
     }
 }
 
-/** What to tell the reader once an export has finished. */
-internal fun exportMessage(written: Boolean): Int = if (written) R.string.export_done else R.string.export_failed
+/** The words for what the reader is told about an export. */
+internal fun textOf(message: ExportMessage): Int = when (message) {
+    ExportMessage.WORKING -> R.string.export_working
+    ExportMessage.DONE -> R.string.export_done
+    ExportMessage.DONE_UNSIGNED -> R.string.export_done_unsigned
+    ExportMessage.FAILED -> R.string.export_failed
+}
 
 private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"

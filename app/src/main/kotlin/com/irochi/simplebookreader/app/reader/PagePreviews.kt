@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,25 +25,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.annotate.AnnotationsPicture
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.paper
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.PixelSize
 
-/**
- * Every page of the book as a small picture, drawn as it scrolls into view. The pages on screen in
- * the reader ([showing]) are framed; choosing a picture calls [onPick].
- */
+/** Every page of the book as a small picture, drawn as it scrolls into view. Choosing a picture calls [onPick]. */
 @Composable
-fun PagePreviews(
-    pages: PageSource,
-    pageCount: PageCount,
-    showing: List<PageIndex>,
-    cropMargins: Boolean,
-    onPick: (PageIndex) -> Unit,
-) {
+fun PagePreviews(pages: PageSource, pageCount: PageCount, look: PreviewLook, onPick: (PageIndex) -> Unit) {
+    val showing = look.showing
+    val cropMargins = look.cropMargins
     val paper = LocalPaper.current
     val box = with(LocalDensity.current) { PixelSize(PREVIEW_WIDTH.dp.roundToPx(), PREVIEW_HEIGHT.dp.roundToPx()) }
     LazyVerticalGrid(
@@ -61,12 +60,25 @@ fun PagePreviews(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.height(PREVIEW_HEIGHT.dp).border(FRAME.dp, frame), contentAlignment = Alignment.Center) {
-                    PageImage(pages, PageRequest(page, cropMargins, zoomScale = 1f), box, Modifier.paper(paper))
+                    Box(Modifier.paper(paper)) {
+                        PageImage(pages, PageRequest(page, cropMargins, zoomScale = 1f), box)
+                        DrawnOnPreview(pages, page to cropMargins, look.drawnOn(page))
+                    }
                 }
                 Text(page.pageNumber.toString(), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
+}
+
+/** The reader's annotations laid over a page's small picture, placed as on the page itself. */
+@Composable
+private fun BoxScope.DrawnOnPreview(pages: PageSource, shown: Pair<PageIndex, Boolean>, drawn: List<PageAnnotation>) {
+    if (drawn.isEmpty()) return
+    val part by produceState(ContentBounds.WHOLE_PAGE, pages, shown) {
+        value = pages.partShown(shown.first, shown.second)
+    }
+    AnnotationsPicture(drawn, part, Modifier.matchParentSize().testTag(BookTags.previewInk(shown.first)))
 }
 
 private const val PREVIEW_WIDTH = 120

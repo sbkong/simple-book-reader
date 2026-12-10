@@ -152,13 +152,6 @@ class DraftsTest {
     }
 
     @Test
-    fun `once saved nothing is pending and earlier steps can no longer be undone`() {
-        val saved = Drafts.NONE.drew(first).drew(second).saved()
-
-        assertEquals(Drafts.NONE, saved)
-    }
-
-    @Test
     fun `the eraser hits a stroke it passes within reach of`() {
         // A square page, a horizontal line at a tenth of the way down.
         assertTrue(first.stroke.isHitBy(PagePoint(0.3f, 0.11f), reach = 0.02f, pageAspect = 1f))
@@ -222,5 +215,29 @@ class DraftsTest {
 
         assertTrue(dot.isHitBy(PagePoint(0.51f, 0.5f), reach = 0.02f, pageAspect = 1f))
         assertFalse(dot.isHitBy(PagePoint(0.6f, 0.5f), reach = 0.02f, pageAspect = 1f))
+    }
+
+    @Test
+    fun `several annotations changed at once are one step to undo and to redo`() {
+        val drafts = Drafts.NONE.drew(first).drew(second)
+        val movedFirst = first.copy(page = PageIndex(5))
+        val movedSecond = second.copy(page = PageIndex(5))
+
+        val changed = drafts.changed(gone = listOf(first, second), added = listOf(movedFirst, movedSecond))
+
+        assertEquals(listOf(movedFirst, movedSecond), changed.pending)
+        assertEquals(listOf(first, second), changed.undo().pending.sortedBy { it == second })
+        assertEquals(changed.pending, changed.undo().redo().pending)
+    }
+
+    @Test
+    fun `changing one that is not the reader's own adds the new one and undo brings the old one in`() {
+        val inFile = first
+        val recoloured = first.copy(page = PageIndex(7))
+
+        val changed = Drafts.NONE.changed(gone = listOf(inFile), added = listOf(recoloured))
+
+        assertEquals(listOf(recoloured), changed.pending)
+        assertEquals(listOf(inFile), changed.undo().pending)
     }
 }

@@ -1,31 +1,42 @@
 package com.irochi.simplebookreader.app
 
-import com.irochi.simplebookreader.domain.PageIndex
-import com.irochi.simplebookreader.domain.annotation.AnnotationFile
-import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
-import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.PenSettings
-import com.irochi.simplebookreader.domain.annotation.Pens
-import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import android.graphics.Bitmap
 import android.view.View
 import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
+import com.irochi.simplebookreader.app.reader.PageSource
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.AnnotationFile
+import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
+import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.MarkedText
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenSettings
+import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.SharedBook
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
-import com.irochi.simplebookreader.domain.library.OutsideFiles
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
-import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
+import com.irochi.simplebookreader.domain.library.BookFiles
+import com.irochi.simplebookreader.domain.library.BookFingerprints
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.Folder
+import com.irochi.simplebookreader.domain.library.FolderId
+import com.irochi.simplebookreader.domain.library.Folders
+import com.irochi.simplebookreader.domain.library.ImportCandidate
+import com.irochi.simplebookreader.domain.library.Library
+import com.irochi.simplebookreader.domain.library.OutsideFiles
+import com.irochi.simplebookreader.domain.library.ReadingHistory
+import com.irochi.simplebookreader.domain.library.Shelving
+import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.library.StoredCover
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -36,30 +47,20 @@ import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
+import com.irochi.simplebookreader.domain.reading.ReadingLayouts
+import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TypographySettings
-import com.irochi.simplebookreader.domain.reading.ReadingLayout
-import com.irochi.simplebookreader.domain.reading.ReadingLayouts
-import com.irochi.simplebookreader.domain.library.BookFiles
-import com.irochi.simplebookreader.domain.library.BookFingerprints
-import com.irochi.simplebookreader.domain.library.BookFormat
-import com.irochi.simplebookreader.domain.library.Folder
-import com.irochi.simplebookreader.domain.library.FolderId
-import com.irochi.simplebookreader.domain.library.Folders
-import com.irochi.simplebookreader.domain.library.ReadingHistory
-import com.irochi.simplebookreader.domain.library.Shelving
-import com.irochi.simplebookreader.domain.library.BookId
-import com.irochi.simplebookreader.domain.library.ImportCandidate
-import com.irochi.simplebookreader.domain.library.Library
-import com.irochi.simplebookreader.domain.library.StoredBookFile
-import com.irochi.simplebookreader.domain.reading.ReadingPositions
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.map
 
 class InMemoryLibrary : Library {
@@ -460,25 +461,42 @@ class InMemoryBookmarks : Bookmarks {
 
 class InMemoryJournal : AnnotationJournal {
     val kept = mutableMapOf<BookId, List<PageAnnotation>>()
+
+    /** The file's own annotations each book's reader has erased. */
+    val erased = mutableMapOf<BookId, Set<FileMark>>()
+
     override suspend fun waiting(book: BookId): List<PageAnnotation> = kept[book].orEmpty()
 
     override suspend fun replace(book: BookId, waiting: List<PageAnnotation>) {
         kept[book] = waiting
     }
+
+    override suspend fun hidden(book: BookId): Set<FileMark> = erased[book].orEmpty()
+
+    override suspend fun hide(book: BookId, marks: Set<FileMark>) {
+        erased[book] = marks
+    }
 }
 
-/** A book file that remembers what was written into it and can be made to refuse writing. */
+/**
+ * A book file with annotations of its own inside it. Nothing can be written into it, as nothing
+ * is into a real one; some of what it holds can be hidden.
+ */
 class FakeAnnotationFile : AnnotationFile {
+    /** What the file holds. Tests put annotations here as if another app had made them. */
     val inFile = mutableListOf<PageAnnotation>()
-    var writable = true
+    var hidden: Set<FileMark> = emptySet()
+
+    /** What of the file's own is still shown. */
+    val shown: List<PageAnnotation> get() = all().filterNot { it.mark in hidden }.map { it.annotation }
 
     override suspend fun on(page: PageIndex): List<SavedAnnotation> =
-        inFile.filter { it.page == page }.mapIndexed(::SavedAnnotation)
+        all().filter { it.annotation.page == page && it.mark !in hidden }
 
-    override suspend fun write(annotations: List<PageAnnotation>): Boolean {
-        if (writable) inFile += annotations
-        return writable
+    override suspend fun hide(marks: Set<FileMark>) {
+        hidden = marks
     }
 
-    override suspend fun erase(saved: SavedAnnotation): Boolean = inFile.remove(saved.annotation)
+    private fun all(): List<SavedAnnotation> =
+        inFile.groupBy { it.page }.values.flatMap { onPage -> onPage.mapIndexed(::SavedAnnotation) }
 }

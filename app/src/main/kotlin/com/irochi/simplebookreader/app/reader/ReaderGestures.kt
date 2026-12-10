@@ -30,11 +30,14 @@ fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
     return pointerInput(Unit) {
         awaitEachGesture {
-            val start = awaitFirstDown(requireUnconsumed = false).position
+            val down = awaitFirstDown(requireUnconsumed = false)
+            // Something on the page, a tape for one, may have taken the touch: then it is not a tap to turn by.
+            val taken = down.isConsumed
+            val start = down.position
             val swipesTurnPages = !current.pageIsWiderThanScreen()
             val touch = Touch(viewConfiguration.touchSlop)
             followUntilFingersLift(touch) { step -> current.transform(step.measuredFrom(size)) }
-            touch.report(Lifted(start, size, swipesTurnPages), current)
+            if (!taken) touch.report(Lifted(start, size, swipesTurnPages), current)
         }
     }
 }

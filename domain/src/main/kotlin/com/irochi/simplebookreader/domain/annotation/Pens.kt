@@ -46,6 +46,8 @@ data class Pens(
     val penOnly: Boolean = false,
     /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
     val eraserCuts: Boolean = false,
+    /** The other tools, and where the tool box is. */
+    val more: MoreTools = MoreTools(),
 ) {
     /** The colour of the highlighter, which is also what marked text is tinted with. */
     val markerInk: InkColor get() = InkColor(markerColor.argb)
@@ -62,9 +64,32 @@ data class Pens(
     /** A line drawn with the highlighter. It is one thickness however hard it is pressed. */
     fun highlighter(points: List<PagePoint>): Stroke = Stroke(points, markerInk, markerWidthOfPage, PenKind.HIGHLIGHTER)
 
+    /** A band laid with the tape. It covers what is under it. */
+    fun tape(points: List<PagePoint>): Stroke =
+        Stroke(points, InkColor(more.tapeColor.argb), widthOf(PenKind.TAPE, more.tapeWidth), PenKind.TAPE)
+
+    /** [stroke] as the style tool leaves it: in its colour and thickness, and still the kind of line it was. */
+    fun restyled(stroke: Stroke): Stroke =
+        stroke.recoloured(InkColor(more.styleColor.argb)).copy(widthOfPage = widthOf(stroke.kind, more.styleWidth))
+
+    /** The pens with the pen in [color], which also becomes the first of the quick colours. */
+    fun withPenColor(color: PenColor): Pens = copy(penColor = color, more = more.used(color))
+
+    /**
+     * The line as it is kept: made into a neat shape or a straight line when the reader asked for
+     * that and it was drawn as one, and otherwise as it was drawn. [pageAspect] is the page's
+     * width divided by its height.
+     */
+    fun neat(points: List<PagePoint>, pageAspect: Float): List<PagePoint> {
+        val shape = if (more.shapes) neatShape(points, pageAspect) else null
+        val line = if (more.straight) straightLine(points, pageAspect) else null
+        return shape ?: line ?: points
+    }
+
     /** The choice as one short line of text. */
     fun encoded(): String =
-        listOf(penColor.name, penWidth.name, markerColor.name, markerWidth.name, penOnly, eraserCuts).joinToString(",")
+        listOf(penColor.name, penWidth.name, markerColor.name, markerWidth.name, penOnly, eraserCuts, more.encoded())
+            .joinToString(",")
 
     companion object {
         /** Reads what [encoded] wrote. Anything else, a part that is no longer known included, gives the defaults. */
@@ -79,8 +104,21 @@ data class Pens(
             // The same goes for the eraser, written sixth: without it the eraser takes whole lines.
             val penOnly = parts.getOrNull(PEN_ONLY_PART).toBoolean()
             val cuts = parts.getOrNull(ERASER_PART).toBoolean()
-            return if (whole) Pens(penColor!!, penWidth!!, markerColor!!, markerWidth!!, penOnly, cuts) else Pens()
+            // And for everything written after those: each part missing is as the reader first finds it.
+            val more = MoreTools.decoded(parts.drop(MORE_FROM))
+            if (!whole) return Pens()
+            return Pens(penColor!!, penWidth!!, markerColor!!, markerWidth!!, penOnly, cuts, more)
         }
+
+        /** How thick a line of [kind] is at the thickness chosen, as a fraction of the page's width. */
+        fun widthOf(kind: PenKind, width: PenWidth): Float = when (kind) {
+            PenKind.PEN -> PEN_WIDTHS
+            PenKind.HIGHLIGHTER -> MARKER_WIDTHS
+            PenKind.TAPE -> TAPE_WIDTHS
+        }.getValue(width)
+
+        private const val MORE_FROM = 6
+        private val TAPE_WIDTHS = mapOf(PenWidth.THIN to 0.02f, PenWidth.MEDIUM to 0.035f, PenWidth.THICK to 0.055f)
 
         private const val MARKER_WIDTH_PART = 3
         private const val PEN_ONLY_PART = 4
