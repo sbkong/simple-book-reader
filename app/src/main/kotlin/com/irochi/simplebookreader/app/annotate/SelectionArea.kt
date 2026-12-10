@@ -3,20 +3,26 @@ package com.irochi.simplebookreader.app.annotate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -27,7 +33,6 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.moved
 import com.irochi.simplebookreader.domain.annotation.scaled
-import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 
 /** What the selection tool works with on one page: the page, what is picked on it, and the desk. */
 internal class SelectionOn(val page: PageIndex, val place: PagePlacement, val picked: Selection?, val ink: InkLayer)
@@ -146,8 +151,10 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
     var loop by remember { mutableStateOf(emptyList<Offset>()) }
     var live by remember { mutableStateOf<Live?>(null) }
     val boxed = on.ink.state.pens.more.boxSelect
+    val telling = tellWhereTheBoxIs(on)
+    val area = Modifier.matchParentSize().testTag(AnnotateTags.SELECTION_AREA).then(telling)
     Canvas(
-        Modifier.matchParentSize().testTag(AnnotateTags.SELECTION_AREA).pointerInput(on.page, on.picked, boxed) {
+        area.pointerInput(on.page, on.picked, boxed) {
             var drag: SelectionDrag? = null
             trackFinger(
                 onMove = { spot ->
@@ -168,6 +175,34 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
         drawPicked(on, live)
         drawLoop(loop)
     }
+}
+
+/**
+ * Tells whoever places the bar for what is picked where on screen the box around it is: whenever
+ * the page is laid out anew, whenever what is picked changes, and that it is gone when the
+ * selection tool is put down.
+ */
+@Composable
+private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
+    val spot = LocalSelectionSpot.current ?: return Modifier
+    var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val around = on.picked?.box
+    fun tell(page: LayoutCoordinates?) = spot.seen(on.page, page?.let { boxOnScreen(around, on.place, it) })
+    SideEffect { tell(placed) }
+    DisposableEffect(on.page) { onDispose { spot.seen(on.page, null) } }
+    return Modifier.onGloballyPositioned {
+        placed = it
+        tell(it)
+    }
+}
+
+/** The box as it stands on screen, from where the page's picture is laid out; null when there is no box. */
+private fun boxOnScreen(around: PageBox?, place: PagePlacement, page: LayoutCoordinates): Rect? {
+    if (around == null || !page.isAttached) return null
+    val picture = page.size.toSize()
+    val from = page.localToRoot(place.onPicture(PagePoint(around.left, around.top), picture))
+    val to = page.localToRoot(place.onPicture(PagePoint(around.right, around.bottom), picture))
+    return Rect(from, to)
 }
 
 /** What is picked and the box around it, moved or resized as [live] says. */

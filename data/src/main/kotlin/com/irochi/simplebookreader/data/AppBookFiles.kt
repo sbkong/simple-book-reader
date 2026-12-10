@@ -3,16 +3,17 @@ package com.irochi.simplebookreader.data
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
+import com.irochi.simplebookreader.domain.library.BEFORE_PAGE_EDIT
 import com.irochi.simplebookreader.domain.library.BookFiles
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.StoredBookFile
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /** Keeps the library's copies of book files in a folder of the app's private storage. */
 internal class AppBookFiles(
@@ -37,7 +38,11 @@ internal class AppBookFiles(
 
     override suspend fun delete(id: BookId) {
         withContext(dispatcher) {
-            BookFormat.entries.forEach { fileOf(id, it).delete() }
+            // With the book goes the copy kept of it from before its pages were last changed.
+            BookFormat.entries.map { fileOf(id, it) }.forEach { file ->
+                file.delete()
+                File(file.path + BEFORE_PAGE_EDIT).delete()
+            }
         }
     }
 

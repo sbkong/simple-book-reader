@@ -39,6 +39,8 @@ internal class PageEditAsk(
     val step: PageEditStep,
     val onEdit: (PageEdit) -> Unit,
     val onDismiss: () -> Unit,
+    /** Takes the last change back; null when there is none that can be. */
+    val onTakeBack: (() -> Unit)? = null,
 )
 
 /**
@@ -87,6 +89,7 @@ private fun Deeds(page: PageIndex, ask: PageEditAsk, onRemove: () -> Unit) {
     val idle = ask.step != PageEditStep.WORKING
     EDITS.forEach { (label, edit) -> Deed(label, idle) { ask.onEdit(edit(page)) } }
     Deed(R.string.page_edit_remove, idle && ask.count.value > 1, onRemove)
+    ask.onTakeBack?.let { Deed(R.string.page_edit_take_back, idle, it) }
 }
 
 @Composable

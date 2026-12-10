@@ -153,7 +153,7 @@ class ToolDrawingTest {
         showPage()
         assertEquals("nothing is picked yet", 0, pixels(paper(), ::isBoxBlue).size)
 
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         compose.waitForIdle()
 
         val picture = paper()
@@ -171,7 +171,7 @@ class ToolDrawingTest {
         desk.drew(line(0.4f))
         desk.drew(line(0.6f))
         showPage()
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         compose.waitForIdle()
 
         // Taken hold of in the middle of the box, well away from its corners.
@@ -192,7 +192,7 @@ class ToolDrawingTest {
         desk.drew(line(0.4f))
         desk.drew(line(0.5f))
         showPage()
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         compose.waitForIdle()
         val before = pixels(paper(), ::isRed).maxOf { it.first }
 

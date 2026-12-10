@@ -17,6 +17,7 @@ import com.irochi.simplebookreader.app.epub.InkPages
 import com.irochi.simplebookreader.app.epub.NotesPlaces
 import com.irochi.simplebookreader.app.reader.Doors
 import com.irochi.simplebookreader.app.reader.OpenKeys
+import com.irochi.simplebookreader.app.reader.PageChanges
 import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.app.reader.unlock
 import com.irochi.simplebookreader.data.LibraryStorage
@@ -48,6 +49,7 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -57,6 +59,7 @@ import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.engine.epub.EpubReading
 import com.irochi.simplebookreader.engine.pdf.PdfBook
+import com.irochi.simplebookreader.engine.pdf.putBackBeforePageEdit
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -107,6 +110,9 @@ internal class PdfPageWriter(private val files: BookFiles, private val keys: Ope
         val path = files.locate(book.id, book.format).path
         return PdfBook(path, Dispatchers.IO, keys.of(book.id)).use { it.pageEdits.rewrite(edit) }
     }
+
+    override suspend fun putBack(book: Book): Boolean =
+        putBackBeforePageEdit(files.locate(book.id, book.format).path, Dispatchers.IO)
 }
 
 /**
@@ -150,10 +156,14 @@ class AppContainer @Inject constructor(
     )
 
     /**
-     * Puts a blank page into the book, takes a page out or turns one, and has everything kept by
-     * page number follow. The book as it is afterwards, or null when it could not be done.
+     * Puts a blank page into a book, takes a page out or turns one, and has everything kept by page
+     * number follow; and takes the last such change back.
      */
-    suspend fun editPages(book: Book, edit: PageEdit): Book? = pageEditing(book, edit, journalOf(book.id))
+    val pageChanges = PageChanges(
+        make = { book, edit -> pageEditing(book, edit, journalOf(book.id)) },
+        takeBack = { book -> pageEditing.takeBack(book.id, journalOf(book.id)) },
+        canTakeBack = { book -> pageEditing.canTakeBack(book.id) },
+    )
 
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
@@ -259,6 +269,8 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override val asks: Flow<PageAsk> = reading.asks
 
     override fun turn(toward: Side): Boolean = reading.turn(toward)
+
+    override val openPages: OpenPages get() = reading.openPages
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 

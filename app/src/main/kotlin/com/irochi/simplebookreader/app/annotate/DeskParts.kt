@@ -21,15 +21,21 @@ class SelectionDesk internal constructor(private val core: DeskCore) {
     /** Picks the lines on [page] that [loop] goes round; the setting says whether a line partly inside counts. */
     fun select(page: PageIndex, loop: Loop) = pickOn(page) { loop.picks(it, core.state.value.pens.more.partly) }
 
-    /** Picks every line on [page]: pen, highlighter and tape, the reader's and the file's alike. */
-    fun selectAll(page: PageIndex) = pickOn(page) { it is PageAnnotation.Ink }
-
-    private fun pickOn(page: PageIndex, picks: (PageAnnotation) -> Boolean) = core.inTurn {
-        val drawn = state.value.drafts.pendingOn(page).filter(picks)
-        val inFile = file.on(page).filter { picks(it.annotation) }
-        val picked = Selection(page, drawn, inFile).takeIf { it.all.isNotEmpty() }
+    /**
+     * Picks every line, pen, highlighter and tape, the reader's and the file's alike, on the first
+     * of these pages that has any. With two pages on screen the reader need not say which one
+     * they mean when only one has been drawn on.
+     */
+    fun selectAll(onScreen: List<PageIndex>) = core.inTurn {
+        val picked = onScreen.firstNotNullOfOrNull { page -> pickedOn(page) { it is PageAnnotation.Ink } }
         state.update { it.copy(selection = picked) }
     }
+
+    private fun pickOn(page: PageIndex, picks: (PageAnnotation) -> Boolean) = core.inTurn {
+        val picked = pickedOn(page, picks)
+        state.update { it.copy(selection = picked) }
+    }
+
 
     fun clear() = core.state.update { it.copy(selection = null) }
 
@@ -73,6 +79,13 @@ class SelectionDesk internal constructor(private val core: DeskCore) {
             }
         }
     }
+}
+
+/** What [picks] takes of the page's lines, the reader's and the file's; null when it takes none. */
+private suspend fun DeskCore.pickedOn(page: PageIndex, picks: (PageAnnotation) -> Boolean): Selection? {
+    val drawn = state.value.drafts.pendingOn(page).filter(picks)
+    val inFile = file.on(page).filter { picks(it.annotation) }
+    return Selection(page, drawn, inFile).takeIf { it.all.isNotEmpty() }
 }
 
 private fun PageAnnotation.on(page: PageIndex): PageAnnotation = when (this) {

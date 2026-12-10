@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.engine.pdf
 
 import com.irochi.simplebookreader.domain.annotation.PageEdit
+import com.irochi.simplebookreader.domain.library.BEFORE_PAGE_EDIT
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.PagesWritten
 import java.io.File
@@ -14,8 +15,9 @@ class PdfPageEdits internal constructor(
 ) {
     /**
      * Makes [edit] in the file itself. The changed file is written beside it and swapped in, so a
-     * failure leaves the file as it was; null says so. This open book has changed with it and is
-     * to be closed afterwards and opened anew.
+     * failure leaves the file as it was; null says so. The file as it was is kept beside it, for
+     * [putBackBeforePageEdit]. This open book has changed with it and is to be closed afterwards
+     * and opened anew.
      */
     suspend fun rewrite(edit: PageEdit): PagesWritten? = withContext(dispatcher) {
         file.use { open -> open?.takeIf { edit.fits(it.pageCount) }?.let { rewritten(it, edit) } }
@@ -24,10 +26,33 @@ class PdfPageEdits internal constructor(
     private fun rewritten(open: PdfiumDocument, edit: PageEdit): PagesWritten? {
         val shape = open.pageSize(edit.page).let { it.height / it.width }
         val temporary = File("${file.path}.editing")
-        val swapped = open.make(edit) && open.saveTo(temporary.path) && temporary.renameTo(File(file.path))
+        val swapped = open.make(edit) && open.saveTo(temporary.path) && swapIn(temporary, File(file.path))
         if (!swapped) temporary.delete()
         return if (swapped) PagesWritten(PageCount(open.pagesNow), shape) else null
     }
+}
+
+/**
+ * Puts [changed] in the place of [original], which is kept beside it as it was. False leaves
+ * [original] where it is.
+ */
+private fun swapIn(changed: File, original: File): Boolean {
+    val before = File(original.path + BEFORE_PAGE_EDIT)
+    before.delete()
+    if (!original.renameTo(before)) return false
+    val set = changed.renameTo(original)
+    // The original set aside with nothing put in its place goes back where it was.
+    if (!set && !before.renameTo(original)) android.util.Log.e("PdfPageEdits", "The book is left at ${before.name}")
+    return set
+}
+
+/**
+ * Puts the PDF at [path] back as it was before its pages were last changed. False when no copy
+ * from before is kept, or it cannot be put back; the file is then as it is.
+ */
+suspend fun putBackBeforePageEdit(path: String, dispatcher: CoroutineDispatcher): Boolean = withContext(dispatcher) {
+    val before = File(path + BEFORE_PAGE_EDIT)
+    before.exists() && before.renameTo(File(path))
 }
 
 /** Makes [edit] in the open document. Nothing reaches a file until it is saved. False when PDFium will not. */

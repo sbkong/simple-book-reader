@@ -10,6 +10,7 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.PageCount
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,7 +51,7 @@ class PageEditingTest {
 
         assertEquals(PageCount(5), edit(file, PageEdit.AddBlank(PageIndex(3), after = true))?.pageCount)
         assertEquals(listOf("first", "", "second", "third", ""), texts(file))
-        assertFalse("nothing is left beside it", File("${file.path}.editing").exists())
+        assertFalse("nothing unfinished is left beside it", File("${file.path}.editing").exists())
     }
 
     @Test
@@ -97,6 +98,21 @@ class PageEditingTest {
             assertEquals(1, book.annotations.on(PageIndex(1)).size)
             assertTrue(book.annotations.on(PageIndex(0)).isEmpty())
         }
+    }
+
+    @Test
+    fun theFileIsKeptAsItWasBeforeTheLastChangeAndCanBePutBackOnce() = runTest {
+        val file = textBook("edit-back.pdf")
+        val before = file.readBytes()
+        assertFalse("nothing was changed yet", putBackBeforePageEdit(file.path, Dispatchers.IO))
+
+        assertNotNull(edit(file, PageEdit.Remove(PageIndex(1))))
+        assertEquals(listOf("first", "third"), texts(file))
+
+        assertTrue(putBackBeforePageEdit(file.path, Dispatchers.IO))
+        assertTrue(before.contentEquals(file.readBytes()))
+        assertEquals(listOf("first", "second", "third"), texts(file))
+        assertFalse("only once", putBackBeforePageEdit(file.path, Dispatchers.IO))
     }
 
     @Test

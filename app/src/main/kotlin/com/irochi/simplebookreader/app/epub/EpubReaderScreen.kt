@@ -1,7 +1,6 @@
 package com.irochi.simplebookreader.app.epub
 
 import android.view.View
-import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,17 +42,20 @@ import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
-import com.irochi.simplebookreader.app.common.sheet
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
 import com.irochi.simplebookreader.domain.reading.chapterTitleAt
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.merge
 
 private sealed interface OpenedEpub {
     data object Opening : OpenedEpub
@@ -270,6 +272,9 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
     val paper = LocalPaper.current
     val latestPaper by rememberUpdatedState(paper)
     var container by remember { mutableStateOf<View?>(null) }
+    val drags = remember {
+        MutableSharedFlow<PageAsk>(extraBufferCapacity = DRAGS_KEPT, onBufferOverflow = DROP_OLDEST)
+    }
     DisposableEffect(session) {
         onDispose {
             session.hide()
@@ -280,19 +285,26 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
     LaunchedEffect(session, typography) { session.apply(typography) }
     LaunchedEffect(session, paper) { session.paper = paper }
     AndroidView(
-        factory = { context -> FrameLayout(context).apply { id = View.generateViewId() }.also { container = it } },
+        factory = { context ->
+            PagesFrame(context).apply {
+                id = View.generateViewId()
+                onAsk = { check(drags.tryEmit(it)) }
+                container = this
+            }
+        },
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged {
                 width = it.width
                 shown.onWidth(it.width)
             }
-            .sheet(width) { turn.look().arriving.single() }
             .testTag(EpubTags.PAGES),
     )
     container?.let { view ->
         LaunchedEffect(session, view) {
-            turn.follow(session.asks, TurnStage({ effect }, { width }, { pictureOf(view) }, session::turn))
+            val stage = TurnStage({ effect }, { width }, { pictureOf(view) }, session::turn) { session.openPages }
+            // Taps at the sides come from the pages themselves, drags from the frame that holds them.
+            turn.follow(merge(session.asks, drags), stage)
         }
     }
     container?.let { view ->
@@ -305,3 +317,6 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
         }
     }
 }
+
+/** A drag reports every move of the finger; more than this many waiting are not worth keeping. */
+private const val DRAGS_KEPT = 64

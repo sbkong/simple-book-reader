@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app
 
-import android.app.Activity
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.view.View
@@ -38,7 +37,7 @@ import com.irochi.simplebookreader.app.epub.InkState
 import com.irochi.simplebookreader.app.epub.InkTool
 import com.irochi.simplebookreader.app.epub.TurnCurtain
 import com.irochi.simplebookreader.app.epub.TurnStage
-import com.irochi.simplebookreader.app.epub.pictureOf
+import com.irochi.simplebookreader.app.epub.pictureOf as viewPicture
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.Nib
 import com.irochi.simplebookreader.domain.annotation.PenKind
@@ -47,6 +46,7 @@ import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Sheet
 import com.irochi.simplebookreader.domain.reading.Side
@@ -54,13 +54,13 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
@@ -75,14 +75,31 @@ class EpubTurnTest {
     private val went = mutableListOf<Side>()
     private var effect = TurnEffect.FLIP
     private var noPagesToward = emptySet<Side>()
-    private var shot: ImageBitmap? = ImageBitmap(4, 4)
+    private var open = OpenPages()
+
+    /** The page the pretend engine is on. Each page is drawn in a colour of its own. */
+    private var page = 5
+
+    /** Whether the engine's pages change when it is told to turn them, and whether they can be drawn. */
+    private var pagesCome = true
+    private var drawable = true
     private val turn = EpubTurn()
 
+    private fun pictureOf(page: Int): ImageBitmap =
+        ImageBitmap(8, 4).also { it.asAndroidBitmap().eraseColor(AndroidColor.rgb(page * 20, 0, 0)) }
+
+    private fun go(side: Side): Boolean {
+        if (side in noPagesToward) return false
+        went += side
+        if (pagesCome) page += if (side == Side.RIGHT) 1 else -1
+        return true
+    }
+
     private fun start() {
-        val stage = TurnStage({ effect }, { WIDTH }, { shot }) { side -> side !in noPagesToward && went.add(side) }
+        val stage = TurnStage({ effect }, { WIDTH }, { pictureOf(page).takeIf { drawable } }, ::go) { open }
         compose.setContent {
             LaunchedEffect(Unit) { turn.follow(asks, stage) }
-            Box(Modifier.size(100.dp)) { TurnCurtain(turn, WIDTH) }
+            Box(Modifier.size(100.dp).testTag("pages")) { TurnCurtain(turn, WIDTH) }
         }
         compose.waitForIdle()
     }
@@ -94,31 +111,57 @@ class EpubTurnTest {
 
     private fun curtain() = compose.onNodeWithTag(EpubTags.TURNING)
 
-    /** The picture stays a moment longer, until the pages under it are back where they were. */
-    private fun putBack() {
-        compose.mainClock.advanceTimeBy(300)
-        compose.waitForIdle()
-    }
+    private fun look() = checkNotNull(turn.look()) { "no turn is under way" }
 
-    private fun lifted() = turn.look().leaving.single().lifted
+    private fun lifted() = look().leaving.first().lifted
 
     @Test
-    fun aTapAtASideTurnsThePagesUnderAPictureOfTheOldOnesWhichThenLiftsAway() {
+    fun aTapAtASideTurnsThePagesUnderAPictureOfTheOldOnesWhichLiftsOffThePictureOfTheNew() {
+        start()
+        compose.mainClock.autoAdvance = false
+
+        assertTrue(asks.tryEmit(PageAsk.Turn(Side.RIGHT)))
+        compose.mainClock.advanceTimeBy(200)
+
+        assertEquals(listOf(Side.RIGHT), went)
+        curtain().assertExists()
+        assertNotNull("the pages arriving have had their picture taken", turn.arriving)
+        assertTrue("part of the way: ${lifted()}", lifted() > 5f && lifted() < 90f)
+        assertEquals("one page lifts about the edge it is bound at", 0f, look().leaving.single().hinge)
+        val seen = compose.onNodeWithTag("pages").captureToImage().asAndroidBitmap()
+        // Page 5 is drawn with 100 of red and page 6 with 120; each is a little darker in the other's shade.
+        val uncovered = AndroidColor.red(seen.getPixel(98, 50))
+        assertTrue("the new page shows where the old one has lifted: $uncovered", uncovered in 105..120)
+        val stillOver = AndroidColor.red(seen.getPixel(1, 50))
+        assertTrue("the old page still lies by the edge it is bound at: $stillOver", stillOver in 80..100)
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        curtain().assertDoesNotExist()
+        assertNull(turn.look())
+    }
+
+    @Test
+    fun whereTheBookLiesOpenAtTwoPagesTheRightOneGoesOverTheSpineAndComesDownOnTheLeft() {
+        open = OpenPages(across = 2, forward = Side.RIGHT)
         start()
         compose.mainClock.autoAdvance = false
 
         assertTrue(asks.tryEmit(PageAsk.Turn(Side.RIGHT)))
         compose.mainClock.advanceTimeBy(150)
 
-        assertEquals(listOf(Side.RIGHT), went)
-        curtain().assertExists()
-        assertTrue("part of the way: ${lifted()}", lifted() > 5f && lifted() < 90f)
-        assertEquals("hinged away from the side turned to", 0f, turn.look().leaving.single().hinge)
+        assertEquals(2, look().leaving.size)
+        assertFalse("first the old right page lifts", look().arrivingOnTop)
+        assertTrue(look().leaving[1].lifted > 0f)
+        assertEquals(0f, look().leaving[0].lifted)
+
+        compose.mainClock.advanceTimeBy(200)
+        assertTrue("then its other side comes down as the new left page", look().arrivingOnTop)
+        assertEquals(1f, look().arriving[0].hinge)
 
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         curtain().assertDoesNotExist()
-        assertEquals(Sheet(), turn.look().arriving.single())
     }
 
     @Test
@@ -138,16 +181,30 @@ class EpubTurnTest {
         start()
         ask(PageAsk.Turn(Side.RIGHT))
         assertTrue(went.isEmpty())
-        assertNull(turn.picture)
+        assertNull(turn.leaving)
 
-        shot = null
+        drawable = false
         ask(PageAsk.Turn(Side.LEFT))
         assertEquals(listOf(Side.LEFT), went)
-        assertNull(turn.picture)
+        assertNull(turn.leaving)
     }
 
     @Test
-    fun thePictureFollowsAFingerAndFarEnoughTheTurnIsFinished() {
+    fun whenThePagesToldToTurnDoNotComeInAFifthOfASecondTheyAreLeftToComeWithoutAnEffect() {
+        pagesCome = false
+        start()
+
+        ask(PageAsk.Turn(Side.RIGHT))
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+
+        assertEquals(listOf(Side.RIGHT), went)
+        curtain().assertDoesNotExist()
+        assertNull(turn.look())
+    }
+
+    @Test
+    fun thePagesFollowAFingerAndFarEnoughTheTurnIsFinished() {
         start()
 
         ask(PageAsk.Pulled(0f), PageAsk.Pulled(-100f))
@@ -172,11 +229,10 @@ class EpubTurnTest {
 
         ask(PageAsk.Pulled(-100f), PageAsk.Released(-40f))
         assertEquals(listOf(Side.RIGHT, Side.LEFT), went)
-        putBack()
         curtain().assertDoesNotExist()
+        assertEquals(5, page)
 
         ask(PageAsk.Pulled(120f), PageAsk.Released(-120f))
-        putBack()
         assertEquals(listOf(Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT), went)
         curtain().assertDoesNotExist()
     }
@@ -309,21 +365,26 @@ class EpubTurnTest {
     }
 
     @Test
-    fun whatAViewShowsIsCopiedFromItsWindowAndNothingWhenItHasNoWindowOrNoSize() {
-        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val view = FrameLayout(activity)
-        activity.setContentView(view)
-        view.layout(0, 0, 40, 30)
-
-        val picture = runBlocking { pictureOf(view) }
-
-        assertNotNull(picture)
-        assertEquals(40 to 30, picture?.let { it.width to it.height })
-
+    fun whatAViewShowsIsDrawnIntoAPictureAndThereIsNoneOfAViewWithNoSizeOrNothingToShow() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        assertNull("no window to copy from", runBlocking { pictureOf(View(context).apply { layout(0, 0, 40, 30) }) })
-        assertNull("nothing to copy", runBlocking { pictureOf(View(activity)) })
+        val pages = FrameLayout(context).apply { setBackgroundColor(AndroidColor.WHITE) }
+        pages.addView(View(context).apply { setBackgroundColor(AndroidColor.BLUE) }, FrameLayout.LayoutParams(20, 30))
+        pages.measure(exactly(40), exactly(30))
+        pages.layout(0, 0, 40, 30)
+
+        val picture = checkNotNull(viewPicture(pages))
+
+        assertEquals(40 to 30, picture.width to picture.height)
+        assertEquals(AndroidColor.BLUE, picture.asAndroidBitmap().getPixel(5, 5))
+        assertEquals(AndroidColor.WHITE, picture.asAndroidBitmap().getPixel(35, 5))
+
+        assertNull("nothing to draw on", viewPicture(View(context)))
+        val empty = View(context).apply { setBackgroundColor(AndroidColor.WHITE) }
+        empty.layout(0, 0, 40, 30)
+        assertNull("a view that shows one colour all over was not drawn", viewPicture(empty))
     }
+
+    private fun exactly(pixels: Int) = View.MeasureSpec.makeMeasureSpec(pixels, View.MeasureSpec.EXACTLY)
 
     private companion object {
         const val WIDTH = 400

@@ -12,4 +12,6 @@ class ToolbarActions(
     val onNext: () -> Unit,
     val onDone: () -> Unit,
     val page: () -> PageIndex = { PageIndex(0) },
+    /** Every page on screen, from the first; "select everything" takes the first of them that has lines. */
+    val pages: () -> List<PageIndex> = { listOf(page()) },
 )

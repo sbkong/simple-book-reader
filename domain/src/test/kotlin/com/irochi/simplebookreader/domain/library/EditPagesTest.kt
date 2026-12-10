@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -84,9 +85,14 @@ class EditPagesTest {
     private val covers = Covers(without = emptySet(), drawable = setOf(book.id))
     private val written = mutableListOf<PageEdit>()
     private var writes = true
-    private val writer = PageWriter { book, edit ->
-        written += edit
-        PagesWritten(edit.countAfter(book.pageCount), shape = 1.5f).takeIf { writes }
+    private var putBack = 0
+    private val writer = object : PageWriter {
+        override suspend fun write(book: Book, edit: PageEdit): PagesWritten? {
+            written += edit
+            return PagesWritten(edit.countAfter(book.pageCount), shape = 1.5f).takeIf { writes }
+        }
+
+        override suspend fun putBack(book: Book): Boolean = writes.also { if (it) putBack++ }
     }
     private val edit = EditPages(writer, PageKeepers(shelf, Copies, covers, marks, positions))
 
@@ -183,5 +189,54 @@ class EditPagesTest {
 
         assertEquals(listOf(elsewhere), marks.kept.value)
         assertNull(positions.page)
+    }
+
+    @Test
+    fun `the last change can be taken back and everything is as it was before it`() = runTest {
+        journal.notes = listOf(note(1), note(2), note(4))
+        journal.hiddenMarks = setOf(FileMark(PageIndex(2), 0), FileMark(PageIndex(3), 1))
+        val elsewhere = Bookmark(book.id, BookmarkPlace.Epub(EpubLocation("{}", 0.5f)), 5)
+        marks.kept.value = listOf(bookmark(1, 10), bookmark(2, 20), bookmark(3, 30), elsewhere)
+        assertFalse(edit.canTakeBack(book.id))
+        edit(book, PageEdit.Remove(PageIndex(2)), journal)
+        assertTrue(edit.canTakeBack(book.id))
+
+        val back = edit.takeBack(book.id, journal)
+
+        assertEquals(book, back)
+        assertEquals(1, putBack)
+        assertEquals(listOf(note(1), note(2), note(4)), journal.notes)
+        assertEquals(setOf(FileMark(PageIndex(2), 0), FileMark(PageIndex(3), 1)), journal.hiddenMarks)
+        assertEquals(setOf(bookmark(1, 10), bookmark(2, 20), bookmark(3, 30), elsewhere), marks.kept.value.toSet())
+        assertEquals(PageIndex(3), positions.page)
+        assertEquals(book, shelf.added.last())
+        assertEquals(listOf(book.id), covers.asked, "the cover is made anew in case the first page was changed")
+        assertFalse(edit.canTakeBack(book.id), "only the last change is kept")
+    }
+
+    @Test
+    fun `only the last of several changes is taken back`() = runTest {
+        val longer = checkNotNull(edit(book, PageEdit.AddBlank(PageIndex(0), after = true), journal))
+        edit(longer, PageEdit.AddBlank(PageIndex(0), after = true), journal)
+
+        assertEquals(longer, edit.takeBack(book.id, journal))
+        assertNull(edit.takeBack(book.id, journal))
+    }
+
+    @Test
+    fun `nothing is taken back before a change, after one that failed, or when the file stays`() = runTest {
+        assertNull(edit.takeBack(book.id, journal))
+
+        writes = false
+        edit(book, PageEdit.Remove(PageIndex(0)), journal)
+        assertFalse(edit.canTakeBack(book.id))
+
+        writes = true
+        journal.notes = listOf(note(4))
+        edit(book, PageEdit.Remove(PageIndex(0)), journal)
+        writes = false
+        assertNull(edit.takeBack(book.id, journal))
+        assertEquals(listOf(note(4).copy(page = PageIndex(3))), journal.notes, "nothing is put back halfway")
+        assertTrue(edit.canTakeBack(book.id))
     }
 }

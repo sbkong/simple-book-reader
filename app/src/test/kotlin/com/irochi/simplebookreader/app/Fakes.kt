@@ -49,6 +49,7 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -322,6 +323,9 @@ class FakeEpubSession(
     val turned = mutableListOf<Side>()
 
     override fun turn(toward: Side): Boolean = turned.add(toward)
+
+    /** How the book is said to lie open. */
+    override var openPages = OpenPages()
 
     override fun show(container: View, typography: EpubTypography) {
         showing = true

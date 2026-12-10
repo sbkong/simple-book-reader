@@ -33,3 +33,9 @@ sealed interface PageAsk {
 
 /** The other side. */
 val Side.other: Side get() = if (this == Side.LEFT) Side.RIGHT else Side.LEFT
+
+/**
+ * How a book whose pages turn themselves lies open on screen: one page, or two [across] side by
+ * side, and the side it goes on toward.
+ */
+data class OpenPages(val across: Int = 1, val forward: Side = Side.RIGHT)

@@ -8,12 +8,14 @@ import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.LineSpacing
+import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.Side
 import java.io.Closeable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +29,6 @@ import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
-import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.FontFamily
@@ -77,8 +78,8 @@ class EpubReading internal constructor(
     private val asked = MutableSharedFlow<PageAsk>(extraBufferCapacity = ASKS_KEPT, onBufferOverflow = DROP_OLDEST)
 
     /**
-     * What the reader's hand asks of the pages: a tap at a side, or a finger dragging them. The
-     * pages do nothing about it themselves; whoever listens turns them with [turn].
+     * What the reader's hand asks of the pages: a tap at a side. The pages do nothing about it
+     * themselves; whoever listens turns them with [turn].
      */
     val asks: Flow<PageAsk> get() = asked
 
@@ -113,7 +114,7 @@ class EpubReading internal constructor(
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
         val fragment = created as? EpubNavigatorFragment ?: error("Readium made an unexpected fragment: $created")
         fragments.beginTransaction().replace(containerId, fragment, TAG).commitNow()
-        // Taps at the sides and drags are passed on and stop there; any other tap is one on the middle.
+        // Taps at the sides are passed on and stop there; any other tap is one on the middle.
         fragment.addInputListener(Hands({ fragment.view?.width ?: 0 }, asked::tryEmit))
         // Keys still turn pages the engine's own way.
         fragment.addInputListener(DirectionalNavigationAdapter(fragment, tapEdges = emptySet()))
@@ -121,6 +122,14 @@ class EpubReading internal constructor(
         navigator.value = fragment
         marks.shownIn(fragment)
         ink.shownIn(fragment)
+        fragment.lifecycleScope.launch {
+            // Asked a few times at first as well: the page has no columns to tell of until its text is set.
+            repeat(ASKS_WHILE_SETTLING) {
+                openPages = lyingOpen(fragment)
+                delay(SETTLING_MILLIS)
+            }
+            fragment.currentLocator.collect { openPages = lyingOpen(fragment) }
+        }
     }
 
     /** Must be called on the main thread. Takes the pages off the screen; the book stays open. */
@@ -141,6 +150,21 @@ class EpubReading internal constructor(
         val rightToLeft = pages.overflow.value.readingProgression == ReadingProgression.RTL
         val goesOn = toward == (if (rightToLeft) Side.LEFT else Side.RIGHT)
         return if (goesOn) pages.goForward(animated = false) else pages.goBackward(animated = false)
+    }
+
+    /**
+     * How the book lies open on screen: at two pages when its text is set in two columns, and going
+     * on toward the left when it is read from right to left. It is asked of the page whenever the
+     * reader comes to another place, so it is as it was there.
+     */
+    var openPages: OpenPages = OpenPages()
+        private set
+
+    @OptIn(ExperimentalReadiumApi::class)
+    private suspend fun lyingOpen(pages: EpubNavigatorFragment): OpenPages {
+        val columns = pages.evaluateJavascript(COLUMNS)?.trim('"')?.toIntOrNull()
+        val rightToLeft = pages.overflow.value.readingProgression == ReadingProgression.RTL
+        return OpenPages(if (columns == 2) 2 else 1, if (rightToLeft) Side.LEFT else Side.RIGHT)
     }
 
     /** Jumps to a target from the book's table of contents. A target the book does not have is ignored. */
@@ -187,32 +211,23 @@ class EpubReading internal constructor(
 
         /** A drag reports every move of the finger; more than this many waiting are not worth keeping. */
         const val ASKS_KEPT = 64
+        const val ASKS_WHILE_SETTLING = 6
+        const val SETTLING_MILLIS = 500L
+
+        /** Asks the page how many columns its text is set in. */
+        const val COLUMNS = "parseInt(getComputedStyle(document.documentElement).getPropertyValue('column-count'))"
     }
 }
 
 /**
- * Passes on taps at the sides of the pages and every drag across them, and says they are dealt
- * with, so that the engine does not scroll or turn the pages itself.
+ * Passes on taps at the sides of the pages and says they are dealt with, so that the engine does
+ * not turn the pages itself.
  */
 @OptIn(ExperimentalReadiumApi::class)
 private class Hands(private val width: () -> Int, private val ask: (PageAsk) -> Boolean) : InputListener {
-    private var dragging = false
-
     override fun onTap(event: TapEvent): Boolean {
         val side = PageAsk.sideTappedAt(event.point.x, width()) ?: return false
         return ask(PageAsk.Turn(side))
-    }
-
-    /**
-     * The engine also reports the end of a drag when a finger only tapped, and gives the tap up
-     * when that is said to be dealt with. So only a drag that began is taken.
-     */
-    override fun onDrag(event: DragEvent): Boolean {
-        val began = dragging || event.type == DragEvent.Type.Start
-        val ended = event.type == DragEvent.Type.End
-        dragging = began && !ended
-        val by = event.offset.x
-        return began && ask(if (ended) PageAsk.Released(by) else PageAsk.Pulled(by))
     }
 }
 

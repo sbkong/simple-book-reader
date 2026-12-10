@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -22,11 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
@@ -35,12 +35,15 @@ import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
+import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.SelectionBar
+import com.irochi.simplebookreader.app.annotate.SelectionSpot
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolBox
 import com.irochi.simplebookreader.app.annotate.ToolBoxFrame
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
+import com.irochi.simplebookreader.app.annotate.besideSelection
 import com.irochi.simplebookreader.app.annotate.shownOn
 import com.irochi.simplebookreader.app.common.AnnotationList
 import com.irochi.simplebookreader.app.common.AnnotationListing
@@ -139,8 +142,9 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            val boxActions =
-                ToolbarActions(turning.onPrevious, turning.onNext, annotating::finish) { reading.visible.first() }
+            val onScreen = reading.visible
+            val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
+            val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
                     val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
@@ -174,17 +178,21 @@ private class PageEditing(
 
     fun asked(reading: ReaderState.Reading): PageEditAsk {
         val book = reading.book
-        return PageEditAsk(reading.visible, book.pageCount, step, { make(it, book) }) { step = PageEditStep.AWAY }
+        val changes = parts.tools.pageChanges
+        val takeBack = { work(reading.page) { changes.takeBack(book) } }.takeIf { changes.canTakeBack(book) }
+        val make: (PageEdit) -> Unit = { edit -> work(edit.shownAfter(book.pageCount)) { changes.make(book, edit) } }
+        return PageEditAsk(reading.visible, book.pageCount, step, make, { step = PageEditStep.AWAY }, takeBack)
     }
 
-    private fun make(edit: PageEdit, book: Book) {
+    /** Does [change] to the book and then shows the page [show], or the nearest there is. */
+    private fun work(show: PageIndex, change: suspend () -> Book?) {
         step = PageEditStep.WORKING
         scope.launch {
             annotating.finish()
             annotating.desk.settled().join()
-            val after = parts.tools.editPages(book, edit)
+            val after = change()
             step = if (after == null) PageEditStep.FAILED else PageEditStep.AWAY
-            if (after != null) parts.viewModel.pagesChanged(after, edit.shownAfter(book.pageCount))
+            if (after != null) parts.viewModel.pagesChanged(after, show)
         }
     }
 }
@@ -205,11 +213,12 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
         onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
         box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
     ) {
-        Box(Modifier.fillMaxSize()) {
-            pages()
-            if (tooled.out) {
-                val overTheTop = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-                SelectionBar(tooled.state, desk, tooled.actions, overTheTop)
+        val spot = remember { SelectionSpot() }
+        CompositionLocalProvider(LocalSelectionSpot provides spot) {
+            Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
+                pages()
+                // The bar for what is picked stands beside it, and at the top when nothing is.
+                if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
             }
         }
     }
