@@ -6,6 +6,8 @@ import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
 import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.PageEdit
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -57,6 +59,21 @@ class AppContainerTest {
         val opened = inTheApp { activity -> listOf(runBlocking { activity.container.openEpub(lost, null) }) }
 
         assertNull(opened.single())
+    }
+
+    @Test
+    fun anEpubHasNoPagesToChangeAndNothingToTakeBack() {
+        val novel = Book(BookId("novel"), "Novel", BookFormat.EPUB, PageCount(1), addedAt = 1L)
+
+        val answers = inTheApp { activity ->
+            val changes = activity.container.pageChanges
+            runBlocking {
+                val made = changes.make(novel, PageEdit.Rotate(PageIndex(0), clockwise = true))
+                listOf(made, changes.takeBack(novel), changes.canTakeBack(novel))
+            }
+        }
+
+        assertEquals(listOf(null, null, false), answers)
     }
 
     @Test

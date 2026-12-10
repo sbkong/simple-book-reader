@@ -206,14 +206,19 @@ internal fun BoxScope.TurnCurtain(turn: EpubTurn, width: Int) {
     val leaving = turn.leaving ?: return
     val arrivingOnTop by remember(turn) { derivedStateOf { turn.look()?.arrivingOnTop == true } }
     Box(Modifier.matchParentSize().testTag(EpubTags.TURNING)) {
-        turn.arriving?.let { arriving ->
-            PagesOf(arriving, turn.open.across, Modifier.zIndex(if (arrivingOnTop) ABOVE else BELOW)) { index ->
-                Modifier.sheet(width) { turn.look()?.arriving?.getOrNull(index) ?: Sheet() }
-            }
-        }
+        Arriving(turn, width, arrivingOnTop)
         PagesOf(leaving, turn.open.across, Modifier.zIndex(if (arrivingOnTop) BELOW else ABOVE)) { index ->
             Modifier.sheet(width) { turn.look()?.leaving?.getOrNull(index) ?: Sheet() }
         }
+    }
+}
+
+/** The picture of the pages arriving, once there is one. */
+@Composable
+private fun Arriving(turn: EpubTurn, width: Int, onTop: Boolean) {
+    val arriving = turn.arriving ?: return
+    PagesOf(arriving, turn.open.across, Modifier.zIndex(if (onTop) ABOVE else BELOW)) { index ->
+        Modifier.sheet(width) { turn.look()?.arriving?.getOrNull(index) ?: Sheet() }
     }
 }
 
