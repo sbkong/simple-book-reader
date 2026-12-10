@@ -91,10 +91,28 @@ class SelectionAndTouchUpsTest {
         desk.drew(PageAnnotation.Note(page, PagePoint(0.5f, 0.5f), "not a line"))
         desk.drew(line(0.2f, on = PageIndex(1)))
 
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
 
         assertEquals(listOf<PageAnnotation>(upper, inFile), picked(desk)?.all)
         assertEquals(1, picked(desk)?.inFile?.size)
+    }
+
+    @Test
+    fun `with two pages on screen everything is picked on the first that has lines`() {
+        val desk = desk()
+        val other = PageIndex(page.value + 1)
+        desk.drew(line(0.3f, on = other))
+
+        desk.selecting.selectAll(listOf(page, other))
+        assertEquals(other, picked(desk)?.page)
+
+        desk.drew(line(0.5f))
+        desk.pick(Tool.SELECT)
+        desk.selecting.selectAll(listOf(page, other))
+        assertEquals(page, picked(desk)?.page)
+
+        desk.selecting.selectAll(listOf(PageIndex(7)))
+        assertNull(picked(desk))
     }
 
     @Test
@@ -102,7 +120,7 @@ class SelectionAndTouchUpsTest {
         val desk = desk()
         desk.drew(upper)
         desk.drew(lower)
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
 
         desk.selecting.change { it.moved(Shift(0.1f, 0.1f)) }
 
@@ -120,7 +138,7 @@ class SelectionAndTouchUpsTest {
         val inFile = line(0.8f)
         file.inFile += inFile
         val desk = desk()
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         val before = desk.state.value.fileRevision
 
         desk.selecting.change { it.recoloured(red) }
@@ -166,7 +184,7 @@ class SelectionAndTouchUpsTest {
     fun `what was copied is put down on another page around the spot chosen and is picked there`() {
         val desk = desk()
         desk.drew(upper)
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         desk.selecting.copy()
 
         desk.selecting.paste(PageIndex(4), PagePoint(0.5f, 0.7f))
@@ -185,7 +203,7 @@ class SelectionAndTouchUpsTest {
     fun `what is put down near the page's edge stays on the page`() {
         val desk = desk()
         desk.drew(wide)
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         desk.selecting.copy()
 
         desk.selecting.paste(page, PagePoint(0.95f, 0.99f))
@@ -199,7 +217,7 @@ class SelectionAndTouchUpsTest {
     fun `cutting removes what is picked and keeps it to be put down again`() {
         val desk = desk()
         desk.drew(upper)
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
 
         desk.selecting.cut()
 
@@ -215,18 +233,18 @@ class SelectionAndTouchUpsTest {
         val desk = desk()
         desk.drew(upper)
         desk.pick(Tool.SELECT)
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         desk.pick(Tool.SELECT)
         assertEquals(1, picked(desk)?.all?.size, "taking the selection tool again keeps it")
 
         desk.pick(Tool.PEN)
         assertNull(picked(desk))
 
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         desk.drew(lower)
         assertNull(picked(desk))
 
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         desk.selecting.clear()
         assertNull(picked(desk))
     }

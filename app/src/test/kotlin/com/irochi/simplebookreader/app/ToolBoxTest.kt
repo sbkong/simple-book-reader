@@ -233,6 +233,23 @@ class ToolBoxTest {
     }
 
     @Test
+    fun theBarForWhatIsPickedStandsJustAboveItAndNotOverTheTopOfThePage() {
+        show()
+        desk.drew(line(0.8f))
+        desk.drew(line(0.9f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        touch(AnnotateTags.SELECT_ALL)
+        compose.waitForIdle()
+
+        val bar = compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).fetchSemanticsNode().boundsInRoot
+        val paper = firstPage().fetchSemanticsNode().boundsInRoot
+        val topOfPicked = paper.top + paper.height * 0.8f
+        assertTrue("above what is picked: $bar, picked from $topOfPicked", bar.bottom <= topOfPicked + 1f)
+        assertTrue("and close to it: $bar", bar.bottom > topOfPicked - paper.height * 0.2f)
+    }
+
+    @Test
     fun everyLineOnThePageIsPickedAtOnceAndRecolouredOrRemovedTogether() {
         show()
         desk.drew(line(0.2f))
@@ -268,7 +285,7 @@ class ToolBoxTest {
         show()
         desk.drew(line(0.2f))
         touch(AnnotateTags.tool(Tool.SELECT))
-        desk.selecting.selectAll(page)
+        desk.selecting.selectAll(listOf(page))
         compose.waitForIdle()
 
         touch(AnnotateTags.COPY, scroll = false)

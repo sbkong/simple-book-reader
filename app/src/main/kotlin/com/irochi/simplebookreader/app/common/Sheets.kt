@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,9 +33,17 @@ fun Modifier.sheet(screenWidth: Int, sheet: () -> Sheet): Modifier =
         val now = sheet()
         if (now.shade > 0f) drawRect(Color.Black, alpha = now.shade)
         if (now.lifted > 0f) drawShadowBeside(now)
+    }.graphicsLayer {
+        // While it moves, what is on the sheet is kept as one picture: a page with hundreds of lines
+        // drawn on it is then not drawn anew for every step of the turn. At rest it is drawn as it
+        // is, which stays sharp however much the page is enlarged.
+        compositingStrategy = if (sheet().moves) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
 
 private val Sheet.hingedLeft: Boolean get() = hinge < HALF
+
+/** Whether the sheet is anything but lying flat in its place, in full strength and in no shade. */
+private val Sheet.moves: Boolean get() = lifted != 0f || slid != 0f || strength < 1f || shade > 0f
 
 /**
  * The shadow a lifted page throws just past its free edge, on whatever lies under it. It is drawn

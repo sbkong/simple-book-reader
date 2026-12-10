@@ -53,7 +53,7 @@ internal class Setting(
 
     /** Picks every line on the page on screen, and the panel is done with. */
     fun selectEverything() {
-        desk.selecting.selectAll(actions.page())
+        desk.selecting.selectAll(actions.pages())
         onClose()
     }
 }
