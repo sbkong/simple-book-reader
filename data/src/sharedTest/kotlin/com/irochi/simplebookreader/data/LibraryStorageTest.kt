@@ -461,6 +461,19 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun aLibraryMadeForTestsKeepsItsFilesApartFromTheAppsOwnAndStartsEmptyEachTime() = runTest {
+        val own = context.filesDir
+        val book = storage.files.locate(BookId("b1"), BookFormat.PDF).path
+
+        assertFalse("not among the app's own files: $book", book.startsWith(own.path))
+        assertFalse(storage.coversFolder.path.startsWith(own.path))
+
+        File(book).apply { parentFile?.mkdirs() }.writeText("left by a test")
+        LibraryStorage.inMemory(context).close()
+        assertFalse("the next library made for tests starts empty", File(book).exists())
+    }
+
+    @Test
     fun theShelfLookedAtIsRememberedAndItIsEveryBookAtFirst() = runTest {
         assertEquals(Shelf.Everything, storage.shelf.remembered())
 
