@@ -2,6 +2,16 @@
 <resources>
     <string name="app_name" translatable="false">Simple Book Reader</string>
     <string name="library_title">Library</string>
+    <string name="library_search">Find a book</string>
+    <string name="library_search_hint">Find by title</string>
+    <string name="library_search_close">Stop finding</string>
+    <string name="library_arrange">Order and view</string>
+    <string name="order_added">Newest first</string>
+    <string name="order_read">Last read first</string>
+    <string name="order_title">By title</string>
+    <string name="look_grid">Show covers</string>
+    <string name="look_list">Show a list</string>
+    <string name="library_none_found">No book has that in its title.</string>
     <string name="library_empty">Your library is empty. Tap + to add a PDF or EPUB.</string>
     <string name="library_add">Add a book</string>
     <plurals name="book_pages">

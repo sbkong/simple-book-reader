@@ -14,15 +14,18 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.library.Arrangement
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.BookOrder
 import com.irochi.simplebookreader.domain.library.Folder
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.library.RememberedTabs
 import com.irochi.simplebookreader.domain.library.Shelf
+import com.irochi.simplebookreader.domain.library.ShelfLook
 import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -652,6 +655,15 @@ class LibraryStorageTest {
 
         storage.shelf.remember(Shelf.Everything)
         assertEquals(Shelf.Everything, storage.shelf.remembered())
+    }
+
+    @Test
+    fun howTheLibraryIsArrangedIsRememberedAndItStartsWithTheNewestBookAsCovers() = runTest {
+        assertEquals(Arrangement(BookOrder.ADDED, ShelfLook.GRID), storage.shelf.arrangement())
+
+        storage.shelf.remember(Arrangement(BookOrder.TITLE, ShelfLook.LIST))
+        assertEquals(Arrangement(BookOrder.TITLE, ShelfLook.LIST), storage.shelf.arrangement())
+        assertEquals("the shelf looked at is another matter", Shelf.Everything, storage.shelf.remembered())
     }
 
     @Test

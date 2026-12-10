@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">서재</string>
+    <string name="library_search">책 찾기</string>
+    <string name="library_search_hint">제목으로 찾기</string>
+    <string name="library_search_close">찾기 끝내기</string>
+    <string name="library_arrange">정렬과 보기</string>
+    <string name="order_added">최근 추가한 순</string>
+    <string name="order_read">최근 읽은 순</string>
+    <string name="order_title">제목순</string>
+    <string name="look_grid">표지로 보기</string>
+    <string name="look_list">목록으로 보기</string>
+    <string name="library_none_found">찾는 책이 없어요.</string>
     <string name="library_empty">서재가 비어 있어요. +를 눌러 PDF나 EPUB을 추가하세요.</string>
     <string name="library_add">책 추가</string>
     <plurals name="book_pages">

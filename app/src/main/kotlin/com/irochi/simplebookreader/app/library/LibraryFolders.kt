@@ -155,24 +155,31 @@ internal fun shelfChoices(state: ShelvesState, books: List<Book>, allBooks: Stri
 internal class TopState(val picked: Picked, val folder: Folder?, val onShelf: List<Book>)
 
 @Composable
-internal fun LibraryTop(top: TopState, answers: FolderAnswers) {
+internal fun LibraryTop(top: TopState, answers: FolderAnswers, arrange: Arrange) {
     when {
         top.picked.picking -> PickingBar(top, answers)
-        top.folder != null -> FolderBar(top.folder, answers)
-        else -> LibraryBar()
+        arrange.state.searching -> SearchBar(arrange)
+        top.folder != null -> FolderBar(top.folder, answers, arrange)
+        else -> LibraryBar(arrange)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LibraryBar() {
-    TopAppBar(title = { Text(stringResource(R.string.library_title)) }, actions = { ThemeMenu() })
+private fun LibraryBar(arrange: Arrange) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.library_title)) },
+        actions = {
+            ArrangeButtons(arrange)
+            ThemeMenu()
+        },
+    )
 }
 
 /** The bar while a folder is on screen: its name, and renaming or removing it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FolderBar(folder: Folder, answers: FolderAnswers) {
+private fun FolderBar(folder: Folder, answers: FolderAnswers, arrange: Arrange) {
     TopAppBar(
         title = { Text(folder.name) },
         actions = {
@@ -185,6 +192,7 @@ private fun FolderBar(folder: Folder, answers: FolderAnswers) {
             IconButton({ answers.ask(FolderAsk.Remove(folder)) }, Modifier.testTag(LibraryTags.REMOVE_FOLDER)) {
                 Icon(Icons.Filled.Delete, stringResource(R.string.folder_remove))
             }
+            ArrangeButtons(arrange)
             ThemeMenu()
         },
     )

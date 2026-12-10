@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.data
 
+import com.irochi.simplebookreader.domain.library.Arrangement
 import com.irochi.simplebookreader.domain.library.FolderId
 import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.ShelfMemory
@@ -17,7 +18,13 @@ internal class RoomShelfMemory(private val dao: SettingDao) : ShelfMemory {
         dao.upsert(SettingRow(SHELF, folder))
     }
 
+    override suspend fun arrangement(): Arrangement = Arrangement.decoded(dao.valueOf(ARRANGEMENT).first())
+
+    override suspend fun remember(arrangement: Arrangement) =
+        dao.upsert(SettingRow(ARRANGEMENT, arrangement.encoded()))
+
     private companion object {
         const val SHELF = "shelf"
+        const val ARRANGEMENT = "arrangement"
     }
 }
