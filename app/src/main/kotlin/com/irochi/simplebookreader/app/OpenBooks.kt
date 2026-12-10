@@ -22,12 +22,12 @@ internal fun OpenBooksRow(tabs: OpenTabs, keys: OpenKeys, change: (OpenTabs) -> 
 }
 
 /** What touching the library does to the open books. */
-internal fun shelfActions(tabs: OpenTabs, keys: OpenKeys, change: (OpenTabs) -> Unit, onAdd: () -> Unit) =
+internal fun shelfActions(alter: ((OpenTabs) -> OpenTabs) -> Unit, keys: OpenKeys, onAdd: () -> Unit) =
     ShelfActions(
         onAdd = onAdd,
-        onOpen = { book -> change(tabs.opened(OpenTab(book.id, book.format, book.title))) },
-        // A deleted book cannot stay open.
-        onDeleted = { book -> change(tabs.closing(book.id, keys)) },
+        onOpen = { book -> alter { it.opened(OpenTab(book.id, book.format, book.title)) } },
+        // A deleted book cannot stay open. Several may be deleted at once, each closing its own tab.
+        onDeleted = { book -> alter { it.closing(book.id, keys) } },
     )
 
 /** Closes the book's tab. A protected book's password is forgotten with it. */
