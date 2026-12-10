@@ -3,6 +3,27 @@ package com.irochi.simplebookreader.domain.reading
 import kotlin.math.max
 import kotlin.math.min
 
+/**
+ * The match the reader is looking at among all that a search found; [at] counts from 0. From it
+ * the reader steps to the match before and the one after, in the order of the book.
+ */
+data class FoundAmong<T>(val hits: List<SearchHit<T>>, val at: Int) {
+    init {
+        require(at in hits.indices) { "There is no match number $at among ${hits.size}" }
+    }
+
+    val hit: SearchHit<T> get() = hits[at]
+
+    /** Which match this is, counted the way a reader counts: the first is 1. */
+    val number: Int get() = at + 1
+
+    /** The match after this one, or null at the last. */
+    val next: FoundAmong<T>? get() = if (at < hits.lastIndex) copy(at = at + 1) else null
+
+    /** The match before this one, or null at the first. */
+    val previous: FoundAmong<T>? get() = if (at > 0) copy(at = at - 1) else null
+}
+
 /** A search through a book stops after this many matches; more would not be read anyway. */
 const val MOST_MATCHES = 500
 

@@ -171,7 +171,7 @@ class EpubReadingTest {
         val start = reading.place()
         val fourth = runBlocking { reading.content.search("Chapter 4, paragraph 9").toList() }.single()
 
-        onScreen { reading.showFound(fourth.target) }
+        onScreen { reading.found.show(fourth.target) }
 
         // The engine reports the start of the screen it shows, so the place is the screen of chapter 4
         // that holds the match, not the match itself.
@@ -314,6 +314,36 @@ class EpubReadingTest {
 
         onScreen { reading.paper = Paper.LIGHT }
         waitFor("light pages") { reading.pageBackground() == "rgb(255, 255, 255)" }
+    }
+
+    @Test
+    fun theBarAlongTheBottomGoesToAPlaceByHowFarThroughTheBookItIs() {
+        val reading = read()
+        val start = reading.place()
+
+        // The engine reports where the screen it shows begins, which lies at or before the place asked for.
+        onScreen { reading.goToProgress(0.7f) }
+        val later = reading.placeAfter(0.4f)
+        assertTrue("some way before seven tenths: ${later.progress}", later.progress <= 0.71f)
+
+        onScreen { reading.goToProgress(0f) }
+        val back = runBlocking { withTimeout(TIMEOUT_MILLIS) { reading.location.first { it.progress < 0.1f } } }
+        assertTrue(back.progress <= start.progress + 0.05f)
+    }
+
+    @Test
+    fun theMarkOnFoundWordsCanBeTakenOff() {
+        val reading = read()
+        reading.place()
+        val hit = runBlocking { reading.content.search("Chapter 4, paragraph 9").toList() }.single()
+        onScreen { reading.found.show(hit.target) }
+        runBlocking { withTimeout(TIMEOUT_MILLIS) { reading.location.first { it.locator.contains("chapter4.xhtml") } } }
+
+        // Taking the mark off must not disturb the pages; where the reader is stays as it was.
+        onScreen { reading.found.clear() }
+        onScreen { reading.found.clear() }
+
+        assertTrue(reading.place().locator.contains("chapter4.xhtml"))
     }
 
     @Test

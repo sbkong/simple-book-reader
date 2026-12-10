@@ -3,7 +3,9 @@ package com.irochi.simplebookreader.app.epub
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,9 +29,12 @@ import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
+import com.irochi.simplebookreader.app.common.Finding
+import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
+import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
@@ -76,7 +81,7 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
             open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
         },
     ) {
-        Body(state, opened, Shown(bars, viewModel::moved))
+        Body(state, opened, open, Shown(bars, viewModel::moved))
         open?.let { Marks(it.session, marks, tools.marks) }
     }
 }
@@ -99,11 +104,22 @@ private fun barsShown(session: EpubSession?): Boolean {
 }
 
 /** The side panel, the notes menu and the highlights have nothing to work on until the book is open. */
-private fun openBook(reading: EpubReaderState.Reading?, opened: OpenedEpub?, marks: MarksState): OpenBook? =
-    if (reading != null && opened is OpenedEpub.Ready) OpenBook(reading, opened.session, marks) else null
+@Composable
+private fun openBook(reading: EpubReaderState.Reading?, opened: OpenedEpub?, marks: MarksState): OpenBook? {
+    if (reading == null || opened !is OpenedEpub.Ready) return null
+    val session = opened.session
+    val book = session.finding
+    val finding = remember(session) { Finding<EpubLocation>({ book.showFound(it.target) }, book::clearFound) }
+    return OpenBook(reading, session, marks, finding)
+}
 
-/** A book that is open and on screen, with its highlights. */
-private class OpenBook(val reading: EpubReaderState.Reading, val session: EpubSession, val marks: MarksState) {
+/** A book that is open and on screen, with its highlights and the search match being looked at. */
+private class OpenBook(
+    val reading: EpubReaderState.Reading,
+    val session: EpubSession,
+    val marks: MarksState,
+    val finding: Finding<EpubLocation>,
+) {
     private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing, reading.bookmarks)
 
     fun export(kind: NotesExport): NotesRequest = NotesRequest.Export(kind, shelf)
@@ -119,12 +135,11 @@ private class PanelActions(
 
 /** What fills the screen under the top bar: the pages, or why there are none. */
 @Composable
-private fun Body(state: EpubReaderState, opened: OpenedEpub?, shown: Shown) {
+private fun Body(state: EpubReaderState, opened: OpenedEpub?, open: OpenBook?, shown: Shown) {
     when {
         state == EpubReaderState.Missing -> Text(stringResource(R.string.reader_missing))
         opened == OpenedEpub.Failed -> Text(stringResource(R.string.epub_cannot_open))
-        state is EpubReaderState.Reading && opened is OpenedEpub.Ready ->
-            PagesWithProgress(opened.session, state, shown)
+        open != null -> PagesWithProgress(open, shown)
     }
 }
 
@@ -165,10 +180,10 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
             },
             PanelTab(R.string.book_search) {
                 SearchTab(
-                    find = session::search,
+                    find = session.finding::search,
                     place = { stringResource(R.string.epub_progress, it.percent) },
-                    onPick = { hit ->
-                        session.showFound(hit.target)
+                    onPick = { picked ->
+                        open.finding.show(picked)
                         close()
                     },
                 )
@@ -194,14 +209,16 @@ private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): Str
     (bookmark.place as? BookmarkPlace.Epub)?.let { chapterTitleAt(contents, it.location.locator) }
 
 @Composable
-private fun PagesWithProgress(
-    session: EpubSession,
-    reading: EpubReaderState.Reading,
-    shown: Shown,
-) {
-    Box(Modifier.fillMaxSize()) {
-        Pages(session, reading.typography, shown.onMoved)
-        if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
+private fun PagesWithProgress(open: OpenBook, shown: Shown) {
+    val reading = open.reading
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            Pages(open.session, reading.typography, shown.onMoved)
+            if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
+            FoundBar(open.finding)
+        }
+        // The same bar a PDF has along the bottom, here by how far through the book the reader is.
+        if (shown.bars) ProgressSlider(reading.place?.progress ?: 0f, open.session::goToProgress)
     }
 }
 

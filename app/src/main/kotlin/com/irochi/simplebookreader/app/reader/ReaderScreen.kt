@@ -46,6 +46,8 @@ import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
 import com.irochi.simplebookreader.app.common.BookmarkList
 import com.irochi.simplebookreader.app.common.ContentsList
+import com.irochi.simplebookreader.app.common.Finding
+import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.SearchTab
@@ -57,7 +59,6 @@ import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.throughout
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
-import com.irochi.simplebookreader.domain.reading.SearchHit
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.entryBeingRead
 import kotlinx.coroutines.CoroutineScope
@@ -105,8 +106,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     LifecycleStartEffect(desk) {
         onStopOrDispose { desk.save() }
     }
-    // The search match the reader chose to look at; it stays marked on its page until another is chosen.
-    var found by remember { mutableStateOf<SearchHit<PageIndex>?>(null) }
+    // The search match the reader chose to look at; it stays marked on its page until the reader is done with it.
+    val finding = remember(viewModel) { Finding<PageIndex>({ viewModel.goTo(it.target) }) }
     val annotatingNow = rememberSaveable { mutableStateOf(false) }
     val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
@@ -121,9 +122,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     BookScaffold(
         bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
         panel = { close ->
-            Panel(reading, PanelSources(pages, desk, deskState), viewModel) { place, hit ->
+            Panel(reading, PanelSources(pages, desk, deskState, finding), viewModel) { place ->
                 viewModel.goTo(place)
-                found = hit ?: found
                 close()
             }
         },
@@ -146,7 +146,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
                 val ink = InkLayer(deskState, actions, tools.wetInk)
-                BookPages(reading, pages, found, turning, ink)
+                BookPages(reading, pages, finding.found?.hit, turning, ink)
+                FoundBar(finding)
                 if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
             }
             if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
@@ -230,19 +231,19 @@ private fun Panel(
     reading: ReaderState.Reading,
     sources: PanelSources,
     viewModel: ReaderViewModel,
-    goTo: (PageIndex, SearchHit<PageIndex>?) -> Unit,
+    goTo: (PageIndex) -> Unit,
 ) {
     val pages = sources.pages
     BookPanel(
         listOf(
             PanelTab(R.string.book_contents) {
                 val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
-                ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it, null) }
+                ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it) }
             },
             PanelTab(R.string.book_bookmarks) {
                 BookmarkList(
                     bookmarks = reading.bookmarks,
-                    onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page, null) } },
+                    onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page) } },
                     onRemove = viewModel::remove,
                 )
             },
@@ -250,7 +251,10 @@ private fun Panel(
                 SearchTab(
                     find = pages::search,
                     place = { page -> stringResource(R.string.book_page, page.pageNumber) },
-                    onPick = { hit -> goTo(hit.target, hit) },
+                    onPick = { picked ->
+                        sources.finding.show(picked)
+                        goTo(picked.hit.target)
+                    },
                 )
             },
             PanelTab(R.string.book_pages_tab) {
@@ -259,7 +263,7 @@ private fun Panel(
                     pageCount = reading.book.pageCount,
                     showing = reading.visible,
                     cropMargins = reading.layout.cropMargins,
-                    onPick = { goTo(it, null) },
+                    onPick = { goTo(it) },
                 )
             },
             PanelTab(R.string.book_annotations) {
@@ -269,7 +273,7 @@ private fun Panel(
                 val desk = sources.desk
                 val waiting = sources.deskState.drafts.pending
                 AnnotationList(AnnotationListing(saved, waiting, desk::erase, desk::discard)) {
-                    goTo(it.page, null)
+                    goTo(it.page)
                 }
             },
         ),
@@ -277,7 +281,12 @@ private fun Panel(
 }
 
 /** Where the side panel's tabs get what they show. */
-private class PanelSources(val pages: PageSource, val desk: AnnotationDesk, val deskState: DeskState)
+private class PanelSources(
+    val pages: PageSource,
+    val desk: AnnotationDesk,
+    val deskState: DeskState,
+    val finding: Finding<PageIndex>,
+)
 
 @Composable
 private fun pagesOf(reading: ReaderState.Reading): String {

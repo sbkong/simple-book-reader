@@ -39,11 +39,11 @@ interface EpubSession : Closeable {
 
     fun goTo(target: String)
 
-    /** Every place [query] appears, from the front of the book to the back, as it is found. */
-    fun search(query: String): Flow<SearchHit<EpubLocation>>
+    /** Searching the book and looking at what was found. */
+    val finding: EpubFinding
 
-    /** Goes to a place from [search] and marks the found words there. */
-    fun showFound(place: EpubLocation)
+    /** Goes to the place that is [progress] of the way through the whole book, from 0 to 1. */
+    fun goToProgress(progress: Float)
 
     /** Jumps to a place the reader was at before, such as a bookmark. */
     fun returnTo(place: EpubLocation)
@@ -62,6 +62,18 @@ interface EpubSession : Closeable {
 
     /** Turns this book's highlights into the form other readers exchange, and back. */
     val sharing: EpubSharing
+}
+
+/** Searching one open EPUB and looking at the matches. */
+interface EpubFinding {
+    /** Every place [query] appears, from the front of the book to the back, as it is found. */
+    fun search(query: String): Flow<SearchHit<EpubLocation>>
+
+    /** Goes to a place from [search] and marks the found words there. */
+    fun showFound(place: EpubLocation)
+
+    /** Takes the mark off the words [showFound] marked. */
+    fun clearFound()
 }
 
 /** What is needed to exchange one book's highlights with other EPUB readers. */
