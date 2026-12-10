@@ -48,6 +48,7 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
+import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -259,6 +260,8 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override val asks: Flow<PageAsk> = reading.asks
 
     override fun turn(toward: Side): Boolean = reading.turn(toward)
+
+    override val openPages: OpenPages get() = reading.openPages
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 

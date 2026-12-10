@@ -219,31 +219,6 @@ class TurnLookTest {
     }
 
     @Test
-    fun `a picture of the pages being left lifts away from the side it is pushed to`() {
-        val on = curtainLookOf(TurnEffect.FLIP, Side.RIGHT, 0.5f)
-        assertFalse(on.arrivingOnTop)
-        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), on.leaving.single())
-        assertSheet(Sheet(shade = 0.06f), on.arriving.single())
-
-        val back = curtainLookOf(TurnEffect.FLIP, Side.LEFT, 0.5f)
-        assertFalse(back.arrivingOnTop)
-        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), back.leaving.single())
-    }
-
-    @Test
-    fun `the picture slides off with the arriving pages behind it, or fades over them`() {
-        val slid = curtainLookOf(TurnEffect.SLIDE, Side.LEFT, 0.25f)
-        assertSheet(Sheet(slid = 0.25f), slid.leaving.single())
-        assertSheet(Sheet(slid = -0.75f), slid.arriving.single())
-
-        val faded = curtainLookOf(TurnEffect.FADE, Side.RIGHT, 0.25f)
-        assertFalse(faded.arrivingOnTop)
-        assertSheet(Sheet(strength = 0.75f), faded.leaving.single())
-        assertSheet(Sheet(), faded.arriving.single())
-        assertSheet(Sheet(strength = 0f), curtainLookOf(TurnEffect.FADE, Side.RIGHT, 2f).leaving.single())
-    }
-
-    @Test
     fun `a tap in an outer third of the pages asks for a turn toward that side`() {
         assertEquals(Side.LEFT, PageAsk.sideTappedAt(299f, 900))
         assertNull(PageAsk.sideTappedAt(300f, 900))
@@ -259,5 +234,6 @@ class TurnLookTest {
         assertNull(PageAsk.sidePulled(79f))
         assertEquals(Side.LEFT, Side.RIGHT.other)
         assertEquals(Side.RIGHT, Side.LEFT.other)
+        assertEquals(OpenPages(across = 1, forward = Side.RIGHT), OpenPages(), "one page of a book read left to right")
     }
 }

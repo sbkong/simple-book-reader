@@ -127,14 +127,3 @@ private fun fade(turn: Turning) = TurnLook(
 private const val HALF = 0.5f
 private const val DARKEST_TURNING = 0.2f
 private const val DEEPEST_SHADOW = 0.12f
-
-/**
- * The look of a turn where only a picture of the pages being left is to hand, held over the
- * arriving pages themselves: the picture lifts away toward the side it is pushed to, slides off, or
- * fades, and what arrives is under it from the start.
- */
-fun curtainLookOf(effect: TurnEffect, toward: Side, progress: Float): TurnLook {
-    val at = progress.coerceIn(0f, 1f)
-    if (effect == TurnEffect.FADE) return TurnLook(listOf(Sheet(strength = 1f - at)), listOf(Sheet()), false)
-    return lookOf(Turning(effect, toward, at, PagesTurned(leaving = 1, arriving = 1), forward = toward))
-}

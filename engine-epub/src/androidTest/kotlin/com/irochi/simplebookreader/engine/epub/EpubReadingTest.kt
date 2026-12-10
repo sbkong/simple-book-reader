@@ -297,6 +297,18 @@ class EpubReadingTest {
         assertNull("copying marks nothing", afterCopy)
     }
 
+    @Test
+    fun theBookSaysWhetherItLiesOpenAtOnePageOrTwoAsItsTextIsSet() {
+        val reading = read()
+        reading.place()
+        waitFor("the text to be set in columns") { reading.inPage(COLUMNS).toIntOrNull() != null }
+        val columns = reading.inPage(COLUMNS).toInt()
+
+        waitFor("the book to have asked its page") { reading.openPages.across == if (columns == 2) 2 else 1 }
+
+        assertEquals(Side.RIGHT, reading.openPages.forward)
+    }
+
     private fun EpubReading.pageBackground(): String =
         inPage("getComputedStyle(document.documentElement).backgroundColor")
 
@@ -364,6 +376,7 @@ class EpubReadingTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 15_000L
+        const val COLUMNS = "parseInt(getComputedStyle(document.documentElement).getPropertyValue('column-count'))"
         const val POLL_MILLIS = 100L
         const val SHORT_MILLIS = 1_500L
     }
