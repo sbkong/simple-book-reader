@@ -15,9 +15,17 @@ class ReaderTools(
     val onExport: (ExportRequest) -> Unit,
     /** Draws pen lines with little delay; null draws them the ordinary way. */
     val wetInk: WetInk? = null,
-    /**
-     * Puts a blank page into the book, takes a page out or turns one. The book as it is afterwards,
-     * or null when it could not be done.
-     */
-    val editPages: suspend (Book, PageEdit) -> Book? = { _, _ -> null },
+    /** Changing the book's pages, and taking the last change back. */
+    val pageChanges: PageChanges = PageChanges(),
+)
+
+/**
+ * What changes the pages of a book's file. [make] puts a blank page in, takes a page out or turns
+ * one; [takeBack] undoes the last change while [canTakeBack] says it still can. Each gives the
+ * book as it is afterwards, or null when it could not be done.
+ */
+class PageChanges(
+    val make: suspend (Book, PageEdit) -> Book? = { _, _ -> null },
+    val takeBack: suspend (Book) -> Book? = { null },
+    val canTakeBack: (Book) -> Boolean = { false },
 )

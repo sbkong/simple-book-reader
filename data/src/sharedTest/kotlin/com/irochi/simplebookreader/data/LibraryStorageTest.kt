@@ -17,6 +17,7 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Arrangement
+import com.irochi.simplebookreader.domain.library.BEFORE_PAGE_EDIT
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -375,6 +376,19 @@ class LibraryStorageTest {
         assertEquals(stored, storage.files.locate(BookId("a"), BookFormat.PDF))
         assertTrue(stored.path.endsWith(".pdf"))
         assertEquals("original bytes", original.readText())
+    }
+
+    @Test
+    fun theCopyKeptFromBeforeAPageEditGoesWithTheBook() = runTest {
+        val original = File(context.cacheDir, "edited.pdf").apply { writeText("pages") }
+        val picked = ImportCandidate("edited.pdf", Uri.fromFile(original).toString())
+        val stored = checkNotNull(storage.files.copyIn(picked, BookId("edited"), BookFormat.PDF))
+        val before = File(stored.path + BEFORE_PAGE_EDIT).apply { writeText("as it was") }
+
+        storage.files.delete(BookId("edited"))
+
+        assertFalse(File(stored.path).exists())
+        assertFalse(before.exists())
     }
 
     @Test

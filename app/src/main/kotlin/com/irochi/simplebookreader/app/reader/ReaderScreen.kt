@@ -174,17 +174,21 @@ private class PageEditing(
 
     fun asked(reading: ReaderState.Reading): PageEditAsk {
         val book = reading.book
-        return PageEditAsk(reading.visible, book.pageCount, step, { make(it, book) }) { step = PageEditStep.AWAY }
+        val changes = parts.tools.pageChanges
+        val takeBack = { work(reading.page) { changes.takeBack(book) } }.takeIf { changes.canTakeBack(book) }
+        val make: (PageEdit) -> Unit = { edit -> work(edit.shownAfter(book.pageCount)) { changes.make(book, edit) } }
+        return PageEditAsk(reading.visible, book.pageCount, step, make, { step = PageEditStep.AWAY }, takeBack)
     }
 
-    private fun make(edit: PageEdit, book: Book) {
+    /** Does [change] to the book and then shows the page [show], or the nearest there is. */
+    private fun work(show: PageIndex, change: suspend () -> Book?) {
         step = PageEditStep.WORKING
         scope.launch {
             annotating.finish()
             annotating.desk.settled().join()
-            val after = parts.tools.editPages(book, edit)
+            val after = change()
             step = if (after == null) PageEditStep.FAILED else PageEditStep.AWAY
-            if (after != null) parts.viewModel.pagesChanged(after, edit.shownAfter(book.pageCount))
+            if (after != null) parts.viewModel.pagesChanged(after, show)
         }
     }
 }

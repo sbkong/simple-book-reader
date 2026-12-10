@@ -90,7 +90,7 @@
     <string name="page_edit_turn_right">Turn to the right</string>
     <string name="page_edit_remove">Delete this page</string>
     <string name="page_edit_remove_title">Delete page %1$d?</string>
-    <string name="page_edit_remove_message">The page and what you drew on it are deleted. This cannot be undone.</string>
+    <string name="page_edit_remove_message">The page and what you drew on it are deleted. You can undo this at once, but not after another edit or after closing the app.</string>
     <string name="page_edit_remove_confirm">Delete</string>
     <string name="page_edit_remove_cancel">Cancel</string>
     <string name="page_edit_failed">The pages could not be changed.</string>
@@ -98,6 +98,7 @@
     <string name="epub_ink_undo">Undo</string>
     <string name="epub_ink_turn_left">Turn to the left</string>
     <string name="epub_ink_turn_right">Turn to the right</string>
+    <string name="page_edit_take_back">Undo the last page edit</string>
     <string name="export_annotated">Export with annotations</string>
     <string name="export_done">Exported.</string>
     <string name="export_working">Making the copy…</string>

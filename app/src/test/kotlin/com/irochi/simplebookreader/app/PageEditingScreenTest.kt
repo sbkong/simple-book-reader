@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.reader.PageChanges
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTags
@@ -65,11 +66,19 @@ class PageEditingScreenTest {
         deskFor = { book, file ->
             AnnotationDesk(book.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), InMemoryPens())
         },
-        editPages = { book, edit ->
-            edits += edit
-            answer(book, edit)
-        },
+        pageChanges = PageChanges(
+            make = { book, edit ->
+                edits += edit
+                before = book
+                answer(book, edit)
+            },
+            takeBack = { before.also { before = null } },
+            canTakeBack = { before != null },
+        ),
     )
+
+    /** The book as it was before the last change, for as long as that can be taken back. */
+    private var before: Book? = null
 
     private fun show() {
         runBlocking { library.add(book) }
@@ -193,5 +202,22 @@ class PageEditingScreenTest {
 
         press(R.string.page_edit_close)
         compose.onNodeWithTag(ReaderTags.PAGE_EDIT).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLastChangeCanBeTakenBackFromTheSameWindowAndOnlyOnce() {
+        show()
+        askToEdit()
+        compose.onNodeWithText(text(R.string.page_edit_take_back)).assertDoesNotExist()
+
+        press(R.string.page_edit_blank_after)
+        indicator().assertTextEquals("2 / 4")
+        askToEdit()
+        press(R.string.page_edit_take_back)
+
+        indicator().assertTextEquals("2 / 3")
+        assertEquals("the file is opened afresh each time it changes", 3, opened)
+        askToEdit()
+        compose.onNodeWithText(text(R.string.page_edit_take_back)).assertDoesNotExist()
     }
 }
