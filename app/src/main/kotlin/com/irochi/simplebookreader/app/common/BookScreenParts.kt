@@ -5,10 +5,17 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -168,6 +175,7 @@ fun ProgressSlider(progress: Float, onGoTo: (Float) -> Unit) {
         onValueChangeFinished = { onGoTo(handle.value.coerceIn(0f, 1f)) },
         modifier = Modifier
             .fillMaxWidth()
+            .aboveSystemGestures()
             .height(SLIDER_HEIGHT.dp)
             .padding(horizontal = 16.dp)
             .semantics { contentDescription = label }
@@ -176,3 +184,15 @@ fun ProgressSlider(progress: Float, onGoTo: (Float) -> Unit) {
 }
 
 private const val SLIDER_HEIGHT = 36
+
+/**
+ * Lifts a bar that lies along the bottom of the screen out of the strip where the system itself
+ * takes swipes. On a device steered by gestures a drag there switches apps or goes home instead
+ * of moving the bar. Where the system draws buttons, their room is already left free and nothing
+ * more is added.
+ */
+@Composable
+fun Modifier.aboveSystemGestures(): Modifier {
+    val strip = WindowInsets.mandatorySystemGestures.exclude(WindowInsets.navigationBars)
+    return windowInsetsPadding(strip.only(WindowInsetsSides.Bottom))
+}

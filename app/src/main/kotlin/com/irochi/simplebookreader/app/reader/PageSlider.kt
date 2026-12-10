@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.aboveSystemGestures
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.library.PageCount
 import kotlin.math.roundToInt
@@ -34,6 +35,7 @@ fun PageSlider(page: PageIndex, pageCount: PageCount, onGoTo: (PageIndex) -> Uni
         onValueChangeFinished = { onGoTo(PageIndex(handle.value.roundToInt().coerceIn(0, last))) },
         modifier = Modifier
             .fillMaxWidth()
+            .aboveSystemGestures()
             .height(HEIGHT.dp)
             .padding(horizontal = 16.dp)
             .semantics { contentDescription = label }
