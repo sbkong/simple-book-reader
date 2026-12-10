@@ -13,6 +13,7 @@ import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
+import com.irochi.simplebookreader.app.epub.InkPages
 import com.irochi.simplebookreader.app.epub.NotesPlaces
 import com.irochi.simplebookreader.app.reader.Doors
 import com.irochi.simplebookreader.app.reader.OpenKeys
@@ -23,6 +24,8 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.EpubInk
+import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.NoteChanges
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
@@ -258,6 +261,14 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun turn(toward: Side): Boolean = reading.turn(toward)
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
+
+    override val ink = object : InkPages {
+        override fun show(lines: List<EpubInk>) = reading.ink.show(lines)
+
+        override suspend fun letterAt(x: Float, y: Float): LetterOnScreen? = reading.ink.letterAt(x, y)
+
+        override suspend fun inkAt(x: Float, y: Float, reach: Float) = reading.ink.linesAt(x, y, reach)
+    }
 
     override val sharing = object : EpubSharing {
         override fun about() = reading.content.exchange.about()

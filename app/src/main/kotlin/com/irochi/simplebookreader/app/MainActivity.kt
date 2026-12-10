@@ -43,6 +43,7 @@ import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.TurnChoice
+import com.irochi.simplebookreader.app.epub.EpubInkViewModel
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
@@ -194,7 +195,10 @@ private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit)
     val marks = hiltViewModel<EpubMarksViewModel, EpubMarksViewModel.Factory>(key = MARKS_KEY + book.value) {
         it.create(book.value)
     }
-    EpubReaderScreen(reader, EpubTools(container.openEpub, marks, shareThroughPickers(container)), close)
+    val ink = hiltViewModel<EpubInkViewModel, EpubInkViewModel.Factory>(key = INK_KEY + book.value) {
+        it.create(book.value)
+    }
+    EpubReaderScreen(reader, EpubTools(container.openEpub, marks, ink, shareThroughPickers(container)), close)
 }
 
 /**
@@ -267,4 +271,5 @@ private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"
 private const val ANY_FILE = "*/*"
 private const val MARKS_KEY = "marks-"
+private const val INK_KEY = "ink:"
 private val BOOK_MIME_TYPES = arrayOf(PDF_MIME_TYPE, "application/epub+zip")

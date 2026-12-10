@@ -88,6 +88,9 @@
     <string name="page_edit_remove_cancel">취소</string>
     <string name="page_edit_failed">쪽을 바꾸지 못했어요.</string>
     <string name="page_edit_about">서재에 있는 사본이 바뀝니다. 처음 가져온 원본 파일은 그대로입니다.</string>
+    <string name="epub_ink_undo">되돌리기</string>
+    <string name="epub_ink_turn_left">왼쪽으로 넘기기</string>
+    <string name="epub_ink_turn_right">오른쪽으로 넘기기</string>
     <string name="export_annotated">필기 포함 내보내기</string>
     <string name="export_done">내보냈어요.</string>
     <string name="export_working">사본을 만들고 있어요…</string>

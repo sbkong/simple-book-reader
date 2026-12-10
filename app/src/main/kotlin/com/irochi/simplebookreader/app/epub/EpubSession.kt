@@ -69,6 +69,9 @@ interface EpubSession : Closeable {
     /** Draws these highlights over the text, replacing the ones drawn before. */
     fun show(highlights: List<EpubHighlight>)
 
+    /** The lines drawn by hand on the pages: drawing them, and finding letters and lines under a finger. */
+    val ink: InkPages get() = NoInkPages
+
     /** Turns this book's highlights into the form other readers exchange, and back. */
     val sharing: EpubSharing
 }
@@ -101,4 +104,9 @@ interface EpubSharing {
 
     /** Where the bookmark is in this book, or null when the book has no such file. */
     fun placeOf(shared: SharedBookmark): EpubLocation?
+}
+
+/** Turns toward a side when pages lie that way; whether they do is not asked. */
+fun EpubSession.turnTo(toward: Side) {
+    if (!turn(toward)) return
 }

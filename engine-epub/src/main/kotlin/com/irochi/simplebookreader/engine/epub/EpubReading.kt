@@ -55,6 +55,9 @@ class EpubReading internal constructor(
     /** The reader's highlights: drawing them, and hearing about new and tapped ones. */
     val marks = EpubMarks(content)
 
+    /** The lines the reader drew by hand on the pages. */
+    val ink = EpubInkLayer()
+
     private var typography = EpubTypography.DEFAULT
 
     /** The look of the pages: light, dark or sepia. Changing it repaints the pages on screen. */
@@ -62,6 +65,7 @@ class EpubReading internal constructor(
         set(chosen) {
             field = chosen
             navigator.value?.submitPreferences(typography.toPreferences(chosen))
+            ink.dark = chosen == Paper.DARK
         }
 
     private val middleTapped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -99,6 +103,11 @@ class EpubReading internal constructor(
             initialPreferences = typography.toPreferences(paper),
             configuration = EpubNavigatorFragment.Configuration().apply {
                 selectionActionModeCallback = SelectionMenu(marks::selectionChosen)
+                decorationTemplates[InkStyle::class] = EpubInkLayer.TEMPLATE
+                // The container is already placed clear of the device's bars. Left to itself the
+                // engine would keep the pages clear of them once more, and a spot on the container
+                // would no longer be the same spot on the pages.
+                shouldApplyInsetsPadding = false
             },
         )
         val created = factory.instantiate(checkNotNull(javaClass.classLoader), EpubNavigatorFragment::class.java.name)
@@ -111,6 +120,7 @@ class EpubReading internal constructor(
         fragment.addInputListener(middle)
         navigator.value = fragment
         marks.shownIn(fragment)
+        ink.shownIn(fragment)
     }
 
     /** Must be called on the main thread. Takes the pages off the screen; the book stays open. */

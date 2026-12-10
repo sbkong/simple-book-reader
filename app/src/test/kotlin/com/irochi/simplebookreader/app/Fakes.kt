@@ -5,13 +5,17 @@ import android.view.View
 import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubSession
 import com.irochi.simplebookreader.app.epub.EpubSharing
+import com.irochi.simplebookreader.app.epub.InkPages
 import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
+import com.irochi.simplebookreader.domain.annotation.EpubInk
+import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.FileMark
+import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -47,12 +51,12 @@ import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.Paper
-import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import com.irochi.simplebookreader.domain.reading.SearchHit
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TextRange
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TypographySettings
@@ -309,6 +313,9 @@ class FakeEpubSession(
     val middle = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val middleTaps: Flow<Unit> = middle
 
+    /** What the pages answer about drawing by hand, which a test can set, and what they were asked. */
+    override val ink = FakeInkPages()
+
     /** What the reader's hand asks of the pages, sent by the test, and the turns that came of it. */
     val asked = MutableSharedFlow<PageAsk>(extraBufferCapacity = 64)
     override val asks: Flow<PageAsk> = asked
@@ -417,6 +424,22 @@ class FakeSharing(
     }
 }
 
+class InMemoryEpubInks : EpubInks {
+    val all = MutableStateFlow(emptyMap<BookId, List<EpubInk>>())
+
+    fun kept(book: BookId): List<EpubInk> = all.value[book].orEmpty()
+
+    override fun of(book: BookId): Flow<List<EpubInk>> = all.map { kept -> kept[book].orEmpty() }
+
+    override suspend fun add(book: BookId, ink: EpubInk) {
+        all.value = all.value + (book to kept(book) + ink)
+    }
+
+    override suspend fun remove(book: BookId, ids: Set<String>) {
+        all.value = all.value + (book to kept(book).filterNot { it.id in ids })
+    }
+}
+
 class InMemoryEpubHighlights : EpubHighlights {
     val all = MutableStateFlow(emptyMap<BookId, List<EpubHighlight>>())
 
@@ -508,4 +531,28 @@ class FakeAnnotationFile : AnnotationFile {
 
     private fun all(): List<SavedAnnotation> =
         inFile.groupBy { it.page }.values.flatMap { onPage -> onPage.mapIndexed(::SavedAnnotation) }
+}
+
+/** Pages that say what a test tells them about the letters and lines under a spot. */
+class FakeInkPages : InkPages {
+    /** The lines the pages were most recently asked to draw. */
+    var shown: List<EpubInk> = emptyList()
+
+    override fun show(lines: List<EpubInk>) {
+        shown = lines
+    }
+
+    /** The letter the pages say is nearest any spot; null for pages with no text there. */
+    var letter: LetterOnScreen? = LetterOnScreen(EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f), 100f, 200f, 20f)
+    val lettersAsked = mutableListOf<Pair<Float, Float>>()
+
+    override suspend fun letterAt(x: Float, y: Float): LetterOnScreen? {
+        lettersAsked += x to y
+        return letter
+    }
+
+    /** The lines the pages say lie under any spot. */
+    var under: Set<String> = emptySet()
+
+    override suspend fun inkAt(x: Float, y: Float, reach: Float): Set<String> = under
 }
