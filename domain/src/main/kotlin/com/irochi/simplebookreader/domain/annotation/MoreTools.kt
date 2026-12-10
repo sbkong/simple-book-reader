@@ -27,22 +27,27 @@ enum class Erasable {
 
     /** The narrower kind an annotation is; [ALL] for one that is neither highlighting nor a tape. */
     private fun kindOf(annotation: PageAnnotation): Erasable {
-        val line = (annotation as? PageAnnotation.Ink)?.stroke?.kind
+        val family = (annotation as? PageAnnotation.Ink)?.stroke?.kind?.family
         return when {
-            line == PenKind.TAPE -> TAPE
-            line == PenKind.HIGHLIGHTER || annotation is PageAnnotation.Highlight -> HIGHLIGHTER
+            family == LineFamily.TAPE -> TAPE
+            family == LineFamily.MARKER || annotation is PageAnnotation.Highlight -> HIGHLIGHTER
             else -> ALL
         }
     }
 }
 
+/** A pen the reader keeps to take up again: its kind, and how it was set. */
+data class FavoritePen(val kind: PenKind, val nib: Nib)
+
 /**
- * How the reader set the tools beyond the pen and the highlighter, and where the tool box is. Like
- * the pens, it is kept for every book.
+ * How the reader set the tools beyond the pens themselves, and where the tool box is. Like the
+ * pens, it is kept for every book.
  */
 data class MoreTools(
-    /** A line drawn nearly straight with the pen, the highlighter or the tape is made straight. */
-    val straight: Boolean = false,
+    /** The tools whose lines, drawn nearly straight, are made straight. */
+    val straight: Set<LineFamily> = emptySet(),
+    /** The tools whose lines are made as thick as the text they are drawn over is tall. */
+    val fitText: Set<LineFamily> = emptySet(),
     /** A line drawn as a circle, an oval, a triangle or a rectangle is made into a neat one. */
     val shapes: Boolean = false,
     val erases: Erasable = Erasable.ALL,
@@ -50,63 +55,40 @@ data class MoreTools(
     val boxSelect: Boolean = false,
     /** A line only partly inside the loop is selected too. */
     val partly: Boolean = true,
-    val tapeColor: PenColor = PenColor.ORANGE,
-    val tapeWidth: PenWidth = PenWidth.MEDIUM,
-    /** The colour and thickness the style tool gives the lines it touches. */
-    val styleColor: PenColor = PenColor.RED,
-    val styleWidth: PenWidth = PenWidth.MEDIUM,
-    /** The pen colours offered on the tool box itself, the one used last first. */
-    val quick: List<PenColor> = listOf(PenColor.BLACK, PenColor.RED, PenColor.BLUE),
+    /** What is printed on the tape; null for a tape of one plain colour. */
+    val tapePattern: TapePattern? = TapePattern.CROSSES,
+    /** The colour and size the style tool gives the lines it touches. */
+    val style: Nib = Nib(InkColor(FIRST_STYLE), FIRST_STYLE_SIZE),
+    /** The colours offered on the tool box itself. */
+    val quick: List<InkColor> = FIRST_QUICK.map(::InkColor),
+    /** The pen size offered on the tool box itself. */
+    val quickSize: Int = FIRST_QUICK_SIZE,
+    /** The colours the reader chose last from the colour picker, the newest first. */
+    val recent: List<InkColor> = emptyList(),
+    val favorites: List<FavoritePen> = emptyList(),
     val side: BoxSide = BoxSide.TOP,
 ) {
-    /** The quick colours after [color] was used: it comes first, and there stay as many as before. */
-    fun used(color: PenColor): MoreTools = copy(quick = (listOf(color) + quick).distinct().take(quick.size))
+    /** The colours chosen last, after [color] was chosen: it comes first, and only so many are kept. */
+    fun chose(color: InkColor): MoreTools = copy(recent = (listOf(color) + recent).distinct().take(MOST_RECENT))
 
-    fun encoded(): String = listOf(
-        straight, shapes, erases.name, boxSelect, partly, tapeColor.name, tapeWidth.name,
-        styleColor.name, styleWidth.name, quick.joinToString(AMONG) { it.name }, side.name,
-    ).joinToString(",")
+    /** The quick colours with the one at [index] changed to [color]. */
+    fun withQuick(index: Int, color: InkColor): MoreTools =
+        copy(quick = quick.mapIndexed { at, kept -> if (at == index) color else kept })
+
+    /** The favourites with [pen] added, if it is not one already; the oldest goes when there are too many. */
+    fun keeping(pen: FavoritePen): MoreTools = copy(favorites = (favorites - pen + pen).takeLast(MOST_FAVORITES))
+
+    fun dropping(pen: FavoritePen): MoreTools = copy(favorites = favorites - pen)
 
     companion object {
-        /** Reads the parts [encoded] wrote. A part that is missing or no longer known gives its default. */
-        fun decoded(parts: List<String>): MoreTools {
-            val usual = MoreTools()
-            return MoreTools(
-                straight = flag(parts, 0, usual.straight),
-                shapes = flag(parts, 1, usual.shapes),
-                erases = named(parts, 2, Erasable.entries, usual.erases),
-                boxSelect = flag(parts, BOX_PART, usual.boxSelect),
-                partly = flag(parts, PARTLY_PART, usual.partly),
-                tapeColor = named(parts, TAPE_COLOR_PART, PenColor.entries, usual.tapeColor),
-                tapeWidth = named(parts, TAPE_WIDTH_PART, PenWidth.entries, usual.tapeWidth),
-                styleColor = named(parts, STYLE_COLOR_PART, PenColor.entries, usual.styleColor),
-                styleWidth = named(parts, STYLE_WIDTH_PART, PenWidth.entries, usual.styleWidth),
-                quick = quickAmong(parts, usual.quick),
-                side = named(parts, SIDE_PART, BoxSide.entries, usual.side),
-            )
-        }
-
-        private fun flag(parts: List<String>, at: Int, otherwise: Boolean): Boolean =
-            parts.getOrNull(at)?.toBooleanStrictOrNull() ?: otherwise
-
-        private fun <E : Enum<E>> named(parts: List<String>, at: Int, among: List<E>, otherwise: E): E =
-            among.firstOrNull { it.name == parts.getOrNull(at) } ?: otherwise
-
-        /** The quick colours are kept only when all of them are still known. */
-        private fun quickAmong(parts: List<String>, otherwise: List<PenColor>): List<PenColor> {
-            val names = parts.getOrNull(QUICK_PART)?.split(AMONG).orEmpty()
-            val known = names.mapNotNull { name -> PenColor.entries.firstOrNull { it.name == name } }
-            return known.takeIf { it.size == otherwise.size } ?: otherwise
-        }
-
-        private const val AMONG = "/"
-        private const val BOX_PART = 3
-        private const val PARTLY_PART = 4
-        private const val TAPE_COLOR_PART = 5
-        private const val TAPE_WIDTH_PART = 6
-        private const val STYLE_COLOR_PART = 7
-        private const val STYLE_WIDTH_PART = 8
-        private const val QUICK_PART = 9
-        private const val SIDE_PART = 10
+        const val MOST_RECENT = 7
+        const val MOST_FAVORITES = 9
+        private const val FIRST_STYLE = 0xFFD32F2F.toInt()
+        private const val FIRST_STYLE_SIZE = 30
+        private const val FIRST_QUICK_SIZE = 12
+        private val FIRST_QUICK = listOf(0xFFF08070.toInt(), 0xFF98D8CC.toInt(), 0xFF143848.toInt())
     }
 }
+
+/** [family] added to the set when [on], and taken out of it otherwise. */
+fun Set<LineFamily>.with(family: LineFamily, on: Boolean): Set<LineFamily> = if (on) this + family else this - family

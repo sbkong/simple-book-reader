@@ -9,7 +9,7 @@ fun encodeAnnotation(annotation: PageAnnotation): String = when (annotation) {
         INK,
         annotation.stroke.color.argb,
         annotation.stroke.widthOfPage,
-        annotation.stroke.kind.name,
+        kindWritten(annotation.stroke),
         spots(annotation.stroke),
     ).joinToString(FIELD)
     is PageAnnotation.Highlight -> listOf(

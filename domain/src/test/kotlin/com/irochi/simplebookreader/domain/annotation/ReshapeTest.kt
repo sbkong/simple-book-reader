@@ -97,18 +97,19 @@ class ReshapeTest {
     fun `a line takes a new colour and stays as see-through as it was`() {
         val marker = line(p(0.2f, 0.2f), kind = PenKind.HIGHLIGHTER, color = InkColor(0x59FFEB3B))
 
-        assertEquals(InkColor(0x59D32F2F), strokeOf(marker.recoloured(InkColor(PenColor.RED.argb))).color)
-        val red = InkColor(PenColor.RED.argb)
+        val red = InkColor(0xFFD32F2F.toInt())
+        assertEquals(InkColor(0x59D32F2F), strokeOf(marker.recoloured(red)).color)
         assertEquals(red, strokeOf(line(p(0.2f, 0.2f)).recoloured(red)).color)
         assertEquals(note, note.recoloured(black))
     }
 
     @Test
-    fun `a line takes the thickness chosen, as thick as a line of its kind is at it`() {
-        assertEquals(0.008f, strokeOf(line(p(0.2f, 0.2f)).lineWidth(PenWidth.THICK)).widthOfPage)
+    fun `a line takes the size chosen, as thick as a line of its kind is at that size`() {
         val marker = line(p(0.2f, 0.2f), kind = PenKind.HIGHLIGHTER)
-        assertEquals(0.02f, strokeOf(marker.lineWidth(PenWidth.THIN)).widthOfPage)
-        assertEquals(0.055f, strokeOf(line(p(0.2f, 0.2f), kind = PenKind.TAPE).lineWidth(PenWidth.THICK)).widthOfPage)
-        assertEquals(note, note.lineWidth(PenWidth.THICK))
+
+        assertEquals(0.008f, strokeOf(line(p(0.2f, 0.2f)).lineSize(32)).widthOfPage, 0.00001f)
+        assertEquals(0.03f, strokeOf(marker.lineSize(50)).widthOfPage, 0.00001f)
+        assertEquals(0.055f, strokeOf(line(p(0.2f, 0.2f), kind = PenKind.TAPE).lineSize(50)).widthOfPage, 0.00001f)
+        assertEquals(note, note.lineSize(80))
     }
 }

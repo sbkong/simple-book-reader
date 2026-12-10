@@ -218,7 +218,14 @@ private fun inkActions(
     scope: CoroutineScope,
     askNote: (PageIndex, PagePoint) -> Unit,
 ) = object : InkActions {
-    override fun drew(annotation: PageAnnotation) = desk.drew(annotation)
+    /** A highlighter or tape line the reader wants fitted to the text is first measured against the text under it. */
+    override fun drew(annotation: PageAnnotation) {
+        if (fitsText(annotation, desk.state.value.pens.more)) {
+            scope.launch { desk.drew(fittedToText(annotation, pages)) }
+        } else {
+            desk.drew(annotation)
+        }
+    }
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =
         desk.eraseAt(page, at, pageAspect, starts)

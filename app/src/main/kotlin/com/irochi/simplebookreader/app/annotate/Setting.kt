@@ -1,25 +1,59 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.MoreTools
+import com.irochi.simplebookreader.domain.annotation.Nib
+import com.irochi.simplebookreader.domain.annotation.Palettes
+import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.with
 
-/** What a panel of settings works with. [onDone] closes it after a choice that finishes the job. */
+/**
+ * What a panel of settings works with: the desk, the page-wide actions, [onClose] that puts the
+ * panel away, and [ask] that opens the picker for any colour and tells the answer.
+ */
 internal class Setting(
     val state: DeskState,
     val desk: AnnotationDesk,
     val actions: ToolbarActions,
-    val onDone: () -> Unit,
+    val onClose: () -> Unit,
+    val ask: (ColorAsked) -> Unit = {},
+    /** Whether the pen panel shows the favourite pens in place of the kinds of pen. */
+    val favorites: MutableState<Boolean> = mutableStateOf(false),
 ) {
     val pens: Pens get() = state.pens
 
     fun set(tools: MoreTools) = desk.set(pens.copy(more = tools))
 
-    /** Whether the selection tool also picks lines only partly inside its loop. */
-    fun takePartly(partly: Boolean) = set(pens.more.copy(partly = partly))
+    /** Sets one kind of pen, highlighter or the tape. */
+    fun setNib(kind: PenKind, nib: Nib) = desk.set(pens.with(kind, nib))
+
+    /** Whether lines of [family] drawn nearly straight are made straight. */
+    fun straighten(family: LineFamily, on: Boolean) =
+        set(pens.more.copy(straight = pens.more.straight.with(family, on)))
+
+    /** Whether lines of [family] are made as thick as the text under them is tall. */
+    fun fitText(family: LineFamily, on: Boolean) = set(pens.more.copy(fitText = pens.more.fitText.with(family, on)))
+
+    /** The pens after [color] was picked from the picker: given to what asked, and remembered. */
+    fun remembering(color: InkColor, give: (Pens, InkColor) -> Pens): Pens =
+        give(pens, color).let { it.copy(more = it.more.chose(color)) }
+
+    /**
+     * The colours to offer for something coloured [now]; [give] takes the colour chosen. A colour
+     * picked from the picker for any colour is also remembered among those picked last.
+     */
+    fun palette(now: InkColor, pages: List<List<InkColor>>, give: (Pens, InkColor) -> Pens): Palette =
+        Palette(pages, pens.more.recent, now) {
+            ask(ColorAsked(now, pens.more.recent) { picked -> desk.set(remembering(picked, give)) })
+        }
 
     /** Picks every line on the page on screen, and the panel is done with. */
     fun selectEverything() {
         desk.selecting.selectAll(actions.page())
-        onDone()
+        onClose()
     }
 }

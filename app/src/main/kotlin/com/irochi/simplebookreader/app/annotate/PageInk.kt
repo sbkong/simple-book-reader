@@ -1,12 +1,12 @@
 package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Pens
@@ -96,7 +97,8 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
-            val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, tool == Tool.PEN)
+            val pressed = tool == Tool.PEN && finger.pens.pen(TWO_SPOTS, HALF_PRESSED).pressures.isNotEmpty()
+            val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, pressed)
             val line = look.copy(penOnly = finger.pens.penOnly)
             wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
         }
@@ -146,6 +148,11 @@ private fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     }
 }
 
+private val FAMILIES = mapOf(Tool.HIGHLIGHTER to LineFamily.MARKER, Tool.TAPE to LineFamily.TAPE)
+private val TWO_SPOTS = listOf(PagePoint(0f, 0f), PagePoint(1f, 1f))
+private const val HALF = 0.5f
+private val HALF_PRESSED = listOf(HALF, HALF)
+
 internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER || this == Tool.TAPE
 
 /** Turns what a finger does on one page's picture into requests about that page. */
@@ -188,9 +195,11 @@ private class FingerOn(
      */
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
         val points = drawn.spots.map { place.onPage(it, picture) }
-        val touch = tool == Tool.TAPE && isTouch(drawn.spots, place.pageWidth(picture))
+        val first = drawn.spots.firstOrNull() ?: return
+        // A mere touch on a tape turns the tape over, whatever is in hand; with the tape in hand a touch lays nothing.
+        val touch = isTouch(drawn.spots, place.pageWidth(picture)) && (tool == Tool.TAPE || onTape(first, picture))
         if (touch) {
-            drawn.spots.firstOrNull()?.let { flipTape(it, picture) }
+            flipTape(first, picture)
         } else if (points.size >= 2) {
             finish(tool, LinePoints(page, points, drawn.pressures, place.aspect(picture)), Drawing(actions, pens))
         }
@@ -247,7 +256,8 @@ private class LinePoints(
 private fun finish(tool: Tool, line: LinePoints, with: Drawing) {
     val actions = with.actions
     val pens = with.pens
-    val neat = pens.neat(line.points, line.pageAspect)
+    val family = FAMILIES[tool] ?: LineFamily.PEN
+    val neat = pens.neat(family, line.points, line.pageAspect)
     val pressures = if (neat === line.points) line.pressures else emptyList()
     when (tool) {
         Tool.PEN -> actions.drew(PageAnnotation.Ink(line.page, pens.pen(neat, pressures)))

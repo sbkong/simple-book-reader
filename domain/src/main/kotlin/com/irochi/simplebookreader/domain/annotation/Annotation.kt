@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.domain.annotation
 
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.ContentBounds
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /** A point on a page as fractions of its width and height, measured from the top-left corner. */
@@ -15,11 +16,47 @@ data class PagePoint(val x: Float, val y: Float) {
 @JvmInline
 value class InkColor(val argb: Int)
 
+/** The three sorts of tool that draw lines. Each keeps its own settings. */
+enum class LineFamily { PEN, MARKER, TAPE }
+
 /**
- * What a line was drawn with. A tape is a broad band laid over something to cover it: it covers
- * while its colour is solid, and shows what is under it once it has been made see-through.
+ * What a line was drawn with.
+ *
+ * Five pens: the fountain pen ([PEN]) swells and thins with how hard it is pressed; the
+ * calligraphy pen is broad going one way and fine going the other, like a slanted nib; the
+ * ballpoint is one thickness; the pencil is light and a little uneven; the brush swells a great
+ * deal with pressure. Two highlighters: one with square ends and a marker with round ends. And a
+ * tape, a broad band laid over something to cover it: it covers while its colour is solid, and
+ * shows what is under it once it has been made see-through.
  */
-enum class PenKind { PEN, HIGHLIGHTER, TAPE }
+enum class PenKind(val family: LineFamily) {
+    PEN(LineFamily.PEN),
+    CALLIGRAPHY(LineFamily.PEN),
+    BALLPOINT(LineFamily.PEN),
+    PENCIL(LineFamily.PEN),
+    BRUSH(LineFamily.PEN),
+    HIGHLIGHTER(LineFamily.MARKER),
+    MARKER(LineFamily.MARKER),
+    TAPE(LineFamily.TAPE),
+    ;
+
+    companion object {
+        fun of(family: LineFamily): List<PenKind> = entries.filter { it.family == family }
+    }
+}
+
+/** What is printed on a tape. Each has a ground colour and a colour its marks are drawn in. */
+enum class TapePattern(val ground: Int, val marks: Int) {
+    CROSSES(0xFFC8E6F0.toInt(), 0xFF3B4A7A.toInt()),
+    STRIPES(0xFFFFF3C4.toInt(), 0xFF2F3E6E.toInt()),
+    CHECKS(0xFFD6CFF0.toInt(), 0xFF7FC8B8.toInt()),
+    DOTS(0xFFC4756A.toInt(), 0xFFFFFFFF.toInt()),
+    GRID(0xFFFFD3DC.toInt(), 0xFFF2E38A.toInt()),
+    BARS(0xFF3F6FC4.toInt(), 0xFFFFFFFF.toInt()),
+    HEARTS(0xFF46508A.toInt(), 0xFFF08CC0.toInt()),
+    WAVES(0xFF6A3D8F.toInt(), 0xFFF08CC0.toInt()),
+    ARCHES(0xFF1F6B4F.toInt(), 0xFFF2C744.toInt()),
+}
 
 /**
  * One line drawn without lifting the pen. [widthOfPage] is the line's thickness as a fraction of
@@ -33,6 +70,8 @@ data class Stroke(
     val widthOfPage: Float,
     val kind: PenKind,
     val pressures: List<Float> = emptyList(),
+    /** What is printed on the line when it is a tape with a pattern; null for everything else. */
+    val pattern: TapePattern? = null,
 ) {
     init {
         require(points.isNotEmpty()) { "A stroke has at least one point" }
@@ -46,7 +85,14 @@ data class Stroke(
      * press one about half as thick again.
      */
     val widths: List<Float>
-        get() = if (pressures.isEmpty()) points.map { widthOfPage } else pressures.map { widthOfPage * weightOf(it) }
+        get() = when {
+            kind == PenKind.CALLIGRAPHY -> slantWeights(points).map { widthOfPage * it }
+            pressures.isEmpty() -> points.map { widthOfPage }
+            else -> pressures.map { widthOfPage * weightOf(kind, it) }
+        }
+
+    /** Whether the line is thicker in some places than in others. */
+    val variesInWidth: Boolean get() = widths.distinct().size > 1
 
     /**
      * True when [at] is within [reach] of the line. Reach is a fraction of the page's width;
@@ -65,11 +111,46 @@ private fun checkPressures(pressures: List<Float>, points: Int) {
     require(pressures.all { it in 0f..1f }) { "Pressure runs from 0 to 1" }
 }
 
-/** How much thicker or thinner than usual a line is at a given pressure. */
-private fun weightOf(pressure: Float): Float = LIGHTEST + pressure * (HEAVIEST - LIGHTEST)
+/**
+ * How much thicker or thinner than usual a line is at a given pressure. A brush answers to
+ * pressure far more than a fountain pen does, a pencil hardly at all, and the others not at all.
+ */
+private fun weightOf(kind: PenKind, pressure: Float): Float {
+    val (lightest, heaviest) = WEIGHTS[kind] ?: STEADY
+    return lightest + pressure * (heaviest - lightest)
+}
 
-private const val LIGHTEST = 0.4f
-private const val HEAVIEST = 1.6f
+private val STEADY = 1f to 1f
+private val WEIGHTS = mapOf(
+    PenKind.PEN to (PEN_LIGHTEST to PEN_HEAVIEST),
+    PenKind.BRUSH to (BRUSH_LIGHTEST to BRUSH_HEAVIEST),
+    PenKind.PENCIL to (PENCIL_LIGHTEST to PENCIL_HEAVIEST),
+)
+private const val PEN_LIGHTEST = 0.4f
+private const val PEN_HEAVIEST = 1.6f
+private const val BRUSH_LIGHTEST = 0.15f
+private const val BRUSH_HEAVIEST = 2.4f
+private const val PENCIL_LIGHTEST = 0.8f
+private const val PENCIL_HEAVIEST = 1.15f
+
+/**
+ * How broad a slanted nib draws at each point: broadest going down to the right or up to the
+ * left, finest going the other way across, and in between along and down the page.
+ */
+private fun slantWeights(points: List<PagePoint>): List<Float> = points.indices.map { index ->
+    val from = points[maxOf(index - 1, 0)]
+    val to = points[minOf(index + 1, points.lastIndex)]
+    val length = hypot(to.x - from.x, to.y - from.y)
+    val across = if (length == 0f) LEVEL else abs((to.x - from.x) + (to.y - from.y)) / (length * ROOT_TWO)
+    FINEST + across * (BROADEST - FINEST)
+}
+
+private const val FINEST = 0.25f
+private const val BROADEST = 1.5f
+private const val ROOT_TWO = 1.4142135f
+
+/** A nib that is not moving draws as it does going straight along the page. */
+private const val LEVEL = 0.7071f
 
 /** Something the reader put on a page. */
 sealed interface PageAnnotation {
