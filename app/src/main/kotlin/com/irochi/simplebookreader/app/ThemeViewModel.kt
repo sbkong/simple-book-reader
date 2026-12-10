@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.app.common.BarsChoice
+import com.irochi.simplebookreader.app.common.FullScreenChoice
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
@@ -37,6 +38,10 @@ class ThemeViewModel @Inject constructor(
     var turnEffect: TurnEffect by mutableStateOf(TurnEffect.DEFAULT)
         private set
 
+    /** Whether the app has the whole screen, the device's own bars put away. */
+    var fullScreen: Boolean by mutableStateOf(false)
+        private set
+
     /** Null for the moment it takes to read the saved choice. */
     var theme: ReaderTheme? by mutableStateOf(null)
         private set
@@ -45,6 +50,7 @@ class ThemeViewModel @Inject constructor(
         viewModelScope.launch { settings.theme().collect { theme = it } }
         viewModelScope.launch { turns.effect().collect { turnEffect = it } }
         viewModelScope.launch { bars.shown().collect { barsShown = it } }
+        viewModelScope.launch { bars.fullScreen().collect { fullScreen = it } }
     }
 
     /** The look as the screens are told it: the device's own for the moment it takes to read the choice. */
@@ -58,6 +64,14 @@ class ThemeViewModel @Inject constructor(
         val next = barsShown == false
         barsShown = next
         viewModelScope.launch { bars.save(next) }
+    }
+
+    fun fullScreenChoice() = FullScreenChoice(fullScreen, ::chooseFullScreen)
+
+    /** It is on screen at once and kept for next time. */
+    fun chooseFullScreen(on: Boolean) {
+        fullScreen = on
+        viewModelScope.launch { bars.saveFullScreen(on) }
     }
 
     fun chooseTurn(effect: TurnEffect) {

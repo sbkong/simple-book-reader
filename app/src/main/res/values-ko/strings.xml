@@ -160,6 +160,7 @@
     <string name="book_kind_epub">EPUB</string>
     <string name="search_cut_short">결과가 많아 처음 %1$d개만 보여요. 낱말을 더 길게 넣어 보세요.</string>
     <string name="note_edit">메모 고치기</string>
+    <string name="full_screen">전체 화면</string>
     <string name="turn_flip">쪽 넘김: 책장 넘기기</string>
     <string name="turn_slide">쪽 넘김: 밀기</string>
     <string name="turn_fade">쪽 넘김: 흐려짐</string>

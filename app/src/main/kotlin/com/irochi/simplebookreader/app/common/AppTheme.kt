@@ -52,6 +52,9 @@ fun barsChoice(): BarsChoice {
 /** Null where pages simply change, such as a screen shown on its own in a test. */
 val LocalTurnChoice = staticCompositionLocalOf<TurnChoice?> { null }
 
+/** Null where full screen cannot be chosen, such as a screen shown on its own in a test. */
+val LocalFullScreenChoice = staticCompositionLocalOf<FullScreenChoice?> { null }
+
 /** The look in effect, for the parts that draw pages themselves. */
 val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
 
@@ -61,6 +64,7 @@ fun AppTheme(
     choice: ThemeChoice,
     turn: TurnChoice? = null,
     bars: BarsChoice? = null,
+    fullScreen: FullScreenChoice? = null,
     content: @Composable () -> Unit,
 ) {
     val paper = choice.theme.paper(isSystemInDarkTheme())
@@ -69,6 +73,7 @@ fun AppTheme(
             LocalThemeChoice provides choice,
             LocalTurnChoice provides turn,
             LocalBarsChoice provides bars,
+            LocalFullScreenChoice provides fullScreen,
             LocalPaper provides paper,
             content = content,
         )
@@ -116,6 +121,7 @@ fun ThemeMenu() {
             }
         }
         TurnChoices { open = false }
+        FullScreenSwitch { open = false }
         HorizontalDivider()
         MenuChoice(R.string.licenses_title) {
             open = false
@@ -135,6 +141,17 @@ private fun TurnChoices(onChosen: () -> Unit) {
             onChosen()
             choice.onChoose(effect)
         }
+    }
+}
+
+/** Gives the app the whole screen, or gives the device its bars back. Absent where no choice is offered. */
+@Composable
+private fun FullScreenSwitch(onChosen: () -> Unit) {
+    val choice = LocalFullScreenChoice.current ?: return
+    HorizontalDivider()
+    MenuChoice(R.string.full_screen, checked = choice.on) {
+        onChosen()
+        choice.onChoose(!choice.on)
     }
 }
 

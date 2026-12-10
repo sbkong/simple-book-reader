@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,12 +30,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.irochi.simplebookreader.app.annotate.ExportMessage
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
+import com.irochi.simplebookreader.app.common.LocalBarsChoice
+import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
@@ -78,8 +84,23 @@ class MainActivity : FragmentActivity() {
         setContent {
             ThemedApp(look) {
                 BarsMatching(LocalPaper.current)
+                EdgesFor(look.fullScreen)
                 ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
             }
+        }
+    }
+
+    /**
+     * In full screen the device's own bars are put away, the clock and notices at the top and the
+     * buttons at the bottom; a swipe in from an edge shows them for a moment.
+     */
+    @Composable
+    private fun EdgesFor(fullScreen: Boolean) {
+        LaunchedEffect(fullScreen) {
+            val edges = WindowCompat.getInsetsController(window, window.decorView)
+            edges.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            val bars = WindowInsetsCompat.Type.systemBars()
+            if (fullScreen) edges.hide(bars) else edges.show(bars)
         }
     }
 
@@ -104,7 +125,8 @@ class MainActivity : FragmentActivity() {
  */
 @Composable
 internal fun ThemedApp(look: ThemeViewModel, content: @Composable () -> Unit) {
-    AppTheme(look.themeChoice(), TurnChoice(look.turnEffect, look::chooseTurn), look.barsChoice()) {
+    val turn = TurnChoice(look.turnEffect, look::chooseTurn)
+    AppTheme(look.themeChoice(), turn, look.barsChoice(), look.fullScreenChoice()) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }
@@ -121,8 +143,10 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val change: (OpenTabs) -> Unit = open::change
     val toLibrary = { open.change(tabs.library()) }
     val shown = tabs.shown
+    val bars = LocalBarsChoice.current?.shown != false
+    val reading = Reading(shown != null, bars, LocalFullScreenChoice.current?.on == true)
     Column {
-        OpenBooksRow(tabs, container.keys, change)
+        if (reading.showsOpenBooks) OpenBooksRow(tabs, container.keys, change)
         Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
             if (shown == null) {
                 val shelf = shelfActions(tabs, container.keys, change) { picker.launch(BOOK_MIME_TYPES) }
@@ -133,6 +157,19 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
             }
         }
     }
+}
+
+/**
+ * What the reader is doing, as far as the row of open books cares: whether a [book] is on screen,
+ * whether its [bars] are, and whether the app has the whole screen.
+ */
+internal class Reading(private val book: Boolean, private val bars: Boolean, private val fullScreen: Boolean) {
+    /**
+     * The row of open books is on screen, except when the reader has the whole screen for a book
+     * and has put its bars away: then nothing but the page is left. A tap on the middle of the
+     * page brings everything back.
+     */
+    val showsOpenBooks: Boolean get() = !(book && fullScreen && !bars)
 }
 
 @Composable

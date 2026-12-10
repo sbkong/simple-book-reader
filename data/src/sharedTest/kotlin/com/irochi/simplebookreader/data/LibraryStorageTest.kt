@@ -610,6 +610,18 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun theAppLeavesTheDevicesOwnBarsAloneUntilFullScreenIsChosenAndThatIsKept() = runTest {
+        assertEquals(false, storage.bars.fullScreen().first())
+
+        storage.bars.saveFullScreen(true)
+        assertEquals(true, storage.bars.fullScreen().first())
+        assertEquals("the app's own bars are another matter", true, storage.bars.shown().first())
+
+        storage.bars.saveFullScreen(false)
+        assertEquals(false, storage.bars.fullScreen().first())
+    }
+
+    @Test
     fun thePageTurnEffectIsKeptAndItIsTheDefaultAtFirst() = runTest {
         assertEquals(TurnEffect.DEFAULT, storage.turnEffect.effect().first())
 
