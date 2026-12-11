@@ -33,7 +33,8 @@ android {
     }
     buildFeatures { compose = true }
     signingConfigs {
-        // The upload key is the owner's and is never committed; see docs/store-release.md.
+        // The upload key is the owner's and is never committed. Where it is kept is told in
+        // keystore.properties, a file beside gradlew that is not committed either.
         if (uploadKey != null) {
             create("upload") {
                 storeFile = rootProject.file(uploadKey.getProperty("storeFile"))
