@@ -40,6 +40,8 @@ data class Sheet(
     val strength: Float = 1f,
     /** How much darker it is, from 0 to 1: a page turning away from the light, or one in another's shadow. */
     val shade: Float = 0f,
+    /** How far it lies from its own place, in widths of the page; to the left is negative. */
+    val moved: Float = 0f,
 )
 
 /** How everything on screen looks part-way through a turn: each page of both views, from left to right. */
@@ -49,14 +51,18 @@ data class TurnLook(val leaving: List<Sheet>, val arriving: List<Sheet>, val arr
 fun lookOf(turn: Turning): TurnLook {
     val at = turn.copy(progress = turn.progress.coerceIn(0f, 1f))
     return when (at.effect) {
-        TurnEffect.FLIP -> if (at.pages == OPEN_BOOK) openBook(at) else oneSheet(at)
+        TurnEffect.FLIP -> if (at.pages.ofAnOpenBook) openBook(at) else oneSheet(at)
         TurnEffect.SLIDE -> slide(at)
         TurnEffect.FADE -> fade(at)
         TurnEffect.NONE -> TurnLook(flat(at.pages.leaving, strength = 0f), flat(at.pages.arriving), true)
     }
 }
 
-private val OPEN_BOOK = PagesTurned(leaving = 2, arriving = 2)
+/**
+ * Whether the turn is one of a book lying open at two pages. A page standing alone at either end
+ * of such a book, its cover or its last page, still turns over the spine like the others.
+ */
+private val PagesTurned.ofAnOpenBook: Boolean get() = leaving + arriving > 2
 
 private fun flat(count: Int, strength: Float = 1f, shade: Float = 0f) =
     List(count) { Sheet(strength = strength, shade = shade) }
@@ -64,6 +70,11 @@ private fun flat(count: Int, strength: Float = 1f, shade: Float = 0f) =
 /**
  * Two facing pages give way to two more as in an open book: the page on the side being turned to
  * lifts and goes over the spine, and its other side comes down as the page across from it.
+ *
+ * A page standing alone, the cover or the last page, turns the same way with the place across
+ * from it empty. At rest it lies in the middle of the screen, so the book moves over by half a
+ * page while it turns: the spine starts at the edge of the lone page and ends in the middle, or
+ * the other way round.
  */
 private fun openBook(turn: Turning): TurnLook {
     val firstHalf = turn.progress < HALF
@@ -74,8 +85,22 @@ private fun openBook(turn: Turning): TurnLook {
     // The view the turning page belongs to: first its own side lifts, then the far side comes down.
     val turningView = pair(turn.toward, firstHalf, turningPage, Sheet())
     val otherView = pair(turn.toward, firstHalf, under(off), covered)
-    return if (firstHalf) TurnLook(turningView, otherView, false) else TurnLook(otherView, turningView, true)
+    val leaving = if (firstHalf) turningView else otherView
+    val arriving = if (firstHalf) otherView else turningView
+    val way = if (turn.pages == BOTH_OPEN) 0f else if (turn.toward == Side.RIGHT) HALF else -HALF
+    return TurnLook(
+        // A lone page being left is the one on the side turned to; a lone one arriving lies across from it.
+        leaving.there(turn.pages.leaving, turn.toward).map { it.copy(moved = way * turn.progress) },
+        arriving.there(turn.pages.arriving, turn.toward.other).map { it.copy(moved = -way * (1f - turn.progress)) },
+        arrivingOnTop = !firstHalf,
+    )
 }
+
+private val BOTH_OPEN = PagesTurned(leaving = 2, arriving = 2)
+
+/** Of two facing pages, those that are there: both, or with [count] 1 only the one on [side]. */
+private fun List<Sheet>.there(count: Int, side: Side): List<Sheet> =
+    if (count == size) this else listOf(if (side == Side.LEFT) first() else last())
 
 /**
  * Two pages from left to right: [near] on the side being turned to in the first half, and across

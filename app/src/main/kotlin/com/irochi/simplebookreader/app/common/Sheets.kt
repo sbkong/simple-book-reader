@@ -16,12 +16,15 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/** Shows what it is put on as [sheet] has it just now: lifted about its hinge, slid aside, faint or in shade. */
+/**
+ * Shows what it is put on as [sheet] has it just now: lifted about its hinge, slid or moved aside,
+ * faint or in shade.
+ */
 fun Modifier.sheet(screenWidth: Int, sheet: () -> Sheet): Modifier =
     graphicsLayer {
         val now = sheet()
         alpha = now.strength
-        translationX = now.slid * screenWidth
+        translationX = now.slid * screenWidth + now.moved * size.width
         // Seen from in front, a page hinged at its left lifts its right edge toward the reader.
         rotationY = if (now.hingedLeft) -now.lifted else now.lifted
         transformOrigin = TransformOrigin(now.hinge, HALF)
@@ -43,7 +46,8 @@ fun Modifier.sheet(screenWidth: Int, sheet: () -> Sheet): Modifier =
 private val Sheet.hingedLeft: Boolean get() = hinge < HALF
 
 /** Whether the sheet is anything but lying flat in its place, in full strength and in no shade. */
-private val Sheet.moves: Boolean get() = lifted != 0f || slid != 0f || strength < 1f || shade > 0f
+private val Sheet.moves: Boolean
+    get() = lifted != 0f || slid != 0f || moved != 0f || strength < 1f || shade > 0f
 
 /**
  * The shadow a lifted page throws just past its free edge, on whatever lies under it. It is drawn
