@@ -178,10 +178,13 @@ private class TurnedHands(
 
     /**
      * Dragging the pages to the left pulls in what lies to the right. A finger that crosses the
-     * pages turns them all the way, so the lifted edge keeps up with it.
+     * pages turns them all the way, so the lifted edge keeps up with it; where they go on a page
+     * at a time, crossing one page does, so the page that moves over keeps up with it.
      */
-    override fun pulled(dragged: Float) =
-        scene.turn.pull(-dragged / zoomed.frame.content.width.coerceAtLeast(1), scene.sides)
+    override fun pulled(dragged: Float) {
+        val pagesMoved = if (zoomed.layout.mode == ViewMode.SlidingSpread) ONE_OF_TWO else 1f
+        scene.turn.pull(-dragged / (zoomed.frame.content.width * pagesMoved).coerceAtLeast(1f), scene.sides)
+    }
 
     override fun letGo() = scene.turn.letGo()
 }
@@ -226,4 +229,5 @@ class ZoomSeen {
 }
 
 private const val SETTLE_MILLIS = 200L
+private const val ONE_OF_TWO = 0.5f
 private const val PERCENT = 100

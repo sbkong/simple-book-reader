@@ -24,13 +24,15 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PixelSize
 import com.irochi.simplebookreader.domain.reading.SearchHit
 
 /**
- * The whole book as one column the reader scrolls through, each page as wide as the screen. The
- * page at the top of the screen is the one being read. While a tool is in hand the finger draws,
- * so the column holds still and pages are changed from the toolbar.
+ * The whole book as one column the reader scrolls through. Fitted to the width each page is as
+ * wide as the screen; fitted whole, each is as large as still shows all of it at once. The page at
+ * the top of the screen is the one being read. While a tool is in hand the finger draws, so the
+ * column holds still and pages are changed from the toolbar.
  */
 @Composable
 internal fun ContinuousPages(
@@ -41,8 +43,7 @@ internal fun ContinuousPages(
     ink: InkLayer,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val width = constraints.maxWidth
-        val box = PixelSize(width, width * TALLEST)
+        val box = roomFor(reading.layout.fit, PixelSize(constraints.maxWidth, constraints.maxHeight))
         // Until a page is drawn it takes the room it will need, so only the pages near the screen
         // are drawn and nothing moves when one appears.
         val cropped = reading.layout.cropMargins
@@ -76,7 +77,7 @@ internal fun ContinuousPages(
                     highlight = found?.takeIf { it.target == page }?.range,
                     fileRevision = ink.state.fileRevision,
                 )
-                val waiting = with(density) { Modifier.height(heightWhileDrawing(shapes, index, width).toDp()) }
+                val waiting = with(density) { Modifier.height(heightWhileDrawing(shapes, index, box).toDp()) }
                 AnnotatedPage(pages, request, PageRoom(box, waiting), ink, ink.state)
             }
         }
@@ -94,13 +95,20 @@ private fun FollowScrolling(list: LazyListState, page: PageIndex, onScrolledTo: 
 }
 
 /**
- * How tall, in pixels, the room kept for a page not yet drawn is: the page's own shape at the
- * screen's [width], never taller than a page is drawn, and the shape of ordinary paper when the
- * book could not tell.
+ * The room one page of the column may take on [screen]: fitted to the width it is as wide as the
+ * screen and as tall as it then comes, up to a limit; fitted whole it stays within the screen.
  */
-internal fun heightWhileDrawing(shapes: List<Float>, page: Int, width: Int): Int {
+internal fun roomFor(fit: PageFit, screen: PixelSize): PixelSize =
+    if (fit == PageFit.WIDTH) PixelSize(screen.width, screen.width * TALLEST) else screen
+
+/**
+ * How tall, in pixels, the room kept for a page not yet drawn is: the page's own shape fitted
+ * into the room [box] gives it, as wide as that allows and never taller, and the shape of
+ * ordinary paper when the book could not tell.
+ */
+internal fun heightWhileDrawing(shapes: List<Float>, page: Int, box: PixelSize): Int {
     val shape = shapes.getOrNull(page)?.takeIf { it > 0f } ?: USUAL_SHAPE
-    return (width * shape.coerceAtMost(TALLEST.toFloat())).toInt()
+    return minOf((box.width * shape).toInt(), box.height)
 }
 
 /** No page is drawn taller than this many times the screen's width. */

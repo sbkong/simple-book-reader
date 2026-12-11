@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.OpenTabs
+import com.irochi.simplebookreader.domain.reading.Paper
 
 /**
  * The row of open books across the top of the app, with the library first. The one on screen is
@@ -39,7 +40,8 @@ import com.irochi.simplebookreader.domain.library.OpenTabs
  */
 @Composable
 fun TabStrip(tabs: OpenTabs, actions: TabActions) {
-    Surface(tonalElevation = 3.dp) {
+    // On the dark look the row is black like the rest of the screen's frame, not lifted off it.
+    Surface(tonalElevation = if (LocalPaper.current == Paper.DARK) 0.dp else 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

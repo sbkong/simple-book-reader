@@ -185,6 +185,65 @@ class TurnLookTest {
         assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f, moved = 0.125f), closed.arriving.single())
     }
 
+    private fun byOne(effect: TurnEffect, toward: Side, progress: Float) =
+        lookOf(Turning(effect, toward, progress, twoToTwo, Side.RIGHT, kept = 1))
+
+    @Test
+    fun `going on by one page the page that stays moves over and its twin is not seen`() {
+        TurnEffect.entries.filter { it != TurnEffect.NONE }.forEach { effect ->
+            val look = byOne(effect, Side.RIGHT, 0.25f)
+
+            assertFalse(look.arrivingOnTop)
+            assertSheet(Sheet(moved = -0.25f), look.leaving[1])
+            assertSheet(Sheet(strength = 0f), look.arriving[0])
+        }
+    }
+
+    @Test
+    fun `turning like a book the outer pages fold about their outer edges and stay edge to edge`() {
+        val look = byOne(TurnEffect.FLIP, Side.RIGHT, 0.25f)
+
+        assertSheet(Sheet(lifted = 41.41f, hinge = 0f, shade = 0.05f), look.leaving[0])
+        assertSheet(Sheet(lifted = 75.522f, hinge = 1f, shade = 0.15f), look.arriving[1])
+        // Seen from in front a page lifted this far is as wide as what is left of it.
+        assertEquals(0.75f, cos(Math.toRadians(look.leaving[0].lifted.toDouble())).toFloat(), 0.001f)
+        assertEquals(0.25f, cos(Math.toRadians(look.arriving[1].lifted.toDouble())).toFloat(), 0.001f)
+    }
+
+    @Test
+    fun `sliding by one page all three move over, the outer ones fading`() {
+        val look = byOne(TurnEffect.SLIDE, Side.RIGHT, 0.25f)
+
+        assertSheet(Sheet(moved = -0.25f, strength = 0.75f), look.leaving[0])
+        assertSheet(Sheet(moved = 0.75f, strength = 0.25f), look.arriving[1])
+    }
+
+    @Test
+    fun `fading by one page the outer ones fade where they lie`() {
+        val look = byOne(TurnEffect.FADE, Side.RIGHT, 0.25f)
+
+        assertSheet(Sheet(strength = 0.75f), look.leaving[0])
+        assertSheet(Sheet(strength = 0.25f), look.arriving[1])
+    }
+
+    @Test
+    fun `going back by one page is the same seen in a mirror`() {
+        val look = byOne(TurnEffect.FLIP, Side.LEFT, 0.25f)
+
+        assertSheet(Sheet(moved = 0.25f), look.leaving[0])
+        assertSheet(Sheet(lifted = 41.41f, hinge = 1f, shade = 0.05f), look.leaving[1])
+        assertSheet(Sheet(lifted = 75.522f, hinge = 0f, shade = 0.15f), look.arriving[0])
+        assertSheet(Sheet(strength = 0f), look.arriving[1])
+    }
+
+    @Test
+    fun `without an effect pages that go on by one are simply there`() {
+        val look = byOne(TurnEffect.NONE, Side.RIGHT, 0.25f)
+
+        look.leaving.forEach { assertEquals(0f, it.strength) }
+        look.arriving.forEach { assertSheet(Sheet(), it) }
+    }
+
     @Test
     fun `two pages giving way to two more stay where they are`() {
         val turning = flip(Side.RIGHT, 0.25f)

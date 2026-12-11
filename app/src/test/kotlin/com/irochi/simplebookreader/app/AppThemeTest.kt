@@ -183,6 +183,10 @@ class AppThemeTest {
     fun eachLookHasItsOwnScreenColours() {
         assertTrue(colorsFor(Paper.LIGHT).background.luminance() > 0.9f)
         assertTrue(colorsFor(Paper.DARK).background.luminance() < 0.1f)
+        assertEquals("the dark look is black all through", Color.Black, colorsFor(Paper.DARK).background)
+        assertEquals(Color.Black, colorsFor(Paper.DARK).surface)
+        val floating = colorsFor(Paper.DARK).surfaceContainer
+        assertTrue("what floats over it can still be told from it", floating != Color.Black)
         val sepia = colorsFor(Paper.SEPIA)
         assertTrue(sepia.background.red > sepia.background.blue)
         assertTrue("text on sepia is dark", sepia.onBackground.luminance() < 0.2f)

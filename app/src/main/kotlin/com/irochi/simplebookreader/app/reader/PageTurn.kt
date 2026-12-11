@@ -170,7 +170,8 @@ internal class TurnScene(
         val side = if (turn.turned > 0f) Side.RIGHT else Side.LEFT
         val arriving = views.firstOrNull { it.side == side }?.takeIf { turn.turned != 0f } ?: return null
         val pages = PagesTurned(base.pages.size, arriving.pages.size)
-        return arriving to lookOf(Turning(effect, side, abs(turn.turned), pages, forward))
+        val kept = base.pages.count { it in arriving.pages }
+        return arriving to lookOf(Turning(effect, side, abs(turn.turned), pages, forward, kept))
     }
 
     /** How the page at [index] of [view] looks just now. A view that is not part of the turn is not seen. */
