@@ -3,9 +3,6 @@ package com.irochi.simplebookreader.app.epub
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -30,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
+import com.irochi.simplebookreader.app.common.glideTurn
 import com.irochi.simplebookreader.app.common.sheet
 import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
@@ -43,7 +41,10 @@ import com.irochi.simplebookreader.domain.reading.lookOf
 import com.irochi.simplebookreader.domain.reading.other
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.onEach
 
 /**
  * What a turn of an EPUB's pages works with. The engine turns its pages at once, so the effect is
@@ -88,6 +89,9 @@ internal class EpubTurn {
     /** Whether the finger now on the pages has been answered, with pictures or without. */
     private var answered = false
 
+    /** How many turns the reader has asked for that have not begun: the one under way is hurried for them. */
+    private var waiting = 0
+
     /** How both pictures look just now, page by page; null when no turn is under way. */
     fun look(): TurnLook? {
         if (leaving == null) return null
@@ -95,14 +99,23 @@ internal class EpubTurn {
         return lookOf(Turning(effect, toward, if (arriving == null) 0f else progress, across, open.forward))
     }
 
-    /** Does what the reader's hand asks, one thing after another, for as long as it is collected. */
-    suspend fun follow(asks: Flow<PageAsk>, stage: TurnStage) = asks.collect { ask ->
-        when (ask) {
-            is PageAsk.Turn -> turn(ask.toward, stage)
-            is PageAsk.Pulled -> pulled(ask.by, stage)
-            is PageAsk.Released -> released(ask.by, stage)
+    /**
+     * Does what the reader's hand asks, one thing after another, for as long as it is collected.
+     * Turns asked for while one is under way wait their turn, and are counted so it can hurry.
+     */
+    suspend fun follow(asks: Flow<PageAsk>, stage: TurnStage) = asks
+        .onEach { if (it is PageAsk.Turn) waiting++ }
+        .buffer(Channel.UNLIMITED)
+        .collect { ask ->
+            when (ask) {
+                is PageAsk.Turn -> {
+                    waiting--
+                    turn(ask.toward, stage)
+                }
+                is PageAsk.Pulled -> pulled(ask.by, stage)
+                is PageAsk.Released -> released(ask.by, stage)
+            }
         }
-    }
 
     /**
      * Turns toward [side] with a picture of the pages left held over them, and waits for the
@@ -179,15 +192,9 @@ internal class EpubTurn {
         drop()
     }
 
-    private suspend fun glideTo(end: Float) {
-        val millis = (TURN_MILLIS * abs(end - progress)).roundToInt()
-        val gliding = tween<Float>(millis, easing = FastOutSlowInEasing)
-        animate(progress, end, animationSpec = gliding) { value, _ -> progress = value }
-    }
+    private suspend fun glideTo(end: Float) = glideTurn(progress, end, waiting = { waiting }) { progress = it }
 
     private companion object {
-        const val TURN_MILLIS = 380
-
         /** About a fifth of a second: longer than pages take to turn, shorter than a reader waits gladly. */
         const val FRAMES_TO_WAIT = 12
         val ONE_PAGE = PagesTurned(leaving = 1, arriving = 1)

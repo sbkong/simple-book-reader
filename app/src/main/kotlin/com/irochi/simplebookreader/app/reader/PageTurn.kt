@@ -1,14 +1,12 @@
 package com.irochi.simplebookreader.app.reader
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.irochi.simplebookreader.app.common.glideTurn
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.PagesTurned
 import com.irochi.simplebookreader.domain.reading.Sheet
@@ -23,12 +21,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * How far the pages of a book are turned at this moment. The pages on screen are laid out from
  * [base]; a finger pulls them part of the way toward what lies beside them, and when the page
  * being read changes they turn the rest of the way and [base] follows.
+ *
+ * A reader may turn faster than pages do. The pages asked for wait in a row and are turned to one
+ * after another, each the quicker the more are waiting, so that no turn is left out.
  */
 @Stable
 internal class PageTurn(first: PageIndex, private val scope: CoroutineScope) {
@@ -39,63 +39,118 @@ internal class PageTurn(first: PageIndex, private val scope: CoroutineScope) {
     var turned by mutableFloatStateOf(0f)
         private set
 
-    private var settling: Job? = null
+    /** The page the turn under way goes to; null while the pages lie still or follow a finger. */
+    var heading by mutableStateOf<PageIndex?>(null)
+        private set
 
-    /** A finger has pulled the pages this share of the way; they go only toward [sides], where more pages lie. */
+    /** The pages still to be turned to, the next one first. */
+    private val route = ArrayDeque<PageIndex>()
+    private var sideOf: (PageIndex, PageIndex) -> Side? = { _, _ -> null }
+    private var settling: Job? = null
+    private var walking: Job? = null
+
+    /**
+     * A finger has pulled the pages this share of the way; they go only toward [sides], where more
+     * pages lie. Pages still turning are at once where they were going, and follow the finger from there.
+     */
     fun pull(share: Float, sides: Set<Side>) {
+        if (route.isNotEmpty() && share == 0f) return
         settling?.cancel()
+        walking?.cancel()
+        route.lastOrNull()?.let(::landOn)
         turned = share.coerceIn(if (Side.LEFT in sides) -1f else 0f, if (Side.RIGHT in sides) 1f else 0f)
     }
 
     /** The finger let go without turning the page: the pages fall back. */
     fun letGo() {
-        if (turned == 0f) return
-        settling?.cancel()
-        settling = scope.launch { glideTo(0f) }
+        if (turned != 0f && route.isEmpty()) fallBack()
     }
 
     /**
-     * The page being read is now [page]. When that is one turn [toward] a side, the pages turn the
-     * rest of the way there; after a jump, or without an effect, they are simply there.
+     * The page being read is now [page]. When that is one turn from where the pages are, as
+     * [side] tells for two pages, they turn the rest of the way there; after a jump, or without an
+     * effect, they are simply there. Asked back to where they lie, pages part-way over fall back.
      */
-    suspend fun arriveAt(page: PageIndex, toward: Side?) {
-        settling?.cancel()
+    fun goTo(page: PageIndex, side: (from: PageIndex, to: PageIndex) -> Side?) {
+        sideOf = side
+        val known = route.indexOf(page)
         when {
-            page == base -> glideTo(0f)
-            toward != null -> glideTo(if (toward == Side.RIGHT) 1f else -1f)
+            page == base -> fallBack()
+            known >= 0 -> repeat(route.size - known - 1) { route.removeLast() }
+            else -> route.addLast(page)
         }
+        if (route.isNotEmpty() && walking?.isActive != true) {
+            settling?.cancel()
+            walking = scope.launch { walk() }
+        }
+    }
+
+    private fun fallBack() {
+        settling?.cancel()
+        walking?.cancel()
+        route.clear()
+        heading = null
+        settling = scope.launch { glideTo(0f) }
+    }
+
+    /** Turns to every page waiting, one after another. */
+    private suspend fun walk() {
+        while (route.isNotEmpty()) {
+            // Too far behind to show every turn: the pages in between are passed over.
+            while (route.size > MOST_WAITING) landOn(route.first())
+            val next = route.first()
+            heading = next
+            sideOf(base, next)?.let { glideTo(if (it == Side.RIGHT) 1f else -1f) }
+            landOn(next)
+        }
+    }
+
+    /** The pages are at [page], and nothing up to it is waiting any more. */
+    private fun landOn(page: PageIndex) {
+        repeat(route.indexOf(page) + 1) { route.removeFirst() }
         Snapshot.withMutableSnapshot {
             base = page
             turned = 0f
+            if (route.isEmpty()) heading = null
         }
     }
 
-    private suspend fun glideTo(end: Float) {
-        val millis = (TURN_MILLIS * abs(end - turned)).roundToInt()
-        animate(turned, end, animationSpec = tween(millis, easing = FastOutSlowInEasing)) { value, _ -> turned = value }
-    }
+    private suspend fun glideTo(end: Float) = glideTurn(turned, end, waiting = { route.size - 1 }) { turned = it }
 
     private companion object {
-        /** How long a whole turn takes; one begun by the finger takes what is left of it. */
-        const val TURN_MILLIS = 380
+        /** More turns than this waiting, and the earliest are no longer shown. */
+        const val MOST_WAITING = 3
     }
 }
 
 /**
  * One of the views a turn goes between: its pages from left to right, and the side of the view
- * being read that it lies on. That view itself lies on no side.
+ * being read that it lies on. That view itself lies on no side. A view [beyond] is neither: it
+ * lies past where a turn under way is going, and is only kept ready.
  */
-internal class TurnView(val anchor: PageIndex, val pages: List<PageIndex>, val side: Side?)
+internal class TurnView(
+    val anchor: PageIndex,
+    val pages: List<PageIndex>,
+    val side: Side?,
+    val beyond: Boolean = false,
+)
 
-/** The view at [base] and, when pages turn with an effect, the views one turn to either side of it. */
-internal fun viewsAround(base: PageIndex, reading: ReaderState.Reading, effect: TurnEffect): List<TurnView> {
+/**
+ * The view [turn] lies at and, when pages turn with an effect, the views one turn to either side
+ * of it. While a turn is under way the views beside where it is going are made ready as well, for
+ * a reader who turns on before it is done.
+ */
+internal fun viewsAround(turn: PageTurn, reading: ReaderState.Reading, effect: TurnEffect): List<TurnView> {
     val count = reading.book.pageCount
     val layout = reading.layout
-    fun view(anchor: PageIndex, side: Side?) =
-        TurnView(anchor, layout.direction.leftToRight(visiblePages(anchor, count, layout.mode)), side)
-    val beside = Side.entries.filter { effect != TurnEffect.NONE }
-        .mapNotNull { side -> anchorToward(side, base, count, layout)?.let { view(it, side) } }
-    return beside + view(base, null)
+    val sides = Side.entries.filter { effect != TurnEffect.NONE }
+    fun view(anchor: PageIndex, side: Side?, beyond: Boolean = false) =
+        TurnView(anchor, layout.direction.leftToRight(visiblePages(anchor, count, layout.mode)), side, beyond)
+    fun beside(page: PageIndex) =
+        sides.mapNotNull { side -> anchorToward(side, page, count, layout)?.let { it to side } }
+    val around = beside(turn.base).map { (anchor, side) -> view(anchor, side) } + view(turn.base, null)
+    val beyond = turn.heading?.let(::beside).orEmpty().map { (anchor, _) -> view(anchor, null, beyond = true) }
+    return around + beyond.filter { further -> around.none { it.pages == further.pages } }
 }
 
 /** The views on screen and how each of their pages looks while [turn] is where it is. */
@@ -105,7 +160,7 @@ internal class TurnScene(
     private val effect: TurnEffect,
     private val forward: Side,
 ) {
-    val base: TurnView = views.first { it.side == null }
+    val base: TurnView = views.first { it.side == null && !it.beyond }
 
     /** The sides more pages lie on. */
     val sides: Set<Side> = views.mapNotNull { it.side }.toSet()

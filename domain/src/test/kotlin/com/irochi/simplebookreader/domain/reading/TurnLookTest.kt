@@ -22,6 +22,7 @@ class TurnLookTest {
         assertEquals(expected.slid, actual.slid, 0.001f, "slid")
         assertEquals(expected.strength, actual.strength, 0.001f, "strength")
         assertEquals(expected.shade, actual.shade, 0.001f, "shade")
+        assertEquals(expected.moved, actual.moved, 0.001f, "moved")
     }
 
     @Test
@@ -122,21 +123,73 @@ class TurnLookTest {
         assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), back.arriving.single())
     }
 
+    private val coverToTwo = PagesTurned(leaving = 1, arriving = 2)
+    private val twoToLast = PagesTurned(leaving = 2, arriving = 1)
+
     @Test
-    fun `a cover standing alone opens as one sheet and two pages close as one over it`() {
-        val opening = flip(Side.RIGHT, 0.5f, PagesTurned(leaving = 1, arriving = 2))
-        assertEquals(1, opening.leaving.size)
-        assertEquals(2, opening.arriving.size)
-        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), opening.leaving.single())
-        opening.arriving.forEach { assertSheet(Sheet(shade = 0.06f), it) }
+    fun `a cover standing alone lifts about its inner edge, over the right page of the two to come`() {
+        val opening = flip(Side.RIGHT, 0.25f, coverToTwo)
 
-        val turningOn = flip(Side.RIGHT, 0.5f, PagesTurned(leaving = 2, arriving = 1))
-        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f), turningOn.leaving[0])
-        assertSheet(Sheet(lifted = 60f, hinge = -1f, shade = 0.1f), turningOn.leaving[1])
+        assertFalse(opening.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f, moved = 0.125f), opening.leaving.single())
+        assertSheet(Sheet(strength = 0f, moved = -0.375f), opening.arriving[0])
+        assertSheet(Sheet(shade = 0.06f, moved = -0.375f), opening.arriving[1])
+    }
 
-        val rightToLeft = flip(Side.LEFT, 0.5f, PagesTurned(leaving = 2, arriving = 1), forward = Side.LEFT)
-        assertSheet(Sheet(lifted = 60f, hinge = 2f, shade = 0.1f), rightToLeft.leaving[0])
-        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f), rightToLeft.leaving[1])
+    @Test
+    fun `the other side of the cover comes down as the left page, with nothing under it`() {
+        val opening = flip(Side.RIGHT, 0.75f, coverToTwo)
+
+        assertTrue(opening.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f, moved = -0.125f), opening.arriving[0])
+        assertSheet(Sheet(moved = -0.125f), opening.arriving[1])
+        assertSheet(Sheet(strength = 0f, moved = 0.375f), opening.leaving.single())
+    }
+
+    @Test
+    fun `a book opening from its cover moves over until its spine is in the middle`() {
+        val closed = flip(Side.RIGHT, 0f, coverToTwo)
+        val open = flip(Side.RIGHT, 1f, coverToTwo)
+
+        assertSheet(Sheet(), closed.leaving.single())
+        closed.arriving.forEach { assertEquals(-0.5f, it.moved, 0.001f) }
+        open.arriving.forEach {
+            assertEquals(0f, it.lifted, 0.001f)
+            assertEquals(0f, it.moved, 0.001f)
+        }
+        assertEquals(0.5f, open.leaving.single().moved, 0.001f)
+    }
+
+    @Test
+    fun `the last page standing alone comes down across the spine as the right page before it lifts`() {
+        val lifting = flip(Side.RIGHT, 0.25f, twoToLast)
+        assertSheet(Sheet(moved = 0.125f), lifting.leaving[0])
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f, moved = 0.125f), lifting.leaving[1])
+        assertSheet(Sheet(strength = 0f, moved = -0.375f), lifting.arriving.single())
+
+        val comingDown = flip(Side.RIGHT, 0.75f, twoToLast)
+        assertTrue(comingDown.arrivingOnTop)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f, moved = -0.125f), comingDown.arriving.single())
+        assertSheet(Sheet(shade = 0.06f, moved = 0.375f), comingDown.leaving[0])
+        assertSheet(Sheet(strength = 0f, moved = 0.375f), comingDown.leaving[1])
+    }
+
+    @Test
+    fun `going back to the cover the left page goes over the spine and the cover comes down on the right`() {
+        val closing = flip(Side.LEFT, 0.25f, twoToLast)
+        assertSheet(Sheet(lifted = 60f, hinge = 1f, shade = 0.1f, moved = -0.125f), closing.leaving[0])
+        assertSheet(Sheet(moved = -0.125f), closing.leaving[1])
+        assertSheet(Sheet(strength = 0f, moved = 0.375f), closing.arriving.single())
+
+        val closed = flip(Side.LEFT, 0.75f, twoToLast)
+        assertSheet(Sheet(lifted = 60f, hinge = 0f, shade = 0.1f, moved = 0.125f), closed.arriving.single())
+    }
+
+    @Test
+    fun `two pages giving way to two more stay where they are`() {
+        val turning = flip(Side.RIGHT, 0.25f)
+
+        (turning.leaving + turning.arriving).forEach { assertEquals(0f, it.moved, 0.001f) }
     }
 
     @Test

@@ -146,10 +146,11 @@ private fun sceneOf(reading: ReaderState.Reading): TurnScene {
     val turn = remember(layout.mode, layout.direction) { PageTurn(reading.page, scope) }
     LaunchedEffect(turn, reading.page) {
         val count = reading.book.pageCount
-        val toward = sideOfTurn(turn.base, reading.page, count, layout).takeIf { effect != TurnEffect.NONE }
-        turn.arriveAt(reading.page, toward)
+        turn.goTo(reading.page) { from, to ->
+            sideOfTurn(from, to, count, layout).takeIf { effect != TurnEffect.NONE }
+        }
     }
-    return TurnScene(turn, viewsAround(turn.base, reading, effect), effect, layout.direction.forwardSide)
+    return TurnScene(turn, viewsAround(turn, reading, effect), effect, layout.direction.forwardSide)
 }
 
 /** How the pages are enlarged just now, on what, and how the book is laid out. */
