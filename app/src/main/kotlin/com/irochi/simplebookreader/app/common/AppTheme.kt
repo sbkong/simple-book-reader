@@ -82,7 +82,14 @@ fun AppTheme(
 
 internal fun colorsFor(paper: Paper): ColorScheme = when (paper) {
     Paper.LIGHT -> lightColorScheme()
-    Paper.DARK -> darkColorScheme()
+    // Black all through, as the pages themselves are on dark paper. What floats over the screen,
+    // a menu or a dialog, keeps the grey it comes with, or its edge could not be told from the page.
+    Paper.DARK -> darkColorScheme(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceDim = Color.Black,
+        surfaceContainerLowest = Color.Black,
+    )
     Paper.SEPIA -> lightColorScheme(
         background = SEPIA_PAPER,
         surface = SEPIA_PAPER,

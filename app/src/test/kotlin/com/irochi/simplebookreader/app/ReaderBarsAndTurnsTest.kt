@@ -3,6 +3,8 @@ package com.irochi.simplebookreader.app
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -262,5 +264,93 @@ class ReaderBarsAndTurnsTest {
         indicator().assertTextEquals("3 / 3")
         read(2).assertIsDisplayed()
         beside(1).assertIsNotDisplayed()
+    }
+
+    private fun tapRightSide() = page().performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
+
+    @Test
+    fun aTurnAskedForWhileOneIsUnderWayIsPlayedAfterItAndNotLeftOut() {
+        showTurningWith(TurnEffect.SLIDE)
+        compose.mainClock.autoAdvance = false
+
+        tapRightSide()
+        compose.mainClock.advanceTimeBy(100)
+        tapRightSide()
+        compose.mainClock.advanceTimeBy(250)
+
+        // The first turn was hurried to its end; the second is now under way from the page it reached.
+        indicator().assertTextEquals("3 / 3")
+        read(1).assertIsDisplayed()
+        beside(2).assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        read(2).assertIsDisplayed()
+        beside(1).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun whileATurnIsUnderWayTheViewBeyondItIsMadeReady() {
+        showTurningWith(TurnEffect.FLIP)
+        beside(2).assertDoesNotExist()
+        compose.mainClock.autoAdvance = false
+
+        tapRightSide()
+        compose.mainClock.advanceTimeBy(100)
+
+        beside(2).assertExists()
+        beside(2).assertIsNotDisplayed()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun aFingerDraggingPagesThatAreStillTurningFindsThemWhereTheyWereGoing() {
+        showTurningWith(TurnEffect.FLIP)
+        compose.mainClock.autoAdvance = false
+
+        tapRightSide()
+        compose.mainClock.advanceTimeBy(100)
+        page().performTouchInput {
+            down(center)
+            moveBy(Offset(-60f, 0f))
+            moveBy(Offset(-60f, 0f))
+        }
+        compose.mainClock.advanceTimeBy(50)
+
+        read(1).assertIsDisplayed()
+        beside(2).assertIsDisplayed()
+
+        page().performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        indicator().assertTextEquals("3 / 3")
+        read(2).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBookFollowsTheBarAtTheBottomWhileItIsDraggedAndTurnsWithNoEffectMeanwhile() {
+        showTurningWith(TurnEffect.FLIP)
+        val slider = compose.onNodeWithTag(ReaderTags.PAGE_SLIDER)
+        beside(1).assertExists()
+
+        slider.performTouchInput {
+            down(center)
+            moveTo(centerRight)
+        }
+        compose.waitForIdle()
+        indicator().assertTextEquals("3 / 3")
+        read(2).assertIsDisplayed()
+        beside(1).assertDoesNotExist()
+
+        slider.performTouchInput { moveTo(center) }
+        compose.waitForIdle()
+        indicator().assertTextEquals("2 / 3")
+
+        slider.performTouchInput { up() }
+        compose.waitForIdle()
+        indicator().assertTextEquals("2 / 3")
+        val shown = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals("let go, the handle stands at the page", 1f, shown.current, 0.01f)
+        beside(0).assertExists()
     }
 }

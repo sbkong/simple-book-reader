@@ -114,6 +114,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val annotatingNow = rememberSaveable { mutableStateOf(false) }
     val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
+    var sliding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pageEditing = remember(parts.viewModel, annotating) { PageEditing(scope, parts, annotating) }
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
@@ -149,12 +150,12 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
                 PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
                     val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
                     val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps)
-                    BookPages(reading, pages, finding.found?.hit, turning, ink)
+                    PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
                     FoundBar(finding)
                     if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
                 }
             }
-            if (bars) PageSlider(reading.page, reading.book.pageCount, viewModel::goTo)
+            if (bars) PageSlider(reading.page, reading.book.pageCount, { sliding = it }, viewModel::goTo)
         }
     }
     NoteQuestion(noteAt, desk) { noteAt = null }
