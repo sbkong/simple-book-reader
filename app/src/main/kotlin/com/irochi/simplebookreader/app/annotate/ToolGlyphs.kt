@@ -61,6 +61,9 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     /** An arrowhead pointing up: folding a list away. */
     FOLD("P .22 .62 .5 .36 .78 .62"),
     CLOCK("C .5 .5 .4;P .5 .26 .5 .52 .68 .6"),
+
+    /** A book lying open: its two pages, and the fold between them. */
+    OPEN_BOOK("P .5 .3 .34 .2 .12 .22 .12 .76 .34 .74 .5 .84 .66 .74 .88 .76 .88 .22 .66 .2 z;L .5 .3 .5 .84 .07"),
     CHECK("P .24 .52 .44 .7 .78 .32"),
     BOX("P .15 .25 .85 .25 .85 .75 .15 .75 z"),
 }

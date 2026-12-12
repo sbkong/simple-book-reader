@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -190,6 +191,15 @@ private class TurnedHands(
 }
 
 /**
+ * The page and what is drawn on it are kept as one picture while the page is not enlarged, so that
+ * beginning or ending a turn does not draw every line again. An enlarged page is drawn as it is,
+ * which stays sharp however much it is enlarged.
+ */
+private fun Modifier.keptAsOnePicture(kept: Boolean): Modifier = graphicsLayer {
+    compositingStrategy = if (kept) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
+
+/**
  * One page's picture with the unsaved annotations on top of it. With [ink] it is the page being
  * read and takes the reader's finger and pen; without, it is a page on its way in or out, which
  * only shows what is on it.
@@ -201,12 +211,22 @@ internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRo
     }
     val tag = if (ink != null) ReaderTags.pageImage(request.page) else ReaderTags.pageBeside(request.page)
     Box(Modifier.testTag(tag).paper(LocalPaper.current)) {
+        PageAsDrawnOn(pages, request, room, Drawn(part, state))
+        // What takes the finger and the pen lies over that picture, not in it: a line is drawn under the pen at once.
+        if (ink != null) PageInk(request.page, part, ink, Modifier.matchParentSize(), dry = false)
+    }
+}
+
+/** What has been drawn on a page: the part of the page its picture shows, and the annotations. */
+private class Drawn(val part: ContentBounds, val state: DeskState)
+
+/** The page's picture and what has been drawn on it, kept together as one picture while the page is not enlarged. */
+@Composable
+private fun PageAsDrawnOn(pages: PageSource, request: PageRequest, room: PageRoom, drawn: Drawn) {
+    val enlarged = request.zoomScale > 1f
+    Box(Modifier.keptAsOnePicture(!enlarged)) {
         PageImage(pages, request, room)
-        if (ink != null) {
-            PageInk(request.page, part, ink, Modifier.matchParentSize())
-        } else {
-            StillInk(request.page, part, state, Modifier.matchParentSize())
-        }
+        StillInk(request.page, drawn.part, drawn.state, Modifier.matchParentSize(), enlarged)
     }
 }
 
