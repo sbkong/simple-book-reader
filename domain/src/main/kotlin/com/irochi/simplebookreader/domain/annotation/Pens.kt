@@ -34,6 +34,8 @@ data class Pens(
     val markerType: PenKind = PenKind.HIGHLIGHTER,
     /** The kinds the reader has set; any other kind is as the reader first finds it. */
     val nibs: Map<PenKind, Nib> = emptyMap(),
+    /** The kind of line the reader chose for the ballpoint and the pencil; either is as at first until then. */
+    val lines: Map<PenKind, PenLine> = emptyMap(),
     /** Only a pen draws lines; a finger or a resting hand never does. */
     val penOnly: Boolean = false,
     /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
@@ -46,15 +48,24 @@ data class Pens(
     /** The pens with [kind] set to [nib]. */
     fun with(kind: PenKind, nib: Nib): Pens = copy(nibs = nibs + (kind to nib))
 
+    /** The kind of line [kind] draws; null for a pen that draws only one kind. */
+    fun lineOf(kind: PenKind): PenLine? = if (kind.lined) lines[kind] ?: FIRST_LINES.getValue(kind) else null
+
+    /** The pens with [kind] drawing [line]. */
+    fun with(kind: PenKind, line: PenLine): Pens {
+        require(kind.lined) { "Only the ballpoint and the pencil have kinds of line: $kind" }
+        return copy(lines = lines + (kind to line))
+    }
+
     /** The colour of the highlighter in use, which is also what marked text is tinted with. */
     val markerInk: InkColor get() = nibOf(markerType).ink
 
     /** A line drawn with the pen in use; [pressures] says how hard it pressed at each point, if it could tell. */
     fun pen(points: List<PagePoint>, pressures: List<Float> = emptyList()): Stroke {
-        val heeded = if (penType in PRESSED) pressures else emptyList()
+        val line = lineOf(penType)
+        val heeded = if (penType in PRESSED || line == PenLine.VARIABLE) pressures else emptyList()
         val nib = nibOf(penType)
-        val ink = if (penType == PenKind.PENCIL) nib.copy(strength = PENCIL_STRENGTH).ink else nib.ink
-        return Stroke(points, ink, widthOf(penType, nibOf(penType).size), penType, heeded)
+        return Stroke(points, nib.ink, widthOf(penType, nib.size), penType, heeded, dash = line?.takeIf { it.broken })
     }
 
     /** A line drawn with the highlighter in use. It is one thickness however hard it is pressed. */
@@ -92,9 +103,12 @@ data class Pens(
             mapOf(LineFamily.PEN to 0.00025f, LineFamily.MARKER to 0.0006f, LineFamily.TAPE to 0.0011f)
 
         /** The pens whose line answers to how hard the pen is pressed. */
-        private val PRESSED = setOf(PenKind.PEN, PenKind.BRUSH, PenKind.PENCIL)
+        private val PRESSED = setOf(PenKind.PEN, PenKind.BRUSH)
 
-        /** A pencil never marks as solidly as ink. */
+        /** The ballpoint is one thickness, as it always was, and the pencil a little uneven. */
+        private val FIRST_LINES = mapOf(PenKind.BALLPOINT to PenLine.FIXED, PenKind.PENCIL to PenLine.VARIABLE)
+
+        /** A pencil does not at first mark as solidly as ink. */
         private const val PENCIL_STRENGTH = 75
         private const val MARKING = 35
 
@@ -103,7 +117,7 @@ data class Pens(
             PenKind.PEN to Nib(InkColor(0xFF1A1A1A.toInt()), 16),
             PenKind.CALLIGRAPHY to Nib(InkColor(0xFF252525.toInt()), 30),
             PenKind.BALLPOINT to Nib(InkColor(0xFF1447FF.toInt()), 16),
-            PenKind.PENCIL to Nib(InkColor(0xFF646464.toInt()), 12),
+            PenKind.PENCIL to Nib(InkColor(0xFF646464.toInt()), 12, PENCIL_STRENGTH),
             PenKind.BRUSH to Nib(InkColor(0xFF252525.toInt()), 40),
             PenKind.HIGHLIGHTER to Nib(InkColor(0xFFFFEB3B.toInt()), 50, MARKING),
             PenKind.MARKER to Nib(InkColor(0xFF76FF03.toInt()), 50, MARKING),

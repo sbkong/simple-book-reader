@@ -30,8 +30,6 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     O x y w h           an oval in dashes
  *     G x y x y ...       a shape filled with the tool's own colour
  *     S x y x y ...       a shape filled softly, as a pen's barrel is
- *
- * The pictures of the pens are two units tall and stand with their tips up.
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     PEN("L .2 .8 .75 .25 .14;A .14 .86 .2 .8 .08"),
@@ -49,18 +47,28 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     REDO(TURN_BACK, mirrored = true),
     SIZE("L .15 .5 .85 .5 .14"),
     LOOP("O .12 .2 .76 .6"),
+    CLOSE("L .22 .22 .78 .78 .09;L .78 .22 .22 .78 .09"),
+    MINUS("L .12 .5 .88 .5 .07"),
+    PLUS("L .12 .5 .88 .5 .07;L .5 .12 .5 .88 .07"),
+    STAR(STAR_OUTLINE),
+
+    /** A pen's nib with a small star beside it: the pens the reader kept. */
+    KEPT_PENS("P .1 .78 .16 .5 .52 .14 .78 .4 .42 .76 z;P .1 .78 .3 .58;" + SMALL_STAR),
+
+    /** Two arrows that meet: making a panel small. */
+    SHRINK("P .6 .12 .6 .4 .88 .4;L .6 .4 .9 .1 .07;P .4 .88 .4 .6 .12 .6;L .4 .6 .1 .9 .07"),
+
+    /** An arrowhead pointing up: folding a list away. */
+    FOLD("P .22 .62 .5 .36 .78 .62"),
+    CLOCK("C .5 .5 .4;P .5 .26 .5 .52 .68 .6"),
+    CHECK("P .24 .52 .44 .7 .78 .32"),
     BOX("P .15 .25 .85 .25 .85 .75 .15 .75 z"),
-    FOUNTAIN_PEN(BARREL + ";S .5 .2 .7 1 .3 1;A .5 .2 .5 .45 .07;L .5 .5 .5 .85 .04"),
-    CALLIGRAPHY_PEN(BARREL + ";S .34 .3 .66 .3 .7 1 .3 1;A .34 .3 .66 .3 .08"),
-    BALL_PEN(BARREL + ";S .5 .32 .7 1 .3 1;A .5 .3 .5 .42 .1"),
-    PENCIL("G .3 1 .7 1 .7 2 .3 2;S .5 .4 .7 1 .3 1;G .5 .3 .58 .52 .42 .52"),
-    BRUSH("S .34 .9 .66 .9 .7 2 .3 2;G .5 .15 .66 .7 .6 .9 .4 .9 .34 .7"),
-    CHISEL_MARKER("S .28 .9 .72 .9 .72 2 .28 2;G .36 .25 .64 .42 .64 .9 .36 .9"),
-    ROUND_MARKER("S .28 .9 .72 .9 .72 2 .28 2;G .4 .38 .6 .38 .64 .9 .36 .9;A .5 .32 .5 .4 .2"),
 }
 
-/** A pen's barrel, soft above and in the pen's own colour below. */
-private const val BARREL = "S .3 1 .7 1 .7 2 .3 2;G .3 1.3 .7 1.3 .7 2 .3 2"
+private const val STAR_OUTLINE =
+    "P .5 .08 .62 .36 .93 .39 .7 .6 .77 .9 .5 .74 .23 .9 .3 .6 .07 .39 .38 .36 z"
+private const val SMALL_STAR =
+    "P .74 .56 .79 .68 .92 .69 .82 .78 .85 .91 .74 .84 .63 .91 .66 .78 .56 .69 .69 .68 z"
 
 /** An arrow that turns back on itself. */
 private const val TURN_BACK = "B .8 .75 .8 .35 .5 .35 .22 .4;P .4 .2 .2 .4 .4 .6"
@@ -78,26 +86,19 @@ internal val Tool.glyph: Glyph
     }
 
 /**
- * Draws [glyph] in the colour text has here. [accent] colours the part that shows the tool's own
- * colour, if it has one.
+ * Draws [glyph] in [tint], or in the colour text has here. [accent] colours the part that shows
+ * the tool's own colour, if it has one.
  */
 @Composable
-internal fun ToolGlyph(glyph: Glyph, accent: Color? = null, modifier: Modifier = Modifier.size(GLYPH.dp)) {
-    val ink = LocalContentColor.current
+internal fun ToolGlyph(
+    glyph: Glyph,
+    accent: Color? = null,
+    modifier: Modifier = Modifier.size(GLYPH.dp),
+    tint: Color? = null,
+) {
+    val ink = tint ?: LocalContentColor.current
     Canvas(modifier) { glyphStrokes(glyph).forEach { draw(it, GlyphColors(ink, accent ?: ink)) } }
 }
-
-/** The picture of each kind of pen and highlighter. */
-internal val PenKind.picture: Glyph
-    get() = when (this) {
-        PenKind.CALLIGRAPHY -> Glyph.CALLIGRAPHY_PEN
-        PenKind.BALLPOINT -> Glyph.BALL_PEN
-        PenKind.PENCIL -> Glyph.PENCIL
-        PenKind.BRUSH -> Glyph.BRUSH
-        PenKind.HIGHLIGHTER -> Glyph.CHISEL_MARKER
-        PenKind.MARKER -> Glyph.ROUND_MARKER
-        PenKind.PEN, PenKind.TAPE -> Glyph.FOUNTAIN_PEN
-    }
 
 /** One stroke of a picture: its kind and its numbers, already turned the other way if the picture is mirrored. */
 internal class GlyphStroke(val kind: Char, val numbers: List<Float>, val closed: Boolean)

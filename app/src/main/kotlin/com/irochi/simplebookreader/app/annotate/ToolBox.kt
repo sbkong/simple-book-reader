@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 
 /**
  * The box of annotation tools. A tool is taken by touching it; touching the tool in hand opens
@@ -36,10 +37,14 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 fun ToolBox(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
     var opened by remember { mutableStateOf<Opened?>(null) }
     var asked by remember { mutableStateOf<ColorAsked?>(null) }
-    val favorites = remember { mutableStateOf(false) }
-    val setting = Setting(state, desk, actions, { opened = null }, { asked = it }, favorites)
+    val shown = remember { PensShown() }
+    val close = {
+        opened = null
+        shown.small.value = null
+    }
+    val setting = Setting(state, desk, actions, close, { asked = it }, shown)
     val box = BoxAtWork(setting, opened) { opened = it }
-    Surface(Modifier.testTag(AnnotateTags.TOOL_BOX), tonalElevation = 2.dp) {
+    Surface(Modifier.testTag(AnnotateTags.TOOL_BOX), color = panelLook().panel, shadowElevation = 2.dp) {
         Strip(state.pens.more.side.upright) {
             Tools(box)
             Quicks(box)
@@ -63,8 +68,18 @@ private fun Tools(box: BoxAtWork) {
 /** The panel of [tool], beside the tool box on the side that faces the page. */
 @Composable
 private fun ToolPanel(tool: Tool, box: BoxAtWork) {
-    ToolPopup(box.pens.more.side, box.setting.onClose) { PANELS[tool].orEmpty().forEach { row -> row(box.setting) } }
+    val family = SMALL_FOR[tool].takeIf { box.setting.small.value != null }
+    ToolPopup(box.pens.more.side, box.setting.onClose, narrow = family != null) {
+        if (family != null) {
+            SmallPanel(family, box.setting)
+        } else {
+            PANELS[tool].orEmpty().forEach { row -> row(box.setting) }
+        }
+    }
 }
+
+/** The tools whose panel can be made small, and whether it is then of the pens or of the highlighters. */
+private val SMALL_FOR = mapOf(Tool.PEN to LineFamily.PEN, Tool.HIGHLIGHTER to LineFamily.MARKER)
 
 /** The quick colours and the quick size. */
 @Composable
@@ -89,7 +104,7 @@ private fun QuickSizePanel(box: BoxAtWork) {
 @Composable
 private fun QuickColor(color: InkColor, index: Int, box: BoxAtWork) {
     val name = stringResource(R.string.quick_color)
-    val ring = if (penHas(box.state, color)) MaterialTheme.colorScheme.primary else Color.Transparent
+    val ring = if (penHas(box.state, color)) panelLook().on else Color.Transparent
     Box(
         modifier = Modifier
             .size(BUTTON.dp)

@@ -24,7 +24,8 @@ fun Pens.encoded(): String = (
         RECENT to more.recent.joinToString(AMONG) { it.argb.toString() },
         FAVORITES to more.favorites.joinToString(AMONG) { it.kind.name + OF + written(it.nib) },
         SIDE to more.side.name,
-    ) + nibs.map { (kind, nib) -> NIB + kind.name to written(nib) }
+    ) + nibs.map { (kind, nib) -> NIB + kind.name to written(nib) } +
+        lines.map { (kind, line) -> LINE + kind.name to line.name }
     ).joinToString(PART) { (name, value) -> "$name$IS$value" }
 
 /** Reads what [encoded] wrote. Text that is not that gives everything as the reader first finds it. */
@@ -36,11 +37,17 @@ fun decodedPens(text: String?): Pens {
         penType = kept.named(PEN, PenKind.of(LineFamily.PEN), first.penType),
         markerType = kept.named(MARKER, PenKind.of(LineFamily.MARKER), first.markerType),
         nibs = nibs,
+        lines = linesKept(kept),
         penOnly = kept.flag(ONLY, first.penOnly),
         eraserCuts = kept.flag(CUTS, first.eraserCuts),
         more = moreTools(kept),
     )
 }
+
+/** The kind of line kept for each pen that has kinds of line. */
+private fun linesKept(kept: Kept): Map<PenKind, PenLine> = PenKind.entries.filter { it.lined }
+    .mapNotNull { kind -> PenLine.entries.firstOrNull { it.name == kept[LINE + kind.name] }?.let { kind to it } }
+    .toMap()
 
 private fun moreTools(kept: Kept): MoreTools {
     val first = MoreTools()
@@ -102,7 +109,7 @@ internal fun nibOrNull(text: String?): Nib? {
 }
 
 private fun favoriteOrNull(text: String): FavoritePen? {
-    val kind = PenKind.of(LineFamily.PEN).firstOrNull { it.name == text.substringBefore(OF) }
+    val kind = PenKind.entries.firstOrNull { it.family != LineFamily.TAPE && it.name == text.substringBefore(OF) }
     val nib = nibOrNull(text.substringAfter(OF, ""))
     return if (kind == null || nib == null) null else FavoritePen(kind, nib)
 }
@@ -121,6 +128,7 @@ private const val NIB_PARTS = 3
 private const val PEN = "pen"
 private const val MARKER = "marker"
 private const val NIB = "nib."
+private const val LINE = "line."
 private const val ONLY = "only"
 private const val CUTS = "cuts"
 private const val STRAIGHT = "straight"

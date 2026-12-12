@@ -1,25 +1,22 @@
 package com.irochi.simplebookreader.app.annotate
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PenKind
 
 /** The panel of each tool that has one: a few rows, from top to bottom. Every choice is kept for every book. */
 internal val PANELS: Map<Tool, List<@Composable (Setting) -> Unit>> = mapOf(
-    Tool.PEN to listOf({ PenTop(it) }, { PenKinds(it) }, { PenSize(it) }, { PenSwitches(it) }, { PenColors(it) }),
+    Tool.PEN to listOf(
+        { PensTop(LineFamily.PEN, it) }, { PenSize(it) }, { PenLines(it) }, { PenSwitches(it) }, { PenColors(it) },
+    ),
     Tool.HIGHLIGHTER to listOf(
-        { MarkerTop(it) }, { MarkerSize(it) }, { MarkerStrength(it) }, { MarkerSwitches(it) }, { MarkerColors(it) },
+        { PensTop(LineFamily.MARKER, it) }, { MarkerSize(it) }, { MarkerSwitches(it) }, { MarkerColors(it) },
     ),
     Tool.ERASER to listOf({ EraserTop(it) }, { EraserKinds(it) }, { EraserAll(it) }),
     Tool.SELECT to listOf({ SelectTop(it) }, { SelectPartly(it) }, { SelectAll(it) }),
@@ -29,29 +26,36 @@ internal val PANELS: Map<Tool, List<@Composable (Setting) -> Unit>> = mapOf(
     Tool.STYLE to listOf({ StyleTop(it) }, { StyleColors(it) }),
 )
 
-/** The top of the pen's panel: the favourite pens, keeping this pen as one, and closing. */
+/**
+ * The top of the panel of the pens or of the highlighters: the favourite pens, keeping this one
+ * as a favourite, making the panel small, and closing it; and under those the pens to choose
+ * from, or the favourite pens when those are asked for.
+ */
 @Composable
-private fun PenTop(setting: Setting) {
-    PanelTitle(null, setting.onClose) {
-        val shown = setting.favorites
-        IconToggleButton(shown.value, { shown.value = it }, Modifier.testTag(AnnotateTags.FAVORITES)) {
-            Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.pen_favorites))
-        }
-        IconButton(setting::keepPen, Modifier.testTag(AnnotateTags.FAVORITE_ADD)) {
-            Icon(Icons.Filled.Star, stringResource(R.string.pen_favorite_add))
-        }
-    }
-}
-
-/** The kinds of pen to choose from, or the favourite pens when those are asked for. */
-@Composable
-private fun PenKinds(setting: Setting) {
-    if (setting.favorites.value) {
+internal fun PensTop(family: LineFamily, setting: Setting) {
+    val shown = setting.favorites
+    PanelTitle(
+        name = null,
+        onClose = setting.onClose,
+        beside = {
+            val back = panelLook().chosen.takeIf { shown.value }
+            RoundButton(Glyph.KEPT_PENS, R.string.pen_favorites, AnnotateTags.FAVORITES, back) {
+                shown.value = !shown.value
+            }
+            Box(Modifier.width(BETWEEN.dp))
+            RoundButton(Glyph.STAR, R.string.pen_favorite_add, AnnotateTags.FAVORITE_ADD) { setting.keepPen(family) }
+        },
+        far = {
+            RoundButton(Glyph.SHRINK, R.string.settings_small, AnnotateTags.SETTINGS_SMALL) {
+                setting.small.value = Small.BAR
+            }
+            Box(Modifier.width(BETWEEN.dp))
+        },
+    )
+    if (shown.value) {
         FavoritePens(setting)
     } else {
-        KindRow(Kinds(PenKind.of(LineFamily.PEN), setting.pens.penType, setting)) {
-            setting.desk.set(setting.pens.copy(penType = it))
-        }
+        KindRow(Kinds(PenKind.of(family), setting.kindOf(family), setting)) { setting.use(it) }
     }
 }
 
@@ -61,7 +65,22 @@ private fun PenSize(setting: Setting) {
     SizeSlider(setting.pens.nibOf(kind).size, Sliding(R.string.slider_size, AnnotateTags.SIZE)) {
         setting.resize(kind, it)
     }
+    if (kind.fades) StrengthSlider(kind, setting)
 }
+
+/** How strongly a pen that can mark faintly marks, on a track that shows its colour growing. */
+@Composable
+internal fun StrengthSlider(kind: PenKind, setting: Setting, upright: Boolean = false) {
+    val nib = setting.pens.nibOf(kind)
+    val sliding = Sliding(R.string.slider_strength, AnnotateTags.STRENGTH, Color(nib.color.argb), upright)
+    SizeSlider(nib.strength, sliding) { setting.strengthen(kind, it) }
+}
+
+/** The pens and highlighters that can be set to mark faintly: the pencil and both highlighters. */
+internal val PenKind.fades: Boolean get() = this == PenKind.PENCIL || family == LineFamily.MARKER
+
+@Composable
+private fun PenLines(setting: Setting) = LineKinds(setting.pens.penType, setting)
 
 @Composable
 private fun PenSwitches(setting: Setting) {
@@ -76,3 +95,5 @@ private fun PenColors(setting: Setting) {
     val kind = setting.pens.penType
     PalettePages(setting.paletteOf(kind)) { setting.recolor(kind, it) }
 }
+
+private const val BETWEEN = 14

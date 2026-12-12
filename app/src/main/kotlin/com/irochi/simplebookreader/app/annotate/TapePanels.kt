@@ -1,19 +1,30 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.Palettes
@@ -23,14 +34,18 @@ import com.irochi.simplebookreader.domain.annotation.TapePattern
 /** The top of the tape's panel: lifting every tape for a while, closing, and what the tape looks like now. */
 @Composable
 internal fun TapeTop(setting: Setting) {
-    PanelTitle(R.string.tool_tape, setting.onClose) {
-        FilterChip(
-            selected = setting.state.tapesLifted,
-            onClick = { setting.desk.touchUps.liftTapes(!setting.state.tapesLifted) },
-            label = { Text(stringResource(R.string.tape_lift)) },
-            modifier = Modifier.padding(start = 12.dp).testTag(AnnotateTags.TAPES_LIFTED),
-        )
-    }
+    val lifted = setting.state.tapesLifted
+    PanelTitle(
+        name = R.string.tool_tape,
+        onClose = setting.onClose,
+        far = {
+            val back = panelLook().chosen.takeIf { lifted }
+            RoundButton(Glyph.TAPE, R.string.tape_lift, AnnotateTags.TAPES_LIFTED, back) {
+                setting.desk.touchUps.liftTapes(!lifted)
+            }
+            Box(Modifier.width(12.dp))
+        },
+    )
     TapeSample(setting.pens.more.tapePattern, setting.pens.nibOf(PenKind.TAPE).color)
 }
 
@@ -55,19 +70,28 @@ internal fun TapeSwitches(setting: Setting) {
 @Composable
 internal fun TapeFill(setting: Setting) {
     val printed = setting.pens.more.tapePattern != null
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = !printed,
-            onClick = { setting.printTape(null) },
-            label = { Text(stringResource(R.string.tape_color)) },
-            modifier = Modifier.testTag(AnnotateTags.TAPE_PLAIN),
-        )
-        FilterChip(
-            selected = printed,
-            onClick = { setting.printTape(TapePattern.CROSSES) },
-            label = { Text(stringResource(R.string.tape_pattern)) },
-            modifier = Modifier.testTag(AnnotateTags.TAPE_PRINTED),
-        )
+    Row(Modifier.fillMaxWidth().padding(horizontal = PANEL_EDGE.dp, vertical = 6.dp).height(HALVES.dp)) {
+        Half(R.string.tape_color, AnnotateTags.TAPE_PLAIN, !printed) { setting.printTape(null) }
+        Half(R.string.tape_pattern, AnnotateTags.TAPE_PRINTED, printed) { setting.printTape(TapePattern.CROSSES) }
+    }
+}
+
+/** One of two choices side by side; the one chosen lies on a grey pill and is written heavier. */
+@Composable
+private fun RowScope.Half(name: Int, tag: String, chosen: Boolean, onChoose: () -> Unit) {
+    val look = panelLook()
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .background(if (chosen) look.track else Color.Transparent)
+            .selectable(chosen, role = Role.Tab, onClick = onChoose)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        val weight = if (chosen) FontWeight.Bold else FontWeight.Normal
+        Text(stringResource(name), color = if (chosen) look.ink else look.off, fontSize = 15.sp, fontWeight = weight)
     }
 }
 
@@ -89,7 +113,8 @@ internal fun TapeAll(setting: Setting) {
 /** The patterns, three to a row. The one on the tape has a dark frame. */
 @Composable
 private fun PatternGrid(inUse: TapePattern?, onChoose: (TapePattern) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val rows = Arrangement.spacedBy(8.dp)
+    Column(Modifier.padding(horizontal = PANEL_EDGE.dp, vertical = 8.dp), verticalArrangement = rows) {
         TapePattern.entries.chunked(PATTERNS_IN_ROW).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { pattern -> PatternSwatch(pattern, pattern == inUse) { onChoose(pattern) } }
@@ -99,3 +124,4 @@ private fun PatternGrid(inUse: TapePattern?, onChoose: (TapePattern) -> Unit) {
 }
 
 private const val PATTERNS_IN_ROW = 3
+private const val HALVES = 40

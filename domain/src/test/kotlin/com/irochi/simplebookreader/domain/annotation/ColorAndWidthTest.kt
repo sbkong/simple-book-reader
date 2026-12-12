@@ -97,7 +97,7 @@ class ColorAndWidthTest {
     }
 
     @Test
-    fun `a fountain pen swells with pressure, a brush far more, a pencil hardly, and a ballpoint not at all`() {
+    fun `a fountain pen swells with pressure, a brush far more, a pencil and a ballpoint a little, a marker never`() {
         val pressed = listOf(0f, 0.5f, 1f)
         val along = arrayOf(p(0.1f, 0.1f), p(0.2f, 0.1f), p(0.3f, 0.1f))
         fun widths(kind: PenKind) = line(kind, pressed, *along).widths
@@ -107,12 +107,14 @@ class ColorAndWidthTest {
         assertEquals(0.024f, widths(PenKind.BRUSH).last(), 0.00001f)
         assertEquals(0.008f, widths(PenKind.PENCIL).first(), 0.00001f)
         assertEquals(0.0115f, widths(PenKind.PENCIL).last(), 0.00001f)
-        assertEquals(listOf(0.01f, 0.01f, 0.01f), widths(PenKind.BALLPOINT))
+        assertEquals(0.007f, widths(PenKind.BALLPOINT).first(), 0.00001f)
+        assertEquals(0.01f, widths(PenKind.BALLPOINT)[1], 0.00001f)
+        assertEquals(0.013f, widths(PenKind.BALLPOINT).last(), 0.00001f)
         assertEquals(listOf(0.01f, 0.01f, 0.01f), widths(PenKind.MARKER))
         val byFinger = line(PenKind.PEN, emptyList(), *along).widths
         assertEquals(listOf(0.01f, 0.01f, 0.01f), byFinger, "a finger does not tell pressure")
         assertTrue(line(PenKind.PEN, pressed, *along).variesInWidth)
-        assertFalse(line(PenKind.BALLPOINT, pressed, *along).variesInWidth)
+        assertFalse(line(PenKind.MARKER, pressed, *along).variesInWidth)
         assertFalse(line(PenKind.PEN, emptyList(), *along).variesInWidth)
     }
 

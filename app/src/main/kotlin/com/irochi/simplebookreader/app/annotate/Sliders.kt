@@ -1,0 +1,195 @@
+package com.irochi.simplebookreader.app.annotate
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.annotation.Nib
+import kotlin.math.roundToInt
+
+/**
+ * What a slider is for and how it is found: its name for screen readers and its tag for tests.
+ * With a [tint] it sets how strongly that colour marks, and shows the colour growing along its
+ * track. [upright] it stands on end, with more at the top.
+ */
+internal class Sliding(val name: Int, val tag: String, val tint: Color? = null, val upright: Boolean = false)
+
+/**
+ * A size or a strength from 1 to 100, set by sliding or a step at a time with the signs at its
+ * ends. The number rides on the thumb. [onChange] is told once the finger lets go, or at each
+ * step, so that one change of setting is made of one slide.
+ */
+@Composable
+internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
+    var held by remember(value) { mutableStateOf<Int?>(null) }
+    val slide = Slide(held ?: value, { held = it }) { held?.let(onChange) }
+    val less = @Composable {
+        StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(stepped(value, -1)) }
+    }
+    val more = @Composable {
+        StepSign(Glyph.PLUS, R.string.slider_more, sliding.tag + MORE) { onChange(stepped(value, 1)) }
+    }
+    if (sliding.upright) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            more()
+            Track(slide, sliding, Modifier.size(THUMB.dp, UPRIGHT.dp), onChange)
+            less()
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().height(LYING_ROW.dp).padding(horizontal = SIDE.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            less()
+            Track(slide, sliding, Modifier.weight(1f).height(THUMB.dp), onChange)
+            more()
+        }
+    }
+}
+
+/** A slide under way: the number its thumb shows, and what moving the thumb and letting it go do. */
+private class Slide(val shown: Int, val onMove: (Int) -> Unit, val onLetGo: () -> Unit)
+
+@Composable
+private fun StepSign(glyph: Glyph, name: Int, tag: String, onStep: () -> Unit) {
+    val says = stringResource(name)
+    Box(
+        Modifier
+            .size(STEP.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onStep)
+            .testTag(tag)
+            .semantics { contentDescription = says },
+        contentAlignment = Alignment.Center,
+    ) { ToolGlyph(glyph, tint = panelLook().ink, modifier = Modifier.size(SIGN.dp)) }
+}
+
+/** The track and the thumb on it. Touching the track brings the thumb there; dragging takes it along. */
+@Composable
+private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: (Int) -> Unit) {
+    var room by remember { mutableStateOf(IntSize.Zero) }
+    val thumb = with(LocalDensity.current) { THUMB.dp.toPx() }
+    val run = Run(if (sliding.upright) room.height.toFloat() else room.width.toFloat(), thumb, sliding.upright)
+    val now by rememberUpdatedState(run to slide)
+    val name = stringResource(sliding.name)
+    val look = panelLook()
+    Box(
+        modifier
+            .onSizeChanged { room = it }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    now.second.onMove(now.first.valueAt(down.position))
+                    drag(down.id) { now.second.onMove(now.first.valueAt(it.position)) }
+                    now.second.onLetGo()
+                }
+            }
+            .testTag(sliding.tag)
+            .semantics {
+                contentDescription = name
+                progressBarRangeInfo = ProgressBarRangeInfo(slide.shown.toFloat(), FIRST..LAST)
+                setProgress { asked -> true.also { onChange(asked.roundToInt().coerceIn(Nib.SIZES)) } }
+            },
+    ) {
+        Canvas(Modifier.matchParentSize()) { drawTrack(TrackLook(look, sliding.tint, sliding.upright)) }
+        Thumb(slide.shown, sliding.tint) { run.placeOf(slide.shown) }
+    }
+}
+
+/** The thumb, where [place] says: a round knob with the number on it, in the tint when there is one. */
+@Composable
+private fun Thumb(value: Int, tint: Color?, place: () -> IntOffset) {
+    val look = panelLook()
+    val back = tint?.copy(alpha = 1f) ?: look.knob
+    val written = if (back.luminance() > BRIGHT) Color(DARK_INK) else Color.White
+    Box(
+        Modifier
+            .offset { place() }
+            .size(THUMB.dp)
+            .shadow(2.dp, CircleShape)
+            .background(back, CircleShape)
+            .border(0.5.dp, look.faint, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Text(value.toString(), color = written, fontSize = 12.sp) }
+}
+
+/**
+ * The run of a slider's thumb: a track [length] long with a thumb [thumb] wide on it, both in
+ * pixels. The thumb stays whole on the track, so the first number is half a thumb in from one end
+ * and the last half a thumb in from the other. An [upright] track has the last number at the top.
+ */
+internal class Run(private val length: Float, private val thumb: Float, private val upright: Boolean) {
+    private val free: Float get() = (length - thumb).coerceAtLeast(1f)
+
+    /** The number under a touch at [spot]. */
+    fun valueAt(spot: Offset): Int {
+        val along = if (upright) length - spot.y else spot.x
+        val share = ((along - thumb / 2) / free).coerceIn(0f, 1f)
+        return (FIRST + share * (LAST - FIRST)).roundToInt()
+    }
+
+    /** Where the thumb's corner is when it shows [value]. */
+    fun placeOf(value: Int): IntOffset {
+        val along = ((value - FIRST) / (LAST - FIRST) * free).roundToInt()
+        return if (upright) IntOffset(0, free.roundToInt() - along) else IntOffset(along, 0)
+    }
+}
+
+/** One step up or down from [value], never past either end. */
+internal fun stepped(value: Int, by: Int): Int = (value + by).coerceIn(Nib.SIZES)
+
+internal const val LESS = "-less"
+internal const val MORE = "-more"
+internal const val THUMB = 29
+private const val FIRST = 1f
+private const val LAST = 100f
+private const val STEP = 36
+private const val SIGN = 22
+private const val SIDE = 14
+private const val LYING_ROW = 52
+private const val UPRIGHT = 130
+private const val BRIGHT = 0.6f
+private const val DARK_INK = 0xFF252525

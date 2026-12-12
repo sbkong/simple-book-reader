@@ -27,7 +27,7 @@ import com.irochi.simplebookreader.domain.annotation.BoxSide
  * and goes when its own close button is touched or another tool is taken.
  */
 @Composable
-internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () -> Unit) {
+internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, narrow: Boolean = false, rows: @Composable () -> Unit) {
     val gap = with(LocalDensity.current) { GAP.dp.roundToPx() }
     Popup(
         popupPositionProvider = remember(side, gap) { BesideTheBox(side, gap) },
@@ -35,12 +35,15 @@ internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () 
         properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
-            modifier = Modifier.width(PANEL.dp).testTag(AnnotateTags.SETTINGS),
+            shape = RoundedCornerShape(ROUND.dp),
+            color = panelLook().panel,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .padding(SHADOW.dp)
+                .width((if (narrow) BAR else PANEL).dp)
+                .testTag(AnnotateTags.SETTINGS),
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) { rows() }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) { rows() }
         }
     }
 }
@@ -75,5 +78,9 @@ internal fun placeBeside(side: BoxSide, around: Around, panel: IntSize): IntOffs
     return IntOffset(wanted.x.coerceIn(0, furthestRight), wanted.y.coerceIn(0, furthestDown))
 }
 
-private const val PANEL = 330
-private const val GAP = 6
+private const val PANEL = 300
+private const val ROUND = 28
+
+/** Room around a panel for its shadow, which a popup would otherwise cut off. */
+private const val SHADOW = 6
+private const val GAP = 8

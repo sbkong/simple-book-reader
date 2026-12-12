@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,8 @@ import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolGlyph
-import com.irochi.simplebookreader.app.annotate.picture
+import com.irochi.simplebookreader.app.annotate.art
+import com.irochi.simplebookreader.app.annotate.drawPen
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.MoreTools
@@ -99,12 +101,17 @@ class ToolDrawingTest {
 
     @Test
     fun everyPictureOnTheToolBoxDrawsSomethingAndATapeShowsItsColour() {
-        val onButtons = Glyph.entries.filter { glyph -> PenKind.entries.none { it.picture == glyph } }
+        val onButtons = Glyph.entries
         compose.setContent {
             Column {
-                onButtons.forEach { glyph ->
-                    Box(Modifier.size(26.dp).background(Color.White).testTag("glyph-$glyph")) {
-                        ToolGlyph(glyph, Color(0xFFF57C00))
+                // A few to a row, so that every one of them is on the screen.
+                onButtons.chunked(8).forEach { some ->
+                    Row {
+                        some.forEach { glyph ->
+                            Box(Modifier.size(26.dp).background(Color.White).testTag("glyph-$glyph")) {
+                                ToolGlyph(glyph, Color(0xFFF57C00))
+                            }
+                        }
                     }
                 }
             }
@@ -234,8 +241,8 @@ class ToolDrawingTest {
         compose.setContent {
             Row {
                 PenKind.entries.forEach { kind ->
-                    Box(Modifier.size(44.dp, 88.dp).background(Color.White).testTag("pen-$kind")) {
-                        ToolGlyph(kind.picture, Color(0xFFF57C00), Modifier.size(44.dp, 88.dp))
+                    Box(Modifier.size(36.dp, 79.dp).background(Color.White).testTag("pen-$kind")) {
+                        Canvas(Modifier.matchParentSize()) { drawPen(kind.art, Color(0xFFF57C00), filled = 1f) }
                     }
                 }
             }

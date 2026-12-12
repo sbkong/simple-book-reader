@@ -1,57 +1,86 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.irochi.simplebookreader.app.R
-import com.irochi.simplebookreader.domain.annotation.Nib
-import kotlin.math.roundToInt
 
-/** The top of a panel: what it is for, anything it offers beside that, and the button that closes it. */
+/**
+ * The top of a panel: what it is for, anything it offers [beside] that, and at the [far] end
+ * anything that goes before the button that closes it.
+ */
 @Composable
-internal fun PanelTitle(name: Int?, onClose: () -> Unit, beside: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (name != null) Text(stringResource(name), style = MaterialTheme.typography.titleMedium)
+internal fun PanelTitle(
+    name: Int?,
+    onClose: () -> Unit,
+    beside: @Composable RowScope.() -> Unit = {},
+    far: @Composable RowScope.() -> Unit = {},
+) {
+    val look = panelLook()
+    Row(
+        Modifier.fillMaxWidth().padding(start = PANEL_EDGE.dp, end = PANEL_EDGE.dp, top = 12.dp).height(TITLE.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (name != null) Text(stringResource(name), color = look.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         beside()
         Box(Modifier.weight(1f))
-        IconButton(onClose, Modifier.testTag(AnnotateTags.SETTINGS_CLOSE)) {
-            Icon(Icons.Filled.Close, stringResource(R.string.settings_close))
-        }
+        far()
+        RoundButton(Glyph.CLOSE, R.string.settings_close, AnnotateTags.SETTINGS_CLOSE, look.track, onClose)
     }
+}
+
+/** A small round button with a picture on it, on a back of its own or on none. */
+@Composable
+internal fun RoundButton(
+    glyph: Glyph,
+    name: Int,
+    tag: String,
+    back: Color? = null,
+    onClick: () -> Unit,
+) {
+    val says = stringResource(name)
+    Box(
+        Modifier
+            .size(ROUND.dp)
+            .clip(CircleShape)
+            .background(back ?: Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .semantics { contentDescription = says },
+        contentAlignment = Alignment.Center,
+    ) { ToolGlyph(glyph, tint = panelLook().ink, modifier = Modifier.size(if (back == null) GLYPH.dp else SMALL.dp)) }
 }
 
 /** Something that is on or off. */
@@ -61,12 +90,25 @@ internal fun Choice(name: Int, tag: String, on: Boolean, onChange: (Boolean) -> 
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(on, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .heightIn(min = PANEL_ROW.dp)
+            .padding(horizontal = PANEL_EDGE.dp, vertical = 6.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(name), Modifier.weight(1f).padding(end = 12.dp))
-        Switch(checked = on, onCheckedChange = null)
+        Text(stringResource(name), Modifier.weight(1f).padding(end = 12.dp), color = panelLook().ink, fontSize = 15.sp)
+        OnOff(on)
+    }
+}
+
+/** A switch: a pill that is blue when on and grey when off, with a white knob that slides across. */
+@Composable
+private fun OnOff(on: Boolean) {
+    val look = panelLook()
+    val back by animateColorAsState(if (on) look.on else look.off, label = "switch")
+    val across by animateDpAsState(if (on) (SWITCH_WIDE - SWITCH_TALL).dp else 0.dp, label = "knob")
+    Box(Modifier.size(SWITCH_WIDE.dp, SWITCH_TALL.dp).clip(CircleShape).background(back)) {
+        val knob = Modifier.offset(x = across).padding(2.dp).size((SWITCH_TALL - KNOB_EDGE).dp).clip(CircleShape)
+        Box(knob.background(Color.White))
     }
 }
 
@@ -81,77 +123,59 @@ internal class Way(
 
 @Composable
 internal fun Ways(ways: List<Way>) {
+    val look = panelLook()
     ways.forEach { way ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectable(way.chosen, role = Role.RadioButton, onClick = way.onChoose)
-                .padding(horizontal = 12.dp, vertical = 2.dp)
+                .heightIn(min = PANEL_ROW.dp)
+                .padding(horizontal = PANEL_EDGE.dp)
                 .testTag(way.tag),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RadioButton(selected = way.chosen, onClick = null, modifier = Modifier.padding(12.dp))
-            way.glyph?.let { ToolGlyph(it, modifier = Modifier.padding(end = 12.dp).size(GLYPH.dp)) }
-            Text(stringResource(way.name))
+            Round(way.chosen)
+            way.glyph?.let { ToolGlyph(it, tint = look.ink, modifier = Modifier.padding(start = 14.dp).size(GLYPH.dp)) }
+            Text(stringResource(way.name), Modifier.padding(start = 14.dp), color = look.ink, fontSize = 15.sp)
         }
     }
 }
 
-/** Something done at once and for the whole page, set off from the choices above it by a line. */
+/** A radio button: a ring, blue with a blue dot in it when it is the one chosen. */
+@Composable
+private fun Round(chosen: Boolean) {
+    val look = panelLook()
+    Canvas(Modifier.size(RADIO.dp)) {
+        val ring = if (chosen) look.on else look.off
+        drawCircle(ring, size.minDimension / 2 - RING.dp.toPx() / 2, style = Stroke(RING.dp.toPx()))
+        if (chosen) drawCircle(look.on, size.minDimension * DOT_OF_RADIO)
+    }
+}
+
+/** Something done at once and for the whole page, set off from the choices above it by a dotted line. */
 @Composable
 internal fun Deed(name: Int, tag: String, onDo: () -> Unit) {
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-    TextButton(onDo, Modifier.fillMaxWidth().testTag(tag)) {
-        Text(stringResource(name), style = MaterialTheme.typography.titleMedium)
+    val look = panelLook()
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = PANEL_EDGE.dp, vertical = 8.dp).height(1.dp)) {
+        val dots = PathEffect.dashPathEffect(floatArrayOf(DOTTED.dp.toPx(), DOTTED.dp.toPx()))
+        drawLine(look.faint, Offset.Zero, Offset(size.width, 0f), size.height, pathEffect = dots)
     }
+    Box(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onDo).heightIn(min = PANEL_ROW.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(name), color = look.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }
 
-/** What a slider is for and how it is found: its name for screen readers, and its tag for tests. */
-internal class Sliding(val name: Int, val tag: String)
-
-/**
- * A size or a strength from 1 to 100, set by sliding or a step at a time with the buttons at its
- * ends. The number rides on the thumb. [onChange] is told once the finger lets go, or at each
- * step, so that one change of setting is made of one slide.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
-    val range = Nib.SIZES.first.toFloat()..Nib.SIZES.last.toFloat()
-    val handle = remember(value) { SliderState(value.toFloat(), NO_STEPS, range) }
-    val name = stringResource(sliding.name)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        StepButton("\u2212", sliding.tag + LESS) { onChange(stepped(value, -1)) }
-        Slider(
-            state = handle,
-            onValueChange = { handle.value = it },
-            onValueChangeFinished = { onChange(handle.value.roundToInt()) },
-            modifier = Modifier.weight(1f).testTag(sliding.tag).semantics { contentDescription = name },
-            thumb = { Thumb(it.value.roundToInt()) },
-        )
-        StepButton("+", sliding.tag + MORE) { onChange(stepped(value, 1)) }
-    }
-}
-
-@Composable
-private fun StepButton(sign: String, tag: String, onStep: () -> Unit) {
-    TextButton(onStep, Modifier.width(STEP_BUTTON.dp).testTag(tag)) { Text(sign) }
-}
-
-/** One step up or down from [value], never past either end. */
-internal fun stepped(value: Int, by: Int): Int = (value + by).coerceIn(Nib.SIZES)
-
-@Composable
-private fun Thumb(value: Int) {
-    Surface(shape = CircleShape, shadowElevation = 2.dp, modifier = Modifier.size(THUMB.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(value.toString(), style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-internal const val LESS = "-less"
-internal const val MORE = "-more"
-private const val NO_STEPS = 0
-private const val STEP_BUTTON = 44
-private const val THUMB = 34
+/** How far a panel's rows keep from its sides. */
+internal const val PANEL_EDGE = 24
+internal const val PANEL_ROW = 48
+private const val TITLE = 40
+private const val ROUND = 28
+private const val SMALL = 14
+private const val SWITCH_WIDE = 34
+private const val SWITCH_TALL = 20
+private const val KNOB_EDGE = 4
+private const val RADIO = 20
+private const val RING = 1.5f
+private const val DOT_OF_RADIO = 0.27f
+private const val DOTTED = 2

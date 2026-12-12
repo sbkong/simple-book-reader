@@ -50,8 +50,8 @@ class PensTest {
     }
 
     @Test
-    fun `a pencil never marks as solidly as ink and every other pen does`() {
-        val pencil = Pens(penType = PenKind.PENCIL).with(PenKind.PENCIL, Nib(red, 12)).pen(points)
+    fun `a pencil marks as strongly as it is set and at first less solidly than ink`() {
+        val pencil = Pens(penType = PenKind.PENCIL).with(PenKind.PENCIL, Nib(red, 12, 75)).pen(points)
         val ballpoint = Pens(penType = PenKind.BALLPOINT).with(PenKind.BALLPOINT, Nib(red, 12)).pen(points)
 
         assertEquals(InkColor(0xBFD32F2F.toInt()), pencil.color)

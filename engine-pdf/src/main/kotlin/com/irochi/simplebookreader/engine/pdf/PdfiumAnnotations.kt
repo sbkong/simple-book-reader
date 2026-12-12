@@ -19,17 +19,13 @@ private const val ALPHA_SHIFT = 24
 private const val BOX_EDGES = 4
 
 /** Adds the annotation to the open document. Nothing reaches the file until [saveTo]. */
-internal fun PdfiumDocument.add(annotation: PageAnnotation): Boolean = locked { handle ->
+internal fun PdfiumDocument.add(annotation: PageAnnotation): Boolean =
+    if (annotation is PageAnnotation.Ink) addInk(annotation) else addMark(annotation)
+
+private fun PdfiumDocument.addMark(annotation: PageAnnotation): Boolean = locked { handle ->
     val page = annotation.page.value
     when (annotation) {
-        is PageAnnotation.Ink -> PdfiumAnnotationNative.addInk(
-            handle,
-            page,
-            annotation.stroke.points.flatMap { listOf(it.x, it.y) }.toFloatArray(),
-            annotation.stroke.color.argb,
-            annotation.stroke.widths.first(),
-            annotation.stroke.widths.takeIf { annotation.stroke.variesInWidth }?.toFloatArray(),
-        )
+        is PageAnnotation.Ink -> false
         is PageAnnotation.Highlight -> PdfiumAnnotationNative.addHighlight(
             handle,
             page,
