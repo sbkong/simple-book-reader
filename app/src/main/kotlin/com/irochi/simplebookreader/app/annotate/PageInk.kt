@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.annotate
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,23 +34,34 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
  * [part] is the part of the page the picture shows, so a touch lands on the right spot of the page.
  */
 @Composable
-fun PageInk(page: PageIndex, part: ContentBounds, ink: InkLayer, modifier: Modifier = Modifier) {
+fun PageInk(
+    page: PageIndex,
+    part: ContentBounds,
+    ink: InkLayer,
+    modifier: Modifier = Modifier,
+    dry: Boolean = true,
+) {
     var live by remember { mutableStateOf(emptyList<Offset>()) }
     val tool = ink.state.tool
     val place = PagePlacement(part)
     val pens = ink.state.pens
     val finger = FingerOn(page, place, ink, pens)
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
-    val picked = ink.state.selection?.takeIf { it.page == page }
     val drawn = ink.state.drafts.pending
-    val shown = remember(drawn, picked, ink.state.tapesLifted) { shownOn(page, ink.state) }
     val taps = Modifier.tapeTaps(active = tool == Tool.NONE, where = Triple(page, part, drawn), finger = finger)
     Box(modifier.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
-        DryInk(Dry(shown, place, hands.ordinaryLine(live)), pens)
+        DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live)), pens)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
-        if (tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink))
+        Picking(page, place, ink)
     }
+}
+
+/** With the selection tool in hand, where lines are picked out and what is picked on this page is moved. */
+@Composable
+private fun BoxScope.Picking(page: PageIndex, place: PagePlacement, ink: InkLayer) {
+    val picked = ink.state.selection?.takeIf { it.page == page }
+    if (ink.state.tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink))
 }
 
 /**
@@ -75,13 +85,6 @@ private fun Modifier.tapeTaps(active: Boolean, where: Any, finger: FingerOn): Mo
             }
         }
     }
-
-/** What is drawn on a page as it stands, for a page on its way in or out, which takes no touches. */
-@Composable
-fun StillInk(page: PageIndex, part: ContentBounds, state: DeskState, modifier: Modifier = Modifier) {
-    val shown = remember(state.drafts.pending, state.tapesLifted) { shownOn(page, state) }
-    Box(modifier) { DryInk(Dry(shown, PagePlacement(part), live = null), state.pens) }
-}
 
 /**
  * Who takes the pen for the tool in hand: the low-latency surface takes the pen and the
@@ -145,17 +148,6 @@ private fun BoxScope.FingerArea(
             }
         },
     )
-}
-
-/** What has been drawn and not yet saved, and the line a finger is drawing the ordinary way. */
-private class Dry(val waiting: List<PageAnnotation>, val place: PagePlacement, val live: Pair<List<Offset>, Tool>?)
-
-@Composable
-private fun BoxScope.DryInk(dry: Dry, pens: Pens) {
-    Canvas(Modifier.matchParentSize()) {
-        dry.waiting.forEach { draw(it, dry.place) }
-        drawLive(dry.live, pens, dry.place)
-    }
 }
 
 private val FAMILIES = mapOf(Tool.HIGHLIGHTER to LineFamily.MARKER, Tool.TAPE to LineFamily.TAPE)
