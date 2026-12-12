@@ -40,6 +40,9 @@ enum class PenKind(val family: LineFamily) {
     TAPE(LineFamily.TAPE),
     ;
 
+    /** Whether the reader chooses what kind of line this pen draws: the ballpoint and the pencil. */
+    val lined: Boolean get() = this == BALLPOINT || this == PENCIL
+
     companion object {
         fun of(family: LineFamily): List<PenKind> = entries.filter { it.family == family }
     }
@@ -72,10 +75,13 @@ data class Stroke(
     val pressures: List<Float> = emptyList(),
     /** What is printed on the line when it is a tape with a pattern; null for everything else. */
     val pattern: TapePattern? = null,
+    /** Dashes or dots when the line is drawn broken; null for a whole line. */
+    val dash: PenLine? = null,
 ) {
     init {
         require(points.isNotEmpty()) { "A stroke has at least one point" }
         require(widthOfPage > 0f) { "A stroke has a thickness: $widthOfPage" }
+        require(dash == null || dash.broken) { "A stroke is broken into dashes or dots: $dash" }
         checkPressures(pressures, points.size)
     }
 
@@ -125,11 +131,14 @@ private val WEIGHTS = mapOf(
     PenKind.PEN to (PEN_LIGHTEST to PEN_HEAVIEST),
     PenKind.BRUSH to (BRUSH_LIGHTEST to BRUSH_HEAVIEST),
     PenKind.PENCIL to (PENCIL_LIGHTEST to PENCIL_HEAVIEST),
+    PenKind.BALLPOINT to (BALLPOINT_LIGHTEST to BALLPOINT_HEAVIEST),
 )
 private const val PEN_LIGHTEST = 0.4f
 private const val PEN_HEAVIEST = 1.6f
 private const val BRUSH_LIGHTEST = 0.15f
 private const val BRUSH_HEAVIEST = 2.4f
+private const val BALLPOINT_LIGHTEST = 0.7f
+private const val BALLPOINT_HEAVIEST = 1.3f
 private const val PENCIL_LIGHTEST = 0.8f
 private const val PENCIL_HEAVIEST = 1.15f
 

@@ -5,12 +5,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.FavoritePen
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.TapePattern
+import com.irochi.simplebookreader.domain.annotation.PenLine
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.TapePattern
+import com.irochi.simplebookreader.domain.annotation.hex
 import com.irochi.simplebookreader.domain.reading.Paper
 
 /** What drawing on a page can ask for. */
@@ -118,6 +121,14 @@ object AnnotateTags {
 
     const val SETTINGS = "annotate-settings"
     const val SETTINGS_CLOSE = "annotate-settings-close"
+    const val SETTINGS_SMALL = "annotate-settings-small"
+    const val SETTINGS_BAR = "annotate-settings-bar"
+    const val SMALL_PEN = "annotate-small-pen"
+    const val SMALL_COLOR = "annotate-small-color"
+    const val SMALL_SIZE = "annotate-small-size"
+    const val SMALL_OF_SIZE = "annotate-small-of-size"
+    const val SMALL_OF_STRENGTH = "annotate-small-of-strength"
+    const val SMALL_FOLD = "annotate-small-fold"
     const val PALETTE = "annotate-palette"
     const val ANY_COLOR = "annotate-any-color"
     const val PICKER = "annotate-picker"
@@ -142,6 +153,11 @@ object AnnotateTags {
     fun quick(index: Int) = "annotate-quick-$index"
 
     fun palettePage(page: Int) = "annotate-palette-page-$page"
+
+    fun line(line: PenLine) = "annotate-line-${line.name}"
+
+    fun favoriteDrop(pen: FavoritePen) =
+        "annotate-favorite-drop-${pen.kind.name}-${pen.nib.color.hex()}-${pen.nib.size}"
 
     fun kind(kind: PenKind) = "annotate-kind-${kind.name}"
 

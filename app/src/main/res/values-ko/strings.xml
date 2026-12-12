@@ -252,4 +252,13 @@
     <string name="tape_color">색상</string>
     <string name="tape_pattern">패턴</string>
     <string name="quick_size">펜 굵기</string>
+    <string name="slider_less">작게</string>
+    <string name="slider_more">크게</string>
+    <string name="line_fixed">고정 굵기</string>
+    <string name="line_variable">가변 굵기</string>
+    <string name="line_dashed">파선</string>
+    <string name="line_dotted">점선</string>
+    <string name="settings_small">펜 설정 작게</string>
+    <string name="small_color">펜 색상</string>
+    <string name="small_fold">접기</string>
 </resources>

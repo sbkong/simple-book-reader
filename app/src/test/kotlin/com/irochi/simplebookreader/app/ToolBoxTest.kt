@@ -27,11 +27,11 @@ import com.irochi.simplebookreader.app.annotate.PagePlacement
 import com.irochi.simplebookreader.app.annotate.Selection
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.accentOf
+import com.irochi.simplebookreader.app.annotate.art
 import com.irochi.simplebookreader.app.annotate.colorAt
 import com.irochi.simplebookreader.app.annotate.glyph
 import com.irochi.simplebookreader.app.annotate.glyphStrokes
 import com.irochi.simplebookreader.app.annotate.penHas
-import com.irochi.simplebookreader.app.annotate.picture
 import com.irochi.simplebookreader.app.annotate.placeBeside
 import com.irochi.simplebookreader.app.annotate.placesFor
 import com.irochi.simplebookreader.app.annotate.quickChanged
@@ -662,7 +662,7 @@ class ToolBoxTest {
         }
         assertEquals(Glyph.PEN, Tool.PEN.glyph)
         assertEquals(Tool.entries.size - 1, Tool.entries.map { it.glyph }.distinct().size)
-        assertEquals(7, PenKind.entries.map { it.picture }.distinct().size)
+        assertEquals(7, PenKind.entries.map { it.art }.distinct().size)
     }
 
     @Test

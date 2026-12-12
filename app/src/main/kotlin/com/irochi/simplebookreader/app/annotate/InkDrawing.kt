@@ -16,6 +16,7 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.pieces
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /** Converts between spots on the picture and spots on the page it shows a part of. */
@@ -41,6 +42,8 @@ internal class PagePlacement(private val part: ContentBounds) {
 
     /** The page's width divided by its height. */
     fun aspect(picture: IntSize): Float = pageWidth(picture) / (picture.height / part.height)
+
+    fun aspect(picture: Size): Float = pageWidth(picture) / (picture.height / part.height)
 
     /** A move of so many pixels on the picture, as a move on the page. */
     fun moveOnPage(move: Offset, picture: IntSize) = Shift(
@@ -106,10 +109,17 @@ private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
     val pageWidth = place.pageWidth(size)
     when {
         stroke.kind == PenKind.TAPE -> drawTape(Band(stroke, spots, stroke.widthOfPage * pageWidth))
+        stroke.dash != null -> drawBroken(stroke, place)
         stroke.variesInWidth -> drawSwelling(stroke, spots, pageWidth)
         // One thickness all along, which for a slanted nib is not the pen's own but what its slant makes of it.
         else -> drawLine(spots, LineStyle(stroke.color.argb, stroke.widths.first() * pageWidth, capOf(stroke.kind)))
     }
+}
+
+/** A line of dashes or dots, drawn a piece at a time; round ends make a dot of a piece hardly longer than a point. */
+private fun DrawScope.drawBroken(stroke: Stroke, place: PagePlacement) {
+    val style = LineStyle(stroke.color.argb, stroke.widthOfPage * place.pageWidth(size))
+    stroke.pieces(place.aspect(size)).forEach { piece -> drawLine(piece.map { place.onPicture(it, size) }, style) }
 }
 
 /** Drawn piece by piece, each as wide as the line is between its two ends, as a written copy has it. */

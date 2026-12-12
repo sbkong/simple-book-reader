@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.annotate
 import com.irochi.simplebookreader.domain.annotation.Erasable
 import com.irochi.simplebookreader.domain.annotation.FavoritePen
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.Palettes
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.TapePattern
@@ -25,11 +26,17 @@ internal fun Setting.paletteOf(kind: PenKind, pages: List<List<InkColor>> = Pale
 
 internal fun Setting.penOnly(only: Boolean) = desk.set(pens.copy(penOnly = only))
 
-/** Keeps the pen in use, as it is set now, among the favourite pens. */
-internal fun Setting.keepPen() = set(pens.more.keeping(FavoritePen(pens.penType, pens.nibOf(pens.penType))))
+/** Keeps the pen or the highlighter in use, as it is set now, among the favourite pens. */
+internal fun Setting.keepPen(family: LineFamily = LineFamily.PEN) =
+    set(pens.more.keeping(FavoritePen(kindOf(family), pens.nibOf(kindOf(family)))))
 
-/** Takes up a favourite pen: its kind comes into use, set as it was kept. */
-internal fun Setting.takeUp(pen: FavoritePen) = desk.set(pens.with(pen.kind, pen.nib).copy(penType = pen.kind))
+/** Takes up a favourite pen: its kind comes into use, set as it was kept, and its tool comes into hand. */
+internal fun Setting.takeUp(pen: FavoritePen) {
+    val marker = pen.kind.family == LineFamily.MARKER
+    val set = pens.with(pen.kind, pen.nib)
+    desk.set(if (marker) set.copy(markerType = pen.kind) else set.copy(penType = pen.kind))
+    desk.pick(if (marker) Tool.HIGHLIGHTER else Tool.PEN)
+}
 
 /** The eraser takes whole lines, or with [cuts] only the part under it. */
 internal fun Setting.cut(cuts: Boolean) = desk.set(pens.copy(eraserCuts = cuts))

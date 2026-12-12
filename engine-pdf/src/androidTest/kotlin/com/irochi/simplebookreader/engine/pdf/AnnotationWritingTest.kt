@@ -9,6 +9,7 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.PenLine
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.PixelSize
@@ -332,6 +333,24 @@ class AnnotationWritingTest {
             assertEquals(0, open.annotations.on(PageIndex(0)).size)
             val drawn = checkNotNull(open.pages.render(PageIndex(0), PixelSize(400, 566)))
             assertTrue((0 until drawn.width).none { x -> thicknessAt(drawn, x) > 0 })
+        }
+    }
+
+    @Test
+    fun aDashedLineIsWrittenAsOneLineForEachDashSoThatAnyViewerShowsItBroken() = runTest {
+        val book = freshBook("dashes.pdf")
+        val across = listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))
+        val line = Stroke(across, red, 0.01f, PenKind.BALLPOINT, dash = PenLine.DASHED)
+        val dashed = PageAnnotation.Ink(PageIndex(0), line)
+        val copy = File(book.parentFile, "dashes-out.pdf")
+
+        val written = PdfBook(book.path).use { it.annotations.copyTo(copy.path, emptySet(), listOf(dashed)) }
+
+        assertTrue(written)
+        PdfBook(copy.path).use { made ->
+            val lines = made.annotations.on(PageIndex(0)).map { it.annotation }
+            assertEquals("0.6 of the width, in runs of 0.04 with 0.03 between", 9, lines.size)
+            assertTrue(lines.all { it is PageAnnotation.Ink })
         }
     }
 

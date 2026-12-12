@@ -70,7 +70,7 @@ internal class Look(
 @Composable
 internal fun BoxButton(look: Look, onClick: () -> Unit) {
     val name = stringResource(look.name)
-    val back = if (look.chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val back = if (look.chosen) panelLook().chosen else Color.Transparent
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
@@ -85,9 +85,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            ToolGlyph(look.glyph, look.accent)
-        }
+        ToolGlyph(look.glyph, look.accent, tint = panelLook().ink)
     }
 }
 
@@ -113,7 +111,7 @@ private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @
             .then(if (tag == null) Modifier else Modifier.testTag(tag))
             .semantics { contentDescription = says },
         contentAlignment = Alignment.Center,
-    ) { picture() }
+    ) { CompositionLocalProvider(LocalContentColor provides panelLook().ink) { picture() } }
 }
 
 internal const val BUTTON = 44

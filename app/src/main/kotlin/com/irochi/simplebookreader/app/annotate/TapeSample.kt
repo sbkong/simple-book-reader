@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +34,7 @@ internal fun TapeSample(pattern: TapePattern?, color: InkColor) {
             .padding(horizontal = 20.dp, vertical = 4.dp)
             .height(SAMPLE_HEIGHT.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(panelLook().track)
             .testTag(AnnotateTags.TAPE_SAMPLE),
     ) {
         Canvas(Modifier.fillMaxWidth().height(SAMPLE_HEIGHT.dp)) {
@@ -48,7 +47,7 @@ internal fun TapeSample(pattern: TapePattern?, color: InkColor) {
 /** A pattern to choose, drawn as a piece of the tape it makes. */
 @Composable
 internal fun PatternSwatch(pattern: TapePattern, inUse: Boolean, onChoose: () -> Unit) {
-    val frame = if (inUse) MaterialTheme.colorScheme.onSurface else Color.Transparent
+    val frame = if (inUse) panelLook().ink else Color.Transparent
     Canvas(
         Modifier
             .size(SWATCH_WIDTH.dp, SWATCH_HEIGHT.dp)

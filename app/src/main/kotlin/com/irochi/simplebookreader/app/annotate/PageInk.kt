@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -121,20 +122,22 @@ private fun BoxScope.FingerArea(
     onLive: (List<Offset>) -> Unit,
 ) {
     var live by remember { mutableStateOf(emptyList<Offset>()) }
+    // The pens as they are set when the finger lifts, not as they were when it first touched this page.
+    val now by rememberUpdatedState(finger)
     Box(
         Modifier.matchParentSize().pointerInput(tool, where) {
             when (tool) {
                 Tool.NONE -> Unit
-                Tool.NOTE -> detectTapGestures { finger.pinNote(it, size) }
+                Tool.NOTE -> detectTapGestures { now.pinNote(it, size) }
                 else -> trackFinger(
                     onMove = { spot ->
                         live = live + spot
                         onLive(live)
-                        finger.touched(tool, Rubbing(spot, starts = live.size == 1), size)
+                        now.touched(tool, Rubbing(spot, starts = live.size == 1), size)
                     },
                     onEnd = { lifted ->
                         // A line the page was moved out from under is not kept.
-                        if (lifted) finger.lift(tool, DrawnLine(live), size)
+                        if (lifted) now.lift(tool, DrawnLine(live), size)
                         live = emptyList()
                         onLive(live)
                     },
