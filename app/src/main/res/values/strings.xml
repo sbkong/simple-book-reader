@@ -64,7 +64,8 @@
     <string name="search_running">Searching…</string>
     <string name="search_none">Nothing found.</string>
     <string name="book_pages_tab">Pages</string>
-    <string name="annotate">Annotate</string>
+    <string name="mode_reading">Reading: touch to annotate</string>
+    <string name="mode_annotating">Annotating: touch to read</string>
     <string name="tool_pen">Pen</string>
     <string name="tool_highlighter">Highlighter</string>
     <string name="tool_text_highlighter">Highlight text</string>

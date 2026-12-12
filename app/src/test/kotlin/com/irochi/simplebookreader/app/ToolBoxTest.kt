@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -148,6 +149,24 @@ class ToolBoxTest {
     private fun tapPage(x: Float, y: Float) {
         firstPage().performTouchInput { click(Offset(width * x, height * y)) }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun theModeButtonShowsAnOpenBookWhileReadingAndAPencilWhileAnnotating() {
+        show(annotating = false)
+        val reading = context.getString(R.string.mode_reading)
+        val annotating = context.getString(R.string.mode_annotating)
+        compose.onNodeWithContentDescription(reading).assertIsDisplayed()
+        compose.onNodeWithContentDescription(annotating).assertDoesNotExist()
+
+        touch(AnnotateTags.TOGGLE, scroll = false)
+        compose.onNodeWithContentDescription(annotating).assertIsDisplayed()
+        compose.onNodeWithContentDescription(reading).assertDoesNotExist()
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertIsDisplayed()
+
+        touch(AnnotateTags.TOGGLE, scroll = false)
+        compose.onNodeWithContentDescription(reading).assertIsDisplayed()
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertDoesNotExist()
     }
 
     @Test

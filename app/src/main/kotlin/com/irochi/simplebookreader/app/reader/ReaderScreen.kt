@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -36,6 +34,7 @@ import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
+import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.SelectionSpot
@@ -133,7 +132,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         options = {
             val toggle: () -> Unit = { if (annotating.on) annotating.finish() else annotating.start() }
             IconButton(onClick = toggle, Modifier.testTag(AnnotateTags.TOGGLE)) {
-                Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
+                ModeIcon(annotating.on)
             }
             ZoomLockButton(reading.layout, zoomSeen, viewModel)
             val export: () -> Unit = {

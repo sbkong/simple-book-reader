@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.domain.annotation.DrawnOnScreen
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.reading.Side
@@ -214,7 +214,7 @@ internal fun InkButton(inking: Inking) {
     val (ink, _) = inking.ready ?: return
     val toggle: () -> Unit = { if (inking.state.on) ink.finish() else ink.start() }
     IconButton(onClick = toggle, modifier = Modifier.testTag(EpubTags.INK)) {
-        Icon(Icons.Filled.Edit, stringResource(R.string.annotate))
+        ModeIcon(inking.state.on)
     }
 }
 

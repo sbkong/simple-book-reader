@@ -57,7 +57,8 @@
     <string name="search_running">찾는 중…</string>
     <string name="search_none">찾지 못했어요.</string>
     <string name="book_pages_tab">쪽 미리보기</string>
-    <string name="annotate">필기</string>
+    <string name="mode_reading">읽기 모드 (누르면 필기)</string>
+    <string name="mode_annotating">필기 모드 (누르면 읽기)</string>
     <string name="tool_pen">펜</string>
     <string name="tool_highlighter">형광펜</string>
     <string name="tool_text_highlighter">글자 형광펜</string>
