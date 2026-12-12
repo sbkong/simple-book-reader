@@ -204,14 +204,17 @@ private class FingerOn(
      * tape in hand turns over the tape touched.
      */
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
-        val points = drawn.spots.map { place.onPage(it, picture) }
         val first = drawn.spots.firstOrNull() ?: return
         // A mere touch on a tape turns the tape over, whatever is in hand; with the tape in hand a touch lays nothing.
         val touch = isTouch(drawn.spots, place.pageWidth(picture)) && (tool == Tool.TAPE || onTape(first, picture))
-        if (touch) {
-            flipTape(first, picture)
-        } else if (points.size >= 2) {
-            finish(tool, LinePoints(page, points, drawn.pressures, place.aspect(picture)), Drawing(actions, pens))
+        if (touch) flipTape(first, picture) else partsInside(drawn, picture).forEach { keep(tool, it, picture) }
+    }
+
+    /** Keeps a stretch of a line that lies on this page; a pen that ran off the page drew the rest on nothing. */
+    private fun keep(tool: Tool, part: DrawnLine, picture: IntSize) {
+        val points = part.spots.map { place.onPage(it, picture) }
+        if (points.size >= 2) {
+            finish(tool, LinePoints(page, points, part.pressures, place.aspect(picture)), Drawing(actions, pens))
         }
     }
 }
