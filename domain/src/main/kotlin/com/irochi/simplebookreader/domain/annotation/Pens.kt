@@ -42,6 +42,8 @@ data class Pens(
     val penStarts: Boolean = true,
     /** A pen turns the pages of a book being read, as a finger does. Without, it is kept for writing. */
     val penTurns: Boolean = true,
+    /** A pen swiping in from the side of the screen goes back, as the device has a finger do. Without, it does not. */
+    val penGoesBack: Boolean = true,
     /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
     val eraserCuts: Boolean = false,
     /** The other tools, and where the tool box is. */

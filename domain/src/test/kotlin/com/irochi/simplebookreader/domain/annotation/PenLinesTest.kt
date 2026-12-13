@@ -170,6 +170,15 @@ class PenLinesTest {
     }
 
     @Test
+    fun `a pen goes back by a swipe from the side unless the reader refuses it that, and the choice is kept`() {
+        assertTrue(Pens().penGoesBack)
+        assertTrue(decodedPens(Pens().encoded()).penGoesBack)
+        assertEquals(false, decodedPens(Pens(penGoesBack = false).encoded()).penGoesBack)
+        assertTrue(decodedPens(Pens(penTurns = false).encoded()).penGoesBack, "it is a choice of its own")
+        assertTrue(decodedPens("back=perhaps").penGoesBack, "what is not understood is as at first")
+    }
+
+    @Test
     fun `a dashed line waiting to be saved is read back dashed`() {
         val dashed = PageAnnotation.Ink(PageIndex(2), Stroke(across, ink, 0.01f, PenKind.PENCIL, dash = PenLine.DOTTED))
         val whole = PageAnnotation.Ink(PageIndex(2), Stroke(across, ink, 0.01f, PenKind.PENCIL))
