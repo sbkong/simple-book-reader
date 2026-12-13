@@ -25,4 +25,22 @@ interface ReaderGestureHandler {
 
     /** The fingers lifted without turning the page: pages that followed a finger fall back. */
     fun letGo() = Unit
+
+    /** What a pen on the page is for just now. */
+    fun pen(): PenOnPage = PenOnPage.TURNS
+}
+
+/** What a pen on the page is for. */
+enum class PenOnPage {
+    /** Nothing of its own: it turns pages as a finger does. */
+    TURNS,
+
+    /** Touching the page with it begins annotating, so it turns nothing. */
+    BEGINS,
+
+    /**
+     * It is writing: it turns nothing, and neither does the hand that rests beside it. A finger
+     * turns pages only when the pen has been away a while, and by a tap only when the tap is quick.
+     */
+    WRITES,
 }

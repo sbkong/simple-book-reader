@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -7,6 +8,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -48,9 +53,15 @@ fun PageInk(
     val finger = FingerOn(page, place, ink, pens)
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
     val drawn = ink.state.drafts.pending
+    val begun = remember { mutableStateOf(emptyList<Offset>()) }
+    val beginning = Beginning(finger, ink)
     val taps = Modifier.tapeTaps(active = tool == Tool.NONE, where = Triple(page, part, drawn), finger = finger)
-    Box(modifier.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
+    // First in line, so that it stays as it is while the others come and go with the tool: it is
+    // in the middle of following the pen when the tool comes into hand.
+    val first = modifier.penBegins(page to part, beginning, begun)
+    Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
         DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live)), pens)
+        BegunLine(begun.value, beginning, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
         Picking(page, place, ink)
@@ -110,7 +121,7 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
             val pressed = tool == Tool.PEN && finger.pens.pen(TWO_SPOTS, HALF_PRESSED).pressures.isNotEmpty()
             val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, pressed)
-            val line = look.copy(penOnly = finger.pens.penOnly)
+            val line = look.copy(penOnly = finger.penAlone)
             wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
         }
     }
@@ -133,6 +144,7 @@ private fun BoxScope.FingerArea(
                 Tool.NONE -> Unit
                 Tool.NOTE -> detectTapGestures { now.pinNote(it, size) }
                 else -> trackFinger(
+                    takes = { now.draws(it.type) },
                     onMove = { spot ->
                         live = live + spot
                         onLive(live)
@@ -165,6 +177,12 @@ private class FingerOn(
     val pens: Pens,
 ) {
     private val actions = ink.actions
+
+    /** Only a pen draws: the reader set it so, or annotating began with the pen and fingers are left to turn pages. */
+    val penAlone: Boolean get() = pens.penOnly || ink.pen.writesAlone
+
+    /** Whether a touch of this kind draws: any does, unless only a pen may. */
+    fun draws(touch: PointerType): Boolean = !penAlone || touch == PointerType.Stylus || touch == PointerType.Eraser
 
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
@@ -212,12 +230,81 @@ private class FingerOn(
 }
 
 /**
+ * A pen that touches a page being read begins annotating, if the reader wants that, and draws its
+ * line. The surface that draws under the pen is not there yet when it lands, so this first line is
+ * followed here and drawn the ordinary way; the pen's next line finds the surface in place.
+ */
+private class Beginning(private val finger: FingerOn, private val ink: InkLayer) {
+    /**
+     * The tool the pen's line is drawn with: the one annotating begins with. It is known before
+     * the page has been told that annotating began, which a quick line is over before.
+     */
+    val tool: Tool get() = ink.state.tool.takeIf { it != Tool.NONE } ?: ink.state.startingTool
+    val pens: Pens get() = ink.state.pens
+
+    /**
+     * The tip of a pen, with its button not held, on a page being read. A pen's eraser end or
+     * held button means rubbing out, and a pen on a tape means turning the tape over.
+     */
+    fun takes(down: PointerInputChange, buttonHeld: Boolean, picture: IntSize): Boolean {
+        val asked = ink.pen.onBegin != null && ink.state.tool == Tool.NONE && pens.penStarts
+        val tip = down.type == PointerType.Stylus && !buttonHeld
+        return asked && tip && !finger.onTape(down.position, picture)
+    }
+
+    fun begin() {
+        ink.pen.onBegin?.invoke()
+    }
+
+    /** The line the pen drew while annotating began, kept if the tool that came into hand draws lines. */
+    fun keep(drawn: DrawnLine, picture: IntSize) {
+        if (tool.drawsLines) finger.lift(tool, drawn, picture)
+    }
+}
+
+/**
+ * Follows a pen that begins annotating by touching the page, and keeps the line it draws in [line]
+ * while it draws. It is put on the page's layer itself, under everything else that takes touches.
+ */
+@Composable
+private fun Modifier.penBegins(where: Any, beginning: Beginning, line: MutableState<List<Offset>>): Modifier {
+    val now by rememberUpdatedState(beginning)
+    return pointerInput(where) {
+        trackFinger(
+            takes = { now.takes(it, currentEvent.buttons.isPrimaryPressed, size) },
+            onMove = { spot ->
+                if (line.value.isEmpty()) now.begin()
+                line.value += spot
+            },
+            onEnd = { lifted ->
+                if (lifted) now.keep(DrawnLine(line.value), size)
+                line.value = emptyList()
+            },
+        )
+    }
+}
+
+/** The line of a pen that is beginning to annotate, drawn the ordinary way while it is drawn. */
+@Composable
+private fun BoxScope.BegunLine(line: List<Offset>, beginning: Beginning, place: PagePlacement) {
+    Canvas(Modifier.matchParentSize()) {
+        drawLive((line to beginning.tool).takeIf { beginning.tool.drawsLines }, beginning.pens, place)
+    }
+}
+
+/**
  * Follows one finger from the moment it touches until it lifts. The first spot is where it lands,
  * not where it has moved far enough to count as a drag, so a line starts exactly under the finger.
  */
-internal suspend fun PointerInputScope.trackFinger(onMove: (Offset) -> Unit, onEnd: (lifted: Boolean) -> Unit) {
+internal suspend fun PointerInputScope.trackFinger(
+    takes: AwaitPointerEventScope.(PointerInputChange) -> Boolean = { true },
+    onMove: (Offset) -> Unit,
+    onEnd: (lifted: Boolean) -> Unit,
+) {
     awaitEachGesture {
         val down = awaitFirstDown()
+        // A touch that is not taken is left alone, for whoever else may want it, until it has lifted.
+        if (!takes(down)) return@awaitEachGesture
         onMove(down.position)
         var step = Step.MOVED
         while (step == Step.MOVED) step = followStep(down.id, onMove)

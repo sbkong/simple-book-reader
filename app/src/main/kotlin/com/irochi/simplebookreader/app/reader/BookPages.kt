@@ -93,14 +93,15 @@ private fun TurnedPages(
             delay(SETTLE_MILLIS)
             value = zoom.scale
         }
-        val gestures = TurnedHands(Zoomed(zoomed, frame, layout), turning, scene)
+        val gestures = TurnedHands(Zoomed(zoomed, frame, layout), turning, scene, penOn(ink))
         val percent = stringResource(R.string.reader_zoom_percent, (zoom.scale * PERCENT).roundToInt())
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // While a tool is in hand one finger draws, so the page is moved with two.
+                // While a tool is in hand one finger draws, so the page is moved with two; unless only the
+                // pen draws because annotating began with it, and fingers are left to read with.
                 .then(
-                    if (ink.state.tool == Tool.NONE) {
+                    if (ink.state.tool == Tool.NONE || ink.pen.writesAlone) {
                         Modifier.readerGestures(gestures)
                     } else {
                         Modifier.twoFingerGestures(gestures)
@@ -154,6 +155,13 @@ private fun sceneOf(reading: ReaderState.Reading): TurnScene {
     return TurnScene(turn, viewsAround(turn, reading, effect), effect, layout.direction.forwardSide)
 }
 
+/** What a pen on the page is for, as the ink layer has it. */
+private fun penOn(ink: InkLayer): PenOnPage = when {
+    ink.pen.writesAlone -> PenOnPage.WRITES
+    ink.pen.onBegin != null && ink.state.tool == Tool.NONE && ink.state.pens.penStarts -> PenOnPage.BEGINS
+    else -> PenOnPage.TURNS
+}
+
 /** How the pages are enlarged just now, on what, and how the book is laid out. */
 private class Zoomed(val zoom: MutableState<Zoom>, val frame: ZoomFrame, val layout: ReadingLayout) {
     /** A locked page stays put: fingers then only turn it. */
@@ -165,7 +173,10 @@ private class TurnedHands(
     private val zoomed: Zoomed,
     private val turning: PageTurning,
     private val scene: TurnScene,
+    private val pen: PenOnPage,
 ) : ReaderGestureHandler {
+    override fun pen() = pen
+
     override fun transform(pinch: Pinch) {
         if (!zoomed.locked) zoomed.zoom.value = zoomed.zoom.value.changedBy(pinch, zoomed.frame)
     }
@@ -175,7 +186,10 @@ private class TurnedHands(
 
     override fun pageIsWiderThanScreen() = !zoomed.locked && zoomed.zoom.value.overflowsSideways(zoomed.frame)
 
-    override fun tappedMiddle() = turning.onMiddleTap()
+    /** While annotating the bars stay, so a tap in the middle beside a pen that writes changes nothing. */
+    override fun tappedMiddle() {
+        if (pen != PenOnPage.WRITES) turning.onMiddleTap()
+    }
 
     /**
      * Dragging the pages to the left pulls in what lies to the right. A finger that crosses the

@@ -88,6 +88,7 @@ private fun PenSwitches(setting: Setting) {
         setting.straighten(LineFamily.PEN, it)
     }
     Choice(R.string.annotate_pen_only, AnnotateTags.PEN_ONLY, setting.pens.penOnly, setting::penOnly)
+    Choice(R.string.annotate_pen_starts, AnnotateTags.PEN_STARTS, setting.pens.penStarts, setting::penStarts)
 }
 
 @Composable

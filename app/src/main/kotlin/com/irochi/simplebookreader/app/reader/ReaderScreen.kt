@@ -37,6 +37,7 @@ import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
 import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
+import com.irochi.simplebookreader.app.annotate.PenHand
 import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.SelectionSpot
 import com.irochi.simplebookreader.app.annotate.Tool
@@ -151,7 +152,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
                     val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps)
+                    val pen = PenHand(annotating.byPen, annotating::startByPen)
+                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
                     PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
                     FoundBar(finding)
                     if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
@@ -239,13 +241,24 @@ private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) {
     var on by now
         private set
 
+    /** Whether annotating began with a pen touching the page: then only the pen draws, and fingers read. */
+    var byPen by mutableStateOf(false)
+        private set
+
     fun start() {
         on = true
+        byPen = false
         desk.pick(desk.state.value.startingTool)
+    }
+
+    fun startByPen() {
+        start()
+        byPen = true
     }
 
     fun finish() {
         on = false
+        byPen = false
         desk.pick(Tool.NONE)
     }
 }
