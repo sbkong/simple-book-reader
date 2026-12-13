@@ -17,6 +17,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -55,6 +57,7 @@ internal fun ContinuousPages(
             state = list,
             modifier = Modifier
                 .fillMaxSize()
+                .keepingOff(penOn(ink) == PenOnPage.RESTS)
                 // While a tool is in hand one finger draws, so the column is scrolled with two.
                 .then(
                     if (ink.state.tool == Tool.NONE) {
@@ -123,4 +126,22 @@ private const val GAP = 8
 private fun Modifier.taps(onTap: () -> Unit): Modifier {
     val current by rememberUpdatedState(onTap)
     return pointerInput(Unit) { detectTapGestures(onTap = { current() }) }
+}
+
+/**
+ * Takes every touch of a pen before anything in the column sees it, while the pen is [kept] for
+ * writing: it then scrolls nothing and taps nothing.
+ */
+private fun Modifier.keepingOff(kept: Boolean): Modifier = if (!kept) {
+    this
+} else {
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes
+                    .filter { it.type == PointerType.Stylus || it.type == PointerType.Eraser }
+                    .forEach { it.consume() }
+            }
+        }
+    }
 }

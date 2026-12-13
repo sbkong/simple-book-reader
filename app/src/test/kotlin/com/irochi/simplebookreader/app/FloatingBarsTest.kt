@@ -31,8 +31,6 @@ import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
-import com.irochi.simplebookreader.app.reader.justCameTo
-import com.irochi.simplebookreader.app.reader.lingerMillis
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -137,7 +135,7 @@ class FloatingBarsTest {
     }
 
     @Test
-    fun withTheBarsAwayATurnOfThePageShowsWhereTheReaderIsForAMoment() {
+    fun withTheBarsAwayATurnOfThePageBringsNothingBack() {
         show()
         tapMiddle()
         compose.mainClock.autoAdvance = false
@@ -145,53 +143,18 @@ class FloatingBarsTest {
 
         compose.runOnUiThread { viewModel.next() }
         compose.mainClock.advanceTimeBy(300)
-        assertTrue("the place shows after a turn", exists(ReaderTags.PAGE_INDICATOR))
-        assertTrue(exists(ReaderTags.PAGE_SLIDER))
-        assertFalse("the buttons stay away", exists(BookTags.TOP_BAR))
 
-        compose.mainClock.advanceTimeBy(1_400)
-        assertFalse("and is gone a second and a half after it", exists(ReaderTags.PAGE_INDICATOR))
+        assertFalse("where the reader is stays away", exists(ReaderTags.PAGE_INDICATOR))
+        assertFalse(exists(ReaderTags.PAGE_SLIDER))
+        assertFalse(exists(BookTags.TOP_BAR))
     }
 
     @Test
-    fun afterSeveralTurnsInARowThePlaceStaysLonger() {
+    fun theBooksNameIsNotAmongTheFloatingButtons() {
         show()
-        tapMiddle()
-        compose.mainClock.autoAdvance = false
 
-        compose.runOnUiThread { viewModel.next() }
-        compose.mainClock.advanceTimeBy(500)
-        compose.runOnUiThread { viewModel.next() }
-        compose.mainClock.advanceTimeBy(1_800)
-        assertTrue("still there where one turn would have let it go", exists(ReaderTags.PAGE_INDICATOR))
-
-        compose.mainClock.advanceTimeBy(1_200)
-        assertFalse(exists(ReaderTags.PAGE_INDICATOR))
-    }
-
-    @Test
-    fun oneTurnLingersBrieflyAndSeveralLonger() {
-        assertEquals(1_500L, lingerMillis(1))
-        assertEquals(1_500L, lingerMillis(0))
-        assertEquals(2_700L, lingerMillis(2))
-        assertEquals(2_700L, lingerMillis(9))
-    }
-
-    @Test
-    fun thePlaceABookOpensAtIsNotComeTo() {
-        var place by mutableIntStateOf(3)
-        var came by mutableStateOf(false)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { came = justCameTo(place) }
-        compose.mainClock.advanceTimeBy(100)
-        assertFalse(came)
-
-        place = 4
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(100)
-        assertTrue(came)
-        compose.mainClock.advanceTimeBy(1_600)
-        assertFalse(came)
+        compose.onNodeWithTag(BookTags.TOP_BAR).assertIsDisplayed()
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(book.title)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

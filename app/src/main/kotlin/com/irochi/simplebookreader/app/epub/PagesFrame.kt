@@ -51,6 +51,10 @@ internal class SideDrag(private val slop: Float, private val patience: Long) {
  */
 internal class PagesFrame(context: Context) : FrameLayout(context) {
     var onAsk: (PageAsk) -> Unit = {}
+
+    /** Without this a pen turns nothing: its drag pulls no page, and its tap never reaches the pages. */
+    var penTurns = true
+    private var penKeptOff = false
     private val drag = SideDrag(
         slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
         patience = ViewConfiguration.getLongPressTimeout().toLong(),
@@ -64,23 +68,41 @@ internal class PagesFrame(context: Context) : FrameLayout(context) {
 
     /** Follows the touch; true from the moment it is a drag of the pages until the finger lifts. */
     private fun watch(event: MotionEvent): Boolean = when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN -> false.also { drag.down(event.x, event.y, event.eventTime) }
+        MotionEvent.ACTION_DOWN -> false.also { landed(event) }
         MotionEvent.ACTION_MOVE -> pulled(event)
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> lifted(event)
         else -> drag.dragging
     }
 
+    private fun landed(event: MotionEvent) {
+        val tool = event.getToolType(0)
+        penKeptOff = !penTurns && (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER)
+        drag.down(event.x, event.y, event.eventTime)
+    }
+
     /** More than one finger is not a drag of the pages. */
     private fun pulled(event: MotionEvent): Boolean {
         val by = drag.moved(event.x, event.y, event.eventTime).takeIf { event.pointerCount == 1 }
-        if (by != null) onAsk(PageAsk.Pulled(by))
+        if (by != null) ask(PageAsk.Pulled(by))
         return by != null
     }
 
     private fun lifted(event: MotionEvent): Boolean {
         val by = drag.moved(event.x, event.y, event.eventTime)
         drag.up()
-        if (by != null) onAsk(PageAsk.Released(if (event.actionMasked == MotionEvent.ACTION_UP) by else 0f))
-        return by != null
+        if (by != null) ask(PageAsk.Released(if (event.actionMasked == MotionEvent.ACTION_UP) by else 0f))
+        return by != null || tapOfAPenKeptOff(event)
     }
+
+    /** A pen kept for writing asks nothing of the pages. */
+    private fun ask(ask: PageAsk) {
+        if (!penKeptOff) onAsk(ask)
+    }
+
+    /**
+     * A pen kept for writing that touched and soon lifted: taken from the pages, which would turn
+     * by it. One that rested first is choosing words, and is left to them.
+     */
+    private fun tapOfAPenKeptOff(event: MotionEvent): Boolean =
+        penKeptOff && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
 }

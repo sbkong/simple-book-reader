@@ -125,13 +125,12 @@ class EpubReaderScreenTest {
     }
 
     @Test
-    fun aBookOpensWithItsTitleFromThePlaceItWasLeftUsingTheSharedTextSetting() {
+    fun aBookOpensFromThePlaceItWasLeftUsingTheSharedTextSetting() {
         val left = EpubLocation("{\"href\":\"c3.xhtml\"}", 0.37f)
         places.places[book.id] = left
         typography.current.value = EpubTypography(140, EpubFont.SERIF, LineSpacing.WIDE)
         show()
 
-        compose.onNodeWithText("A Novel").assertIsDisplayed()
         compose.onNodeWithTag(EpubTags.PROGRESS).assertTextEquals("37%")
         assertEquals(listOf<EpubLocation?>(left), openedFrom)
         assertTrue(session.showing)

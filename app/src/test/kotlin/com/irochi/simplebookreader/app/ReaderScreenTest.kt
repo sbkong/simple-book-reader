@@ -122,11 +122,10 @@ class ReaderScreenTest {
     private fun page() = compose.onNodeWithTag(ReaderTags.PAGE)
 
     @Test
-    fun aBookOpensWithItsTitleOnThePageWhereReadingStopped() {
+    fun aBookOpensOnThePageWhereReadingStopped() {
         positions.pages[book.id] = PageIndex(1)
         show()
 
-        compose.onNodeWithText("Deep Learning").assertIsDisplayed()
         indicator().assertTextEquals("2 / 3")
     }
 

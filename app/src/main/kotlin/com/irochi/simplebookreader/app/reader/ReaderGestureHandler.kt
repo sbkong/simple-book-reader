@@ -38,6 +38,9 @@ enum class PenOnPage {
     /** Touching the page with it begins annotating, so it turns nothing. */
     BEGINS,
 
+    /** The reader keeps it for writing: on a page being read it does nothing, and fingers read on. */
+    RESTS,
+
     /**
      * It is writing: it turns nothing, and neither does the hand that rests beside it. A finger
      * turns pages only when the pen has been away a while, and by a tap only when the tap is quick.

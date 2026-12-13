@@ -18,7 +18,8 @@ import androidx.ink.brush.StockBrushes
 /**
  * Takes the reader's pen or finger and draws the line under it with as little delay as the device
  * allows. The moment the pen lifts, [onStroke] gets the line, and the caller draws it from then on.
- * Touches [guard] takes for a resting hand draw nothing.
+ * Touches [guard] takes for a resting hand draw nothing. Before that, [onGrowing] is told the line
+ * as far as it has come whenever it grows, and nothing when the touch was taken back.
  *
  * The line is taken from the touches themselves, not from the drawing surface: the surface hands a
  * line over up to half a second after the pen has lifted, and a line still on its way was lost
@@ -29,11 +30,15 @@ fun LowLatencyInk(
     brush: WetBrush,
     modifier: Modifier,
     guard: PalmGuard,
+    onGrowing: (DrawnStroke?) -> Unit = {},
     onStroke: (DrawnStroke) -> Unit,
 ) {
     val report = rememberUpdatedState(onStroke)
+    val growing = rememberUpdatedState(onGrowing)
     val wanted = Wanted(brush.pressure, brush.penOnly)
-    val pointers = remember(guard, wanted) { Pointers(guard, wanted) { report.value(it) } }
+    val pointers = remember(guard, wanted) {
+        Pointers(guard, wanted, Told({ growing.value(it) }) { report.value(it) })
+    }
     Box(modifier.watchedBy(pointers)) { Surface(brush, pointers) }
 }
 
@@ -81,7 +86,7 @@ private class Brushes(private val brush: WetBrush) {
 private class Pointers(
     private val guard: PalmGuard,
     private val wanted: Wanted,
-    private val onStroke: (DrawnStroke) -> Unit,
+    private val told: Told,
 ) {
     private val resting = mutableSetOf<Long>()
     private val lines = mutableMapOf<Long, Line>()
@@ -118,10 +123,15 @@ private class Pointers(
         if (!change.pressed) {
             lines -= id
             // A touch the system took back, as it does with a palm, comes as a lift already consumed.
-            if (!change.isConsumed) onStroke(line.drawn())
+            if (change.isConsumed) told.onGrowing(null) else told.onStroke(line.drawn())
+        } else {
+            told.onGrowing(line.drawn())
         }
     }
 }
+
+/** Who hears of a line: as it grows, with nothing when it came to nothing, and when it is finished. */
+private class Told(val onGrowing: (DrawnStroke?) -> Unit, val onStroke: (DrawnStroke) -> Unit)
 
 /** What the brush asks of the touches: how hard a pen presses, and whether only a pen may draw. */
 private data class Wanted(val pressure: Boolean, val penOnly: Boolean)

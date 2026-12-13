@@ -103,10 +103,9 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
 
 private class BarActions(val onClose: () -> Unit, val onToggleBookmark: () -> Unit)
 
-/** The top bar of an EPUB; until the book is read from the library it has no title and no bookmark button. */
+/** The top bar of an EPUB; until the book is read from the library it has no bookmark button. */
 private fun barFor(reading: EpubReaderState.Reading?, actions: BarActions, shown: Boolean): BookBar {
-    val title = reading?.book?.title.orEmpty()
-    return BookBar(title, actions.onClose, reading?.bookmarked, actions.onToggleBookmark, shown = shown)
+    return BookBar(actions.onClose, reading?.bookmarked, actions.onToggleBookmark, shown = shown)
 }
 
 /** Whether the top bar is on screen: a tap in the middle of the page puts it away and brings it back. */
@@ -238,7 +237,8 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
                 arrived = true
                 shown.onMoved(it)
             }
-            Pages(open.session, reading.typography, PagesShown(onMoved, turn) { width = it })
+            val penTurns = shown.inking.state.pens.penTurns
+            Pages(open.session, reading.typography, PagesShown(onMoved, turn, penTurns) { width = it })
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
             FoundBar(open.finding)
@@ -260,7 +260,13 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
 private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val inking: Inking)
 
 /** Who hears where the reader is, the turn the pages are part of, and who hears how wide they are. */
-private class PagesShown(val onMoved: (EpubLocation) -> Unit, val turn: EpubTurn, val onWidth: (Int) -> Unit)
+private class PagesShown(
+    val onMoved: (EpubLocation) -> Unit,
+    val turn: EpubTurn,
+    /** Whether a pen turns the pages as a finger does. */
+    val penTurns: Boolean,
+    val onWidth: (Int) -> Unit,
+)
 
 /**
  * The engine draws the pages into an ordinary view. They are on screen only while the app is
@@ -304,6 +310,7 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
                 shown.onWidth(it.width)
             }
             .testTag(EpubTags.PAGES),
+        update = { it.penTurns = shown.penTurns },
     )
     container?.let { view ->
         LaunchedEffect(session, view) {

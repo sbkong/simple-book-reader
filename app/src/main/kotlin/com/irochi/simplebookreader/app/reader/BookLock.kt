@@ -72,14 +72,14 @@ class BookLock(private val pages: PageSource) {
 /** What is shown in place of a protected book until its password is typed. */
 @Composable
 fun LockedBook(title: String, lock: BookLock, onClose: () -> Unit) {
-    val bar = BookBar(title, onClose, marked = null, onToggleBookmark = {}, panel = false)
+    val bar = BookBar(onClose, marked = null, onToggleBookmark = {}, panel = false)
     BookScaffold(bar, panel = {}, options = {}) {
-        if (lock.state == LockState.LOCKED) PasswordForm(lock)
+        if (lock.state == LockState.LOCKED) PasswordForm(title, lock)
     }
 }
 
 @Composable
-private fun PasswordForm(lock: BookLock) {
+private fun PasswordForm(title: String, lock: BookLock) {
     val scope = rememberCoroutineScope()
     // After a wrong password the field starts empty again.
     val typed = remember(lock.failed) { TextFieldState() }
@@ -92,6 +92,8 @@ private fun PasswordForm(lock: BookLock) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.titleLarge)
+        // Which book is asking: nothing else on this screen says so.
+        Text(title, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.locked_message))
         OutlinedSecureTextField(
             state = typed,

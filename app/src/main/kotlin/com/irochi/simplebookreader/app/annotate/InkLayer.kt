@@ -70,12 +70,20 @@ data class WetLine(
 )
 
 /**
- * A line the surface finished: the spots the pen passed through, measured from the surface's top
- * left corner, and how hard the pen pressed at each (empty for a finger).
+ * A line from the surface: the spots the pen passed through, measured from the surface's top left
+ * corner, and how hard the pen pressed at each (empty for a finger). While the pen is still down
+ * the surface may tell the line as far as it has come, not [lifted]; such a line with no spots
+ * says that the line came to nothing.
  */
-class DrawnLine(val spots: List<Offset>, val pressures: List<Float> = emptyList())
+class DrawnLine(val spots: List<Offset>, val pressures: List<Float> = emptyList(), val lifted: Boolean = true)
 
-/** A surface laid over one page that draws [WetLine] under the pen and reports the line when the pen lifts. */
+/** What a surface tells of a line still being drawn: where it has run so far, or nothing when it came to nothing. */
+fun growingLine(spots: List<Offset>?): DrawnLine = DrawnLine(spots.orEmpty(), lifted = false)
+
+/**
+ * A surface laid over one page that draws [WetLine] under the pen and reports the line when the pen
+ * lifts, and before that, if it can, as the line grows.
+ */
 typealias WetInk = @Composable (WetLine, Modifier, (DrawnLine) -> Unit) -> Unit
 
 /**
@@ -112,6 +120,7 @@ object AnnotateTags {
     const val NOTE_FIELD = "annotate-note-field"
     const val PEN_ONLY = "annotate-pen-only"
     const val PEN_STARTS = "annotate-pen-starts"
+    const val PEN_KEPT = "annotate-pen-kept"
     const val ERASER_WHOLE = "annotate-eraser-whole"
     const val ERASER_PART = "annotate-eraser-part"
     const val TOOL_BOX = "annotate-tool-box"

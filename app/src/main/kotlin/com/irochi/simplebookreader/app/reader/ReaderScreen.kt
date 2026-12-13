@@ -87,7 +87,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, tools: ReaderTools, onClose: () -> 
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val current = state) {
         is ReaderState.Reading -> OpenBook(current, viewModel, tools, onClose)
-        else -> BookScaffold(BookBar("", onClose, marked = null, onToggleBookmark = {}), panel = {}, options = {}) {
+        else -> BookScaffold(BookBar(onClose, marked = null, onToggleBookmark = {}), panel = {}, options = {}) {
             if (current == ReaderState.Missing) Text(stringResource(R.string.reader_missing))
         }
     }
@@ -134,7 +134,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val zoomSeen = remember { ZoomSeen() }
     val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo, barsChoice.onToggle, zoomSeen)
     BookScaffold(
-        bar = BookBar(reading.book.title, onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
+        bar = BookBar(onClose, reading.bookmarked, viewModel::toggleBookmark, shown = bars),
         panel = { close ->
             Panel(reading, PanelSources(pages, desk, deskState, finding), viewModel) { place ->
                 viewModel.goTo(place)
@@ -156,8 +156,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         val onScreen = reading.visible
         val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
         val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
-        // What floats along the bottom also shows for a moment after a turn, whether the bars are out or not.
-        val placeShown = bars || sliding || justCameTo(reading.page)
+        // What floats along the bottom comes and goes with the buttons at the top, and stays while it is held.
+        val placeShown = bars || sliding
         PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions, Clear(placeShown))) {
             val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
             val pen = PenHand(annotating.byPen, annotating::startByPen)
