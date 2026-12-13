@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -82,14 +83,18 @@ class PenMenusTest {
         compose.waitForIdle()
     }
 
-    /** Takes the tool in hand and touches it once more, which shows what can be set for it. */
+    /**
+     * Takes the tool in hand and touches it once more, which shows what can be set for it. A touch
+     * that shuts another panel, being outside it, shows nothing; then the tool is touched again.
+     */
     private fun take(tool: Tool) {
         val button = compose.onNodeWithTag(AnnotateTags.tool(tool))
-        val inHand = button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) ?: false
-        if (!inHand) button.performScrollTo().performClick()
-        compose.waitForIdle()
-        button.performScrollTo().performClick()
-        compose.waitForIdle()
+        repeat(3) {
+            val inHand = button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) ?: false
+            val open = compose.onAllNodesWithTag(AnnotateTags.SETTINGS).fetchSemanticsNodes().isNotEmpty()
+            if (!(inHand && open)) button.performScrollTo().performClick()
+            compose.waitForIdle()
+        }
     }
 
     private fun tap(tag: String) {
@@ -141,11 +146,13 @@ class PenMenusTest {
         draw()
         assertEquals(PenLine.DASHED, lastStroke().dash)
 
+        take(Tool.PEN)
         tap(AnnotateTags.line(PenLine.DOTTED))
         assertEquals(PenLine.DOTTED, kept.lineOf(PenKind.BALLPOINT))
         draw()
         assertEquals("the next line is drawn as the pen is set now", PenLine.DOTTED, lastStroke().dash)
 
+        take(Tool.PEN)
         tap(AnnotateTags.line(PenLine.VARIABLE))
         draw()
         assertNull(lastStroke().dash)
@@ -328,6 +335,70 @@ class PenMenusTest {
         take(Tool.HIGHLIGHTER)
         tap(AnnotateTags.favoriteDrop(marker))
         assertEquals(emptyList<FavoritePen>(), kept.more.favorites)
+    }
+
+    @Test
+    fun aPanelIsShutByATouchOutsideItAndTheTouchStillDrawsItsLine() {
+        show()
+        take(Tool.PEN)
+        shows(AnnotateTags.SETTINGS)
+
+        draw()
+
+        lacks(AnnotateTags.SETTINGS)
+        assertEquals(PenKind.PEN, lastStroke().kind)
+    }
+
+    @Test
+    fun touchingTheToolInHandWhileItsPanelIsOpenOnlyShutsThePanelAndTheNextTouchOpensIt() {
+        show()
+        take(Tool.PEN)
+
+        tap(AnnotateTags.tool(Tool.PEN))
+        lacks(AnnotateTags.SETTINGS)
+        assertEquals(Tool.PEN, checkNotNull(desk).state.value.tool)
+
+        tap(AnnotateTags.tool(Tool.PEN))
+        shows(AnnotateTags.SETTINGS)
+    }
+
+    @Test
+    fun anotherToolTouchedWhileAPanelIsOpenIsTakenAndThePanelShut() {
+        show()
+        take(Tool.PEN)
+
+        tap(AnnotateTags.tool(Tool.ERASER))
+
+        lacks(AnnotateTags.SETTINGS)
+        assertEquals(Tool.ERASER, checkNotNull(desk).state.value.tool)
+    }
+
+    @Test
+    fun thePanelMadeSmallStaysBesideThePageWhileItIsDrawnOn() {
+        show()
+        take(Tool.PEN)
+        tap(AnnotateTags.SETTINGS_SMALL)
+
+        draw()
+
+        shows(AnnotateTags.SETTINGS_BAR)
+        assertEquals(PenKind.PEN, lastStroke().kind)
+    }
+
+    @Test
+    fun theSliderOfTheQuickSizeIsShutByATouchOutsideToo() {
+        pens.kept.value = Pens().let { it.with(PenKind.PEN, it.nibOf(PenKind.PEN).copy(size = it.more.quickSize)) }
+        show()
+        tap(AnnotateTags.QUICK_SIZE)
+        shows(AnnotateTags.SETTINGS)
+
+        tap(AnnotateTags.QUICK_SIZE)
+        lacks(AnnotateTags.SETTINGS)
+
+        tap(AnnotateTags.QUICK_SIZE)
+        shows(AnnotateTags.SETTINGS)
+        draw()
+        lacks(AnnotateTags.SETTINGS)
     }
 
     @Test

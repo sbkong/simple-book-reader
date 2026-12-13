@@ -34,6 +34,7 @@ import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
+import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.SelectionBar
@@ -42,8 +43,10 @@ import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolBox
 import com.irochi.simplebookreader.app.annotate.ToolBoxFrame
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
+import com.irochi.simplebookreader.app.annotate.TouchesOutside
 import com.irochi.simplebookreader.app.annotate.besideSelection
 import com.irochi.simplebookreader.app.annotate.shownOn
+import com.irochi.simplebookreader.app.annotate.tellingTouchesTo
 import com.irochi.simplebookreader.app.common.AnnotationList
 import com.irochi.simplebookreader.app.common.AnnotationListing
 import com.irochi.simplebookreader.app.common.BookBar
@@ -208,17 +211,21 @@ private class Tooled(val desk: AnnotationDesk, val state: DeskState, val out: Bo
 private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Unit) {
     val desk = tooled.desk
     val pens = tooled.state.pens
-    ToolBoxFrame(
-        side = pens.more.side,
-        onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
-        box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
-    ) {
-        val spot = remember { SelectionSpot() }
-        CompositionLocalProvider(LocalSelectionSpot provides spot) {
-            Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
-                pages()
-                // The bar for what is picked stands beside it, and at the top when nothing is.
-                if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+    val outside = remember { TouchesOutside() }
+    val spot = remember { SelectionSpot() }
+    CompositionLocalProvider(LocalSelectionSpot provides spot, LocalTouchesOutside provides outside) {
+        // A touch on the tool box or the pages is a touch outside whatever panel is open.
+        Box(Modifier.fillMaxSize().tellingTouchesTo(outside)) {
+            ToolBoxFrame(
+                side = pens.more.side,
+                onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
+                box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+            ) {
+                Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
+                    pages()
+                    // The bar for what is picked stands beside it, and at the top when nothing is.
+                    if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+                }
             }
         }
     }
