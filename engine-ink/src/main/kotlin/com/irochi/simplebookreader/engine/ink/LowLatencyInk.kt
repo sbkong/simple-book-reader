@@ -70,11 +70,12 @@ private class Brushes(private val brush: WetBrush) {
     private fun make(pressure: Boolean): Brush {
         val family = when {
             brush.seeThrough -> StockBrushes.highlighter()
-            pressure -> StockBrushes.pressurePen()
             else -> StockBrushes.marker()
         }
-        // A pressure pen is at its widest under the hardest press, which the caller draws 1.6 times as wide.
-        val width = brush.widthPx * (if (pressure) HARDEST else 1f)
+        // A pen that swells with pressure is drawn, while it is drawn, as wide as a medium press
+        // keeps it: the line that stays is then thinner where the pen pressed lightly and wider
+        // where it pressed hard, about the width that was under the pen.
+        val width = brush.widthPx * (if (pressure) brush.swell.medium else 1f)
         return Brush.createWithColorIntArgb(family, brush.argb, width.coerceAtLeast(FINEST), FINEST)
     }
 }
@@ -153,4 +154,3 @@ private class Line(private val withPressure: Boolean) {
 
 /** The smallest distance, in pixels, the line treats as different. */
 private const val FINEST = 0.1f
-private const val HARDEST = 1.6f

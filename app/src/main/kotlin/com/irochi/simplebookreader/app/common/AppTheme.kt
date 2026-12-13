@@ -166,20 +166,16 @@ private fun FullScreenSwitch(onChosen: () -> Unit) {
     }
 }
 
-/**
- * What the pen is kept from: turning pages, and going back by a swipe from the side. Absent where
- * no choice is offered.
- */
+/** The ways of the pen, each to take up or drop. Absent where no choice is offered. */
 @Composable
 private fun PenSwitch(onChosen: () -> Unit) {
     val choice = LocalPenChoice.current ?: return
-    MenuChoice(R.string.pen_kept, checked = choice.keptForWriting) {
-        onChosen()
-        choice.onKeepForWriting(!choice.keptForWriting)
-    }
-    MenuChoice(R.string.pen_kept_from_back, checked = choice.keptFromGoingBack) {
-        onChosen()
-        choice.onKeepFromGoingBack(!choice.keptFromGoingBack)
+    HorizontalDivider()
+    PenHabit.entries.forEach { habit ->
+        MenuChoice(habit.label, checked = habit in choice.chosen) {
+            onChosen()
+            choice.onChoose(habit, habit !in choice.chosen)
+        }
     }
 }
 

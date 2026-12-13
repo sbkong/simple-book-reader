@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenChoice
+import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import kotlinx.coroutines.launch
@@ -21,16 +22,25 @@ internal fun WithPenChoice(pens: PenSettings, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val kept by remember(pens) { pens.pens() }.collectAsState(initial = null)
     val choice = kept?.let { now ->
-        val save: (Pens) -> Unit = { scope.launch { pens.save(it) } }
-        PenChoice(
-            keptForWriting = !now.penTurns,
-            keptFromGoingBack = !now.penGoesBack,
-            onKeepForWriting = { save(now.keptForWriting(it)) },
-            onKeepFromGoingBack = { save(now.copy(penGoesBack = !it)) },
-        )
+        PenChoice(now.habits()) { habit, taken -> scope.launch { pens.save(now.with(habit, taken)) } }
     }
     CompositionLocalProvider(LocalPenChoice provides choice, content = content)
 }
 
-/** The pens with the pen kept for writing, or left to turn pages. */
-internal fun Pens.keptForWriting(kept: Boolean): Pens = copy(penTurns = !kept)
+/** The ways of the pen that are chosen in these settings. */
+internal fun Pens.habits(): Set<PenHabit> = PenHabit.entries.filter { has(it) }.toSet()
+
+private fun Pens.has(habit: PenHabit): Boolean = when (habit) {
+    PenHabit.ONLY_THE_PEN_DRAWS -> penOnly
+    PenHabit.TOUCH_BEGINS -> penStarts
+    PenHabit.KEPT_FOR_WRITING -> !penTurns
+    PenHabit.KEPT_FROM_GOING_BACK -> !penGoesBack
+}
+
+/** The pens with [habit] taken up, or dropped. */
+internal fun Pens.with(habit: PenHabit, taken: Boolean): Pens = when (habit) {
+    PenHabit.ONLY_THE_PEN_DRAWS -> copy(penOnly = taken)
+    PenHabit.TOUCH_BEGINS -> copy(penStarts = taken)
+    PenHabit.KEPT_FOR_WRITING -> copy(penTurns = !taken)
+    PenHabit.KEPT_FROM_GOING_BACK -> copy(penGoesBack = !taken)
+}

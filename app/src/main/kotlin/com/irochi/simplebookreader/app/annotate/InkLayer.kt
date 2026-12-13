@@ -57,9 +57,10 @@ class InkLayer(
 class PenHand(val writesAlone: Boolean = false, val onBegin: (() -> Unit)? = null)
 
 /**
- * A line as the low-latency surface should draw it; [widthPx] is its width on screen under a
- * medium press. With [pressure], a pen that tells how hard it presses draws thinner and thicker.
- * With [penOnly], a finger or a resting hand draws nothing.
+ * A line as the low-latency surface should draw it; [widthPx] is the width the pen is set to, on
+ * screen. With [pressure], the line will be kept thinner and thicker by how hard the pen pressed:
+ * as many times [widthPx] as [swell] says, from the lightest touch to the hardest press. With
+ * [penOnly], a finger or a resting hand draws nothing.
  */
 data class WetLine(
     val argb: Int,
@@ -67,7 +68,16 @@ data class WetLine(
     val seeThrough: Boolean,
     val pressure: Boolean = false,
     val penOnly: Boolean = false,
+    val swell: Swell = Swell.NONE,
 )
+
+/** How many times its set width a line is under the [lightest] touch and under the [hardest] press. */
+data class Swell(val lightest: Float, val hardest: Float) {
+    companion object {
+        /** One width however hard the pen presses. */
+        val NONE = Swell(1f, 1f)
+    }
+}
 
 /**
  * A line from the surface: the spots the pen passed through, measured from the surface's top left
@@ -118,8 +128,6 @@ object AnnotateTags {
     const val REDO = "annotate-redo"
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
-    const val PEN_ONLY = "annotate-pen-only"
-    const val PEN_STARTS = "annotate-pen-starts"
     const val ERASER_WHOLE = "annotate-eraser-whole"
     const val ERASER_PART = "annotate-eraser-part"
     const val TOOL_BOX = "annotate-tool-box"

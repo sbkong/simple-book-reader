@@ -34,6 +34,7 @@ import com.irochi.simplebookreader.engine.ink.DrawnStroke
 import com.irochi.simplebookreader.engine.ink.LowLatencyInk
 import com.irochi.simplebookreader.engine.ink.PalmGuard
 import com.irochi.simplebookreader.engine.ink.WetBrush
+import com.irochi.simplebookreader.engine.ink.WetSwell
 import com.irochi.simplebookreader.engine.pdf.PdfiumBookProbe
 import com.irochi.simplebookreader.engine.pdf.PdfiumUnlocker
 import com.irochi.simplebookreader.engine.pdf.pdfCoverImage
@@ -183,7 +184,8 @@ object EnginesModule {
                 epubs.read(storage.files.locate(book.id, book.format).path, from)?.let(::ReadiumSession)
             },
             wetInk = { line, modifier, onStroke ->
-                val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly)
+                val swell = WetSwell(line.swell.lightest, line.swell.hardest)
+                val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly, swell)
                 LowLatencyInk(brush, modifier, hands, growingTo(onStroke)) {
                     onStroke(DrawnLine(it.spots, it.pressures))
                 }

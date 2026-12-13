@@ -167,7 +167,8 @@ class InkPictureTest {
         assertFalse(PageAnnotation.Note(page, PagePoint(0.5f, 0.5f), "note").seeThrough)
         val box = ContentBounds(0.1f, 0.1f, 0.5f, 0.2f)
         assertTrue(PageAnnotation.Highlight(page, listOf(box), yellow).seeThrough)
-        assertFalse(PageAnnotation.Highlight(page, listOf(box), red).seeThrough)
+        val strong = PageAnnotation.Highlight(page, listOf(box), red)
+        assertTrue("marked text shows through however strongly it is marked", strong.seeThrough)
     }
 
     @Test

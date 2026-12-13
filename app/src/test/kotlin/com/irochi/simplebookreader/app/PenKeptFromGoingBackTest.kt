@@ -23,6 +23,7 @@ import androidx.core.view.ViewCompat
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalPenChoice
+import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeMenu
 import com.irochi.simplebookreader.domain.annotation.Pens
@@ -179,7 +180,7 @@ class PenKeptFromGoingBackTest {
         compose.setContent {
             AppTheme(ThemeChoice(ReaderTheme.SYSTEM) {}) {
                 WithPenChoice(pens) {
-                    kept = LocalPenChoice.current?.keptFromGoingBack
+                    kept = LocalPenChoice.current?.chosen?.contains(PenHabit.KEPT_FROM_GOING_BACK)
                     ThemeMenu()
                 }
             }

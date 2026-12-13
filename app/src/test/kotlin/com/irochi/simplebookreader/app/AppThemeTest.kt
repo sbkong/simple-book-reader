@@ -81,10 +81,10 @@ class AppThemeTest {
      * A white page with a black mark in its corner and a line of [color] drawn across both, not
      * yet saved: the colours of the page under the line and of the mark under it.
      */
-    private fun lineOver(color: InkColor): Pair<Int, Int> {
+    private fun lineOver(color: InkColor, kind: PenKind = PenKind.HIGHLIGHTER): Pair<Int, Int> {
         val line = PageAnnotation.Ink(
             PageIndex(0),
-            Stroke(listOf(PagePoint(0f, 0.1f), PagePoint(1f, 0.1f)), color, 0.2f, PenKind.HIGHLIGHTER),
+            Stroke(listOf(PagePoint(0f, 0.1f), PagePoint(1f, 0.1f)), color, 0.2f, kind),
         )
         val untouched = object : InkActions {
             override fun drew(annotation: PageAnnotation) = Unit
@@ -115,7 +115,7 @@ class AppThemeTest {
 
     @Test
     fun aPenLineNotYetSavedCoversWhatIsUnderIt() {
-        val (paper, mark) = lineOver(InkColor(0xFFD32F2F.toInt()))
+        val (paper, mark) = lineOver(InkColor(0xFFD32F2F.toInt()), PenKind.PEN)
 
         assertEquals(0xFFD32F2F.toInt(), paper)
         assertEquals("ink covers ink", 0xFFD32F2F.toInt(), mark)

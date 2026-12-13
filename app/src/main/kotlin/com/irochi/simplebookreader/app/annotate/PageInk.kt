@@ -146,8 +146,10 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
-            val pressed = tool == Tool.PEN && finger.pens.pen(TWO_SPOTS, HALF_PRESSED).pressures.isNotEmpty()
-            val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, pressed)
+            val swell = if (tool == Tool.PEN) swellOf(finger.pens) else Swell.NONE
+            val marks = tool == Tool.HIGHLIGHTER
+            val argb = wetArgb(if (marks) whileMarking(style.argb, paper) else style.argb, paper)
+            val look = WetLine(argb, style.width, marks, pressure = swell != Swell.NONE, swell = swell)
             val line = look.copy(penOnly = finger.penAlone)
             wet(line, Modifier.matchParentSize()) { drawn ->
                 if (drawn.lifted) finger.lift(tool, drawn, picture) else finger.across.grows(tool, drawn.spots)
@@ -193,9 +195,6 @@ private fun BoxScope.FingerArea(
 }
 
 private val FAMILIES = mapOf(Tool.HIGHLIGHTER to LineFamily.MARKER, Tool.TAPE to LineFamily.TAPE)
-private val TWO_SPOTS = listOf(PagePoint(0f, 0f), PagePoint(1f, 1f))
-private const val HALF = 0.5f
-private val HALF_PRESSED = listOf(HALF, HALF)
 
 internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.HIGHLIGHTER || this == Tool.TAPE
 

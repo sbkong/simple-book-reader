@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.Pens
@@ -42,8 +43,10 @@ internal class Dry(
 @Composable
 internal fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     var room by remember { mutableStateOf(IntSize.Zero) }
+    val paper = LocalPaper.current
+    val shown = remember(dry.waiting, paper) { asMarkedOn(paper, dry.waiting) }
     // An enlarged page is drawn line by line, which stays sharp; pictures are for the page at its own size.
-    val wanted = InkWanted(dry.waiting, dry.place, if (dry.enlarged) IntSize.Zero else room)
+    val wanted = InkWanted(shown, dry.place, if (dry.enlarged) IntSize.Zero else room)
     val kept by inkPictureOf(wanted, dry.part)
     Canvas(Modifier.matchParentSize().onSizeChanged { room = it }) {
         drawKept(kept, wanted)

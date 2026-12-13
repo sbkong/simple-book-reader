@@ -179,13 +179,12 @@ class PenChoiceTest {
         val asked = mutableListOf<Boolean>()
         show(wetInk = { line, _, _ -> asked += line.penOnly })
         take(Tool.PEN)
-        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertIsOff()
         assertEquals(false, asked.last())
 
-        tap(AnnotateTags.PEN_ONLY)
+        // It is chosen in the settings, with the other ways of the pen, not in the pen's panel.
+        pens.kept.value = kept.copy(penOnly = true)
+        compose.waitForIdle()
 
-        compose.onNodeWithTag(AnnotateTags.PEN_ONLY).assertIsOn()
-        assertEquals(true, kept.penOnly)
         assertEquals("the surface is told a finger must not draw", true, asked.last())
     }
 
