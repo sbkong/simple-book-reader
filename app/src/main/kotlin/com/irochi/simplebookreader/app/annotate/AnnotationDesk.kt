@@ -198,6 +198,9 @@ class AnnotationDesk(
 
     fun drew(annotation: PageAnnotation) = core.change { it.drew(annotation) }
 
+    /** Several annotations drawn in one go, which one undo takes back together. */
+    fun drewTogether(annotations: List<PageAnnotation>) = core.change { it.changed(emptyList(), annotations) }
+
     fun undo() = core.change { it.undo() }
 
     fun redo() = core.change { it.redo() }

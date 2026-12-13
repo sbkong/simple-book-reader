@@ -33,10 +33,12 @@ import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
+import com.irochi.simplebookreader.app.annotate.LocalPagesOnScreen
 import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
 import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
+import com.irochi.simplebookreader.app.annotate.PagesOnScreen
 import com.irochi.simplebookreader.app.annotate.PenHand
 import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.SelectionSpot
@@ -215,7 +217,12 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
     val pens = tooled.state.pens
     val outside = remember { TouchesOutside() }
     val spot = remember { SelectionSpot() }
-    CompositionLocalProvider(LocalSelectionSpot provides spot, LocalTouchesOutside provides outside) {
+    val onScreen = remember { PagesOnScreen() }
+    CompositionLocalProvider(
+        LocalSelectionSpot provides spot,
+        LocalTouchesOutside provides outside,
+        LocalPagesOnScreen provides onScreen,
+    ) {
         // A touch on the tool box or the pages is a touch outside whatever panel is open.
         Box(Modifier.fillMaxSize().tellingTouchesTo(outside)) {
             ToolBoxFrame(
@@ -290,6 +297,12 @@ private fun inkActions(
         } else {
             desk.drew(annotation)
         }
+    }
+
+    /** Lines to be fitted to the text are fitted one by one; any others are drawn together. */
+    override fun drewTogether(annotations: List<PageAnnotation>) {
+        val fitted = annotations.any { fitsText(it, desk.state.value.pens.more) }
+        if (fitted) annotations.forEach(::drew) else desk.drewTogether(annotations)
     }
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =

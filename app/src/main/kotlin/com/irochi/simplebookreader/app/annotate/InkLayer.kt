@@ -20,6 +20,9 @@ import com.irochi.simplebookreader.domain.reading.Paper
 interface InkActions {
     fun drew(annotation: PageAnnotation)
 
+    /** Several lines were drawn in one go, as when a line crosses onto another page: one undo takes them all. */
+    fun drewTogether(annotations: List<PageAnnotation>) = annotations.forEach(::drew)
+
     /** [starts] is true when the eraser has just touched down, and false while it moves on. */
     fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean)
 
