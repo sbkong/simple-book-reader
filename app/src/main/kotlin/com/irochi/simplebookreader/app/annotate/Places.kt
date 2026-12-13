@@ -29,10 +29,14 @@ internal class Places(val box: IntOffset, val tallest: Int, val free: IntRect)
  */
 internal fun placesFor(side: BoxSide, box: IntSize, room: IntSize, clear: BoxClearance = BoxClearance()): Places {
     val tallest = (room.height - clear.top - clear.bottom).coerceAtLeast(0)
+    // Along its side the tool box lies in the middle: it is only as long as its tools need.
+    val across = ((room.width - box.width) / 2).coerceAtLeast(0)
+    val down = clear.top + ((tallest - box.height) / 2).coerceAtLeast(0)
     val corner = when (side) {
-        BoxSide.TOP, BoxSide.LEFT -> IntOffset(0, clear.top)
-        BoxSide.BOTTOM -> IntOffset(0, room.height - clear.bottom - box.height)
-        BoxSide.RIGHT -> IntOffset(room.width - box.width, clear.top)
+        BoxSide.TOP -> IntOffset(across, clear.top)
+        BoxSide.BOTTOM -> IntOffset(across, room.height - clear.bottom - box.height)
+        BoxSide.LEFT -> IntOffset(0, down)
+        BoxSide.RIGHT -> IntOffset(room.width - box.width, down)
     }
     val free = when (side) {
         BoxSide.TOP -> IntRect(0, clear.top + box.height, room.width, room.height - clear.bottom)

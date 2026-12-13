@@ -499,6 +499,20 @@ class ToolBoxTest {
     }
 
     @Test
+    fun aBoxShorterThanItsSideLiesInTheMiddleOfIt() {
+        val room = IntSize(1000, 800)
+        val clear = BoxClearance(top = 100, bottom = 70)
+
+        val lying = IntSize(600, 60)
+        assertEquals(IntOffset(200, 100), placesFor(BoxSide.TOP, lying, room, clear).box)
+        assertEquals(IntOffset(200, 670), placesFor(BoxSide.BOTTOM, IntSize(600, 60), room, clear).box)
+        val standing = IntSize(50, 400)
+        assertEquals("midway down", IntOffset(0, 215), placesFor(BoxSide.LEFT, standing, room, clear).box)
+        assertEquals(IntOffset(950, 215), placesFor(BoxSide.RIGHT, standing, room, clear).box)
+        assertEquals("what it leaves free is the same", 160, placesFor(BoxSide.TOP, lying, room, clear).free.top)
+    }
+
+    @Test
     fun theBoxKeepsClearOfWhatFloatsAtTheTopAndTheBottom() {
         val room = IntSize(1000, 800)
         val clear = BoxClearance(top = 100, bottom = 70)
