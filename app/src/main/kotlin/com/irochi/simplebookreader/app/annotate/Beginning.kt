@@ -39,6 +39,9 @@ internal class Beginning(private val finger: FingerOn, private val ink: InkLayer
         return asked && tip && !finger.onTape(down.position, picture)
     }
 
+    /** The line as it is drawn while the pen draws it: with the tool it will be kept with, if that tool draws lines. */
+    fun live(line: List<Offset>): Pair<List<Offset>, Tool>? = (line to tool).takeIf { tool.drawsLines }
+
     fun begin() {
         ink.pen.onBegin?.invoke()
     }
@@ -74,7 +77,6 @@ internal fun Modifier.penBegins(where: Any, beginning: Beginning, line: MutableS
 /** The line of a pen that is beginning to annotate, drawn the ordinary way while it is drawn. */
 @Composable
 internal fun BoxScope.BegunLine(line: List<Offset>, beginning: Beginning, place: PagePlacement) {
-    Canvas(Modifier.matchParentSize()) {
-        drawLive((line to beginning.tool).takeIf { beginning.tool.drawsLines }, beginning.pens, place)
-    }
+    val live = beginning.live(line)
+    Canvas(Modifier.matchParentSize()) { drawLive(live, beginning.pens, place) }
 }
