@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -92,11 +93,14 @@ private class Painter(private val wanted: InkWanted, private val density: Densit
     }
 }
 
-/** Whether the page shows through the annotation: a see-through line or highlight, as against one that covers. */
+/**
+ * Whether the page shows through the annotation: a highlighter's line or marked text, however
+ * strongly it marks, as against anything that covers.
+ */
 internal val PageAnnotation.seeThrough: Boolean
     get() = when (this) {
-        is PageAnnotation.Ink -> stroke.color.argb ushr ALPHA_SHIFT < OPAQUE
-        is PageAnnotation.Highlight -> color.argb ushr ALPHA_SHIFT < OPAQUE
+        is PageAnnotation.Ink -> stroke.kind.family == LineFamily.MARKER
+        is PageAnnotation.Highlight -> true
         is PageAnnotation.Note -> false
     }
 
@@ -112,5 +116,3 @@ internal fun DrawScope.drawKept(picture: InkPicture?, wanted: InkWanted) {
 }
 
 private const val SETTLED = 400L
-private const val ALPHA_SHIFT = 24
-private const val OPAQUE = 0xFF

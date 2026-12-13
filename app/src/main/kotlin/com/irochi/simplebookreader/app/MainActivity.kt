@@ -45,6 +45,7 @@ import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFloatTop
 import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
+import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.TAB_STRIP_HEIGHT
 import com.irochi.simplebookreader.app.common.TurnChoice
@@ -92,7 +93,8 @@ class MainActivity : FragmentActivity() {
                 BarsMatching(LocalPaper.current)
                 EdgesFor(look.fullScreen)
                 WithPenChoice(container.storage.pens) {
-                    PenKeptFromGoingBack(LocalPenChoice.current?.keptFromGoingBack == true) {
+                    val ways = LocalPenChoice.current?.chosen.orEmpty()
+                    PenKeptFromGoingBack(PenHabit.KEPT_FROM_GOING_BACK in ways) {
                         ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
                     }
                 }

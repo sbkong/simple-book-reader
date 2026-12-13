@@ -19,6 +19,3 @@ internal fun Setting.stylePalette(): Palette =
     palette(pens.more.style.color, Palettes.INK) { set, color ->
         set.copy(more = set.more.copy(style = set.more.style.copy(color = color)))
     }
-
-/** Whether a pen touching a page that is being read begins annotating. */
-internal fun Setting.penStarts(starts: Boolean) = desk.set(pens.copy(penStarts = starts))

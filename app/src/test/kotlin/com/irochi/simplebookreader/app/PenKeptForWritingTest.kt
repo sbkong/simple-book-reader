@@ -17,6 +17,7 @@ import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeMenu
 import com.irochi.simplebookreader.app.epub.PagesFrame
@@ -192,34 +193,59 @@ class PenKeptForWritingTest {
         assertTrue("a finger scrolls the column: ${pageRead()}", pageRead() > 0)
     }
 
-    @Test
-    fun theSettingsKeepThePenForWritingAndLetItTurnAgain() {
-        val kept = context.getString(R.string.pen_kept)
+    /** The settings menu on its own, with the ways of the pen in it. */
+    private fun showSettings() {
         compose.setContent {
             AppTheme(ThemeChoice(ReaderTheme.SYSTEM) {}) { WithPenChoice(pens) { ThemeMenu() } }
         }
+    }
 
+    private fun choose(habit: PenHabit) {
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(kept).performClick()
+        compose.onNodeWithText(context.getString(habit.label)).performClick()
         compose.waitForIdle()
-        assertFalse(pens.kept.value.penTurns)
-
-        compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(kept).performClick()
-        compose.waitForIdle()
-        assertTrue(pens.kept.value.penTurns)
-        assertTrue(Pens().keptForWriting(false).penTurns)
     }
 
     @Test
-    fun thePensPanelDoesNotOfferToKeepThePenForWriting() {
+    fun theSettingsKeepThePenForWritingAndLetItTurnAgain() {
+        showSettings()
+
+        choose(PenHabit.KEPT_FOR_WRITING)
+        assertFalse(pens.kept.value.penTurns)
+
+        choose(PenHabit.KEPT_FOR_WRITING)
+        assertTrue(pens.kept.value.penTurns)
+    }
+
+    @Test
+    fun everyWayOfThePenIsTakenUpAndDroppedInTheSettingsEachOnItsOwn() {
+        showSettings()
+        assertEquals("a pen's touch begins annotating at first", setOf(PenHabit.TOUCH_BEGINS), Pens().habits())
+
+        choose(PenHabit.ONLY_THE_PEN_DRAWS)
+        assertTrue(pens.kept.value.penOnly)
+        choose(PenHabit.TOUCH_BEGINS)
+        assertFalse(pens.kept.value.penStarts)
+        choose(PenHabit.KEPT_FROM_GOING_BACK)
+        assertFalse(pens.kept.value.penGoesBack)
+        assertEquals(setOf(PenHabit.ONLY_THE_PEN_DRAWS, PenHabit.KEPT_FROM_GOING_BACK), pens.kept.value.habits())
+        assertTrue("turning pages was left as it was", pens.kept.value.penTurns)
+
+        PenHabit.entries.forEach { habit ->
+            assertEquals(setOf(habit), Pens(penStarts = false).with(habit, taken = true).habits())
+            assertTrue(Pens(penStarts = false).with(habit, taken = false).habits().isEmpty())
+        }
+    }
+
+    @Test
+    fun thePensPanelOffersNoneOfTheWaysOfThePen() {
         show()
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
         compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithTag(AnnotateTags.PEN_STARTS).assertExists()
-        compose.onNodeWithText(context.getString(R.string.pen_kept)).assertDoesNotExist()
+        compose.onNodeWithTag(AnnotateTags.STRAIGHT).assertExists()
+        PenHabit.entries.forEach { compose.onNodeWithText(context.getString(it.label)).assertDoesNotExist() }
     }
 
     @Test

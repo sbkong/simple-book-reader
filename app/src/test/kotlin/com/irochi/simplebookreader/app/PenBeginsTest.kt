@@ -6,9 +6,6 @@ import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -16,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.reader.HandBesideThePen
 import com.irochi.simplebookreader.app.reader.PenOnPage
 import com.irochi.simplebookreader.app.reader.ReaderScreen
@@ -217,18 +215,14 @@ class PenBeginsTest {
     }
 
     @Test
-    fun thePensPanelSwitchesBeginningByTouchOffAndOn() {
+    fun whereBeginningByTouchIsSwitchedOffInTheSettingsThePenBeginsNothing() {
+        pens.kept.value = Pens().with(PenHabit.TOUCH_BEGINS, taken = false)
         show()
-        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
-        compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag(AnnotateTags.PEN_STARTS).assertIsDisplayed().assertIsOn()
 
-        compose.onNodeWithTag(AnnotateTags.PEN_STARTS).performClick()
-        compose.waitForIdle()
+        pen(onPage(0.3f, 0.4f), onPage(0.6f, 0.4f))
 
         assertFalse(pens.kept.value.penStarts)
-        compose.onNodeWithTag(AnnotateTags.PEN_STARTS).assertIsOff()
+        assertFalse(annotating())
     }
 
     @Test

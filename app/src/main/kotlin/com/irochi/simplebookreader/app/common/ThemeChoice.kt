@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.annotation.StringRes
+import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 
@@ -12,16 +14,23 @@ class BarsChoice(val shown: Boolean, val onToggle: () -> Unit)
 /** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
 class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)
 
-/**
- * What the pen is kept from, and how to change that: [keptForWriting], it turns no page of a book
- * being read; [keptFromGoingBack], its swipe in from the side of the screen does not go back.
- */
-class PenChoice(
-    val keptForWriting: Boolean,
-    val keptFromGoingBack: Boolean,
-    val onKeepForWriting: (Boolean) -> Unit,
-    val onKeepFromGoingBack: (Boolean) -> Unit,
-)
+/** The ways of the pen the reader has chosen, and how to take one up or drop it. */
+class PenChoice(val chosen: Set<PenHabit>, val onChoose: (PenHabit, Boolean) -> Unit)
+
+/** A way of the pen that the reader may choose, named in the settings by [label]. */
+enum class PenHabit(@StringRes val label: Int) {
+    /** Only the pen draws; a finger or a resting hand leaves no mark. */
+    ONLY_THE_PEN_DRAWS(R.string.annotate_pen_only),
+
+    /** A pen touching a page that is being read begins annotating. */
+    TOUCH_BEGINS(R.string.annotate_pen_starts),
+
+    /** The pen turns no page of a book being read. */
+    KEPT_FOR_WRITING(R.string.pen_kept),
+
+    /** The pen's swipe in from the side of the screen does not go back. */
+    KEPT_FROM_GOING_BACK(R.string.pen_kept_from_back),
+}
 
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

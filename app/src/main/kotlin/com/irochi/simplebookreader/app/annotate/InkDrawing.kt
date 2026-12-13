@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
@@ -56,17 +57,26 @@ internal class PagePlacement(private val part: ContentBounds) {
         Offset(move.dx / part.width * picture.width, move.dy / part.height * picture.height)
 }
 
-/** How a line of one thickness is drawn: its colour, its width in pixels, and round or square ends. */
-internal class LineStyle(val argb: Int, val width: Float, val cap: StrokeCap = StrokeCap.Round) {
+/**
+ * How a line of one thickness is drawn: its colour, its width in pixels, round or square ends,
+ * and how it is laid on the page.
+ */
+internal class LineStyle(
+    val argb: Int,
+    val width: Float,
+    val cap: StrokeCap = StrokeCap.Round,
+    val blend: BlendMode = BlendMode.SrcOver,
+) {
     val color: Color get() = Color(argb)
 }
 
 /**
- * How a colour is laid on the page. A see-through colour is a highlighter's: it multiplies with
- * what is under it, so paper takes the colour and letters stay as dark as they were, as they will
- * be once the line is written into a copy of the book. An opaque colour simply covers.
+ * How a line of [kind] is laid on the page. A highlighter's multiplies with what is under it, so
+ * paper takes the colour and letters stay as dark as they were, however strongly it marks: a
+ * highlighter never hides what it marks. Any other line simply covers.
  */
-internal fun blendOf(color: Color): BlendMode = if (color.alpha < 1f) BlendMode.Multiply else BlendMode.SrcOver
+internal fun blendOf(kind: PenKind): BlendMode =
+    if (kind.family == LineFamily.MARKER) BlendMode.Multiply else BlendMode.SrcOver
 
 /** The style of the line [tool] draws as the pens are set, on a page [pageWidth] pixels wide. */
 internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle {
@@ -75,7 +85,7 @@ internal fun styleOf(tool: Tool, pens: Pens, pageWidth: Float): LineStyle {
         Tool.TAPE -> pens.tape(ONE_SPOT)
         else -> pens.pen(ONE_SPOT)
     }
-    return LineStyle(line.color.argb, line.widthOfPage * pageWidth, capOf(line.kind))
+    return LineStyle(line.color.argb, line.widthOfPage * pageWidth, capOf(line.kind), blendOf(line.kind))
 }
 
 /** The highlighter with the flat tip and the tape end squarely; every other line ends round. */
@@ -91,7 +101,8 @@ internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
             val corner = place.onPicture(PagePoint(box.left, box.top), size)
             val opposite = place.onPicture(PagePoint(box.right, box.bottom), size)
             val color = Color(annotation.color.argb)
-            drawRect(color, corner, Size(opposite.x - corner.x, opposite.y - corner.y), blendMode = blendOf(color))
+            val size = Size(opposite.x - corner.x, opposite.y - corner.y)
+            drawRect(color, corner, size, blendMode = BlendMode.Multiply)
         }
         is PageAnnotation.Note -> {
             val sheet = NOTE_SHEET * place.pageWidth(size)
@@ -112,13 +123,17 @@ private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
         stroke.dash != null -> drawBroken(stroke, place)
         stroke.variesInWidth -> drawSwelling(stroke, spots, pageWidth)
         // One thickness all along, which for a slanted nib is not the pen's own but what its slant makes of it.
-        else -> drawLine(spots, LineStyle(stroke.color.argb, stroke.widths.first() * pageWidth, capOf(stroke.kind)))
+        else -> drawLine(spots, styleOf(stroke, stroke.widths.first() * pageWidth))
     }
 }
 
+/** The style of a line that is [width] pixels wide all along. */
+private fun styleOf(stroke: Stroke, width: Float) =
+    LineStyle(stroke.color.argb, width, capOf(stroke.kind), blendOf(stroke.kind))
+
 /** A line of dashes or dots, drawn a piece at a time; round ends make a dot of a piece hardly longer than a point. */
 private fun DrawScope.drawBroken(stroke: Stroke, place: PagePlacement) {
-    val style = LineStyle(stroke.color.argb, stroke.widthOfPage * place.pageWidth(size))
+    val style = LineStyle(stroke.color.argb, stroke.widthOfPage * place.pageWidth(size), blend = blendOf(stroke.kind))
     stroke.pieces(place.aspect(size)).forEach { piece -> drawLine(piece.map { place.onPicture(it, size) }, style) }
 }
 
@@ -128,7 +143,7 @@ private fun DrawScope.drawSwelling(stroke: Stroke, spots: List<Offset>, pageWidt
     val widths = stroke.widths
     for (end in 1 until spots.size) {
         val width = (widths[end - 1] + widths[end]) / 2 * pageWidth
-        drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round, blendMode = blendOf(color))
+        drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round, blendMode = blendOf(stroke.kind))
     }
 }
 
@@ -144,7 +159,7 @@ internal fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {
         points.drop(1).forEach { lineTo(it.x, it.y) }
     }
     val line = StrokeStyle(style.width, cap = style.cap, join = StrokeJoin.Round)
-    drawPath(path, style.color, style = line, blendMode = blendOf(style.color))
+    drawPath(path, style.color, style = line, blendMode = style.blend)
 }
 
 private const val NOTE_SHEET = 0.04f

@@ -24,8 +24,6 @@ internal fun Setting.recolor(kind: PenKind, color: InkColor) =
 internal fun Setting.paletteOf(kind: PenKind, pages: List<List<InkColor>> = Palettes.INK): Palette =
     palette(pens.nibOf(kind).color, pages) { set, color -> set.with(kind, set.nibOf(kind).copy(color = color)) }
 
-internal fun Setting.penOnly(only: Boolean) = desk.set(pens.copy(penOnly = only))
-
 /** Keeps the pen or the highlighter in use, as it is set now, among the favourite pens. */
 internal fun Setting.keepPen(family: LineFamily = LineFamily.PEN) =
     set(pens.more.keeping(FavoritePen(kindOf(family), pens.nibOf(kindOf(family)))))

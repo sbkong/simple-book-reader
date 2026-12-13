@@ -13,7 +13,7 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 /** The panel of each tool that has one: a few rows, from top to bottom. Every choice is kept for every book. */
 internal val PANELS: Map<Tool, List<@Composable (Setting) -> Unit>> = mapOf(
     Tool.PEN to listOf(
-        { PensTop(LineFamily.PEN, it) }, { PenSize(it) }, { PenLines(it) }, { PenSwitches(it) }, { PenAlone(it) },
+        { PensTop(LineFamily.PEN, it) }, { PenSize(it) }, { PenLines(it) }, { PenSwitches(it) },
         { PenColors(it) },
     ),
     Tool.HIGHLIGHTER to listOf(
@@ -88,13 +88,6 @@ private fun PenSwitches(setting: Setting) {
     Choice(R.string.tool_straight, AnnotateTags.STRAIGHT, LineFamily.PEN in setting.pens.more.straight) {
         setting.straighten(LineFamily.PEN, it)
     }
-}
-
-/** What the pen is to the page beyond what it draws: whether only it draws, and whether its touch begins annotating. */
-@Composable
-private fun PenAlone(setting: Setting) {
-    Choice(R.string.annotate_pen_only, AnnotateTags.PEN_ONLY, setting.pens.penOnly, setting::penOnly)
-    Choice(R.string.annotate_pen_starts, AnnotateTags.PEN_STARTS, setting.pens.penStarts, setting::penStarts)
 }
 
 @Composable
