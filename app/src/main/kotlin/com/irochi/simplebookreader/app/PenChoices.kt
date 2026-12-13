@@ -21,7 +21,13 @@ internal fun WithPenChoice(pens: PenSettings, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val kept by remember(pens) { pens.pens() }.collectAsState(initial = null)
     val choice = kept?.let { now ->
-        PenChoice(!now.penTurns) { keep -> scope.launch { pens.save(now.keptForWriting(keep)) } }
+        val save: (Pens) -> Unit = { scope.launch { pens.save(it) } }
+        PenChoice(
+            keptForWriting = !now.penTurns,
+            keptFromGoingBack = !now.penGoesBack,
+            onKeepForWriting = { save(now.keptForWriting(it)) },
+            onKeepFromGoingBack = { save(now.copy(penGoesBack = !it)) },
+        )
     }
     CompositionLocalProvider(LocalPenChoice provides choice, content = content)
 }

@@ -12,8 +12,16 @@ class BarsChoice(val shown: Boolean, val onToggle: () -> Unit)
 /** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
 class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)
 
-/** Whether the pen is kept for writing, so that it turns no page of a book being read, and how to change that. */
-class PenChoice(val keptForWriting: Boolean, val onChoose: (Boolean) -> Unit)
+/**
+ * What the pen is kept from, and how to change that: [keptForWriting], it turns no page of a book
+ * being read; [keptFromGoingBack], its swipe in from the side of the screen does not go back.
+ */
+class PenChoice(
+    val keptForWriting: Boolean,
+    val keptFromGoingBack: Boolean,
+    val onKeepForWriting: (Boolean) -> Unit,
+    val onKeepFromGoingBack: (Boolean) -> Unit,
+)
 
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

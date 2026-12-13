@@ -12,6 +12,7 @@ fun Pens.encoded(): String = (
         ONLY to penOnly,
         STARTS to penStarts,
         TURNS to penTurns,
+        BACK to penGoesBack,
         CUTS to eraserCuts,
         STRAIGHT to more.straight.joinToString(AMONG) { it.name },
         FIT to more.fitText.joinToString(AMONG) { it.name },
@@ -43,6 +44,7 @@ fun decodedPens(text: String?): Pens {
         penOnly = kept.flag(ONLY, first.penOnly),
         penStarts = kept.flag(STARTS, first.penStarts),
         penTurns = kept.flag(TURNS, first.penTurns),
+        penGoesBack = kept.flag(BACK, first.penGoesBack),
         eraserCuts = kept.flag(CUTS, first.eraserCuts),
         more = moreTools(kept),
     )
@@ -136,6 +138,7 @@ private const val LINE = "line."
 private const val ONLY = "only"
 private const val STARTS = "starts"
 private const val TURNS = "turns"
+private const val BACK = "back"
 private const val CUTS = "cuts"
 private const val STRAIGHT = "straight"
 private const val FIT = "fit"

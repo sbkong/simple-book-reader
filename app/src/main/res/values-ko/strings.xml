@@ -264,4 +264,5 @@
     <string name="small_fold">접기</string>
     <string name="annotate_pen_starts">펜이 닿으면 필기 시작</string>
     <string name="pen_kept">펜으로는 쪽을 넘기지 않기</string>
+    <string name="pen_kept_from_back">펜의 뒤로 가기 제스처 막기</string>
 </resources>
