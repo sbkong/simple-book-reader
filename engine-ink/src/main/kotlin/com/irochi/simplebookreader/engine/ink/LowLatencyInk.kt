@@ -13,6 +13,11 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.StockBrushes
 
 /**
@@ -70,14 +75,23 @@ private class Brushes(private val brush: WetBrush) {
     private fun make(pressure: Boolean): Brush {
         val family = when {
             brush.seeThrough -> StockBrushes.highlighter()
+            // A pen that keeps one width however it is pressed draws as a marker does.
+            pressure && brush.swell.swells -> swelling(brush.swell)
             else -> StockBrushes.marker()
         }
-        // A pen that swells with pressure is drawn, while it is drawn, as wide as a medium press
-        // keeps it: the line that stays is then thinner where the pen pressed lightly and wider
-        // where it pressed hard, about the width that was under the pen.
-        val width = brush.widthPx * (if (pressure) brush.swell.medium else 1f)
-        return Brush.createWithColorIntArgb(family, brush.argb, width.coerceAtLeast(FINEST), FINEST)
+        return Brush.createWithColorIntArgb(family, brush.argb, brush.widthPx.coerceAtLeast(FINEST), FINEST)
     }
+}
+
+/**
+ * A round pen whose line is as many times its set width as [swell] says: thinnest under the
+ * lightest touch, widest under the hardest press, and evenly in between. That is the rule the
+ * finished line is kept by, so the line under the pen is the line that stays.
+ */
+private fun swelling(swell: WetSwell): BrushFamily {
+    val pressure = SourceNode(SourceNode.Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val size = TargetNode(TargetNode.Target.SIZE_MULTIPLIER, swell.lightest, swell.hardest, pressure)
+    return BrushFamily(tip = BrushTip(behaviors = listOf(BrushBehavior(size))))
 }
 
 /**

@@ -5,9 +5,9 @@ import androidx.compose.ui.geometry.Offset
 /**
  * How the line being drawn looks. [widthPx] is the width it is set to, on screen. A [seeThrough]
  * line is laid down like a highlighter, so going over the same spot twice in one stroke does not
- * darken it. With [pressure], the line is one that will be kept thinner and thicker as [swell]
- * says, by how hard the pen pressed; under the pen it is drawn as wide as a medium press keeps it.
- * With [penOnly], nothing but a pen draws at all.
+ * darken it. With [pressure], a pen that tells how hard it presses draws thinner and thicker, as
+ * [swell] says; a finger, which cannot tell, draws one width. With [penOnly], nothing but a pen
+ * draws at all.
  */
 data class WetBrush(
     val argb: Int,
@@ -23,8 +23,8 @@ data class WetBrush(
  * [hardest] press; between the two it grows evenly with the pressure.
  */
 data class WetSwell(val lightest: Float = 1f, val hardest: Float = 1f) {
-    /** How many times its set width the line is under a medium press. */
-    val medium: Float get() = (lightest + hardest) / 2
+    /** Whether the line is any wider under a hard press than under a light touch. */
+    val swells: Boolean get() = lightest != hardest
 }
 
 /**

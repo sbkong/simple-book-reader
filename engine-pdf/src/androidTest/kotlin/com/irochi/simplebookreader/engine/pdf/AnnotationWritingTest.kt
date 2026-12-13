@@ -178,6 +178,31 @@ class AnnotationWritingTest {
     }
 
     @Test
+    fun lettersUnderAHighlighterLineAtFullStrengthStayBlackTooAndItIsReadBackAsAHighlighters() = runTest {
+        val book = freshBook("strong-marker-line.pdf")
+        val ink = PdfBook(book.path).use { inkOf(checkNotNull(it.pages.render(PageIndex(0), box))) }
+        val strong = InkColor(0xFF76FF03.toInt())
+        val line = PageAnnotation.Ink(
+            PageIndex(0),
+            Stroke(listOf(PagePoint(0.08f, 0.155f), PagePoint(0.6f, 0.155f)), strong, 0.06f, PenKind.MARKER),
+        )
+        assertEquals("written just short of opaque", 0xFE76FF03.toInt(), argbWritten(line.stroke))
+        assertEquals("a pen's line is written as it is", strong.argb, argbWritten(line.stroke.copy(kind = PenKind.PEN)))
+
+        assertTrue(rewritten(book.path, added = listOf(line)))
+        assertTrue("the file says the line multiplies", book.readText(Charsets.ISO_8859_1).contains("/Multiply"))
+
+        PdfBook(book.path).use { reopened ->
+            val picture = checkNotNull(reopened.pages.render(PageIndex(0), box))
+            assertEquals("a line laid over them would have hidden them", ink.size, stillBlack(picture, ink))
+            val paper = picture.getPixel(250, 93)
+            assertTrue("the paper beside the letters is green", Color.green(paper) > Color.blue(paper) + 100)
+            val read = (reopened.annotations.on(PageIndex(0)).single().annotation as PageAnnotation.Ink).stroke
+            assertEquals("it is still a highlighter's line", PenKind.HIGHLIGHTER, read.kind)
+        }
+    }
+
+    @Test
     fun lettersUnderAHighlighterLineStayAsBlackAsTheyWereAndTheLineIsReadBack() = runTest {
         val book = freshBook("marker-line.pdf")
         val ink = PdfBook(book.path).use { inkOf(checkNotNull(it.pages.render(PageIndex(0), box))) }
