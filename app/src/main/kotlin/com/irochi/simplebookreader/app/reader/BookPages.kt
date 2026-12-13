@@ -159,7 +159,8 @@ private fun sceneOf(reading: ReaderState.Reading): TurnScene {
 internal fun penOn(ink: InkLayer): PenOnPage = when {
     ink.pen.writesAlone -> PenOnPage.WRITES
     ink.pen.onBegin != null && ink.state.tool == Tool.NONE && ink.state.pens.penStarts -> PenOnPage.BEGINS
-    !ink.state.pens.penTurns -> PenOnPage.RESTS
+    // Only on a page being read: with a tool in hand the pen is what works the tool.
+    ink.state.tool == Tool.NONE && !ink.state.pens.penTurns -> PenOnPage.RESTS
     else -> PenOnPage.TURNS
 }
 

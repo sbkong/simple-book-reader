@@ -65,6 +65,7 @@ class PenKeptForWritingTest {
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(10), 1L)
     private val pens = InMemoryPens()
     private lateinit var viewModel: ReaderViewModel
+    private var desk: AnnotationDesk? = null
     private lateinit var screen: View
     private var clock = 0L
 
@@ -76,7 +77,8 @@ class PenKeptForWritingTest {
             openPages = { FakePages() },
             onExport = { },
             deskFor = { opened, file ->
-                AnnotationDesk(opened.id, InMemoryJournal(), file, CoroutineScope(Dispatchers.Unconfined), pens)
+                val scope = CoroutineScope(Dispatchers.Unconfined)
+                AnnotationDesk(opened.id, InMemoryJournal(), file, scope, pens).also { desk = it }
             },
         )
         compose.setContent {
@@ -191,6 +193,20 @@ class PenKeptForWritingTest {
         touch(onPages(0.5f, 0.9f), onPages(0.5f, 0.1f), MotionEvent.TOOL_TYPE_FINGER)
         touch(onPages(0.5f, 0.9f), onPages(0.5f, 0.1f), MotionEvent.TOOL_TYPE_FINGER)
         assertTrue("a finger scrolls the column: ${pageRead()}", pageRead() > 0)
+    }
+
+    @Test
+    fun inOneLongColumnAPenKeptForWritingStillDrawsOnceAToolIsInHand() {
+        layouts.layouts[book.id] = ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT)
+        pens.kept.value = Pens(penStarts = false, penTurns = false)
+        show()
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
+
+        touch(onPages(0.3f, 0.5f), onPages(0.6f, 0.5f), MotionEvent.TOOL_TYPE_STYLUS)
+
+        assertEquals("the pen drew its line", 1, checkNotNull(desk).state.value.drafts.pending.size)
+        assertEquals(0, pageRead())
     }
 
     /** The settings menu on its own, with the ways of the pen in it. */
