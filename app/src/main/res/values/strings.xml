@@ -273,5 +273,5 @@
     <string name="small_color">Pen colour</string>
     <string name="small_fold">Fold</string>
     <string name="annotate_pen_starts">Touching the page with the pen starts annotating</string>
-    <string name="annotate_pen_kept">The pen does not turn pages</string>
+    <string name="pen_kept">The pen does not turn pages</string>
 </resources>

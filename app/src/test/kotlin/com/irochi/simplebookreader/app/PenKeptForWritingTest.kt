@@ -7,16 +7,18 @@ import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.common.AppTheme
+import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.common.ThemeChoice
+import com.irochi.simplebookreader.app.common.ThemeMenu
 import com.irochi.simplebookreader.app.epub.PagesFrame
 import com.irochi.simplebookreader.app.reader.HandBesideThePen
 import com.irochi.simplebookreader.app.reader.PenOnPage
@@ -34,6 +36,7 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
+import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +58,7 @@ class PenKeptForWritingTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private val library = InMemoryLibrary()
     private val layouts = InMemoryReadingLayouts()
     private val book = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(10), 1L)
@@ -149,7 +153,7 @@ class PenKeptForWritingTest {
 
         tap(onPages(0.5f, 0.5f), MotionEvent.TOOL_TYPE_STYLUS)
 
-        compose.onNodeWithTag(com.irochi.simplebookreader.app.common.BookTags.TOP_BAR).assertExists()
+        compose.onNodeWithTag(BookTags.TOP_BAR).assertExists()
     }
 
     @Test
@@ -189,22 +193,33 @@ class PenKeptForWritingTest {
     }
 
     @Test
-    fun thePensPanelKeepsThePenForWritingAndLetsItTurnAgain() {
+    fun theSettingsKeepThePenForWritingAndLetItTurnAgain() {
+        val kept = context.getString(R.string.pen_kept)
+        compose.setContent {
+            AppTheme(ThemeChoice(ReaderTheme.SYSTEM) {}) { WithPenChoice(pens) { ThemeMenu() } }
+        }
+
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.onNodeWithText(kept).performClick()
+        compose.waitForIdle()
+        assertFalse(pens.kept.value.penTurns)
+
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.onNodeWithText(kept).performClick()
+        compose.waitForIdle()
+        assertTrue(pens.kept.value.penTurns)
+        assertTrue(Pens().keptForWriting(false).penTurns)
+    }
+
+    @Test
+    fun thePensPanelDoesNotOfferToKeepThePenForWriting() {
         show()
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
         compose.onNodeWithTag(AnnotateTags.tool(Tool.PEN)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(AnnotateTags.PEN_KEPT).performScrollTo().assertIsOff()
 
-        compose.onNodeWithTag(AnnotateTags.PEN_KEPT).performClick()
-        compose.waitForIdle()
-
-        assertFalse(pens.kept.value.penTurns)
-        compose.onNodeWithTag(AnnotateTags.PEN_KEPT).assertIsOn()
-
-        compose.onNodeWithTag(AnnotateTags.PEN_KEPT).performClick()
-        compose.waitForIdle()
-        assertTrue(pens.kept.value.penTurns)
+        compose.onNodeWithTag(AnnotateTags.PEN_STARTS).assertExists()
+        compose.onNodeWithText(context.getString(R.string.pen_kept)).assertDoesNotExist()
     }
 
     @Test
@@ -218,7 +233,6 @@ class PenKeptForWritingTest {
         assertFalse("a finger reads on at once", beside.keepsOff(PointerType.Touch, PenOnPage.RESTS))
     }
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
     private val asked = mutableListOf<PageAsk>()
     private val reached = mutableListOf<Int>()
 

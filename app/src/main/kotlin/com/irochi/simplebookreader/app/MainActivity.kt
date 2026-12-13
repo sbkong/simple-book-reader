@@ -90,7 +90,9 @@ class MainActivity : FragmentActivity() {
             ThemedApp(look) {
                 BarsMatching(LocalPaper.current)
                 EdgesFor(look.fullScreen)
-                ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
+                WithPenChoice(container.storage.pens) {
+                    ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
+                }
             }
         }
     }

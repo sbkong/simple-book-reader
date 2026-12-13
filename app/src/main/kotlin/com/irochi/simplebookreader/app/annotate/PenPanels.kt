@@ -90,21 +90,11 @@ private fun PenSwitches(setting: Setting) {
     }
 }
 
-/**
- * What the pen is to the page beyond what it draws: whether only it draws, whether its touch
- * begins annotating, and whether it is kept from turning pages.
- */
+/** What the pen is to the page beyond what it draws: whether only it draws, and whether its touch begins annotating. */
 @Composable
 private fun PenAlone(setting: Setting) {
     Choice(R.string.annotate_pen_only, AnnotateTags.PEN_ONLY, setting.pens.penOnly, setting::penOnly)
     Choice(R.string.annotate_pen_starts, AnnotateTags.PEN_STARTS, setting.pens.penStarts, setting::penStarts)
-    PenKept(setting)
-}
-
-/** Whether the pen is kept for writing, so that it turns no page of a book being read. */
-@Composable
-private fun PenKept(setting: Setting) {
-    Choice(R.string.annotate_pen_kept, AnnotateTags.PEN_KEPT, !setting.pens.penTurns, setting::penKept)
 }
 
 @Composable
