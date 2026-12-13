@@ -41,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -78,10 +79,11 @@ fun BookScaffold(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 val clear = LocalFloatTop.current + if (bar.shown) FLOATING_ROW.dp else 0.dp
-                CompositionLocalProvider(LocalClearTop provides clear) {
+                val gap = remember { TopGap() }
+                CompositionLocalProvider(LocalClearTop provides clear, LocalTopGap provides gap) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
                 }
-                if (bar.shown) TopBar(bar, options) { scope.launch { panel.open() } }
+                if (bar.shown) TopBar(bar, gap, options) { scope.launch { panel.open() } }
             }
         }
     }
@@ -92,16 +94,22 @@ fun BookScaffold(
  * on the right the side panel, the bookmark, the book's own options and the look.
  */
 @Composable
-private fun BoxScope.TopBar(bar: BookBar, options: @Composable RowScope.() -> Unit, onOpenPanel: () -> Unit) {
+private fun BoxScope.TopBar(
+    bar: BookBar,
+    gap: TopGap,
+    options: @Composable RowScope.() -> Unit,
+    onOpenPanel: () -> Unit,
+) {
     val room = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = LocalFloatTop.current)
-    Row(room.padding(horizontal = 8.dp, vertical = FLOAT_EDGE.dp).testTag(BookTags.TOP_BAR)) {
-        FloatingButtons {
+    DisposableEffect(gap) { onDispose { gap.away() } }
+    Row(room.then(gap.ofRow()).padding(horizontal = 8.dp, vertical = FLOAT_EDGE.dp).testTag(BookTags.TOP_BAR)) {
+        FloatingButtons(gap.ofBack()) {
             IconButton(onClick = bar.onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
             }
         }
         Box(Modifier.weight(1f))
-        FloatingButtons {
+        FloatingButtons(gap.ofButtons()) {
             if (bar.panel) PanelButton(onOpenPanel)
             if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
             options()

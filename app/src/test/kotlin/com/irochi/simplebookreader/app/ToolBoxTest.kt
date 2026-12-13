@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
@@ -513,6 +514,27 @@ class ToolBoxTest {
     }
 
     @Test
+    fun aBoxAtTheTopThatFitsBetweenTheBooksButtonsLiesInTheirRowAndLeavesAllUnderItFree() {
+        val room = IntSize(1000, 800)
+        val row = BoxClearance(top = 100, bottom = 70, gap = IntRect(120, 40, 720, 100))
+        val box = IntSize(500, 60)
+
+        placesFor(BoxSide.TOP, box, room, row).let {
+            assertEquals("in the middle of the gap", IntOffset(170, 40), it.box)
+            assertEquals("nothing under the row is taken", IntRect(0, 100, 1000, 730), it.free)
+        }
+        val long = IntSize(700, 60)
+        assertEquals("too long, it lies under", IntOffset(150, 100), placesFor(BoxSide.TOP, long, room, row).box)
+        assertEquals("along another side the gap is nothing", 670, placesFor(BoxSide.BOTTOM, box, room, row).box.y)
+        assertEquals("a box not yet measured is not in it", 100, placesFor(BoxSide.TOP, IntSize.Zero, room, row).box.y)
+
+        val seen = row.seenFrom(IntOffset(20, 30))
+        assertEquals("measured from the room's own corner", IntRect(100, 10, 700, 70), seen.gap)
+        assertEquals(100, seen.top)
+        assertEquals(null, BoxClearance(1, 2).seenFrom(IntOffset(5, 5)).gap)
+    }
+
+    @Test
     fun theBoxKeepsClearOfWhatFloatsAtTheTopAndTheBottom() {
         val room = IntSize(1000, 800)
         val clear = BoxClearance(top = 100, bottom = 70)
@@ -690,8 +712,11 @@ class ToolBoxTest {
             glyphStrokes(glyph).forEach { stroke ->
                 val wanted = needed[stroke.kind]
                 val shaped = stroke.kind in shapes && stroke.numbers.size >= 4
-                val complete = wanted?.let { it == stroke.numbers.size } ?: shaped
+                // A stroke written as a path must be a path that can be read, with something in it.
+                val written = stroke.path?.let { PathParser().parsePathString(it).toNodes().size > 1 } ?: false
+                val complete = wanted?.let { it == stroke.numbers.size } ?: (shaped || written)
                 assertTrue("$glyph ${stroke.kind}", complete)
+                assertEquals("$glyph: a path or numbers, not both", stroke.path == null, stroke.kind !in "VWD")
                 assertTrue("$glyph stays inside its room", stroke.numbers.all { it in 0f..2f })
             }
         }
@@ -705,12 +730,10 @@ class ToolBoxTest {
         val undo = glyphStrokes(Glyph.UNDO)
         val redo = glyphStrokes(Glyph.REDO)
 
-        assertEquals(undo.map { it.kind }, redo.map { it.kind })
-        assertEquals(0.8f, undo.first().numbers[0], 0.0001f)
-        assertEquals(0.2f, redo.first().numbers[0], 0.0001f)
-        assertEquals("heights stay", undo.first().numbers[1], redo.first().numbers[1], 0.0001f)
-        assertTrue(glyphStrokes(Glyph.ERASER).first().closed)
-        assertFalse(undo.last().closed)
+        assertEquals("the same strokes", undo.map { it.path }, redo.map { it.path })
+        assertTrue("seen from behind", Glyph.REDO.mirrored && !Glyph.UNDO.mirrored)
+        assertTrue(glyphStrokes(Glyph.BOX).first().closed)
+        assertFalse(glyphStrokes(Glyph.CHECK).first().closed)
     }
 
     @Test

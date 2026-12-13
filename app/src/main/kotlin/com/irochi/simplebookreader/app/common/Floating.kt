@@ -18,10 +18,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,6 +45,43 @@ val LocalFloatTop = compositionLocalOf { 0.dp }
  * bar that steps through what a search found, begins here.
  */
 val LocalClearTop = compositionLocalOf { 0.dp }
+
+/**
+ * The room in the row of floating buttons at the top of a book between the plate with the way
+ * back and the plate of buttons, where something else may float beside them. The row tells where
+ * its plates end while it is out; [room] is that stretch in the screen's pixels, and nothing
+ * while the row is away or not yet laid out.
+ */
+class TopGap {
+    private var row by mutableStateOf<Rect?>(null)
+    private var backEnds by mutableStateOf<Float?>(null)
+    private var buttonsBegin by mutableStateOf<Float?>(null)
+
+    val room: Rect?
+        get() {
+            val row = row
+            val from = backEnds
+            val to = buttonsBegin
+            return if (row == null || from == null || to == null) null else Rect(from, row.top, to, row.bottom)
+        }
+
+    /** The modifier for the row itself. */
+    fun ofRow(): Modifier = Modifier.onGloballyPositioned { row = it.boundsInRoot() }
+
+    /** The modifier for the plate with the way back, at the row's beginning. */
+    fun ofBack(): Modifier = Modifier.onGloballyPositioned { backEnds = it.boundsInRoot().right }
+
+    /** The modifier for the plate of buttons, at the row's end. */
+    fun ofButtons(): Modifier = Modifier.onGloballyPositioned { buttonsBegin = it.boundsInRoot().left }
+
+    /** The row has gone. */
+    fun away() {
+        row = null
+    }
+}
+
+/** Null where no row of floating buttons has a gap to tell of, as on a screen shown on its own in a test. */
+val LocalTopGap = compositionLocalOf<TopGap?> { null }
 
 /** How tall the row of floating buttons at the top of a book is, with the room around it. */
 const val FLOATING_ROW = 52
