@@ -4,6 +4,9 @@ import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,14 +57,23 @@ private class PageMove(private val handler: ReaderGestureHandler, slop: Float) {
     }
 }
 
-/** In one long column of pages, two fingers scroll while a tool is in hand. */
+/**
+ * In one long column of pages, two fingers enlarge it, shrink it and move it: sideways while it
+ * is enlarged, and up and down by scrolling. While a tool is in hand that is the only way to scroll.
+ */
 @Composable
-fun Modifier.twoFingerScroll(list: LazyListState): Modifier {
+internal fun Modifier.twoFingerColumn(list: LazyListState, zoom: ColumnZoom): Modifier {
     val fingers = remember { TwoFingers() }
-    return pointerInput(list) {
+    return pointerInput(list, zoom) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            followTwoFingers(fingers) { event -> list.dispatchRawDelta(-event.calculatePan().y) }
+            followTwoFingers(fingers) { event ->
+                val focus = event.calculateCentroid(useCurrent = false)
+                if (focus.isSpecified) {
+                    val step = ColumnStep(event.calculateZoom(), event.calculatePan(), focus)
+                    list.dispatchRawDelta(zoom.moved(step, size))
+                }
+            }
         }
     }
 }
