@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -11,8 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.domain.annotation.PenKind
 
@@ -30,26 +34,47 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     O x y w h           an oval in dashes
  *     G x y x y ...       a shape filled with the tool's own colour
  *     S x y x y ...       a shape filled softly, as a pen's barrel is
+ *
+ * The tools' own pictures are drawn with round-cornered outlines, which those strokes cannot
+ * make. They are written as paths in a square 24 units wide, as vector pictures are:
+ *
+ *     V path              the outline of the path
+ *     W path              the path filled with the tool's own colour
+ *     D path              the outline of the path in dashes
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
-    /** A pencil lying aslant: its barrel, the line where the wood begins, and its point in the pen's own colour. */
-    PEN("P .2 .62 .64 .18 .82 .36 .38 .8 z;P .52 .3 .7 .48;G .2 .62 .38 .8 .13 .87"),
-    /** A broad marker lying aslant with its chisel tip down, over a stroke of its own colour. */
-    HIGHLIGHTER("P .4 .5 .66 .16 .84 .34 .58 .68 z;P .4 .5 .3 .68 .44 .78 .58 .68;A .14 .9 .86 .9 .1"),
+    /** A pen writing: aslant, its point in the pen's own colour, and the line it has just written. */
+    PEN(
+        "W M4.6 19.4l.9-4 3.1 3.1z;V M15.2 4.3a1.9 1.9 0 0 1 2.7 0l1.8 1.8a1.9 1.9 0 0 1 0 2.7L9 19.5l-4.4.9.9-4.4z;" +
+            "V M13.3 6.2l4.5 4.5;V M12.5 20.2c1.4-1.9 2.8-2 3-.4.2 1.4 1.7 1 3.6-.9",
+    ),
+    /** A broad marker aslant with its chisel tip down, and under it a stroke of its own colour. */
+    HIGHLIGHTER(
+        "V M14.6 4.2a1.5 1.5 0 0 1 2.1-.2l3.2 2.6a1.5 1.5 0 0 1 .2 2.1l-5.6 6.9-5.5-4.5z;" +
+            "V M9 11.1l-2.6 4.6 3.9 3.2 4.2-3.3;V M6.4 15.7l-1.9 3 2.9.5;A .16 .9 .84 .9 .1",
+    ),
     /** A letter with a band of the highlighter's colour laid across it. */
-    TEXT_HIGHLIGHTER("A .14 .56 .86 .56 .32;L .28 .22 .72 .22 .08;L .5 .22 .5 .8 .08"),
-    /** A block eraser lying aslant, its sleeve marked off, on the line it rubs along. */
-    ERASER("P .6 .12 .88 .4 .46 .82 .18 .54 z;P .4 .32 .68 .6;L .46 .86 .88 .86 .07"),
-    /** A lasso: a loop in dashes with its loose end. */
-    SELECT("O .12 .14 .76 .56;B .3 .66 .2 .76 .26 .9 .44 .86"),
+    TEXT_HIGHLIGHTER(
+        "W M4.5 9.5h15a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5" +
+            "h-15A1.5 1.5 0 0 1 3 15v-4a1.5 1.5 0 0 1 1.5-1.5z;V M7.5 5.5h9;V M12 5.5v13.5",
+    ),
+    /** A block eraser aslant with round corners, its sleeve marked off, on the line it rubs along. */
+    ERASER("V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
+        "V M21 20.5H7;V M8 9l7 7"),
+    /** A round-cornered frame in dashes, and the pointer that picks out what is inside it. */
+    SELECT("D M10 17H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3;" +
+        "V M12.5 12.5l8 3-3.3 1.6-1.6 3.4z"),
     /** A strip of tape in its own colour, torn at both ends. */
     TAPE(
-        "F .14 .36 .72 .28;L .16 .34 .84 .34 .05;L .16 .66 .84 .66 .05;" +
-            "P .14 .32 .2 .41 .14 .5 .2 .59 .14 .68;P .86 .32 .8 .41 .86 .5 .8 .59 .86 .68",
+        "W M14.6 4.2l5.2 5.2L9.4 19.8l-5.2-5.2z;" +
+            "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",
     ),
-    STYLE("L .25 .7 .5 .15 .08;L .5 .15 .75 .7 .08;L .35 .5 .65 .5 .08;A .2 .88 .8 .88 .12"),
-    NOTE("P .2 .2 .8 .2 .8 .6 .6 .8 .2 .8 z;P .6 .8 .6 .6 .8 .6"),
-    SHAPES("C .36 .38 .22;R .42 .46 .4 .38"),
+    STYLE("V M7 16.5L12 4.5l5 12;V M8.9 12.5h6.2;A .2 .88 .8 .88 .12"),
+    /** A sheet with a few lines on it and one corner folded up. */
+    NOTE("V M6.2 4h11.6A2.2 2.2 0 0 1 20 6.2V14l-6 6H6.2A2.2 2.2 0 0 1 4 17.8V6.2A2.2 2.2 0 0 1 6.2 4z;" +
+        "V M14 20v-3.8A2.2 2.2 0 0 1 16.2 14H20;V M8 8.8h8;V M8 12.3h4"),
+    /** A triangle, a circle and a round-cornered square. */
+    SHAPES("V M8.3 3.8l4 6.7h-8z;V M8.3 13.6a3.4 3.4 0 1 0 .01 0z;$ROUND_SQUARE"),
     UNDO(TURN_BACK),
 
     /** Undo's arrow, turned the other way. */
@@ -83,8 +108,12 @@ private const val STAR_OUTLINE =
 private const val SMALL_STAR =
     "P .74 .56 .79 .68 .92 .69 .82 .78 .85 .91 .74 .84 .63 .91 .66 .78 .56 .69 .69 .68 z"
 
+/** A small square with round corners, low on the right. */
+private const val ROUND_SQUARE = "V M14.9 13.6h4.2a1.3 1.3 0 0 1 1.3 1.3v4.2a1.3 1.3 0 0 1-1.3 1.3" +
+    "h-4.2a1.3 1.3 0 0 1-1.3-1.3v-4.2a1.3 1.3 0 0 1 1.3-1.3z"
+
 /** An arrow that turns back on itself. */
-private const val TURN_BACK = "B .8 .75 .8 .35 .5 .35 .22 .4;P .4 .2 .2 .4 .4 .6"
+private const val TURN_BACK = "V M9 14L4 9l5-5;V M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
 
 internal val Tool.glyph: Glyph
     get() = when (this) {
@@ -110,30 +139,48 @@ internal fun ToolGlyph(
     tint: Color? = null,
 ) {
     val ink = tint ?: LocalContentColor.current
-    Canvas(modifier) { glyphStrokes(glyph).forEach { draw(it, GlyphColors(ink, accent ?: ink)) } }
+    val strokes = remember(glyph) { glyphStrokes(glyph) }
+    val colors = GlyphColors(ink, accent ?: ink)
+    // A mirrored picture is the same strokes seen from behind.
+    Canvas(modifier) { scale(if (glyph.mirrored) -1f else 1f, 1f) { strokes.forEach { draw(it, colors) } } }
 }
 
-/** One stroke of a picture: its kind and its numbers, already turned the other way if the picture is mirrored. */
-internal class GlyphStroke(val kind: Char, val numbers: List<Float>, val closed: Boolean)
+/** One stroke of a picture: its kind, and its numbers or, for a stroke written as a path, the path. */
+internal class GlyphStroke(val kind: Char, val numbers: List<Float>, val closed: Boolean, val path: String? = null)
 
 internal class GlyphColors(val ink: Color, val accent: Color)
 
-/** The strokes [glyph] is drawn with. In a mirrored picture every distance across is measured from the right. */
+/** The strokes [glyph] is drawn with. */
 internal fun glyphStrokes(glyph: Glyph): List<GlyphStroke> = glyph.strokes.split(";").map { written ->
     val words = written.trim().split(" ")
     val kind = words.first().single()
-    val numbers = words.drop(1).filter { it != CLOSED }.map { it.toFloat() }
-    val placed = if (glyph.mirrored && kind in POINTS_ONLY) numbers.mapIndexed(::mirroredAcross) else numbers
-    GlyphStroke(kind, placed, closed = words.last() == CLOSED)
+    if (kind in PATHS) {
+        GlyphStroke(kind, emptyList(), closed = false, path = written.trim().drop(2))
+    } else {
+        val numbers = words.drop(1).filter { it != CLOSED }.map { it.toFloat() }
+        GlyphStroke(kind, numbers, closed = words.last() == CLOSED)
+    }
 }
-
-/** Among numbers that are all points, every even one is a distance across. */
-private fun mirroredAcross(index: Int, number: Float): Float = if (index % 2 == 0) 1f - number else number
 
 private fun DrawScope.draw(stroke: GlyphStroke, colors: GlyphColors) {
     val unit = size.width
+    if (stroke.path != null) return drawWritten(stroke.kind, stroke.path, colors)
     val drawn = Drawn(stroke, stroke.numbers.map { it * unit }, colors, unit)
     (KINDS[stroke.kind] ?: OUTLINE)(this, drawn)
+}
+
+/**
+ * Draws a path written in a square [GRID] units wide: filled with the tool's colour, or as an
+ * outline with round ends and corners, in dashes for [DASHED].
+ */
+private fun DrawScope.drawWritten(kind: Char, written: String, colors: GlyphColors) {
+    val path = PathParser().parsePathString(written).toPath()
+    val unit = size.width / GRID
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(DASH_LONG, DASH_GAP)).takeIf { kind == DASHED }
+    val outline = StrokeStyle(OUTLINE_WIDE, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashes)
+    scale(unit, unit, pivot = Offset.Zero) {
+        if (kind == FILLED) drawPath(path, colors.accent) else drawPath(path, colors.ink, style = outline)
+    }
 }
 
 /** A stroke ready to be drawn: its numbers in pixels, the colours, and how many pixels a unit is. */
@@ -174,10 +221,19 @@ private fun pathThrough(stroke: GlyphStroke, n: List<Float>): Path = Path().appl
 }
 
 internal const val GLYPH = 24
+
+/** The kinds of stroke that are written as a path, and what each is. */
+private const val PATHS = "VWD"
+private const val FILLED = 'W'
+private const val DASHED = 'D'
+
+/** A written path's square is this many units wide, and its outline this many units thick. */
+private const val GRID = 24f
+private const val OUTLINE_WIDE = 1.7f
+private const val DASH_LONG = 2.3f
+private const val DASH_GAP = 2.2f
 private const val CLOSED = "z"
 
-/** The kinds of stroke whose numbers are all points, so that mirroring them is turning each point over. */
-private const val POINTS_ONLY = "PBGS"
 private const val SOFT = 0.22f
 private const val LINE = 0.08f
 private const val DASH = 0.12f

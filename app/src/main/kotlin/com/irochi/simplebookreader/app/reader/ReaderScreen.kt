@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
@@ -66,6 +67,7 @@ import com.irochi.simplebookreader.app.common.FLOATING_BAR
 import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalClearTop
+import com.irochi.simplebookreader.app.common.LocalTopGap
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
@@ -263,7 +265,8 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
 private fun clearOf(clear: Clear): BoxClearance {
     val top = LocalClearTop.current
     val bottom = if (clear.bottom) FLOATING_BAR + PLACE_LABEL.dp else 0.dp
-    return with(LocalDensity.current) { BoxClearance(top.roundToPx(), bottom.roundToPx()) }
+    val gap = LocalTopGap.current?.room?.roundToIntRect()
+    return with(LocalDensity.current) { BoxClearance(top.roundToPx(), bottom.roundToPx(), gap) }
 }
 
 /** The room the label that says where the reader is takes above the bar at the bottom. */

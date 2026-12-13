@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.domain.annotation.BoxSide
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -78,9 +79,10 @@ fun ToolBoxFrame(
         val whole = IntSize(constraints.maxWidth, constraints.maxHeight)
         // The pages have the whole room; the tool box floats over them, clear of what floats above and below.
         val pagesPlaced = pagesSlot.measure(Constraints.fixed(whole.width, whole.height))
-        val tallest = placesFor(side, IntSize.Zero, whole, seat.clearOf).tallest
+        val clear = seat.clearOf.seenFrom(IntOffset(room.left.roundToInt(), room.top.roundToInt()))
+        val tallest = placesFor(side, IntSize.Zero, whole, clear).tallest
         val boxPlaced = boxSlot.measure(Constraints(maxWidth = whole.width, maxHeight = tallest))
-        val places = placesFor(side, IntSize(boxPlaced.width, boxPlaced.height), whole, seat.clearOf)
+        val places = placesFor(side, IntSize(boxPlaced.width, boxPlaced.height), whole, clear)
         val free = places.free
         val overPlaced = overSlot.measure(Constraints.fixed(free.width.coerceAtLeast(0), free.height.coerceAtLeast(0)))
         layout(whole.width, whole.height) {

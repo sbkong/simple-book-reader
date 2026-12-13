@@ -58,13 +58,13 @@ internal fun Island(upright: Boolean, tools: @Composable () -> Unit) {
 private fun Strip(upright: Boolean, tools: @Composable () -> Unit) {
     if (upright) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp, horizontal = 4.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { tools() }
     } else {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { tools() }
@@ -136,13 +136,14 @@ private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @
     ) { picture() }
 }
 
-internal const val BUTTON = 44
+/** A button is as tall as the plates of the book's own buttons, so that the tool box sits in a row with them. */
+internal const val BUTTON = 40
 
 /** How far the plate keeps from the edges of the room and from what floats beside it, in dp. */
 private const val ISLAND_EDGE = 6
-private const val ISLAND_ROUND = 26
+private const val ISLAND_ROUND = 20
 private const val LINE_LONG = 22
-private const val GROUP_GAP = 5
+private const val GROUP_GAP = 4
 
 /** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
 private const val CHOSEN = 0.14f
