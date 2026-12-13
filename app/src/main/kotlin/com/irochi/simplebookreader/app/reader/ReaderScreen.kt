@@ -23,12 +23,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.BoxClearance
+import com.irochi.simplebookreader.app.annotate.BoxSeat
 import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
@@ -56,11 +60,13 @@ import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
 import com.irochi.simplebookreader.app.common.BookmarkList
+import com.irochi.simplebookreader.app.common.BottomFloat
 import com.irochi.simplebookreader.app.common.ContentsList
+import com.irochi.simplebookreader.app.common.FLOATING_BAR
 import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
+import com.irochi.simplebookreader.app.common.LocalClearTop
 import com.irochi.simplebookreader.app.common.PanelTab
-import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.PageIndex
@@ -124,7 +130,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val pageEditing = remember(parts.viewModel, annotating) { PageEditing(scope, parts, annotating) }
     // A tap in the middle of the page puts the bars away, and brings them back. They stay while annotating.
     val barsChoice = barsChoice()
-    val bars = barsChoice.shown || annotating.on
+    val bars = barsChoice.shown
     val zoomSeen = remember { ZoomSeen() }
     val turning = PageTurning(viewModel::previous, viewModel::next, viewModel::goTo, barsChoice.onToggle, zoomSeen)
     BookScaffold(
@@ -147,21 +153,22 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             ViewOptionsMenu(reading.layout, viewModel, BookDeeds(pageEditing::ask, export))
         },
     ) {
-        Column(Modifier.fillMaxSize()) {
-            val onScreen = reading.visible
-            val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
-            val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
-                    val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-                    val pen = PenHand(annotating.byPen, annotating::startByPen)
-                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
-                    PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
-                    FoundBar(finding)
-                    if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
-                }
+        val onScreen = reading.visible
+        val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
+        val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
+        // What floats along the bottom also shows for a moment after a turn, whether the bars are out or not.
+        val placeShown = bars || sliding || justCameTo(reading.page)
+        PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions, Clear(placeShown))) {
+            val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
+            val pen = PenHand(annotating.byPen, annotating::startByPen)
+            val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
+            PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
+            FoundBar(finding)
+        }
+        if (placeShown) {
+            BottomFloat(pagesOf(reading), ReaderTags.PAGE_INDICATOR) {
+                PageSlider(reading.page, reading.book.pageCount, { sliding = it }, viewModel::goTo)
             }
-            if (bars) PageSlider(reading.page, reading.book.pageCount, { sliding = it }, viewModel::goTo)
         }
     }
     NoteQuestion(noteAt, desk) { noteAt = null }
@@ -205,7 +212,16 @@ private class PageEditing(
 }
 
 /** What the tool box around the pages works with, and whether it is out. */
-private class Tooled(val desk: AnnotationDesk, val state: DeskState, val out: Boolean, val actions: ToolbarActions)
+private class Tooled(
+    val desk: AnnotationDesk,
+    val state: DeskState,
+    val out: Boolean,
+    val actions: ToolbarActions,
+    val clear: Clear,
+)
+
+/** What floats over the pages just now, apart from the book's buttons, and must be kept clear of: the bar below. */
+private class Clear(val bottom: Boolean)
 
 /**
  * The pages with the tool box along one side of them while annotating, where the reader last put
@@ -225,20 +241,33 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
     ) {
         // A touch on the tool box or the pages is a touch outside whatever panel is open.
         Box(Modifier.fillMaxSize().tellingTouchesTo(outside)) {
-            ToolBoxFrame(
-                side = pens.more.side,
-                onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
-                box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
-            ) {
-                Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
-                    pages()
-                    // The bar for what is picked stands beside it, and at the top when nothing is.
-                    if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
-                }
+            val seat = BoxSeat(pens.more.side, clearOf(tooled.clear)) {
+                desk.set(pens.copy(more = pens.more.copy(side = it)))
             }
+            ToolBoxFrame(
+                seat = seat,
+                box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+                over = {
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
+                        // The bar for what is picked stands beside it, and at the top when nothing is.
+                        if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+                    }
+                },
+            ) { Box(Modifier.fillMaxSize(), content = pages) }
         }
     }
 }
+
+/** The room the tool box leaves at the top and the bottom for what floats there. */
+@Composable
+private fun clearOf(clear: Clear): BoxClearance {
+    val top = LocalClearTop.current
+    val bottom = if (clear.bottom) FLOATING_BAR + PLACE_LABEL.dp else 0.dp
+    return with(LocalDensity.current) { BoxClearance(top.roundToPx(), bottom.roundToPx()) }
+}
+
+/** The room the label that says where the reader is takes above the bar at the bottom. */
+private const val PLACE_LABEL = 32
 
 /**
  * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book

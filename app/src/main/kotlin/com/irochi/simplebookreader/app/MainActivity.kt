@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -40,8 +42,10 @@ import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalBarsChoice
+import com.irochi.simplebookreader.app.common.LocalFloatTop
 import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.TAB_STRIP_HEIGHT
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.epub.EpubInkViewModel
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
@@ -145,38 +149,35 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val toLibrary = { open.change(tabs.library()) }
     val shown = tabs.shown
     val reading = readingNow(book = shown != null)
-    Column {
-        if (reading.showsOpenBooks) OpenBooksRow(tabs, container.keys, change)
-        Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
-            if (shown == null) {
-                val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
-                LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
-            } else {
-                // Each open book is its own piece of screen, so switching never mixes two books' state.
-                key(shown.book) { OpenBook(shown, container, toLibrary) }
+    val row = @Composable { OpenBooksRow(tabs, container.keys, change) }
+    val floating = reading.floatingRow(tabs.tabs.isNotEmpty())
+    Box {
+        Column {
+            if (reading.showsOpenBooks && !reading.openBooksFloat) row()
+            Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
+                if (shown == null) {
+                    val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
+                    LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
+                } else {
+                    BookUnderRow(floating, shown, container, toLibrary)
+                }
             }
         }
+        // Where the row comes and goes with the bars it floats over the book, which keeps its place.
+        if (floating) row()
     }
 }
 
-/** What the reader is doing just now, from the choices in effect. */
-@Composable
-private fun readingNow(book: Boolean): Reading {
-    val bars = LocalBarsChoice.current?.shown != false
-    return Reading(book, bars, LocalFullScreenChoice.current?.on == true)
-}
-
 /**
- * What the reader is doing, as far as the row of open books cares: whether a [book] is on screen,
- * whether its [bars] are, and whether the app has the whole screen.
+ * The open book. Each is its own piece of screen, so switching never mixes two books' state.
+ * While the row of open books is [floating] over it, the book's own buttons begin under the row.
  */
-internal class Reading(private val book: Boolean, private val bars: Boolean, private val fullScreen: Boolean) {
-    /**
-     * The row of open books is on screen, except when the reader has the whole screen for a book
-     * and has put its bars away: then nothing but the page is left. A tap on the middle of the
-     * page brings everything back.
-     */
-    val showsOpenBooks: Boolean get() = !(book && fullScreen && !bars)
+@Composable
+private fun BookUnderRow(floating: Boolean, tab: OpenTab, container: AppContainer, toLibrary: () -> Unit) {
+    val under = if (floating) TAB_STRIP_HEIGHT.dp else 0.dp
+    CompositionLocalProvider(LocalFloatTop provides under) {
+        key(tab.book) { OpenBook(tab, container, toLibrary) }
+    }
 }
 
 @Composable

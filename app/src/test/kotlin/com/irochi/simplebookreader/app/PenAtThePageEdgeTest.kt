@@ -130,10 +130,10 @@ class PenAtThePageEdgeTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0))).performTouchInput {
-            down(Offset(width * 0.5f, height * 0.2f))
-            moveTo(Offset(width * 0.9f, height * 0.3f))
-            moveTo(Offset(width * 1.3f, height * 0.4f))
-            moveTo(Offset(width * 1.3f, height * 0.9f))
+            down(Offset(width * 0.5f, height * 0.45f))
+            moveTo(Offset(width * 0.9f, height * 0.5f))
+            moveTo(Offset(width * 1.3f, height * 0.55f))
+            moveTo(Offset(width * 1.3f, height * 0.8f))
             up()
         }
         compose.waitForIdle()
@@ -141,6 +141,6 @@ class PenAtThePageEdgeTest {
         val stroke = (checkNotNull(desk).state.value.drafts.pending.single() as PageAnnotation.Ink).stroke
         assertEquals("the line ends at the page's edge", 1f, stroke.points.last().x, 0.001f)
         assertEquals(1, stroke.points.count { it.x > 0.999f })
-        assertTrue("and no lower than where it crossed: ${stroke.points.last().y}", stroke.points.last().y < 0.36f)
+        assertTrue("and no lower than where it crossed: ${stroke.points.last().y}", stroke.points.last().y < 0.53f)
     }
 }

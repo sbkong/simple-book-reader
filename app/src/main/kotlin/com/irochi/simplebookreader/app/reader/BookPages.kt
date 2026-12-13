@@ -186,10 +186,7 @@ private class TurnedHands(
 
     override fun pageIsWiderThanScreen() = !zoomed.locked && zoomed.zoom.value.overflowsSideways(zoomed.frame)
 
-    /** While annotating the bars stay, so a tap in the middle beside a pen that writes changes nothing. */
-    override fun tappedMiddle() {
-        if (pen != PenOnPage.WRITES) turning.onMiddleTap()
-    }
+    override fun tappedMiddle() = turning.onMiddleTap()
 
     /**
      * Dragging the pages to the left pulls in what lies to the right. A finger that crosses the

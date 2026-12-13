@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.FLOATING_BAR
+import com.irochi.simplebookreader.app.common.FloatingHandle
+import com.irochi.simplebookreader.app.common.FloatingLine
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.aboveSystemGestures
 import com.irochi.simplebookreader.domain.PageIndex
@@ -26,7 +29,7 @@ import com.irochi.simplebookreader.domain.library.PageCount
 import kotlin.math.roundToInt
 
 /**
- * A bar along the bottom for moving quickly through a long book. The book follows the handle
+ * A bar floating along the bottom for moving quickly through a long book. The book follows the handle
  * while it is dragged, page by page, and [onHeld] is told while a finger has it. When no finger
  * does, the handle stands at the page being read.
  */
@@ -61,10 +64,12 @@ fun PageSlider(page: PageIndex, pageCount: PageCount, onHeld: (Boolean) -> Unit 
         modifier = Modifier
             .fillMaxWidth()
             .aboveSystemGestures()
-            .height(HEIGHT.dp)
+            .height(FLOATING_BAR)
             .padding(horizontal = 16.dp)
             .semantics { contentDescription = label }
             .testTag(ReaderTags.PAGE_SLIDER),
+        thumb = { FloatingHandle() },
+        track = { FloatingLine() },
     )
 }
 
@@ -80,8 +85,6 @@ internal fun PagesLeaptThrough(held: Boolean, pages: @Composable () -> Unit) {
     val turn = LocalTurnChoice.current
     CompositionLocalProvider(LocalTurnChoice provides turn.takeUnless { held }, content = pages)
 }
-
-private const val HEIGHT = 36
 
 /** The handle moves smoothly; the page it stands for is the nearest one. */
 private const val NO_STEPS = 0

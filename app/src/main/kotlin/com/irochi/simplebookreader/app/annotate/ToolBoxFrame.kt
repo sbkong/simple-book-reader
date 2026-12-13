@@ -24,23 +24,27 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The pages with the tool box along one side of them. Pressing on the tool box and holding picks
- * it up; let go, it settles along the side nearest to the finger, and [onMoved] is told which.
- * The pages keep everything they are doing when the tool box changes sides.
+ * The pages with the tool box floating over them along one side. Pressing on the tool box and
+ * holding picks it up; let go, it settles along the side nearest to the finger, and its seat is
+ * told which. The pages keep everything they are doing when the tool box changes sides. [over]
+ * lies over the pages in the room the tool box and the floating bars leave free, as the bar for
+ * what is picked does.
  */
 @Composable
 fun ToolBoxFrame(
-    side: BoxSide,
-    onMoved: (BoxSide) -> Unit,
+    seat: BoxSeat,
     box: @Composable () -> Unit,
+    over: @Composable () -> Unit = {},
     pages: @Composable () -> Unit,
 ) {
+    val side = seat.side
     var room by remember { mutableStateOf(Rect.Zero) }
     var carried by remember { mutableStateOf(Offset.Zero) }
     var boxAt by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -51,12 +55,14 @@ fun ToolBoxFrame(
             onCarry = { carried += it },
             onDrop = { spot ->
                 val dropped = boxAt?.takeIf { it.isAttached }?.localToRoot(spot) ?: Offset.Zero
-                onMoved(sideAfterDrop(side, carried.getDistance(), far, dropped, room))
+                seat.onMoved(sideAfterDrop(side, carried.getDistance(), far, dropped, room))
                 carried = Offset.Zero
             },
         )
     Layout(
         content = {
+            Box { pages() }
+            Box { over() }
             Box(carry) {
                 Box(
                     Modifier.graphicsLayer {
@@ -66,16 +72,20 @@ fun ToolBoxFrame(
                     },
                 ) { box() }
             }
-            Box { pages() }
         },
         modifier = Modifier.fillMaxSize().onGloballyPositioned { room = it.boundsInRoot() },
-    ) { (boxSlot, pagesSlot), constraints ->
+    ) { (pagesSlot, overSlot, boxSlot), constraints ->
         val whole = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val boxPlaced = boxSlot.measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val places = placesFor(side, IntSize(boxPlaced.width, boxPlaced.height), whole)
-        val pagesPlaced = pagesSlot.measure(Constraints.fixed(places.pagesSize.width, places.pagesSize.height))
+        // The pages have the whole room; the tool box floats over them, clear of what floats above and below.
+        val pagesPlaced = pagesSlot.measure(Constraints.fixed(whole.width, whole.height))
+        val tallest = placesFor(side, IntSize.Zero, whole, seat.clearOf).tallest
+        val boxPlaced = boxSlot.measure(Constraints(maxWidth = whole.width, maxHeight = tallest))
+        val places = placesFor(side, IntSize(boxPlaced.width, boxPlaced.height), whole, seat.clearOf)
+        val free = places.free
+        val overPlaced = overSlot.measure(Constraints.fixed(free.width.coerceAtLeast(0), free.height.coerceAtLeast(0)))
         layout(whole.width, whole.height) {
-            pagesPlaced.place(places.pages)
+            pagesPlaced.place(IntOffset.Zero)
+            overPlaced.place(free.left, free.top)
             boxPlaced.place(places.box)
         }
     }

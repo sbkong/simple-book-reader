@@ -620,7 +620,8 @@ class ReaderScreenTest {
         show(of = tenPages)
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
         pick(Tool.PEN)
-        drawOnFirstPage(0.2f, 0.3f, 0.8f, 0.3f)
+        // In the middle of the page, clear of the tool box and the buttons that float over its top.
+        drawOnFirstPage(0.2f, 0.45f, 0.8f, 0.45f)
         drawOnFirstPage(0.2f, 0.6f, 0.8f, 0.6f)
         compose.waitForIdle()
         assertEquals(2, waiting().size)
@@ -630,7 +631,7 @@ class ReaderScreenTest {
         assertEquals(1, waiting().size)
 
         pick(Tool.ERASER)
-        drawOnFirstPage(0.5f, 0.2f, 0.5f, 0.4f)
+        drawOnFirstPage(0.5f, 0.4f, 0.5f, 0.5f)
         compose.waitForIdle()
         assertEquals(0, waiting().size)
     }
@@ -643,7 +644,7 @@ class ReaderScreenTest {
         compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
         pick(Tool.TEXT_HIGHLIGHTER)
 
-        drawOnFirstPage(0.1f, 0.12f, 0.6f, 0.12f)
+        drawOnFirstPage(0.1f, 0.5f, 0.6f, 0.5f)
         compose.waitForIdle()
 
         assertEquals(marked, (waiting().single() as PageAnnotation.Highlight).boxes)

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -71,35 +75,48 @@ fun BookScaffold(
         gesturesEnabled = panel.isOpen,
         drawerContent = { ModalDrawerSheet { panel(closePanel) } },
     ) {
-        Scaffold(
-            topBar = { if (bar.shown) TopBar(bar, options) { scope.launch { panel.open() } } },
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center, content = content)
+        // The book has the whole screen at all times. Its buttons float over it, so showing them
+        // or putting them away never moves or resizes what is being read.
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                val clear = LocalFloatTop.current + if (bar.shown) FLOATING_ROW.dp else 0.dp
+                CompositionLocalProvider(LocalClearTop provides clear) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
+                }
+                if (bar.shown) TopBar(bar, options) { scope.launch { panel.open() } }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The buttons at the top of an open book, floating over the page: the way back on the left, and
+ * on the right the side panel, the bookmark, the book's own options and the look.
+ */
 @Composable
-private fun TopBar(bar: BookBar, options: @Composable RowScope.() -> Unit, onOpenPanel: () -> Unit) {
-    TopAppBar(
-        title = { Text(bar.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
+private fun BoxScope.TopBar(bar: BookBar, options: @Composable RowScope.() -> Unit, onOpenPanel: () -> Unit) {
+    val room = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = LocalFloatTop.current)
+    Row(room.padding(horizontal = 8.dp, vertical = FLOAT_EDGE.dp).testTag(BookTags.TOP_BAR)) {
+        FloatingButtons {
             IconButton(onClick = bar.onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
             }
-        },
-        actions = {
+            val name = Modifier.widthIn(max = TITLE_WIDEST.dp).padding(end = 14.dp)
+            val small = MaterialTheme.typography.titleSmall
+            Text(bar.title, name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = small)
+        }
+        Box(Modifier.weight(1f))
+        FloatingButtons {
             if (bar.panel) PanelButton(onOpenPanel)
             if (bar.marked != null) BookmarkButton(bar.marked, bar.onToggleBookmark)
             options()
             ThemeMenu()
-        },
-    )
+        }
+    }
 }
 
 /**
- * What the top bar of an open book shows: its title, the way back, and the bookmark button.
+ * What the top of an open book shows: the way back with the book's title beside it, and the bookmark button.
  * [marked] says whether what is on screen is bookmarked; while it is null there is no button yet.
  * Without [panel] there is no button for the side panel either, as when the book is still shut.
  */
@@ -133,22 +150,6 @@ private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** The small label at the bottom of an open book that says where the reader is. */
-@Composable
-fun BoxScope.PlaceLabel(text: String, tag: String) {
-    Surface(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-        shape = MaterialTheme.shapes.small,
-        tonalElevation = 4.dp,
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag(tag),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
-
 /** A menu choice that shows a check mark while it is the one in effect. */
 @Composable
 fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
@@ -176,14 +177,17 @@ fun ProgressSlider(progress: Float, onGoTo: (Float) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .aboveSystemGestures()
-            .height(SLIDER_HEIGHT.dp)
+            .height(FLOATING_BAR)
             .padding(horizontal = 16.dp)
             .semantics { contentDescription = label }
             .testTag(BookTags.PROGRESS_SLIDER),
+        thumb = { FloatingHandle() },
+        track = { FloatingLine() },
     )
 }
 
-private const val SLIDER_HEIGHT = 36
+private const val FLOAT_EDGE = 6
+private const val TITLE_WIDEST = 160
 
 /**
  * Lifts a bar that lies along the bottom of the screen out of the strip where the system itself

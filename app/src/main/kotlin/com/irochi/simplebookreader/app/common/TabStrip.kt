@@ -46,7 +46,7 @@ fun TabStrip(tabs: OpenTabs, actions: TabActions) {
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .height(STRIP.dp)
+                .height(TAB_STRIP_HEIGHT.dp)
                 .horizontalScroll(rememberScrollState())
                 .testTag(BookTags.TAB_STRIP),
             verticalAlignment = Alignment.CenterVertically,
@@ -103,6 +103,7 @@ private fun CloseTab(title: String, book: BookId, onClose: (BookId) -> Unit) {
     )
 }
 
-private const val STRIP = 44
+/** How tall the row of open books is. */
+const val TAB_STRIP_HEIGHT = 44
 private const val ICON = 18
 private const val TITLE = 180

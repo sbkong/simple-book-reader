@@ -32,13 +32,13 @@ import com.irochi.simplebookreader.app.common.BookBar
 import com.irochi.simplebookreader.app.common.BookPanel
 import com.irochi.simplebookreader.app.common.BookScaffold
 import com.irochi.simplebookreader.app.common.BookmarkList
+import com.irochi.simplebookreader.app.common.BottomFloat
 import com.irochi.simplebookreader.app.common.ContentsList
 import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.PanelTab
-import com.irochi.simplebookreader.app.common.PlaceLabel
 import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
@@ -226,8 +226,10 @@ private fun chapterOf(bookmark: Bookmark, contents: List<TocEntry<String>>): Str
 @Composable
 private fun PagesWithProgress(open: OpenBook, shown: Shown) {
     val reading = open.reading
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+    // The pages have the whole screen; the label and the bar float over them, so the text is not
+    // laid out anew whenever they come and go.
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             val turn = remember(open.session) { EpubTurn() }
             var width by remember { mutableIntStateOf(0) }
             // The pages say where the reader is once their text is on screen; until then they are still coming.
@@ -239,12 +241,15 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             Pages(open.session, reading.typography, PagesShown(onMoved, turn) { width = it })
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
-            if (shown.bars) PlaceLabel(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS)
             FoundBar(open.finding)
             InkOnPages(shown.inking)
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
-        if (shown.bars) ProgressSlider(reading.place?.progress ?: 0f, open.session::goToProgress)
+        if (shown.bars) {
+            BottomFloat(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS) {
+                ProgressSlider(reading.place?.progress ?: 0f, open.session::goToProgress)
+            }
+        }
     }
 }
 

@@ -15,6 +15,7 @@ object BookTags {
     const val LICENSES_BACK = "licenses-back"
     const val LICENSES_LIST = "licenses-list"
     const val TAB_STRIP = "tab-strip"
+    const val TOP_BAR = "book-top-bar"
     const val THEME = "theme-menu"
     const val TAB_LIBRARY = "tab-library"
     const val TAB = "tab-"

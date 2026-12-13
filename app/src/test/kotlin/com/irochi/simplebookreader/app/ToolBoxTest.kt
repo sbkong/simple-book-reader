@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.BoxClearance
 import com.irochi.simplebookreader.app.annotate.Around
 import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.Glyph
@@ -357,20 +358,21 @@ class ToolBoxTest {
     @Test
     fun aFreeLoopPicksWhatItGoesRoundAndTouchingEmptyPaperLetsGo() {
         show()
-        desk.drew(line(0.3f))
+        desk.drew(line(0.5f))
         touch(AnnotateTags.tool(Tool.SELECT))
 
+        // Round the line in the middle of the page, clear of the tool box that floats over its top.
         firstPage().performTouchInput {
-            down(Offset(width * 0.1f, height * 0.2f))
-            moveTo(Offset(width * 0.6f, height * 0.2f))
+            down(Offset(width * 0.1f, height * 0.4f))
             moveTo(Offset(width * 0.6f, height * 0.4f))
-            moveTo(Offset(width * 0.1f, height * 0.4f))
+            moveTo(Offset(width * 0.6f, height * 0.6f))
+            moveTo(Offset(width * 0.1f, height * 0.6f))
             up()
         }
         compose.waitForIdle()
         assertEquals(1, state().selection?.all?.size)
 
-        drag(0.7f, 0.7f, 0.9f, 0.9f)
+        drag(0.7f, 0.7f, 0.9f, 0.8f)
         assertNull(state().selection)
     }
 
@@ -486,29 +488,29 @@ class ToolBoxTest {
     }
 
     @Test
-    fun theBoxTakesItsSideOfTheRoomAndThePagesTakeTheRest() {
+    fun theBoxFloatsAlongItsSideOfTheRoomAndThePagesKeepTheWholeRoom() {
         val room = IntSize(1000, 800)
 
-        placesFor(BoxSide.TOP, IntSize(1000, 60), room).let {
-            assertEquals(IntOffset(0, 0), it.box)
-            assertEquals(IntOffset(0, 60), it.pages)
-            assertEquals(IntSize(1000, 740), it.pagesSize)
+        assertEquals(IntOffset(0, 0), placesFor(BoxSide.TOP, IntSize(1000, 60), room).box)
+        assertEquals(IntOffset(0, 740), placesFor(BoxSide.BOTTOM, IntSize(1000, 60), room).box)
+        assertEquals(IntOffset(0, 0), placesFor(BoxSide.LEFT, IntSize(50, 800), room).box)
+        assertEquals(IntOffset(950, 0), placesFor(BoxSide.RIGHT, IntSize(50, 800), room).box)
+        assertEquals("it may stand as tall as the room", 800, placesFor(BoxSide.LEFT, IntSize(50, 800), room).tallest)
+    }
+
+    @Test
+    fun theBoxKeepsClearOfWhatFloatsAtTheTopAndTheBottom() {
+        val room = IntSize(1000, 800)
+        val clear = BoxClearance(top = 100, bottom = 70)
+
+        assertEquals("under the buttons", IntOffset(0, 100), placesFor(BoxSide.TOP, IntSize(1000, 60), room, clear).box)
+        assertEquals("over the bar", IntOffset(0, 670), placesFor(BoxSide.BOTTOM, IntSize(1000, 60), room, clear).box)
+        placesFor(BoxSide.LEFT, IntSize(50, 630), room, clear).let {
+            assertEquals(IntOffset(0, 100), it.box)
+            assertEquals(630, it.tallest)
         }
-        placesFor(BoxSide.BOTTOM, IntSize(1000, 60), room).let {
-            assertEquals(IntOffset(0, 740), it.box)
-            assertEquals(IntOffset(0, 0), it.pages)
-            assertEquals(IntSize(1000, 740), it.pagesSize)
-        }
-        placesFor(BoxSide.LEFT, IntSize(50, 800), room).let {
-            assertEquals(IntOffset(0, 0), it.box)
-            assertEquals(IntOffset(50, 0), it.pages)
-            assertEquals(IntSize(950, 800), it.pagesSize)
-        }
-        placesFor(BoxSide.RIGHT, IntSize(50, 800), room).let {
-            assertEquals(IntOffset(950, 0), it.box)
-            assertEquals(IntOffset(0, 0), it.pages)
-            assertEquals(IntSize(950, 800), it.pagesSize)
-        }
+        assertEquals(IntOffset(950, 100), placesFor(BoxSide.RIGHT, IntSize(50, 630), room, clear).box)
+        assertEquals("never less than nothing", 0, placesFor(BoxSide.TOP, IntSize.Zero, IntSize(10, 50), clear).tallest)
     }
 
     @Test
