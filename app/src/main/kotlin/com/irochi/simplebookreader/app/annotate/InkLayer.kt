@@ -120,7 +120,6 @@ object AnnotateTags {
     const val NOTE_FIELD = "annotate-note-field"
     const val PEN_ONLY = "annotate-pen-only"
     const val PEN_STARTS = "annotate-pen-starts"
-    const val PEN_KEPT = "annotate-pen-kept"
     const val ERASER_WHOLE = "annotate-eraser-whole"
     const val ERASER_PART = "annotate-eraser-part"
     const val TOOL_BOX = "annotate-tool-box"

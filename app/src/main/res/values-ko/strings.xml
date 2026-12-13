@@ -263,5 +263,5 @@
     <string name="small_color">펜 색상</string>
     <string name="small_fold">접기</string>
     <string name="annotate_pen_starts">펜이 닿으면 필기 시작</string>
-    <string name="annotate_pen_kept">펜으로는 쪽을 넘기지 않기</string>
+    <string name="pen_kept">펜으로는 쪽을 넘기지 않기</string>
 </resources>

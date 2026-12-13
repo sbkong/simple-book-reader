@@ -55,6 +55,9 @@ val LocalTurnChoice = staticCompositionLocalOf<TurnChoice?> { null }
 /** Null where full screen cannot be chosen, such as a screen shown on its own in a test. */
 val LocalFullScreenChoice = staticCompositionLocalOf<FullScreenChoice?> { null }
 
+/** Null where what the pen is kept for cannot be chosen, such as a screen shown on its own in a test. */
+val LocalPenChoice = staticCompositionLocalOf<PenChoice?> { null }
+
 /** The look in effect, for the parts that draw pages themselves. */
 val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
 
@@ -129,6 +132,7 @@ fun ThemeMenu() {
         }
         TurnChoices { open = false }
         FullScreenSwitch { open = false }
+        PenSwitch { open = false }
         HorizontalDivider()
         MenuChoice(R.string.licenses_title) {
             open = false
@@ -159,6 +163,16 @@ private fun FullScreenSwitch(onChosen: () -> Unit) {
     MenuChoice(R.string.full_screen, checked = choice.on) {
         onChosen()
         choice.onChoose(!choice.on)
+    }
+}
+
+/** Keeps the pen for writing, or lets it turn pages as a finger does. Absent where no choice is offered. */
+@Composable
+private fun PenSwitch(onChosen: () -> Unit) {
+    val choice = LocalPenChoice.current ?: return
+    MenuChoice(R.string.pen_kept, checked = choice.keptForWriting) {
+        onChosen()
+        choice.onChoose(!choice.keptForWriting)
     }
 }
 

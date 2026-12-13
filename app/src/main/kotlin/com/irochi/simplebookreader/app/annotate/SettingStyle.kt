@@ -22,6 +22,3 @@ internal fun Setting.stylePalette(): Palette =
 
 /** Whether a pen touching a page that is being read begins annotating. */
 internal fun Setting.penStarts(starts: Boolean) = desk.set(pens.copy(penStarts = starts))
-
-/** Whether the pen is kept for writing, so that on a page being read it turns nothing. */
-internal fun Setting.penKept(kept: Boolean) = desk.set(pens.copy(penTurns = !kept))
