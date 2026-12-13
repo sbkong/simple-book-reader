@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,22 +13,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PixelSize
+import com.irochi.simplebookreader.domain.reading.Zoom
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import com.irochi.simplebookreader.domain.reading.SearchHit
 
 /**
@@ -53,19 +64,30 @@ internal fun ContinuousPages(
         val density = LocalDensity.current
         val list = rememberLazyListState(initialFirstVisibleItemIndex = reading.page.value)
         FollowScrolling(list, reading.page, turning.onScrolledTo)
+        val enlarged = remember { ColumnZoom() }
+        val zoom = enlarged.zoom
+        // Pages are redrawn finer only once the fingers have settled on a size.
+        val settledScale by produceState(Zoom.MIN_SCALE, zoom.scale) {
+            delay(SETTLE_MILLIS)
+            value = zoom.scale
+        }
+        val percent = stringResource(R.string.reader_zoom_percent, (zoom.scale * PERCENT).roundToInt())
         LazyColumn(
             state = list,
             modifier = Modifier
                 .fillMaxSize()
                 .keepingOff(penOn(ink) == PenOnPage.RESTS)
-                // While a tool is in hand one finger draws, so the column is scrolled with two.
-                .then(
-                    if (ink.state.tool == Tool.NONE) {
-                        Modifier.taps(turning.onMiddleTap)
-                    } else {
-                        Modifier.twoFingerScroll(list)
-                    },
-                )
+                // Two fingers enlarge and move the column. While a tool is in hand one finger draws,
+                // so then they are also the only way to scroll it.
+                .twoFingerColumn(list, enlarged)
+                .then(if (ink.state.tool == Tool.NONE) Modifier.oneFinger(enlarged, turning.onMiddleTap) else Modifier)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(HALF, 0f)
+                    scaleX = zoom.scale
+                    scaleY = zoom.scale
+                    translationX = zoom.panX
+                }
+                .semantics { stateDescription = percent }
                 .testTag(ReaderTags.PAGE),
             userScrollEnabled = ink.state.tool == Tool.NONE,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -76,7 +98,7 @@ internal fun ContinuousPages(
                 val request = PageRequest(
                     page = page,
                     cropMargins = reading.layout.cropMargins,
-                    zoomScale = 1f,
+                    zoomScale = settledScale,
                     highlight = found?.takeIf { it.target == page }?.range,
                     fileRevision = ink.state.fileRevision,
                 )
@@ -121,12 +143,22 @@ private const val TALLEST = 2
 private const val USUAL_SHAPE = 1.4f
 private const val GAP = 8
 
-/** A tap anywhere on the column; scrolling it is not a tap. */
+/**
+ * What one finger does to the column beyond scrolling it: a tap anywhere is told to [onTap], and
+ * a drag sideways moves the column while it is enlarged.
+ */
 @Composable
-private fun Modifier.taps(onTap: () -> Unit): Modifier {
+private fun Modifier.oneFinger(enlarged: ColumnZoom, onTap: () -> Unit): Modifier {
     val current by rememberUpdatedState(onTap)
     return pointerInput(Unit) { detectTapGestures(onTap = { current() }) }
+        .pointerInput(enlarged) {
+            detectHorizontalDragGestures { _, dragged -> enlarged.dragged(dragged, size) }
+        }
 }
+
+private const val SETTLE_MILLIS = 200L
+private const val PERCENT = 100
+private const val HALF = 0.5f
 
 /**
  * Takes every touch of a pen before anything in the column sees it, while the pen is [kept] for
