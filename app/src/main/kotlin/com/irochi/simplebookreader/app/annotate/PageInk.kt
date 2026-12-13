@@ -148,7 +148,7 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
             val swell = if (tool == Tool.PEN) swellOf(finger.pens) else Swell.NONE
             val marks = tool == Tool.HIGHLIGHTER
-            val argb = wetArgb(if (marks) whileMarking(style.argb) else style.argb, paper)
+            val argb = wetArgb(if (marks) whileMarking(style.argb, paper) else style.argb, paper)
             val look = WetLine(argb, style.width, marks, pressure = swell != Swell.NONE, swell = swell)
             val line = look.copy(penOnly = finger.penAlone)
             wet(line, Modifier.matchParentSize()) { drawn ->

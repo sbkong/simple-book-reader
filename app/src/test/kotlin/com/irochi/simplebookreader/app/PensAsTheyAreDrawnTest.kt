@@ -12,7 +12,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.irochi.simplebookreader.app.annotate.PagePlacement
 import com.irochi.simplebookreader.app.annotate.Swell
+import com.irochi.simplebookreader.app.annotate.asMarkedOn
 import com.irochi.simplebookreader.app.annotate.draw
+import com.irochi.simplebookreader.app.annotate.onDarkPaperMark
 import com.irochi.simplebookreader.app.annotate.swellOf
 import com.irochi.simplebookreader.app.annotate.whileMarking
 import com.irochi.simplebookreader.domain.PageIndex
@@ -25,6 +27,7 @@ import com.irochi.simplebookreader.domain.annotation.PenLine
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
+import com.irochi.simplebookreader.domain.reading.Paper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,6 +86,28 @@ class PensAsTheyAreDrawnTest {
     fun underThePenAHighlighterIsNoStrongerThanLetsTheLettersShow() {
         assertEquals("a strong one is held back", 0x8076FF03.toInt(), whileMarking(0xFF76FF03.toInt()))
         assertEquals("a faint one is as it is", 0x5976FF03, whileMarking(0x5976FF03))
+    }
+
+    @Test
+    fun onDarkPaperWhatMarksIsDrawnMoreStronglyAndNothingElseIsChanged() {
+        assertEquals(0xDE76FF03.toInt(), onDarkPaperMark(0x5976FF03))
+        assertEquals("no stronger than full", 0xFF76FF03.toInt(), onDarkPaperMark(0xCC76FF03.toInt()))
+        assertEquals("under the pen it is still held back", 0x8076FF03.toInt(), whileMarking(0x5976FF03, Paper.DARK))
+
+        val faint = InkColor(0x5976FF03)
+        val marker = PageAnnotation.Ink(page, Stroke(across, faint, 0.3f, PenKind.MARKER))
+        val pen = PageAnnotation.Ink(page, Stroke(across, faint, 0.3f, PenKind.PEN))
+        val text = PageAnnotation.Highlight(page, listOf(ContentBounds(0.1f, 0.3f, 0.9f, 0.7f)), faint)
+        val note = PageAnnotation.Note(page, PagePoint(0.5f, 0.5f), "note")
+        val all = listOf(marker, pen, text, note)
+
+        assertTrue("light paper shows them as they are", asMarkedOn(Paper.LIGHT, all) === all)
+        assertTrue(asMarkedOn(Paper.SEPIA, all) === all)
+        val dark = asMarkedOn(Paper.DARK, all)
+        assertEquals(0xDE76FF03.toInt(), (dark[0] as PageAnnotation.Ink).stroke.color.argb)
+        assertEquals("a pen's line is as it was", pen, dark[1])
+        assertEquals(0xDE76FF03.toInt(), (dark[2] as PageAnnotation.Highlight).color.argb)
+        assertEquals(note, dark[3])
     }
 
     @Test
