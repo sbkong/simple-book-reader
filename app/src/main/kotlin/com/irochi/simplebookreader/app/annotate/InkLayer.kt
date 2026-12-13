@@ -20,6 +20,9 @@ import com.irochi.simplebookreader.domain.reading.Paper
 interface InkActions {
     fun drew(annotation: PageAnnotation)
 
+    /** Several lines were drawn in one go, as when a line crosses onto another page: one undo takes them all. */
+    fun drewTogether(annotations: List<PageAnnotation>) = annotations.forEach(::drew)
+
     /** [starts] is true when the eraser has just touched down, and false while it moves on. */
     fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean)
 
@@ -43,7 +46,15 @@ class InkLayer(
     val selecting: SelectionDesk? = null,
     /** Restyles lines and turns tapes over; without it those tools do nothing. */
     val touchUps: TouchUps? = null,
+    val pen: PenHand = PenHand(),
 )
+
+/**
+ * What a pen is to the page beyond a thing that draws. With [onBegin], a pen that touches a page
+ * being read begins annotating, which [onBegin] does. While the pen [writesAlone], as it does
+ * once it has begun that way, a finger draws nothing and is left to turn the pages.
+ */
+class PenHand(val writesAlone: Boolean = false, val onBegin: (() -> Unit)? = null)
 
 /**
  * A line as the low-latency surface should draw it; [widthPx] is its width on screen under a
@@ -100,6 +111,7 @@ object AnnotateTags {
     const val DONE = "annotate-done"
     const val NOTE_FIELD = "annotate-note-field"
     const val PEN_ONLY = "annotate-pen-only"
+    const val PEN_STARTS = "annotate-pen-starts"
     const val ERASER_WHOLE = "annotate-eraser-whole"
     const val ERASER_PART = "annotate-eraser-part"
     const val TOOL_BOX = "annotate-tool-box"

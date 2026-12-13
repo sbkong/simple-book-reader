@@ -10,9 +10,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +45,10 @@ fun ToolBox(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
         shown.small.value = null
     }
     val setting = Setting(state, desk, actions, close, { asked = it }, shown)
-    val box = BoxAtWork(setting, opened) { opened = it }
+    val outside = LocalTouchesOutside.current
+    val box = BoxAtWork(setting, opened, outside) { opened = it }
+    // A panel at its full size is shut by a touch anywhere else; the small bar stays beside the page.
+    ShutFromOutside(outside, shuts = opened != null && shown.small.value == null, close)
     Surface(Modifier.testTag(AnnotateTags.TOOL_BOX), color = panelLook().panel, shadowElevation = 2.dp) {
         Strip(state.pens.more.side.upright) {
             Tools(box)
@@ -52,6 +57,16 @@ fun ToolBox(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
         }
     }
     asked?.let { ColorPicker(it) { asked = null } }
+}
+
+/** While something [shuts], a touch outside it calls [onShut]. */
+@Composable
+private fun ShutFromOutside(outside: TouchesOutside, shuts: Boolean, onShut: () -> Unit) {
+    val shut by rememberUpdatedState(onShut)
+    DisposableEffect(outside, shuts) {
+        outside.onTouch = if (shuts) ({ shut() }) else null
+        onDispose { outside.onTouch = null }
+    }
 }
 
 @Composable

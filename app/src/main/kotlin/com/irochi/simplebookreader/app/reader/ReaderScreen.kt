@@ -33,17 +33,23 @@ import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
+import com.irochi.simplebookreader.app.annotate.LocalPagesOnScreen
 import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
+import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
+import com.irochi.simplebookreader.app.annotate.PagesOnScreen
+import com.irochi.simplebookreader.app.annotate.PenHand
 import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.SelectionSpot
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.ToolBox
 import com.irochi.simplebookreader.app.annotate.ToolBoxFrame
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
+import com.irochi.simplebookreader.app.annotate.TouchesOutside
 import com.irochi.simplebookreader.app.annotate.besideSelection
 import com.irochi.simplebookreader.app.annotate.shownOn
+import com.irochi.simplebookreader.app.annotate.tellingTouchesTo
 import com.irochi.simplebookreader.app.common.AnnotationList
 import com.irochi.simplebookreader.app.common.AnnotationListing
 import com.irochi.simplebookreader.app.common.BookBar
@@ -148,7 +154,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions)) {
                     val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps)
+                    val pen = PenHand(annotating.byPen, annotating::startByPen)
+                    val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
                     PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
                     FoundBar(finding)
                     if (bars) PlaceLabel(pagesOf(reading), ReaderTags.PAGE_INDICATOR)
@@ -208,17 +215,26 @@ private class Tooled(val desk: AnnotationDesk, val state: DeskState, val out: Bo
 private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Unit) {
     val desk = tooled.desk
     val pens = tooled.state.pens
-    ToolBoxFrame(
-        side = pens.more.side,
-        onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
-        box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+    val outside = remember { TouchesOutside() }
+    val spot = remember { SelectionSpot() }
+    val onScreen = remember { PagesOnScreen() }
+    CompositionLocalProvider(
+        LocalSelectionSpot provides spot,
+        LocalTouchesOutside provides outside,
+        LocalPagesOnScreen provides onScreen,
     ) {
-        val spot = remember { SelectionSpot() }
-        CompositionLocalProvider(LocalSelectionSpot provides spot) {
-            Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
-                pages()
-                // The bar for what is picked stands beside it, and at the top when nothing is.
-                if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+        // A touch on the tool box or the pages is a touch outside whatever panel is open.
+        Box(Modifier.fillMaxSize().tellingTouchesTo(outside)) {
+            ToolBoxFrame(
+                side = pens.more.side,
+                onMoved = { desk.set(pens.copy(more = pens.more.copy(side = it))) },
+                box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+            ) {
+                Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
+                    pages()
+                    // The bar for what is picked stands beside it, and at the top when nothing is.
+                    if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+                }
             }
         }
     }
@@ -232,13 +248,24 @@ private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) {
     var on by now
         private set
 
+    /** Whether annotating began with a pen touching the page: then only the pen draws, and fingers read. */
+    var byPen by mutableStateOf(false)
+        private set
+
     fun start() {
         on = true
+        byPen = false
         desk.pick(desk.state.value.startingTool)
+    }
+
+    fun startByPen() {
+        start()
+        byPen = true
     }
 
     fun finish() {
         on = false
+        byPen = false
         desk.pick(Tool.NONE)
     }
 }
@@ -270,6 +297,12 @@ private fun inkActions(
         } else {
             desk.drew(annotation)
         }
+    }
+
+    /** Lines to be fitted to the text are fitted one by one; any others are drawn together. */
+    override fun drewTogether(annotations: List<PageAnnotation>) {
+        val fitted = annotations.any { fitsText(it, desk.state.value.pens.more) }
+        if (fitted) annotations.forEach(::drew) else desk.drewTogether(annotations)
     }
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =

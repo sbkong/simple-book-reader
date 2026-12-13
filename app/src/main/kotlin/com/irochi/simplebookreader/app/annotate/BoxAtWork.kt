@@ -17,12 +17,23 @@ internal sealed interface Opened {
 }
 
 /** The tool box at work: the setting its panels share, what is open beside it, and how that is changed. */
-internal class BoxAtWork(val setting: Setting, val opened: Opened?, val open: (Opened?) -> Unit) {
+internal class BoxAtWork(
+    val setting: Setting,
+    val opened: Opened?,
+    private val outside: TouchesOutside = TouchesOutside(),
+    val open: (Opened?) -> Unit,
+) {
     val state: DeskState get() = setting.state
     val pens: Pens get() = setting.pens
 
-    /** A tool was touched: it is taken, or if it is in hand already its panel is shown. */
-    fun touch(tool: Tool) = open(toolAfterTouch(tool, state.tool, setting.desk::pick)?.let { Opened.Panel(it) })
+    /**
+     * A tool was touched: it is taken, or if it is in hand already its panel is shown. A touch
+     * that has just shut a panel, being outside it, does not show the tool's panel again.
+     */
+    fun touch(tool: Tool) {
+        val asked = toolAfterTouch(tool, state.tool, setting.desk::pick)?.let { Opened.Panel(it) }
+        open(asked.takeUnless { outside.shutSomething })
+    }
 
     /**
      * A quick colour was touched: the pen is taken in that colour. Touched again while the pen has
@@ -43,7 +54,7 @@ internal class BoxAtWork(val setting: Setting, val opened: Opened?, val open: (O
     fun touchQuickSize() {
         val sized = state.tool == Tool.PEN && pens.nibOf(pens.penType).size == pens.more.quickSize
         if (sized) {
-            open(Opened.QuickSize)
+            open(Opened.QuickSize.takeUnless { outside.shutSomething })
         } else {
             setting.resize(pens.penType, pens.more.quickSize)
             setting.desk.pick(Tool.PEN)

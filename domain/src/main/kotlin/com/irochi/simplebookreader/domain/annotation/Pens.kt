@@ -38,6 +38,8 @@ data class Pens(
     val lines: Map<PenKind, PenLine> = emptyMap(),
     /** Only a pen draws lines; a finger or a resting hand never does. */
     val penOnly: Boolean = false,
+    /** A pen touching a page that is being read begins annotating, and draws its line. */
+    val penStarts: Boolean = true,
     /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
     val eraserCuts: Boolean = false,
     /** The other tools, and where the tool box is. */

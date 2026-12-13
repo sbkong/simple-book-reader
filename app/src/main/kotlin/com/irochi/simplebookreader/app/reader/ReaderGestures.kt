@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -14,6 +15,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
@@ -30,7 +32,46 @@ import kotlin.math.abs
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
     return pointerInput(Unit) {
-        awaitEachGesture { followTouch(awaitFirstDown(requireUnconsumed = false)) { current } }
+        val beside = HandBesideThePen()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (beside.keepsOff(down.type, current.pen())) leaveAlone(beside) else followTouch(down) { current }
+        }
+    }
+}
+
+/** Lets a touch that turns nothing run its course, noting for as long as it lasts that the pen is here. */
+private suspend fun AwaitPointerEventScope.leaveAlone(beside: HandBesideThePen) {
+    do {
+        val event = awaitPointerEvent()
+        beside.seen(event.changes.first().type)
+    } while (event.changes.any { it.pressed })
+}
+
+/**
+ * Tells the touches that must turn nothing: a pen whenever it is for writing, and while it writes
+ * the hand beside it, which is any finger that lands while the pen is down or soon after it was.
+ */
+internal class HandBesideThePen(private val now: () -> Long = SystemClock::uptimeMillis) {
+    private var penLastSeen: Long? = null
+
+    fun seen(touch: PointerType) {
+        if (touch.isPen) penLastSeen = now()
+    }
+
+    fun keepsOff(touch: PointerType, pen: PenOnPage): Boolean {
+        seen(touch)
+        val writes = pen != PenOnPage.TURNS
+        return writes && (touch.isPen || (pen == PenOnPage.WRITES && penWasJustHere()))
+    }
+
+    private fun penWasJustHere(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
+
+    private val PointerType.isPen: Boolean get() = this == PointerType.Stylus || this == PointerType.Eraser
+
+    private companion object {
+        /** As long as the ink engine takes fingers for a resting hand after the pen was used. */
+        const val QUIET_MILLIS = 5_000L
     }
 }
 
@@ -42,9 +83,18 @@ private suspend fun AwaitPointerEventScope.followTouch(down: PointerInputChange,
         handler().transform(step.measuredFrom(size))
         handler().pulled(touch.pullWhen(swipesTurnPages))
     }
-    // Something on the page, a tape for one, may have taken the touch: then it is not a tap to turn by.
-    touch.report(Lifted(down.position, size, swipesTurnPages, down.isConsumed), handler())
+    val lasted = currentEvent.changes.first().uptimeMillis - down.uptimeMillis
+    touch.report(Lifted(down.position, size, swipesTurnPages, taken(down, lasted, handler().pen())), handler())
 }
+
+/**
+ * Whether a touch that has lifted is not one to turn by. Something on the page, a tape for one,
+ * may have taken it. Beside a pen that writes it is otherwise: the surface under the pen takes
+ * every finger for itself, so that tells nothing, and a hand resting there is told from a finger
+ * that taps by how long it stayed.
+ */
+internal fun taken(down: PointerInputChange, lastedMillis: Long, pen: PenOnPage): Boolean =
+    if (pen == PenOnPage.WRITES) lastedMillis > QUICK_TAP_MILLIS else down.isConsumed
 
 private suspend fun AwaitPointerEventScope.followUntilFingersLift(touch: Touch, onStep: (Pinch) -> Unit) {
     do {
@@ -132,6 +182,7 @@ internal fun Pinch.measuredFrom(area: IntSize) =
     copy(focusX = focusX - area.width / 2f, focusY = focusY - area.height / 2f)
 
 private const val EDGE_FRACTION = 3
+private const val QUICK_TAP_MILLIS = 400L
 private const val SWIPE_THRESHOLD_PX = 80f
 
 /** Two fingers swiping together never keep exactly their distance; this much change is not a pinch. */
