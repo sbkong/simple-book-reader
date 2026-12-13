@@ -7,8 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -49,12 +48,15 @@ fun ToolBox(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
     val box = BoxAtWork(setting, opened, outside) { opened = it }
     // A panel at its full size is shut by a touch anywhere else; the small bar stays beside the page.
     ShutFromOutside(outside, shuts = opened != null && shown.small.value == null, close)
-    Surface(Modifier.testTag(AnnotateTags.TOOL_BOX), color = panelLook().panel, shadowElevation = 2.dp) {
-        Strip(state.pens.more.side.upright) {
-            Tools(box)
-            Quicks(box)
-            Steps(box, actions)
-        }
+    val upright = state.pens.more.side.upright
+    Island(upright) {
+        Tools(box)
+        Between(upright)
+        Quicks(box)
+        Between(upright)
+        Steps(box)
+        Between(upright)
+        PageSteps(actions)
     }
     asked?.let { ColorPicker(it) { asked = null } }
 }
@@ -119,7 +121,9 @@ private fun QuickSizePanel(box: BoxAtWork) {
 @Composable
 private fun QuickColor(color: InkColor, index: Int, box: BoxAtWork) {
     val name = stringResource(R.string.quick_color)
-    val ring = if (penHas(box.state, color)) panelLook().on else Color.Transparent
+    // The colour in the pen is ringed plainly; the others faintly, so that one like the plate still shows.
+    val ink = LocalContentColor.current
+    val ring = if (penHas(box.state, color)) ink else ink.copy(alpha = FAINT_RING)
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
@@ -134,9 +138,9 @@ private fun QuickColor(color: InkColor, index: Int, box: BoxAtWork) {
     }
 }
 
-/** Undo and redo, neat shapes, turning pages and finishing. */
+/** Undo and redo, and neat shapes. */
 @Composable
-private fun Steps(box: BoxAtWork, actions: ToolbarActions) {
+private fun Steps(box: BoxAtWork) {
     val drafts = box.state.drafts
     val desk = box.setting.desk
     BoxButton(Look(Glyph.UNDO, R.string.annotate_undo, AnnotateTags.UNDO, enabled = drafts.canUndo), desk::undo)
@@ -144,7 +148,6 @@ private fun Steps(box: BoxAtWork, actions: ToolbarActions) {
     BoxButton(Look(Glyph.SHAPES, R.string.tool_shapes, AnnotateTags.SHAPES, box.pens.more.shapes)) {
         box.setting.set(box.pens.more.copy(shapes = !box.pens.more.shapes))
     }
-    PageSteps(actions)
 }
 
 private val TOOLS = listOf(
@@ -159,3 +162,4 @@ private val TOOLS = listOf(
 )
 
 private const val QUICK_DOT = 30
+private const val FAINT_RING = 0.18f

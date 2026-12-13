@@ -32,12 +32,21 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     S x y x y ...       a shape filled softly, as a pen's barrel is
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
-    PEN("L .2 .8 .75 .25 .14;A .14 .86 .2 .8 .08"),
-    HIGHLIGHTER("L .3 .62 .7 .22 .24;A .15 .88 .85 .88 .12"),
-    TEXT_HIGHLIGHTER("A .15 .62 .85 .62 .3;L .28 .2 .72 .2 .08;L .5 .2 .5 .8 .08"),
-    ERASER("P .84 .39 .61 .16 .16 .61 .39 .84 z;L .345 .43 .57 .655 .08"),
-    SELECT("O .12 .2 .76 .6"),
-    TAPE("F .1 .36 .8 .28;L .1 .36 .1 .64 .08;L .9 .36 .9 .64 .08"),
+    /** A pencil lying aslant: its barrel, the line where the wood begins, and its point in the pen's own colour. */
+    PEN("P .2 .62 .64 .18 .82 .36 .38 .8 z;P .52 .3 .7 .48;G .2 .62 .38 .8 .13 .87"),
+    /** A broad marker lying aslant with its chisel tip down, over a stroke of its own colour. */
+    HIGHLIGHTER("P .4 .5 .66 .16 .84 .34 .58 .68 z;P .4 .5 .3 .68 .44 .78 .58 .68;A .14 .9 .86 .9 .1"),
+    /** A letter with a band of the highlighter's colour laid across it. */
+    TEXT_HIGHLIGHTER("A .14 .56 .86 .56 .32;L .28 .22 .72 .22 .08;L .5 .22 .5 .8 .08"),
+    /** A block eraser lying aslant, its sleeve marked off, on the line it rubs along. */
+    ERASER("P .6 .12 .88 .4 .46 .82 .18 .54 z;P .4 .32 .68 .6;L .46 .86 .88 .86 .07"),
+    /** A lasso: a loop in dashes with its loose end. */
+    SELECT("O .12 .14 .76 .56;B .3 .66 .2 .76 .26 .9 .44 .86"),
+    /** A strip of tape in its own colour, torn at both ends. */
+    TAPE(
+        "F .14 .36 .72 .28;L .16 .34 .84 .34 .05;L .16 .66 .84 .66 .05;" +
+            "P .14 .32 .2 .41 .14 .5 .2 .59 .14 .68;P .86 .32 .8 .41 .86 .5 .8 .59 .86 .68",
+    ),
     STYLE("L .25 .7 .5 .15 .08;L .5 .15 .75 .7 .08;L .35 .5 .65 .5 .08;A .2 .88 .8 .88 .12"),
     NOTE("P .2 .2 .8 .2 .8 .6 .6 .8 .2 .8 z;P .6 .8 .6 .6 .8 .6"),
     SHAPES("C .36 .38 .22;R .42 .46 .4 .38"),
@@ -45,7 +54,8 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
 
     /** Undo's arrow, turned the other way. */
     REDO(TURN_BACK, mirrored = true),
-    SIZE("L .15 .5 .85 .5 .14"),
+    /** Three lines, each thicker than the last. */
+    SIZE("L .2 .24 .8 .24 .04;L .2 .48 .8 .48 .1;L .22 .76 .78 .76 .2"),
     LOOP("O .12 .2 .76 .6"),
     CLOSE("L .22 .22 .78 .78 .09;L .78 .22 .22 .78 .09"),
     MINUS("L .12 .5 .88 .5 .07"),

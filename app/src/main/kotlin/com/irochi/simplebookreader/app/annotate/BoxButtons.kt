@@ -7,12 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -21,8 +20,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,22 +38,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 
+/**
+ * The tool box itself: a round-ended plate floating over the page, as the book's own buttons do,
+ * no wider than its tools need. They lie in a row, or stand in a column when the box is [upright],
+ * and scroll within the plate where the screen is too small for them all.
+ */
+@Composable
+internal fun Island(upright: Boolean, tools: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.padding(ISLAND_EDGE.dp).testTag(AnnotateTags.TOOL_BOX),
+        shape = RoundedCornerShape(ISLAND_ROUND.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
+    ) { Strip(upright, tools) }
+}
+
 /** The tools in a row, or in a column when the box stands [upright]. */
 @Composable
-internal fun Strip(upright: Boolean, tools: @Composable () -> Unit) {
+private fun Strip(upright: Boolean, tools: @Composable () -> Unit) {
     if (upright) {
         Column(
-            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp, horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp, horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { tools() }
     } else {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { tools() }
     }
+}
+
+/** A thin line between two groups of tools, across the way they run. */
+@Composable
+internal fun Between(upright: Boolean) {
+    val line = if (upright) Modifier.size(LINE_LONG.dp, 1.dp) else Modifier.size(1.dp, LINE_LONG.dp)
+    Box(Modifier.padding(GROUP_GAP.dp).then(line).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
 /** How a button on the box looks and what tests and screen readers know it by. */
@@ -70,7 +91,8 @@ internal class Look(
 @Composable
 internal fun BoxButton(look: Look, onClick: () -> Unit) {
     val name = stringResource(look.name)
-    val back = if (look.chosen) panelLook().chosen else Color.Transparent
+    val ink = LocalContentColor.current
+    val back = if (look.chosen) ink.copy(alpha = CHOSEN) else Color.Transparent
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
@@ -85,7 +107,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        ToolGlyph(look.glyph, look.accent, tint = panelLook().ink)
+        ToolGlyph(look.glyph, look.accent)
     }
 }
 
@@ -111,8 +133,17 @@ private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @
             .then(if (tag == null) Modifier else Modifier.testTag(tag))
             .semantics { contentDescription = says },
         contentAlignment = Alignment.Center,
-    ) { CompositionLocalProvider(LocalContentColor provides panelLook().ink) { picture() } }
+    ) { picture() }
 }
 
 internal const val BUTTON = 44
+
+/** How far the plate keeps from the edges of the room and from what floats beside it, in dp. */
+private const val ISLAND_EDGE = 6
+private const val ISLAND_ROUND = 26
+private const val LINE_LONG = 22
+private const val GROUP_GAP = 5
+
+/** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
+private const val CHOSEN = 0.14f
 private const val FADED = 0.38f
