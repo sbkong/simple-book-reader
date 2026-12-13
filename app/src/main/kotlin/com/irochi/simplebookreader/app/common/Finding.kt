@@ -55,7 +55,11 @@ class Finding<T>(private val goTo: (SearchHit<T>) -> Unit, private val onClosed:
 fun <T> BoxScope.FoundBar(finding: Finding<T>) {
     val found = finding.found ?: return
     Surface(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).testTag(BookTags.FOUND_BAR),
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            // Under the book's buttons while those float at the top.
+            .padding(top = LocalClearTop.current + 8.dp)
+            .testTag(BookTags.FOUND_BAR),
         shape = RoundedCornerShape(percent = 50),
         tonalElevation = 3.dp,
         shadowElevation = 2.dp,

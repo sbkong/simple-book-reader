@@ -129,6 +129,14 @@ class ThemedAppTest {
         assertTrue(Reading(book = true, bars = true, fullScreen = true).showsOpenBooks)
         assertTrue(Reading(book = true, bars = false, fullScreen = false).showsOpenBooks)
         assertTrue("the library always has it", Reading(book = false, bars = false, fullScreen = true).showsOpenBooks)
+        // Where it comes and goes with the bars it floats over the book, so that the book keeps its place.
+        assertTrue(Reading(book = true, bars = true, fullScreen = true).floatingRow(any = true))
+        val away = Reading(book = true, bars = false, fullScreen = true)
+        assertFalse("put away with the bars", away.floatingRow(any = true))
+        assertFalse("no books, no row", Reading(book = true, bars = true, fullScreen = true).floatingRow(any = false))
+        val windowed = Reading(book = true, bars = true, fullScreen = false)
+        assertFalse("always there, it has a row of its own", windowed.openBooksFloat)
+        assertFalse(Reading(book = false, bars = true, fullScreen = true).openBooksFloat)
     }
 
     @Test

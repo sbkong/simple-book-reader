@@ -3,20 +3,44 @@ package com.irochi.simplebookreader.app.annotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 
-/** Where the tool box and the pages go in the room they share: each one's top left corner, and the pages' size. */
-internal class Places(val box: IntOffset, val pages: IntOffset, val pagesSize: IntSize)
+/**
+ * The room the tool box keeps clear at the top and the bottom of the pages, in pixels, for what
+ * floats there: the book's buttons, and the bar that moves through the book.
+ */
+class BoxClearance(val top: Int = 0, val bottom: Int = 0)
 
-/** The tool box takes its side of the [room], and the pages take what is left. */
-internal fun placesFor(side: BoxSide, box: IntSize, room: IntSize): Places = when (side) {
-    BoxSide.TOP -> Places(IntOffset.Zero, IntOffset(0, box.height), IntSize(room.width, room.height - box.height))
-    BoxSide.BOTTOM ->
-        Places(IntOffset(0, room.height - box.height), IntOffset.Zero, IntSize(room.width, room.height - box.height))
-    BoxSide.LEFT -> Places(IntOffset.Zero, IntOffset(box.width, 0), IntSize(room.width - box.width, room.height))
-    BoxSide.RIGHT ->
-        Places(IntOffset(room.width - box.width, 0), IntOffset.Zero, IntSize(room.width - box.width, room.height))
+/** Where the tool box is kept: the side it lies along, what it keeps clear of, and who is told when it is moved. */
+class BoxSeat(val side: BoxSide, val clearOf: BoxClearance, val onMoved: (BoxSide) -> Unit)
+
+/**
+ * Where the tool box goes over the pages: its top left corner, how tall it may be when it stands
+ * on end, and the part of the room left [free] by it and by what floats at the top and the bottom.
+ */
+internal class Places(val box: IntOffset, val tallest: Int, val free: IntRect)
+
+/**
+ * The tool box floats over the pages along its side of the [room], clear of what floats at the
+ * top and the bottom. The pages have the whole room whether the tool box is out or not, so
+ * bringing it out moves nothing that is being read or written on.
+ */
+internal fun placesFor(side: BoxSide, box: IntSize, room: IntSize, clear: BoxClearance = BoxClearance()): Places {
+    val tallest = (room.height - clear.top - clear.bottom).coerceAtLeast(0)
+    val corner = when (side) {
+        BoxSide.TOP, BoxSide.LEFT -> IntOffset(0, clear.top)
+        BoxSide.BOTTOM -> IntOffset(0, room.height - clear.bottom - box.height)
+        BoxSide.RIGHT -> IntOffset(room.width - box.width, clear.top)
+    }
+    val free = when (side) {
+        BoxSide.TOP -> IntRect(0, clear.top + box.height, room.width, room.height - clear.bottom)
+        BoxSide.BOTTOM -> IntRect(0, clear.top, room.width, room.height - clear.bottom - box.height)
+        BoxSide.LEFT -> IntRect(box.width, clear.top, room.width, room.height - clear.bottom)
+        BoxSide.RIGHT -> IntRect(0, clear.top, room.width - box.width, room.height - clear.bottom)
+    }
+    return Places(corner, tallest, free)
 }
 
 /**
