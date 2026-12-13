@@ -50,7 +50,8 @@ fun PageInk(
     val place = PagePlacement(part)
     val pens = ink.state.pens
     val seat = seatOf(page)
-    val finger = FingerOn(page, place, ink, Across(LocalPagesOnScreen.current, seat))
+    val across = Across(LocalPagesOnScreen.current, seat)
+    val finger = FingerOn(page, place, ink, across)
     seat.linesOf = finger::linesOf
     val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
     val drawn = ink.state.drafts.pending
@@ -63,6 +64,7 @@ fun PageInk(
     Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
         DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live)), pens)
         BegunLine(begun.value, beginning, place)
+        LineFromBeside(across, pens, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
         Picking(page, place, ink)
@@ -89,7 +91,16 @@ private fun seatOf(page: PageIndex): PageOnScreen {
 }
 
 /** The pages on the screen and this page's place among them: what a line that leaves this page is handed to. */
-internal class Across(val pages: PagesOnScreen, val seat: PageOnScreen)
+internal class Across(val pages: PagesOnScreen, val seat: PageOnScreen) {
+    /**
+     * A line is being drawn on this page with [tool] and has come through [spots] so far, in this
+     * page's pixels: the pages beside it show what runs over them. With no spots, it came to nothing.
+     */
+    fun grows(tool: Tool, spots: List<Offset>) {
+        val line = GrowingLine(seat, tool, spots).takeIf { tool.drawsLines && spots.isNotEmpty() }
+        pages.growing = line
+    }
+}
 
 /**
  * While no tool is in hand, a tap on a tape turns the tape over; a tap anywhere else is left for
@@ -138,7 +149,9 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
             val pressed = tool == Tool.PEN && finger.pens.pen(TWO_SPOTS, HALF_PRESSED).pressures.isNotEmpty()
             val look = WetLine(wetArgb(style.argb, paper), style.width, tool == Tool.HIGHLIGHTER, pressed)
             val line = look.copy(penOnly = finger.penAlone)
-            wet(line, Modifier.matchParentSize()) { drawn -> finger.lift(tool, drawn, picture) }
+            wet(line, Modifier.matchParentSize()) { drawn ->
+                if (drawn.lifted) finger.lift(tool, drawn, picture) else finger.across.grows(tool, drawn.spots)
+            }
         }
     }
 }
@@ -164,11 +177,12 @@ private fun BoxScope.FingerArea(
                     onMove = { spot ->
                         live = live + spot
                         onLive(live)
+                        now.across.grows(tool, live)
                         now.touched(tool, Rubbing(spot, starts = live.size == 1), size)
                     },
                     onEnd = { lifted ->
                         // A line the page was moved out from under is not kept.
-                        if (lifted) now.lift(tool, DrawnLine(live), size)
+                        if (lifted) now.lift(tool, DrawnLine(live), size) else now.across.grows(tool, emptyList())
                         live = emptyList()
                         onLive(live)
                     },
@@ -190,7 +204,7 @@ internal class FingerOn(
     private val page: PageIndex,
     private val place: PagePlacement,
     private val ink: InkLayer,
-    private val across: Across,
+    val across: Across,
 ) {
     val pens: Pens = ink.state.pens
     private val actions = ink.actions
@@ -231,6 +245,7 @@ internal class FingerOn(
      * tape in hand turns over the tape touched.
      */
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
+        across.pages.growing = null
         val first = drawn.spots.firstOrNull() ?: return
         // A mere touch on a tape turns the tape over, whatever is in hand; with the tape in hand a touch lays nothing.
         val touch = isTouch(drawn.spots, place.pageWidth(picture)) && (tool == Tool.TAPE || onTape(first, picture))

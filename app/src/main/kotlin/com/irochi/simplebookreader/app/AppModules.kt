@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import com.irochi.simplebookreader.app.annotate.DrawnLine
+import com.irochi.simplebookreader.app.annotate.growingLine
 import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.reader.OpenKeys
@@ -29,6 +30,7 @@ import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
 import com.irochi.simplebookreader.domain.reading.TurnEffectSettings
 import com.irochi.simplebookreader.engine.epub.EpubBooks
+import com.irochi.simplebookreader.engine.ink.DrawnStroke
 import com.irochi.simplebookreader.engine.ink.LowLatencyInk
 import com.irochi.simplebookreader.engine.ink.PalmGuard
 import com.irochi.simplebookreader.engine.ink.WetBrush
@@ -182,10 +184,15 @@ object EnginesModule {
             },
             wetInk = { line, modifier, onStroke ->
                 val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly)
-                LowLatencyInk(brush, modifier, hands) { onStroke(DrawnLine(it.spots, it.pressures)) }
+                LowLatencyInk(brush, modifier, hands, growingTo(onStroke)) {
+                    onStroke(DrawnLine(it.spots, it.pressures))
+                }
             },
             writeCopy = PdfCopies(storage.files, keys)::write,
             writePages = PdfPageWriter(storage.files, keys),
         )
     }
 }
+
+/** Tells [onStroke] of a line the surface is still drawing, as a line that has not lifted. */
+private fun growingTo(onStroke: (DrawnLine) -> Unit): (DrawnStroke?) -> Unit = { onStroke(growingLine(it?.spots)) }

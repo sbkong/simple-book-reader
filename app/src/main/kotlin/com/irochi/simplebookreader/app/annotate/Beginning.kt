@@ -46,6 +46,9 @@ internal class Beginning(private val finger: FingerOn, private val ink: InkLayer
         ink.pen.onBegin?.invoke()
     }
 
+    /** The line has come through [spots] so far, or with none has come to nothing: the pages beside show it. */
+    fun grows(spots: List<Offset>) = finger.across.grows(tool, spots)
+
     /** The line the pen drew while annotating began, kept if the tool that came into hand draws lines. */
     fun keep(drawn: DrawnLine, picture: IntSize) {
         if (tool.drawsLines) finger.lift(tool, drawn, picture)
@@ -65,9 +68,10 @@ internal fun Modifier.penBegins(where: Any, beginning: Beginning, line: MutableS
             onMove = { spot ->
                 if (line.value.isEmpty()) now.begin()
                 line.value += spot
+                now.grows(line.value)
             },
             onEnd = { lifted ->
-                if (lifted) now.keep(DrawnLine(line.value), size)
+                if (lifted) now.keep(DrawnLine(line.value), size) else now.grows(emptyList())
                 line.value = emptyList()
             },
         )

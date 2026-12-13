@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -50,12 +49,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import kotlinx.coroutines.launch
 
-/** The frame every open book shares: its title, a way back to the library, and the book's own options. */
+/** The frame every open book shares: a way back to the library, and the book's own options. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookScaffold(
@@ -101,9 +99,6 @@ private fun BoxScope.TopBar(bar: BookBar, options: @Composable RowScope.() -> Un
             IconButton(onClick = bar.onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
             }
-            val name = Modifier.widthIn(max = TITLE_WIDEST.dp).padding(end = 14.dp)
-            val small = MaterialTheme.typography.titleSmall
-            Text(bar.title, name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = small)
         }
         Box(Modifier.weight(1f))
         FloatingButtons {
@@ -116,12 +111,12 @@ private fun BoxScope.TopBar(bar: BookBar, options: @Composable RowScope.() -> Un
 }
 
 /**
- * What the top of an open book shows: the way back with the book's title beside it, and the bookmark button.
+ * What the top of an open book shows: the way back and the bookmark button. The book's name is
+ * not there: the row of open books says it.
  * [marked] says whether what is on screen is bookmarked; while it is null there is no button yet.
  * Without [panel] there is no button for the side panel either, as when the book is still shut.
  */
 class BookBar(
-    val title: String,
     val onClose: () -> Unit,
     val marked: Boolean?,
     val onToggleBookmark: () -> Unit,
@@ -187,7 +182,6 @@ fun ProgressSlider(progress: Float, onGoTo: (Float) -> Unit) {
 }
 
 private const val FLOAT_EDGE = 6
-private const val TITLE_WIDEST = 160
 
 /**
  * Lifts a bar that lies along the bottom of the screen out of the strip where the system itself

@@ -1,10 +1,20 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.Pens
 
 /**
  * A page on the screen that lines can be drawn on: where its picture lies, once it has been laid
@@ -12,6 +22,9 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
  */
 internal class PageOnScreen(val page: PageIndex) {
     var where: LayoutCoordinates? = null
+
+    /** Where the picture lies now, while it is on the screen. */
+    val placed: LayoutCoordinates? get() = where?.takeIf { it.isAttached }
 
     /** The lines [tool] leaves on this page of a line given in this page's own pixels, in a picture so large. */
     var linesOf: (Tool, DrawnLine, IntSize) -> List<PageAnnotation> = { _, _, _ -> emptyList() }
@@ -25,6 +38,18 @@ internal class PageOnScreen(val page: PageIndex) {
 internal class PagesOnScreen {
     private val pages = mutableMapOf<PageIndex, PageOnScreen>()
 
+    /** The line being drawn just now, if one is: every page it runs over shows its share of it at once. */
+    var growing: GrowingLine? by mutableStateOf(null)
+
+    /**
+     * The line being drawn on another page, as it runs in the pixels of [page]; nothing while no
+     * line is being drawn, or the one that is began on [page] itself, which shows it its own way.
+     */
+    fun growingBeside(page: PageOnScreen): Pair<List<Offset>, Tool>? {
+        val line = growing ?: return null
+        return if (line.from === page) null else line.seenFrom(page)
+    }
+
     fun put(page: PageOnScreen) {
         pages[page.page] = page
     }
@@ -32,6 +57,8 @@ internal class PagesOnScreen {
     /** Takes [page] off, unless another has taken its place already. */
     fun remove(page: PageOnScreen) {
         if (pages[page.page] === page) pages -= page.page
+        // A line that was being drawn on a page that has gone is not being drawn any more.
+        if (growing?.from === page) growing = null
     }
 
     /**
@@ -50,6 +77,24 @@ internal class PagesOnScreen {
                 other.linesOf(tool, seenFromThere, there.size)
             }
         }
+    }
+}
+
+/** A line on its way: the page it began on, the tool that draws it, and where it has run in that page's pixels. */
+internal class GrowingLine(val from: PageOnScreen, val tool: Tool, val spots: List<Offset>) {
+    /** The line as it runs in the pixels of [page], once both pages have been laid out. */
+    fun seenFrom(page: PageOnScreen): Pair<List<Offset>, Tool>? {
+        val from = from.placed
+        val here = page.placed
+        return if (from == null || here == null) null else spots.map { here.localPositionOf(from, it) } to tool
+    }
+}
+
+/** What a line being drawn on another page shows of itself on this one, while it is being drawn. */
+@Composable
+internal fun BoxScope.LineFromBeside(across: Across, pens: Pens, place: PagePlacement) {
+    Canvas(Modifier.matchParentSize()) {
+        clipRect { drawLive(across.pages.growingBeside(across.seat), pens, place) }
     }
 }
 

@@ -40,6 +40,8 @@ data class Pens(
     val penOnly: Boolean = false,
     /** A pen touching a page that is being read begins annotating, and draws its line. */
     val penStarts: Boolean = true,
+    /** A pen turns the pages of a book being read, as a finger does. Without, it is kept for writing. */
+    val penTurns: Boolean = true,
     /** The eraser takes out only the part of a line it passes over, instead of the whole line. */
     val eraserCuts: Boolean = false,
     /** The other tools, and where the tool box is. */
