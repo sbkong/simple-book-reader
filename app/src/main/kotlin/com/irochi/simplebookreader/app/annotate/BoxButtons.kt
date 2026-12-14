@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.barStrength
 
 /**
  * The tool box itself: a round-ended plate floating over the page, as the book's own buttons do,
@@ -43,7 +44,7 @@ import com.irochi.simplebookreader.app.R
 @Composable
 internal fun Island(upright: Boolean, tools: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.padding(ISLAND_EDGE.dp).testTag(AnnotateTags.TOOL_BOX),
+        modifier = Modifier.padding(ISLAND_EDGE.dp).alpha(barStrength()).testTag(AnnotateTags.TOOL_BOX),
         shape = RoundedCornerShape(ISLAND_ROUND.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 3.dp,

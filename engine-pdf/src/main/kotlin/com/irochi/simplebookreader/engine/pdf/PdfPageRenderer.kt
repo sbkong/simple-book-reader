@@ -92,13 +92,20 @@ class PdfPageRenderer internal constructor(
         }
     }
 
-    /** The boxes around the text between two points on the page, for marking it with a highlighter. */
-    suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds> =
-        withContext(dispatcher) {
-            file.use { open ->
-                open?.takeIf { page.value < it.pageCount.value }?.textBoxesBetween(page, from, to).orEmpty()
-            }
+    /**
+     * The boxes around the text a line from [from] to [to], [through] the points between, runs
+     * over, for marking it with a highlighter.
+     */
+    suspend fun textBoxesBetween(
+        page: PageIndex,
+        from: PagePoint,
+        to: PagePoint,
+        through: List<PagePoint> = emptyList(),
+    ): List<ContentBounds> = withContext(dispatcher) {
+        file.use { open ->
+            open?.takeIf { page.value < it.pageCount.value }?.textBoxesBetween(page, from, to, through).orEmpty()
         }
+    }
 
     /** The book's table of contents; empty when it has none or the file cannot be opened. */
     suspend fun outline(): List<TocEntry<PageIndex>> = withContext(dispatcher) {

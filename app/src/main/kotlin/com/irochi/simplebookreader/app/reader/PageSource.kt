@@ -28,7 +28,13 @@ interface PageSource : Closeable {
     suspend fun partShown(page: PageIndex, cropMargins: Boolean): ContentBounds
 
     /** The boxes around the text between two points on the page, for marking it with a highlighter. */
-    suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds>
+    suspend fun textBoxesBetween(
+        page: PageIndex,
+        from: PagePoint,
+        to: PagePoint,
+        /** The points a line passed on its way: it marks from the first letter it met to the last. */
+        through: List<PagePoint> = emptyList(),
+    ): List<ContentBounds>
 
     /** The annotations kept inside this book's file. */
     val annotations: AnnotationFile

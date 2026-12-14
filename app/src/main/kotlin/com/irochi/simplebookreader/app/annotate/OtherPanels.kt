@@ -31,7 +31,7 @@ internal fun EraserKinds(setting: Setting) {
 
 @Composable
 internal fun EraserAll(setting: Setting) {
-    Deed(R.string.erase_page, AnnotateTags.ERASE_PAGE) { setting.desk.touchUps.clearLines(setting.actions.page()) }
+    Deed(R.string.erase_page, AnnotateTags.ERASE_PAGE) { setting.desk.touchUps.clearLines(setting.actions.pages()) }
 }
 
 @Composable

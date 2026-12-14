@@ -14,9 +14,9 @@ import com.irochi.simplebookreader.app.annotate.PagePlacement
 import com.irochi.simplebookreader.app.annotate.Swell
 import com.irochi.simplebookreader.app.annotate.asMarkedOn
 import com.irochi.simplebookreader.app.annotate.draw
+import com.irochi.simplebookreader.app.annotate.drawnAsKeptBySurface
 import com.irochi.simplebookreader.app.annotate.onDarkPaperMark
 import com.irochi.simplebookreader.app.annotate.swellOf
-import com.irochi.simplebookreader.app.annotate.whileMarking
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.Nib
@@ -29,6 +29,7 @@ import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Paper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,16 +84,9 @@ class PensAsTheyAreDrawnTest {
     }
 
     @Test
-    fun underThePenAHighlighterIsNoStrongerThanLetsTheLettersShow() {
-        assertEquals("a strong one is held back", 0x8076FF03.toInt(), whileMarking(0xFF76FF03.toInt()))
-        assertEquals("a faint one is as it is", 0x5976FF03, whileMarking(0x5976FF03))
-    }
-
-    @Test
     fun onDarkPaperWhatMarksIsDrawnMoreStronglyAndNothingElseIsChanged() {
         assertEquals(0xDE76FF03.toInt(), onDarkPaperMark(0x5976FF03))
         assertEquals("no stronger than full", 0xFF76FF03.toInt(), onDarkPaperMark(0xCC76FF03.toInt()))
-        assertEquals("under the pen it is still held back", 0x8076FF03.toInt(), whileMarking(0x5976FF03, Paper.DARK))
 
         val faint = InkColor(0x5976FF03)
         val marker = PageAnnotation.Ink(page, Stroke(across, faint, 0.3f, PenKind.MARKER))
@@ -126,6 +120,17 @@ class PensAsTheyAreDrawnTest {
         assertEquals(Swell.NONE, swellOf(Pens(penType = PenKind.CALLIGRAPHY)))
         assertEquals(16, Pens().nibOf(PenKind.PEN).size)
         assertEquals(Nib(InkColor(0xFF1A1A1A.toInt()), 16), Pens().nibOf(PenKind.PEN))
+    }
+
+    @Test
+    fun theSurfaceDrawsOnlyThePensItCanDrawAsTheyAreKept() {
+        assertTrue("a fountain pen", drawnAsKeptBySurface(Pens()))
+        assertTrue(drawnAsKeptBySurface(Pens(penType = PenKind.BRUSH)))
+        assertTrue(drawnAsKeptBySurface(Pens(penType = PenKind.BALLPOINT)))
+        assertFalse("a broad nib is wide by the way it goes", drawnAsKeptBySurface(Pens(penType = PenKind.CALLIGRAPHY)))
+        val dashed = Pens(penType = PenKind.BALLPOINT).with(PenKind.BALLPOINT, PenLine.DASHED)
+        assertFalse("a line of dashes is broken", drawnAsKeptBySurface(dashed))
+        assertFalse(drawnAsKeptBySurface(Pens(penType = PenKind.PENCIL).with(PenKind.PENCIL, PenLine.DOTTED)))
     }
 
     private companion object {

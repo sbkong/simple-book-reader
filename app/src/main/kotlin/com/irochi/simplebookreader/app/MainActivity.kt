@@ -248,7 +248,9 @@ private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) 
         it.create(book.value, ReadingLayout.startingOn(screen))
     }
     val export = exportThroughPicker(container)
-    val tools = ReaderTools(container.openPages, container::deskFor, export, container.wetInk, container.pageChanges)
+    val hand = container.restingHand
+    val ink = container.wetInk
+    val tools = ReaderTools(container.openPages, container::deskFor, export, ink, hand, container.pageChanges)
     ReaderScreen(reader, tools, close)
 }
 

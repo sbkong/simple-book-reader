@@ -53,7 +53,11 @@ fun PageInk(
     val across = Across(LocalPagesOnScreen.current, seat)
     val finger = FingerOn(page, place, ink, across)
     seat.linesOf = finger::linesOf
-    val hands = Hands(tool, ink.wet.takeIf { tool.drawsLines })
+    // The surface draws only what it can draw as it will be kept: a pen's plain line. What marks is
+    // multiplied with the page, a tape is a band, a broad nib is wide by the way it goes and a line
+    // of dashes is broken: those are drawn the ordinary way, and look, while they are drawn, as
+    // they will once they are kept.
+    val hands = Hands(tool, ink.wet.takeIf { tool == Tool.PEN && drawnAsKeptBySurface(pens) })
     val drawn = ink.state.drafts.pending
     val begun = remember { mutableStateOf(emptyList<Offset>()) }
     val beginning = Beginning(finger, ink)
@@ -62,7 +66,7 @@ fun PageInk(
     // in the middle of following the pen when the tool comes into hand.
     val first = modifier.onGloballyPositioned { seat.where = it }.penBegins(page to part, beginning, begun)
     Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
-        DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live)), pens)
+        DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf))
         BegunLine(begun.value, beginning, place)
         LineFromBeside(across, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
@@ -134,8 +138,14 @@ private class Hands(private val tool: Tool, val wet: WetInk?) {
     val fingerTool: Tool = if (wet == null && tool != Tool.SELECT) tool else Tool.NONE
 
     /** The line a finger is drawing the ordinary way, if that is what is happening. */
-    fun ordinaryLine(live: List<Offset>): Pair<List<Offset>, Tool>? =
-        if (wet == null && tool.drawsLines) live to tool else null
+    fun ordinaryLine(live: List<Offset>): LiveLine? = when {
+        wet != null -> null
+        tool.drawsLines -> LiveLine(live, tool)
+        // What is being marked is shown, while the pen moves, as a highlighter's line from where it
+        // landed to where it is; the letters between are marked once it lifts.
+        tool == Tool.TEXT_HIGHLIGHTER && live.size > 1 -> LiveLine(listOf(live.first(), live.last()), Tool.HIGHLIGHTER)
+        else -> null
+    }
 }
 
 /** Where the low-latency surface draws; a finished line is handed on as if a finger had drawn it. */
@@ -146,10 +156,9 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
     Box(Modifier.matchParentSize().onSizeChanged { picture = it }) {
         if (picture.width > 0) {
             val style = styleOf(tool, finger.pens, place.pageWidth(picture))
-            val swell = if (tool == Tool.PEN) swellOf(finger.pens) else Swell.NONE
-            val marks = tool == Tool.HIGHLIGHTER
-            val argb = wetArgb(if (marks) whileMarking(style.argb, paper) else style.argb, paper)
-            val look = WetLine(argb, style.width, marks, pressure = swell != Swell.NONE, swell = swell)
+            val swell = swellOf(finger.pens)
+            val argb = wetArgb(style.argb, paper)
+            val look = WetLine(argb, style.width, seeThrough = false, pressure = swell != Swell.NONE, swell = swell)
             val line = look.copy(penOnly = finger.penAlone)
             wet(line, Modifier.matchParentSize()) { drawn ->
                 if (drawn.lifted) {
@@ -215,8 +224,16 @@ internal class FingerOn(
     /** Only a pen draws: the reader set it so, or annotating began with the pen and fingers are left to turn pages. */
     val penAlone: Boolean get() = pens.penOnly || ink.pen.writesAlone
 
-    /** Whether a touch of this kind draws: any does, unless only a pen may. */
-    fun draws(touch: PointerType): Boolean = !penAlone || touch == PointerType.Stylus || touch == PointerType.Eraser
+    /**
+     * Whether a touch of this kind draws: any does, unless only a pen may. With a tool that lays a
+     * line the ordinary way, a finger that is the hand resting beside the pen draws nothing either,
+     * as on the surface the pen itself draws on.
+     */
+    fun draws(touch: PointerType): Boolean {
+        val pen = touch == PointerType.Stylus || touch == PointerType.Eraser
+        val resting = ink.state.tool.drawsLines && ink.pen.restsAsHand(pen)
+        return (pen || !penAlone) && !resting
+    }
 
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
@@ -262,7 +279,7 @@ internal class FingerOn(
     /** The text highlighter marks the text between where it landed and where it lifted, on this page. */
     private fun markText(drawn: DrawnLine, picture: IntSize) {
         val onPage = partsInside(drawn, picture).firstOrNull()?.spots?.map { place.onPage(it, picture) }.orEmpty()
-        if (onPage.size >= 2) actions.markText(page, onPage.first(), onPage.last())
+        if (onPage.size >= 2) actions.markTextAlong(page, thinned(onPage))
     }
 
     /** One line is drawn; the lines a stroke left on several pages are drawn together, and taken back together. */
@@ -281,6 +298,15 @@ internal class FingerOn(
             if (points.size >= 2) lineOf(tool, line, pens) else null
         }
 }
+
+/** No more than [MOST_LOOKED_UP] of the points, evenly taken, with the first and the last among them. */
+private fun thinned(points: List<PagePoint>): List<PagePoint> {
+    val step = (points.size + MOST_LOOKED_UP - 1) / MOST_LOOKED_UP
+    return points.filterIndexed { index, _ -> index % step == 0 || index == points.lastIndex }
+}
+
+/** Looking a point up in the book's text takes a moment; a line is looked up at no more points than this. */
+private const val MOST_LOOKED_UP = 48
 
 /**
  * Follows one finger from the moment it touches until it lifts. The first spot is where it lands,

@@ -29,6 +29,13 @@ interface InkActions {
     /** The reader dragged the text highlighter from one point to another. */
     fun markText(page: PageIndex, from: PagePoint, to: PagePoint)
 
+    /**
+     * The reader dragged the text highlighter [along] these points. The text it ran over is
+     * marked, from the first letter met to the last, even where the line began before the text
+     * or ran on past it.
+     */
+    fun markTextAlong(page: PageIndex, along: List<PagePoint>) = markText(page, along.first(), along.last())
+
     /** The reader tapped a spot to pin a note there. */
     fun askNote(page: PageIndex, at: PagePoint)
 }
@@ -54,7 +61,15 @@ class InkLayer(
  * being read begins annotating, which [onBegin] does. While the pen [writesAlone], as it does
  * once it has begun that way, a finger draws nothing and is left to turn the pages.
  */
-class PenHand(val writesAlone: Boolean = false, val onBegin: (() -> Unit)? = null)
+class PenHand(
+    val writesAlone: Boolean = false,
+    val onBegin: (() -> Unit)? = null,
+    /**
+     * Told of every touch that lands, a pen's or not, and says whether it is to be taken for the
+     * hand resting beside a pen that is in use: the one judgement for every way a line is drawn.
+     */
+    val restsAsHand: (pen: Boolean) -> Boolean = { false },
+)
 
 /**
  * A line as the low-latency surface should draw it; [widthPx] is the width the pen is set to, on

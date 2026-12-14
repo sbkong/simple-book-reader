@@ -162,7 +162,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         val placeShown = bars || sliding
         PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions, Clear(placeShown))) {
             val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-            val pen = PenHand(annotating.byPen, annotating::startByPen)
+            val pen = PenHand(annotating.byPen, annotating::startByPen, tools.restingHand)
             val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
             PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
             FoundBar(finding)
@@ -340,10 +340,12 @@ private fun inkActions(
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =
         desk.eraseAt(page, at, pageAspect, starts)
 
-    /** The text between the two points is looked up in the book, then marked. Off the text, nothing happens. */
-    override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) {
+    override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = markTextAlong(page, listOf(from, to))
+
+    /** The text the line ran over is looked up in the book, then marked. Off the text, nothing happens. */
+    override fun markTextAlong(page: PageIndex, along: List<PagePoint>) {
         scope.launch {
-            val boxes = pages.textBoxesBetween(page, from, to)
+            val boxes = pages.textBoxesBetween(page, along.first(), along.last(), along.drop(1).dropLast(1))
             if (boxes.isNotEmpty()) desk.drew(PageAnnotation.Highlight(page, boxes, desk.state.value.pens.markerInk))
         }
     }

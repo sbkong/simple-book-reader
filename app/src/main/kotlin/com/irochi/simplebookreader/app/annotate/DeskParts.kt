@@ -130,15 +130,23 @@ class TouchUps internal constructor(private val core: DeskCore) {
     /** Lifts every tape for now, or lays them back. No tape is turned over by it. */
     fun liftTapes(lifted: Boolean) = core.state.update { it.copy(tapesLifted = lifted) }
 
-    /** Takes every line off [page] in one step: pen, highlighter and tape. Notes and marked text stay. */
-    fun clearLines(page: PageIndex) = clear(page) { it is PageAnnotation.Ink }
+    /**
+     * Takes every line off [pages] in one step: pen, highlighter and tape. Notes and marked text
+     * stay. With two pages on the screen both are cleared, and one undo brings both back.
+     */
+    fun clearLines(pages: List<PageIndex>) = clear(pages) { it is PageAnnotation.Ink }
 
-    /** Takes every tape off [page] in one step. */
-    fun clearTapes(page: PageIndex) = clear(page) { it.isTape }
+    fun clearLines(page: PageIndex) = clearLines(listOf(page))
 
-    private fun clear(page: PageIndex, goes: (PageAnnotation) -> Boolean) = core.inTurn {
-        val inFile = file.on(page).filter { goes(it.annotation) }
-        val gone = state.value.drafts.pendingOn(page).filter(goes) + inFile.map { it.annotation }
+    /** Takes every tape off [pages] in one step. */
+    fun clearTapes(pages: List<PageIndex>) = clear(pages) { it.isTape }
+
+    fun clearTapes(page: PageIndex) = clearTapes(listOf(page))
+
+    private fun clear(pages: List<PageIndex>, goes: (PageAnnotation) -> Boolean) = core.inTurn {
+        val inFile = pages.flatMap { page -> file.on(page).filter { goes(it.annotation) } }
+        val waiting = pages.flatMap { page -> state.value.drafts.pendingOn(page).filter(goes) }
+        val gone = waiting + inFile.map { it.annotation }
         if (gone.isNotEmpty()) changeWithFile(inFile) { it.changed(gone, emptyList()) }
     }
 
