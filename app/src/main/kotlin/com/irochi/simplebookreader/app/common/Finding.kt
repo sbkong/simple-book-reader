@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -69,7 +65,7 @@ fun <T> BoxScope.FoundBar(finding: Finding<T>) {
             Step(BACK, found.previous, finding::show)
             Step(ON, found.next, finding::show)
             IconButton(onClick = finding::close, modifier = Modifier.testTag(BookTags.FOUND_CLOSE)) {
-                Icon(Icons.Filled.Close, stringResource(R.string.search_close))
+                Icon(LineIcons.Close, stringResource(R.string.search_close))
             }
         }
     }
@@ -79,8 +75,8 @@ fun <T> BoxScope.FoundBar(finding: Finding<T>) {
 private class Stepping(val icon: ImageVector, @param:StringRes val says: Int, val tag: String)
 
 private val BACK =
-    Stepping(Icons.AutoMirrored.Filled.KeyboardArrowLeft, R.string.search_previous, BookTags.FOUND_PREVIOUS)
-private val ON = Stepping(Icons.AutoMirrored.Filled.KeyboardArrowRight, R.string.search_next, BookTags.FOUND_NEXT)
+    Stepping(LineIcons.Before, R.string.search_previous, BookTags.FOUND_PREVIOUS)
+private val ON = Stepping(LineIcons.Next, R.string.search_next, BookTags.FOUND_NEXT)
 
 /** Goes to the match [to]; where there is none in that direction the button is there but does nothing. */
 @Composable

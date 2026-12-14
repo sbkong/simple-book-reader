@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -91,7 +88,7 @@ fun AnnotationList(listing: AnnotationListing, onPick: (PageAnnotation) -> Unit)
                 Text(describe(line), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (line.onRewrite != null) RewriteButton { rewriting = line }
                 IconButton(onClick = line.onDelete) {
-                    Icon(Icons.Filled.Delete, stringResource(R.string.annotation_delete))
+                    Icon(LineIcons.Delete, stringResource(R.string.annotation_delete))
                 }
             }
         }
@@ -100,7 +97,7 @@ fun AnnotationList(listing: AnnotationListing, onPick: (PageAnnotation) -> Unit)
 
 @Composable
 private fun RewriteButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(Icons.Filled.Edit, stringResource(R.string.note_edit)) }
+    IconButton(onClick = onClick) { Icon(LineIcons.Edit, stringResource(R.string.note_edit)) }
 }
 
 /** The dialog in which the words of the note being rewritten are changed, if one is. */

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
@@ -70,7 +68,7 @@ fun BookmarkList(
                     Text(placeOf(bookmark))
                 }
                 IconButton(onClick = { onRemove(bookmark) }) {
-                    Icon(Icons.Filled.Delete, stringResource(R.string.bookmark_remove_from_list))
+                    Icon(LineIcons.Delete, stringResource(R.string.bookmark_remove_from_list))
                 }
             }
         }

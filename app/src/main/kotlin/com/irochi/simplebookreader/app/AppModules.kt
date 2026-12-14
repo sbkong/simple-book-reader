@@ -3,7 +3,6 @@ package com.irochi.simplebookreader.app
 import android.content.Context
 import com.irochi.simplebookreader.app.annotate.DrawnLine
 import com.irochi.simplebookreader.app.annotate.growingLine
-import com.irochi.simplebookreader.app.common.LocalPenSeen
 import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.reader.OpenKeys
@@ -187,7 +186,6 @@ object EnginesModule {
             wetInk = { line, modifier, onStroke ->
                 val swell = WetSwell(line.swell.lightest, line.swell.hardest)
                 val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly, swell)
-                hands.seenElsewhere = LocalPenSeen.current::within
                 LowLatencyInk(brush, modifier, hands, growingTo(onStroke)) {
                     onStroke(DrawnLine(it.spots, it.pressures))
                 }

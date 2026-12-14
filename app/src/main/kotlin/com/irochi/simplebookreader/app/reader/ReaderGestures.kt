@@ -16,12 +16,9 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
-import com.irochi.simplebookreader.app.common.LocalPenSeen
-import com.irochi.simplebookreader.app.common.PenSeen
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlin.math.abs
@@ -34,9 +31,8 @@ import kotlin.math.abs
 @Composable
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
-    val seen = LocalPenSeen.current
-    return pointerInput(seen) {
-        val beside = HandBesideThePen(elsewhere = seen)
+    return pointerInput(Unit) {
+        val beside = HandBesideThePen()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (beside.keepsOff(down.type, current.pen())) leaveAlone(beside) else followTouch(down) { current }
@@ -56,10 +52,7 @@ private suspend fun AwaitPointerEventScope.leaveAlone(beside: HandBesideThePen) 
  * Tells the touches that must turn nothing: a pen whenever it is for writing, and while it writes
  * the hand beside it, which is any finger that lands while the pen is down or soon after it was.
  */
-internal class HandBesideThePen(
-    private val elsewhere: PenSeen? = null,
-    private val now: () -> Long = SystemClock::uptimeMillis,
-) {
+internal class HandBesideThePen(private val now: () -> Long = SystemClock::uptimeMillis) {
     private var penLastSeen: Long? = null
 
     fun seen(touch: PointerType) {
@@ -72,8 +65,9 @@ internal class HandBesideThePen(
         return writes && (touch.isPen || (pen == PenOnPage.WRITES && penWasJustHere()))
     }
 
-    private fun penWasJustHere(): Boolean =
-        (penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false) || elsewhere?.within(QUIET_MILLIS) == true
+    private fun penWasJustHere(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
+
+    private val PointerType.isPen: Boolean get() = this == PointerType.Stylus || this == PointerType.Eraser
 
     private companion object {
         /** As long as the ink engine takes fingers for a resting hand after the pen was used. */
@@ -85,14 +79,9 @@ internal class HandBesideThePen(
 private suspend fun AwaitPointerEventScope.followTouch(down: PointerInputChange, handler: () -> ReaderGestureHandler) {
     val swipesTurnPages = !handler().pageIsWiderThanScreen()
     val touch = Touch(viewConfiguration.touchSlop)
-    val putBack = handler().kept()
-    val meant = followUntilFingersLift(touch, { handler().pen() != PenOnPage.TURNS }) { step ->
+    followUntilFingersLift(touch) { step ->
         handler().transform(step.measuredFrom(size))
         handler().pulled(touch.pullWhen(swipesTurnPages))
-    }
-    if (!meant) {
-        putBack()
-        return handler().letGo()
     }
     val lasted = currentEvent.changes.first().uptimeMillis - down.uptimeMillis
     touch.report(Lifted(down.position, size, swipesTurnPages, taken(down, lasted, handler().pen())), handler())
@@ -107,32 +96,12 @@ private suspend fun AwaitPointerEventScope.followTouch(down: PointerInputChange,
 internal fun taken(down: PointerInputChange, lastedMillis: Long, pen: PenOnPage): Boolean =
     if (pen == PenOnPage.WRITES) lastedMillis > QUICK_TAP_MILLIS else down.isConsumed
 
-/**
- * Follows the fingers until they lift. False when they turn out not to have meant anything: the
- * device took the touch back, as it does with a palm, or, where a pen [writes], the pen came down
- * while they were there, which makes them the hand that holds it. Nothing they do after that counts.
- */
-private suspend fun AwaitPointerEventScope.followUntilFingersLift(
-    touch: Touch,
-    writes: () -> Boolean,
-    onStep: (Pinch) -> Unit,
-): Boolean {
-    var meant = true
+private suspend fun AwaitPointerEventScope.followUntilFingersLift(touch: Touch, onStep: (Pinch) -> Unit) {
     do {
         val event = awaitPointerEvent()
-        if (event.takenBack || (writes() && event.hasPenDown)) meant = false
-        if (meant) touch.follow(event)?.let(onStep)
+        touch.follow(event)?.let(onStep)
     } while (event.changes.any { it.pressed })
-    return meant
 }
-
-/** Whether the device took a touch back: its lift comes already used up by nobody here. */
-internal val PointerEvent.takenBack: Boolean
-    get() = changes.any { it.changedToUpIgnoreConsumed() && it.isConsumed }
-
-internal val PointerEvent.hasPenDown: Boolean get() = changes.any { it.pressed && it.type.isPen }
-
-internal val PointerType.isPen: Boolean get() = this == PointerType.Stylus || this == PointerType.Eraser
 
 /** Follows one touch from first finger down to last finger up. */
 internal class Touch(private val slop: Float) {

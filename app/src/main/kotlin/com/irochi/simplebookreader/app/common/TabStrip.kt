@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,7 +50,7 @@ fun TabStrip(tabs: OpenTabs, actions: TabActions) {
         ) {
             val library = stringResource(R.string.tab_library)
             Tab(Modifier.testTag(BookTags.TAB_LIBRARY), library, chosen = tabs.shown == null, actions.onLibrary) {
-                Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(ICON.dp))
+                Icon(LineIcons.Home, contentDescription = null, modifier = Modifier.size(ICON.dp))
             }
             tabs.tabs.forEach { tab ->
                 val name = stringResource(R.string.tab_book, tab.title)
@@ -93,7 +90,7 @@ private fun Tab(
 @Composable
 private fun CloseTab(title: String, book: BookId, onClose: (BookId) -> Unit) {
     Icon(
-        imageVector = Icons.Filled.Close,
+        imageVector = LineIcons.Close,
         contentDescription = stringResource(R.string.tab_close, title),
         modifier = Modifier
             .testTag(BookTags.TAB_CLOSE + book.value)

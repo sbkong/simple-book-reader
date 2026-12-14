@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app
 
-import com.irochi.simplebookreader.app.common.PenSeen
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -247,22 +246,5 @@ class PenBeginsTest {
         now = 6_000
         assertTrue("the pen was seen again", beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
         assertFalse(HandBesideThePen { now }.keepsOff(PointerType.Touch, PenOnPage.WRITES))
-    }
-
-    @Test
-    fun aPenSeenAnywhereInTheAppKeepsTheHandBesideItFromTurningPages() {
-        var now = 20_000L
-        val seen = PenSeen { now }
-        val beside = HandBesideThePen(seen) { now }
-        assertFalse(beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
-
-        seen.saw()
-        now += 2_000
-        assertTrue("held over the screen beside the page", beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
-        assertTrue(seen.within(5_000))
-        now += 5_000
-        assertFalse(beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
-        assertFalse(seen.within(5_000))
-        assertFalse("never seen", PenSeen { now }.within(5_000))
     }
 }

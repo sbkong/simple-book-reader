@@ -1,9 +1,5 @@
 package com.irochi.simplebookreader.app.library
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -15,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.ThemeMenu
 import com.irochi.simplebookreader.domain.library.Book
@@ -187,10 +184,10 @@ private fun FolderBar(folder: Folder, answers: FolderAnswers, arrange: Arrange) 
                 Text(stringResource(R.string.library_move_picked))
             }
             IconButton({ answers.ask(FolderAsk.Rename(folder)) }, Modifier.testTag(LibraryTags.RENAME_FOLDER)) {
-                Icon(Icons.Filled.Edit, stringResource(R.string.folder_rename))
+                Icon(LineIcons.Edit, stringResource(R.string.folder_rename))
             }
             IconButton({ answers.ask(FolderAsk.Remove(folder)) }, Modifier.testTag(LibraryTags.REMOVE_FOLDER)) {
-                Icon(Icons.Filled.Delete, stringResource(R.string.folder_remove))
+                Icon(LineIcons.Delete, stringResource(R.string.folder_remove))
             }
             ArrangeButtons(arrange)
             ThemeMenu()
@@ -207,7 +204,7 @@ private fun PickingBar(top: TopState, answers: FolderAnswers) {
         title = { Text(pluralStringResource(R.plurals.library_picked, count, count)) },
         navigationIcon = {
             IconButton(onClick = answers::stopPicking, modifier = Modifier.testTag(LibraryTags.STOP_PICKING)) {
-                Icon(Icons.Filled.Close, stringResource(R.string.library_stop_picking))
+                Icon(LineIcons.Close, stringResource(R.string.library_stop_picking))
             }
         },
         actions = {
@@ -218,7 +215,7 @@ private fun PickingBar(top: TopState, answers: FolderAnswers) {
                 Text(stringResource(R.string.library_move_picked))
             }
             IconButton(onClick = answers::askToDelete, modifier = Modifier.testTag(LibraryTags.DELETE_PICKED)) {
-                Icon(Icons.Filled.Delete, stringResource(R.string.library_delete_picked))
+                Icon(LineIcons.Delete, stringResource(R.string.library_delete_picked))
             }
         },
     )

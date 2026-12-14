@@ -1,5 +1,9 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.material3.Text
+import com.irochi.simplebookreader.app.common.FloatingButtons
+import com.irochi.simplebookreader.app.common.BarsChoice
+import com.irochi.simplebookreader.domain.reading.BarStrength
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -270,6 +274,29 @@ class AppThemeTest {
         }
 
         assertEquals(listOf(true, false), chosen)
+    }
+
+    @Test
+    fun theMenuSetsHowStronglyTheFloatingBarsShowAndTheyShowSo() {
+        val chosen = mutableListOf<BarStrength>()
+        var strength by mutableStateOf(BarStrength.FULL)
+        compose.setContent {
+            val bars = BarsChoice(shown = true, strength = strength, onStrength = {
+                chosen += it
+                strength = it
+            }) {}
+            AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}, bars = bars) {
+                ThemeMenu()
+                FloatingButtons(Modifier.testTag("plate")) { Text("x") }
+            }
+        }
+
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.onNodeWithText(context.getString(R.string.bar_strength, 50)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(BarStrength.HALF), chosen)
+        compose.onNodeWithTag("plate").assertIsDisplayed()
     }
 
     @Test

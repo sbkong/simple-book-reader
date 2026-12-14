@@ -7,7 +7,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,8 +26,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
-import com.irochi.simplebookreader.app.common.LocalPenSeen
-import com.irochi.simplebookreader.app.common.PenSeen
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -42,14 +39,10 @@ import kotlinx.coroutines.delay
  */
 @Composable
 internal fun PenKeptFromGoingBack(refused: Boolean, content: @Composable () -> Unit) {
-    val seen = remember { PenSeen() }
-    val pen = remember { PenNearby(seen = seen) }
+    val pen = remember { PenNearby() }
     var area by remember { mutableStateOf(IntSize.Zero) }
-    // The pen is watched whether or not its going back is refused: the pages ask where it was, to
-    // tell the hand that holds it from a finger.
-    Box(Modifier.fillMaxSize().onSizeChanged { area = it }.watching(pen)) {
-        CompositionLocalProvider(LocalPenSeen provides seen, content = content)
-    }
+    val watching = if (refused) Modifier.watching(pen) else Modifier
+    Box(Modifier.fillMaxSize().onSizeChanged { area = it }.then(watching)) { content() }
     val here = pen.at.takeIf { refused }
     LaunchedEffect(here != null) { while (pen.stillHere()) delay(ASK_AGAIN_MILLIS) }
     SidesLeftToTheApp(here, area)
@@ -96,21 +89,17 @@ private fun Modifier.watching(pen: PenNearby): Modifier = pointerInput(pen) {
  * left is still taken to be here for a moment, since the going back its swipe asked for comes
  * after the swipe; one that says nothing more is forgotten a little later.
  */
-internal class PenNearby(
-    private val seen: PenSeen? = null,
-    private val now: () -> Long = SystemClock::uptimeMillis,
-) {
+internal class PenNearby(private val now: () -> Long = SystemClock::uptimeMillis) {
     /** Where the pen was last seen; null while no pen is here. */
     var at: Offset? by mutableStateOf(null)
         private set
-    private var lastSign = 0L
+    private var seen = 0L
     private var left = false
 
     fun saw(at: Offset, leaving: Boolean) {
         this.at = at
-        lastSign = now()
+        seen = now()
         left = leaving
-        seen?.saw()
     }
 
     /** What [event] tells of a pen, if a pen is part of it: where it is, and whether it is leaving the screen. */
@@ -122,7 +111,7 @@ internal class PenNearby(
     /** Whether the pen is still taken to be here; one that has been away long enough is forgotten. */
     fun stillHere(): Boolean {
         val stays = if (left) AFTER_LEAVING_MILLIS else AFTER_LAST_SIGN_MILLIS
-        if (now() - lastSign >= stays) at = null
+        if (now() - seen >= stays) at = null
         return at != null
     }
 

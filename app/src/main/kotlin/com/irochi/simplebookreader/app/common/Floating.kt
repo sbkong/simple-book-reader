@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
@@ -94,7 +95,7 @@ const val FLOATING_ROW = 52
 @Composable
 fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.alpha(barStrength()),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 2.dp,
@@ -107,7 +108,8 @@ fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope
  */
 @Composable
 fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit) {
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength())
+    Column(place, horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(shape = MaterialTheme.shapes.small, tonalElevation = 4.dp, shadowElevation = 1.dp) {
             Text(
                 text = label,
@@ -118,6 +120,10 @@ fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit
         bar()
     }
 }
+
+/** How strongly what floats over a book shows, as the reader chose: in full where no choice is offered. */
+@Composable
+private fun barStrength(): Float = LocalBarsChoice.current?.strength?.share ?: 1f
 
 /** The handle of a bar that floats over the page: a round-ended plate with two short strokes to hold it by. */
 @Composable

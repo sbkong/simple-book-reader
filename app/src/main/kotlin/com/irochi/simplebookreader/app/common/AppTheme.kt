@@ -1,8 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +27,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.reading.BarStrength
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
@@ -121,7 +120,7 @@ fun ThemeMenu() {
     var open by remember { mutableStateOf(false) }
     var licenses by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
-        Icon(Icons.Filled.Settings, stringResource(R.string.theme_menu))
+        Icon(LineIcons.Settings, stringResource(R.string.theme_menu))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         THEMES.forEach { (theme, label) ->
@@ -132,6 +131,7 @@ fun ThemeMenu() {
         }
         TurnChoices { open = false }
         FullScreenSwitch { open = false }
+        BarStrengths { open = false }
         PenSwitch { open = false }
         HorizontalDivider()
         MenuChoice(R.string.licenses_title) {
@@ -163,6 +163,20 @@ private fun FullScreenSwitch(onChosen: () -> Unit) {
     MenuChoice(R.string.full_screen, checked = choice.on) {
         onChosen()
         choice.onChoose(!choice.on)
+    }
+}
+
+/** How strongly the bars floating over a book show. Absent where no choice is offered. */
+@Composable
+private fun BarStrengths(onChosen: () -> Unit) {
+    val choice = LocalBarsChoice.current ?: return
+    HorizontalDivider()
+    BarStrength.entries.forEach { strength ->
+        val label = stringResource(R.string.bar_strength, strength.percent)
+        MenuChoice(label, checked = choice.strength == strength) {
+            onChosen()
+            choice.onStrength(strength)
+        }
     }
 }
 

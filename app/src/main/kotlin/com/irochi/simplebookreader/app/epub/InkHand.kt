@@ -6,10 +6,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.domain.annotation.DrawnOnScreen
@@ -78,13 +75,13 @@ internal fun BoxScope.InkBar(state: InkState, ink: EpubInkViewModel, hand: InkHa
                 Text(stringResource(R.string.epub_ink_undo))
             }
             IconButton({ hand.onTurn(Side.LEFT) }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.epub_ink_turn_left))
+                Icon(LineIcons.Back, stringResource(R.string.epub_ink_turn_left))
             }
             IconButton({ hand.onTurn(Side.RIGHT) }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.epub_ink_turn_right))
+                Icon(LineIcons.Forward, stringResource(R.string.epub_ink_turn_right))
             }
             IconButton(ink::finish, Modifier.testTag(EpubTags.INK_DONE)) {
-                Icon(Icons.Filled.Check, stringResource(R.string.annotate_done))
+                Icon(LineIcons.Check, stringResource(R.string.annotate_done))
             }
         }
     }
