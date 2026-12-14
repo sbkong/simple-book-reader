@@ -19,8 +19,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
-import com.irochi.simplebookreader.app.common.LocalPenSeen
-import com.irochi.simplebookreader.app.common.PenSeen
 
 /**
  * While a tool is in hand one finger or the pen draws, so the page is moved with two fingers: a
@@ -32,14 +30,13 @@ import com.irochi.simplebookreader.app.common.PenSeen
 @Composable
 fun Modifier.twoFingerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
-    val seen = LocalPenSeen.current
-    val fingers = remember(seen) { TwoFingers(elsewhere = seen) }
-    return pointerInput(fingers) {
+    val fingers = remember { TwoFingers() }
+    return pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val move = PageMove(current, viewConfiguration.touchSlop)
             val took = followTwoFingers(fingers) { move.step(it, size) }
-            if (fingers.wereAHand) move.putBack() else move.finish(took)
+            move.finish(took)
         }
     }
 }
@@ -50,9 +47,6 @@ private class PageMove(private val handler: ReaderGestureHandler, slop: Float) {
 
     // Asked before the fingers move anything: a page that is zoomed is dragged, not turned.
     private val swipesTurnPages = !handler.pageIsWiderThanScreen()
-
-    /** Puts the page back as the fingers found it. */
-    val putBack: () -> Unit = handler.kept()
 
     fun step(event: PointerEvent, area: IntSize) {
         touch.follow(event)?.let { handler.transform(it.measuredFrom(area)) }
@@ -69,9 +63,8 @@ private class PageMove(private val handler: ReaderGestureHandler, slop: Float) {
  */
 @Composable
 internal fun Modifier.twoFingerColumn(list: LazyListState, zoom: ColumnZoom): Modifier {
-    val seen = LocalPenSeen.current
-    val fingers = remember(seen) { TwoFingers(elsewhere = seen) }
-    return pointerInput(list, zoom, fingers) {
+    val fingers = remember { TwoFingers() }
+    return pointerInput(list, zoom) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             followTwoFingers(fingers) { event ->
@@ -98,7 +91,6 @@ private suspend fun AwaitPointerEventScope.followTwoFingers(
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val down = event.changes.filter { it.pressed }
         val pen = down.any { it.type == PointerType.Stylus || it.type == PointerType.Eraser }
-        if (event.takenBack) fingers.takenBack()
         if (fingers.moveThePage(down.size, pen)) {
             onStep(event)
             event.changes.forEach { it.consume() }
@@ -112,44 +104,25 @@ private suspend fun AwaitPointerEventScope.followTwoFingers(
  * the second lands until all have lifted, unless a pen is down or was within the last few seconds:
  * then they are taken for the hand resting beside it.
  */
-internal class TwoFingers(
-    private val elsewhere: PenSeen? = null,
-    private val now: () -> Long = SystemClock::uptimeMillis,
-) {
+internal class TwoFingers(private val now: () -> Long = SystemClock::uptimeMillis) {
     private var penLastSeen: Long? = null
 
     /** Whether this touch has become one that moves the page. */
     var took = false
         private set
 
-    /**
-     * Whether fingers that were moving the page turned out to be the hand that holds a pen: the
-     * pen came down while they were there, or the device took them back as it does a palm.
-     */
-    var wereAHand = false
-        private set
-
     /** A new touch starts: the first finger has landed. */
     fun begin() {
         took = false
-        wereAHand = false
     }
 
     fun moveThePage(down: Int, pen: Boolean): Boolean {
         if (pen) penLastSeen = now()
-        if (pen && took) takenBack()
-        if (!took && !wereAHand) took = down >= 2 && !pen && !penWasJustHere()
+        if (!took) took = down >= 2 && !pen && !penWasJustHere()
         return took
     }
 
-    /** The fingers moving the page are not ones that meant to: they move it no further. */
-    fun takenBack() {
-        wereAHand = wereAHand || took
-        took = false
-    }
-
-    private fun penWasJustHere(): Boolean =
-        (penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false) || elsewhere?.within(QUIET_MILLIS) == true
+    private fun penWasJustHere(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
 
     private companion object {
         /** As long as the ink engine takes fingers for a resting hand after the pen was used. */

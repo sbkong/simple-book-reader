@@ -28,12 +28,6 @@ interface ReaderGestureHandler {
 
     /** What a pen on the page is for just now. */
     fun pen(): PenOnPage = PenOnPage.TURNS
-
-    /**
-     * Notes how the page lies now and returns what puts it back so. Fingers that turn out to have
-     * been the hand holding a pen, landed before the pen did, must leave the page as they found it.
-     */
-    fun kept(): () -> Unit = {}
 }
 
 /** What a pen on the page is for. */

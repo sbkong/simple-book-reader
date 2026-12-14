@@ -12,12 +12,6 @@ class PalmGuard(private val now: () -> Long = SystemClock::uptimeMillis) {
     private var penLastSeen: Long? = null
 
     /**
-     * Whether the pen was at the screen within so many milliseconds anywhere else in the app:
-     * held over it beside the page, say, where this guard sees nothing of it.
-     */
-    var seenElsewhere: (Long) -> Boolean = { false }
-
-    /**
      * Called when something touches the screen. A pen is never refused; a finger is while the pen
      * is in use.
      */
@@ -31,8 +25,7 @@ class PalmGuard(private val now: () -> Long = SystemClock::uptimeMillis) {
         penLastSeen = now()
     }
 
-    private fun penInUse(): Boolean =
-        (penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false) || seenElsewhere(QUIET_MILLIS)
+    private fun penInUse(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
 
     private companion object {
         /** A hand usually lifts and comes down again between words well within this long. */
