@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.domain.reading
 
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -30,25 +31,31 @@ interface BarSettings {
 
 /**
  * How strongly the bars floating over an open book show, as so many [percent] of full: fainter
- * bars let more of the page through.
+ * bars let more of the page through. They are never so faint that they cannot be found again.
  */
-enum class BarStrength(val percent: Int) {
-    FULL(WHOLE),
-    STRONG(THREE_QUARTERS),
-    HALF(ONE_HALF),
-    FAINT(ONE_QUARTER),
-    ;
+data class BarStrength(val percent: Int) {
+    init {
+        require(percent in FAINTEST..WHOLE) { "A strength is from $FAINTEST to $WHOLE percent, not $percent" }
+    }
 
-    /** As a share of full strength, from 0 to 1. */
+    /** As a share of full strength, up to 1. */
     val share: Float get() = percent / WHOLE.toFloat()
 
     companion object {
-        /** The strength written down as [percent]; full for anything that is not one of the choices. */
-        fun of(percent: String?): BarStrength = entries.firstOrNull { it.percent.toString() == percent } ?: FULL
+        /** The faintest the bars can be made, in percent. */
+        const val FAINTEST = 20
+        private const val WHOLE = 100
+        val FULL = BarStrength(WHOLE)
+
+        /**
+         * The strength written down as [percent], brought within what is allowed; full for
+         * anything that is no number.
+         */
+        fun of(percent: String?): BarStrength = percent?.toIntOrNull()?.let(::within) ?: FULL
+
+        /** The strength nearest to [share] of full, as a slider gives it. */
+        fun ofShare(share: Float): BarStrength = within((share * WHOLE).roundToInt())
+
+        private fun within(percent: Int) = BarStrength(percent.coerceIn(FAINTEST, WHOLE))
     }
 }
-
-private const val WHOLE = 100
-private const val THREE_QUARTERS = 75
-private const val ONE_HALF = 50
-private const val ONE_QUARTER = 25

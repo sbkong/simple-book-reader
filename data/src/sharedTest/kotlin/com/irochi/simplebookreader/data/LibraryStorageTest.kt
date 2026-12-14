@@ -633,12 +633,12 @@ class LibraryStorageTest {
     fun theFloatingBarsShowInFullUntilAStrengthIsChosenAndThatIsKept() = runTest {
         assertEquals(BarStrength.FULL, storage.bars.strength().first())
 
-        storage.bars.saveStrength(BarStrength.FAINT)
-        assertEquals(BarStrength.FAINT, storage.bars.strength().first())
+        storage.bars.saveStrength(BarStrength(25))
+        assertEquals(BarStrength(25), storage.bars.strength().first())
         assertEquals("whether they are shown is another matter", true, storage.bars.shown().first())
 
-        storage.bars.saveStrength(BarStrength.HALF)
-        assertEquals(BarStrength.HALF, storage.bars.strength().first())
+        storage.bars.saveStrength(BarStrength(60))
+        assertEquals(BarStrength(60), storage.bars.strength().first())
     }
 
     @Test

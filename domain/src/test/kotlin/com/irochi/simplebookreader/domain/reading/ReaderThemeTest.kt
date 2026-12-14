@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.domain.reading
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class ReaderThemeTest {
@@ -19,13 +20,21 @@ class ReaderThemeTest {
     }
 
     @Test
-    fun `how strongly the bars show is one of four strengths, and full for anything else written down`() {
-        assertEquals(listOf(100, 75, 50, 25), BarStrength.entries.map { it.percent })
-        assertEquals(BarStrength.HALF, BarStrength.of("50"))
-        assertEquals(BarStrength.FAINT, BarStrength.of("25"))
+    fun `how strongly the bars show is from a fifth to all, and full for anything that is no number`() {
+        assertEquals(BarStrength(50), BarStrength.of("50"))
         assertEquals(BarStrength.FULL, BarStrength.of(null))
-        assertEquals(BarStrength.FULL, BarStrength.of("60"))
-        assertEquals(0.75f, BarStrength.STRONG.share, 0.0001f)
-        assertEquals(1f, BarStrength.FULL.share, 0.0001f)
+        assertEquals(BarStrength.FULL, BarStrength.of("faint"))
+        assertEquals(BarStrength(BarStrength.FAINTEST), BarStrength.of("3"), "never fainter than can be found again")
+        assertEquals(BarStrength.FULL, BarStrength.of("250"))
+        assertEquals(0.75f, BarStrength(75).share, 0.0001f)
+        assertEquals(BarStrength(63), BarStrength.ofShare(0.634f))
+        assertEquals(BarStrength(20), BarStrength.ofShare(0f))
+        assertEquals(BarStrength.FULL, BarStrength.ofShare(1.4f))
+    }
+
+    @Test
+    fun `a strength outside what is allowed cannot be made`() {
+        assertThrows(IllegalArgumentException::class.java) { BarStrength(19) }
+        assertThrows(IllegalArgumentException::class.java) { BarStrength(101) }
     }
 }
