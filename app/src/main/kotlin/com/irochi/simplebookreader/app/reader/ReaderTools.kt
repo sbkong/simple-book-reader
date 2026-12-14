@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.reader
 
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.ExportRequest
+import com.irochi.simplebookreader.app.annotate.PenHand
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.PageEdit
@@ -15,6 +16,8 @@ class ReaderTools(
     val onExport: (ExportRequest) -> Unit,
     /** Draws pen lines with little delay; null draws them the ordinary way. */
     val wetInk: WetInk? = null,
+    /** Whether a touch that lands is the hand resting beside a pen in use; see [PenHand.restsAsHand]. */
+    val restingHand: (pen: Boolean) -> Boolean = { false },
     /** Changing the book's pages, and taking the last change back. */
     val pageChanges: PageChanges = PageChanges(),
 )

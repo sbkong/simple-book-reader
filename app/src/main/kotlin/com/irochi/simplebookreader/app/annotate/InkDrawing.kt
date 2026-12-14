@@ -147,11 +147,6 @@ private fun DrawScope.drawSwelling(stroke: Stroke, spots: List<Offset>, pageWidt
     }
 }
 
-/** The line a finger is drawing the ordinary way, in the style of the tool it is drawn with. */
-internal fun DrawScope.drawLive(live: Pair<List<Offset>, Tool>?, pens: Pens, place: PagePlacement) {
-    if (live != null) drawLine(live.first, styleOf(live.second, pens, place.pageWidth(size)))
-}
-
 internal fun DrawScope.drawLine(points: List<Offset>, style: LineStyle) {
     if (points.size < 2) return
     val path = Path().apply {

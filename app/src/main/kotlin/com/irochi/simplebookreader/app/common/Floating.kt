@@ -121,9 +121,12 @@ fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit
     }
 }
 
-/** How strongly what floats over a book shows, as the reader chose: in full where no choice is offered. */
+/**
+ * How strongly what floats over a book shows, as the reader chose: the buttons at the top, the
+ * bar along the bottom and the tool box alike. In full where no choice is offered.
+ */
 @Composable
-private fun barStrength(): Float = LocalBarsChoice.current?.strength?.share ?: 1f
+fun barStrength(): Float = LocalBarsChoice.current?.strength?.share ?: 1f
 
 /** The handle of a bar that floats over the page: a round-ended plate with two short strokes to hold it by. */
 @Composable

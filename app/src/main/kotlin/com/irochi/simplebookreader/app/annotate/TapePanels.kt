@@ -107,7 +107,7 @@ internal fun TapeLooks(setting: Setting) {
 
 @Composable
 internal fun TapeAll(setting: Setting) {
-    Deed(R.string.tape_clear, AnnotateTags.TAPES_CLEAR) { setting.desk.touchUps.clearTapes(setting.actions.page()) }
+    Deed(R.string.tape_clear, AnnotateTags.TAPES_CLEAR) { setting.desk.touchUps.clearTapes(setting.actions.pages()) }
 }
 
 /** The patterns, three to a row. The one on the tape has a dark frame. */

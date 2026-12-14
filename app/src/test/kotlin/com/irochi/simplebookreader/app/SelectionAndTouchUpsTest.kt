@@ -353,6 +353,24 @@ class SelectionAndTouchUpsTest {
     }
 
     @Test
+    fun `with two pages on the screen the lines of both go in one step and one undo brings both back`() {
+        val beside = PageIndex(1)
+        val onTheOther = line(0.3f, on = beside)
+        val tapeThere = PageAnnotation.Ink(beside, plainTape.tape(listOf(PagePoint(0.2f, 0.5f), PagePoint(0.8f, 0.5f))))
+        val elsewhere = line(0.2f, on = PageIndex(2))
+        val desk = desk()
+        listOf(upper, onTheOther, tapeThere, elsewhere).forEach(desk::drew)
+
+        desk.touchUps.clearTapes(listOf(page, beside))
+        assertEquals(listOf(upper, onTheOther, elsewhere), pending(desk))
+
+        desk.touchUps.clearLines(listOf(page, beside))
+        assertEquals(listOf(elsewhere), pending(desk), "the page that is not on the screen is left alone")
+        desk.undo()
+        assertEquals(setOf(upper, onTheOther, elsewhere), pending(desk).toSet(), "one undo brings both back")
+    }
+
+    @Test
     fun `an eraser set to take only tapes or only highlighting passes over everything else`() {
         val tape = PageAnnotation.Ink(page, plainTape.tape(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.4f, 0.2f))))
         val marker = PageAnnotation.Ink(page, Pens().highlighter(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.4f, 0.2f))))

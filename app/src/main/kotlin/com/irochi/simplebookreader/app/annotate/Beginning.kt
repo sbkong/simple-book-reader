@@ -14,7 +14,9 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.reading.Paper
 
 /**
  * A pen that touches a page being read begins annotating, if the reader wants that, and draws its
@@ -40,7 +42,10 @@ internal class Beginning(private val finger: FingerOn, private val ink: InkLayer
     }
 
     /** The line as it is drawn while the pen draws it: with the tool it will be kept with, if that tool draws lines. */
-    fun live(line: List<Offset>): Pair<List<Offset>, Tool>? = (line to tool).takeIf { tool.drawsLines }
+    fun live(line: List<Offset>, paper: Paper): LiveLine? = LiveLine(line, tool, paper).takeIf { tool.drawsLines }
+
+    /** What the tool leaves on this page of a line drawn so far. */
+    fun linesOf(tool: Tool, drawn: DrawnLine, picture: IntSize) = finger.linesOf(tool, drawn, picture)
 
     fun begin() {
         ink.pen.onBegin?.invoke()
@@ -81,6 +86,6 @@ internal fun Modifier.penBegins(where: Any, beginning: Beginning, line: MutableS
 /** The line of a pen that is beginning to annotate, drawn the ordinary way while it is drawn. */
 @Composable
 internal fun BoxScope.BegunLine(line: List<Offset>, beginning: Beginning, place: PagePlacement) {
-    val live = beginning.live(line)
-    Canvas(Modifier.matchParentSize()) { drawLive(live, beginning.pens, place) }
+    val live = beginning.live(line, LocalPaper.current)
+    Canvas(Modifier.matchParentSize()) { drawLive(live, beginning::linesOf, place) }
 }

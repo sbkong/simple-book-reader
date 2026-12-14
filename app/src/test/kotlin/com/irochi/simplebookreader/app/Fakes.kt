@@ -256,7 +256,11 @@ class FakePages(
 
     override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = part
 
-    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) = textBoxes
+    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint, through: List<PagePoint>) =
+        textBoxes.also { askedThrough = through }
+
+    /** The points between that the last asking for text boxes gave. */
+    var askedThrough: List<PagePoint> = emptyList()
 
     override suspend fun outline(): List<TocEntry<PageIndex>> = contents
 

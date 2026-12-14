@@ -82,6 +82,8 @@ class Engines(
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession?,
     /** Draws pen lines with little delay. Null where the ink engine is not there, as in PC tests. */
     val wetInk: WetInk? = null,
+    /** Whether a touch that lands is the hand resting beside a pen in use. Never, where there is no ink engine. */
+    val restingHand: (pen: Boolean) -> Boolean = { false },
     /** Writes a changed copy of a PDF book to a path; see [ExportParts.writeCopy]. */
     val writeCopy: suspend (Book, String, NoteChanges) -> Boolean = { _, _, _ -> false },
     /** Changes the pages in a PDF book's own file. */
@@ -131,6 +133,7 @@ class AppContainer @Inject constructor(
     val openPages: (Book) -> PageSource = engines.openPages
     val openEpub: suspend (Book, EpubLocation?) -> EpubSession? = engines.openEpub
     val wetInk: WetInk? = engines.wetInk
+    val restingHand: (pen: Boolean) -> Boolean = engines.restingHand
 
     /** The passwords of the protected books that are open; a closed book's is to be forgotten. */
     val keys: OpenKeys = checks.keys
@@ -210,8 +213,8 @@ internal class PdfPages(
 
     override suspend fun partShown(page: PageIndex, cropMargins: Boolean) = book.pages.partShown(page, cropMargins)
 
-    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint) =
-        book.pages.textBoxesBetween(page, from, to)
+    override suspend fun textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint, through: List<PagePoint>) =
+        book.pages.textBoxesBetween(page, from, to, through)
 
     override fun search(query: String): Flow<SearchHit<PageIndex>> = book.pages.search(query)
 

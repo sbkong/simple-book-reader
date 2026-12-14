@@ -27,21 +27,23 @@ fun StillInk(
     modifier: Modifier = Modifier,
     enlarged: Boolean = false,
 ) {
-    Box(modifier) { DryInk(Dry(shownHere(page, state, dry = true), part, live = null, enlarged), state.pens) }
+    Box(modifier) { DryInk(Dry(shownHere(page, state, dry = true), part, live = null, enlarged)) }
 }
 
 /** What has been drawn and not yet saved, and the line a finger is drawing the ordinary way. */
 internal class Dry(
     val waiting: List<PageAnnotation>,
     val part: ContentBounds,
-    val live: Pair<List<Offset>, Tool>?,
+    val live: LiveLine?,
     val enlarged: Boolean = false,
+    /** What the tool leaves of the line being drawn; nothing, where no line is drawn here. */
+    val linesOf: LinesOf = { _, _, _ -> emptyList() },
 ) {
     val place: PagePlacement get() = PagePlacement(part)
 }
 
 @Composable
-internal fun BoxScope.DryInk(dry: Dry, pens: Pens) {
+internal fun BoxScope.DryInk(dry: Dry) {
     var room by remember { mutableStateOf(IntSize.Zero) }
     val paper = LocalPaper.current
     val shown = remember(dry.waiting, paper) { asMarkedOn(paper, dry.waiting) }
@@ -50,7 +52,7 @@ internal fun BoxScope.DryInk(dry: Dry, pens: Pens) {
     val kept by inkPictureOf(wanted, dry.part)
     Canvas(Modifier.matchParentSize().onSizeChanged { room = it }) {
         drawKept(kept, wanted)
-        drawLive(dry.live, pens, dry.place)
+        drawLive(dry.live?.let { LiveLine(it.spots, it.tool, paper) }, dry.linesOf, dry.place)
     }
 }
 

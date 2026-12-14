@@ -60,12 +60,24 @@ internal fun PdfiumDocument.setHidden(mark: FileMark, hidden: Boolean): Boolean 
 internal fun PdfiumDocument.remove(saved: SavedAnnotation): Boolean =
     locked { PdfiumAnnotationNative.remove(it, saved.annotation.page.value, saved.index) }
 
-/** The boxes around the text from the character at [from] to the one at [to]; empty when either is off the text. */
-internal fun PdfiumDocument.textBoxesBetween(page: PageIndex, from: PagePoint, to: PagePoint): List<ContentBounds> {
-    val start = locked { PdfiumTextNative.charIndexAt(it, page.value, from.x, from.y) }
-    val end = locked { PdfiumTextNative.charIndexAt(it, page.value, to.x, to.y) }
-    if (start < 0 || end < 0) return emptyList()
-    return textBoxes(page, TextRange(minOf(start, end), maxOf(start, end) - minOf(start, end) + 1))
+/**
+ * The boxes around the text a line drawn from [from] to [to], [through] the points between, runs
+ * over: from the first character the line meets to the last. A line that begins before the text
+ * or runs on past its end, as a hand does, still marks what it passed over; one that meets no
+ * text marks nothing.
+ */
+internal fun PdfiumDocument.textBoxesBetween(
+    page: PageIndex,
+    from: PagePoint,
+    to: PagePoint,
+    through: List<PagePoint> = emptyList(),
+): List<ContentBounds> {
+    val along = listOf(from) + through + to
+    val met = along.map { at -> locked { PdfiumTextNative.charIndexAt(it, page.value, at.x, at.y) } }.filter { it >= 0 }
+    if (met.isEmpty()) return emptyList()
+    val first = minOf(met.first(), met.last())
+    val last = maxOf(met.first(), met.last())
+    return textBoxes(page, TextRange(first, last - first + 1))
 }
 
 /** Writes the whole document, with what was added to it, to a new file at [path]. */

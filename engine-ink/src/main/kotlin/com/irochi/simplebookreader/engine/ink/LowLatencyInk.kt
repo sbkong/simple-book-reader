@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.engine.ink
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -57,12 +58,16 @@ private fun Modifier.watchedBy(pointers: Pointers): Modifier = pointerInput(poin
 /** The drawing surface itself: it only shows the line under the pen. What it finishes later is not needed. */
 @Composable
 private fun Surface(brush: WetBrush, pointers: Pointers) {
-    val brushes = remember(brush) { Brushes(brush) }
-    InProgressStrokes(
-        defaultBrush = brushes.plain,
-        nextBrush = { brushes.forPointer(pointers.latestDown) },
-        onStrokesFinished = {},
-    )
+    // A surface keeps the brush it was first given, whatever it is told later: the pen went on
+    // drawing as the highlighter had, until it lifted. So every brush gets a surface of its own.
+    key(brush) {
+        val brushes = remember { Brushes(brush) }
+        InProgressStrokes(
+            defaultBrush = brushes.plain,
+            nextBrush = { brushes.forPointer(pointers.latestDown) },
+            onStrokesFinished = {},
+        )
+    }
 }
 
 /** The brush for a finger, and the one for a pen that tells how hard it presses. */

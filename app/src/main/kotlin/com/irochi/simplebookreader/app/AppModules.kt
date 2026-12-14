@@ -190,6 +190,7 @@ object EnginesModule {
                     onStroke(DrawnLine(it.spots, it.pressures))
                 }
             },
+            restingHand = hands::takesForAHand,
             writeCopy = PdfCopies(storage.files, keys)::write,
             writePages = PdfPageWriter(storage.files, keys),
         )

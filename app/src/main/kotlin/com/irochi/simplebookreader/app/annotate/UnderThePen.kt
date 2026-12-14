@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.annotate
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.reading.Paper
 
@@ -17,14 +18,13 @@ internal fun swellOf(pens: Pens): Swell {
 }
 
 /**
- * A highlighter's colour as it is drawn under the pen. It is laid over the letters there, not
- * multiplied with them as it is once the line is kept, so it is drawn no stronger than lets the
- * letters show through while it is drawn.
+ * Whether the low-latency surface draws the pen in use as its line will be kept: one width or
+ * swelling with pressure, and unbroken. It cannot make a broad nib's line, which is wide by the
+ * way it goes, nor a line of dashes or dots.
  */
-internal fun whileMarking(argb: Int, paper: Paper = Paper.LIGHT): Int {
-    val marked = if (paper == Paper.DARK) onDarkPaperMark(argb) else argb
-    val strength = minOf(marked ushr ALPHA_SHIFT, STRONGEST_UNDER_THE_PEN)
-    return (strength shl ALPHA_SHIFT) or (argb and RGB)
+internal fun drawnAsKeptBySurface(pens: Pens): Boolean {
+    val line = pens.pen(TWO_SPOTS)
+    return line.kind != PenKind.CALLIGRAPHY && line.dash == null
 }
 
 /**
@@ -55,4 +55,3 @@ private const val HALVES = 2
 private const val OPAQUE = 0xFF
 private const val ALPHA_SHIFT = 24
 private const val RGB = 0x00FFFFFF
-private const val STRONGEST_UNDER_THE_PEN = 0x80

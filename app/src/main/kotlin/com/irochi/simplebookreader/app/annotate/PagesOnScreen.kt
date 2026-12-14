@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import kotlin.math.roundToInt
@@ -106,10 +107,13 @@ internal class GrowingLine(
  */
 @Composable
 internal fun BoxScope.LineFromBeside(across: Across, place: PagePlacement) {
+    val paper = LocalPaper.current
     Canvas(Modifier.matchParentSize()) {
         val (line, tool) = across.pages.growingBeside(across.seat) ?: return@Canvas
         val picture = IntSize(size.width.roundToInt(), size.height.roundToInt())
-        clipRect { across.seat.linesOf(tool, line, picture).forEach { draw(it, place) } }
+        // As it will be kept on this page, and on this paper.
+        val here = asMarkedOn(paper, across.seat.linesOf(tool, line, picture))
+        clipRect { here.forEach { draw(it, place) } }
     }
 }
 
