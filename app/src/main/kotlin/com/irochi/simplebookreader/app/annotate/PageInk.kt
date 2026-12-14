@@ -64,7 +64,7 @@ fun PageInk(
     Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
         DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live)), pens)
         BegunLine(begun.value, beginning, place)
-        LineFromBeside(across, pens, place)
+        LineFromBeside(across, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
         Picking(page, place, ink)
@@ -96,8 +96,8 @@ internal class Across(val pages: PagesOnScreen, val seat: PageOnScreen) {
      * A line is being drawn on this page with [tool] and has come through [spots] so far, in this
      * page's pixels: the pages beside it show what runs over them. With no spots, it came to nothing.
      */
-    fun grows(tool: Tool, spots: List<Offset>) {
-        val line = GrowingLine(seat, tool, spots).takeIf { tool.drawsLines && spots.isNotEmpty() }
+    fun grows(tool: Tool, spots: List<Offset>, pressures: List<Float> = emptyList()) {
+        val line = GrowingLine(seat, tool, spots, pressures).takeIf { tool.drawsLines && spots.isNotEmpty() }
         pages.growing = line
     }
 }
@@ -152,7 +152,11 @@ private fun BoxScope.WetArea(wet: WetInk, tool: Tool, finger: FingerOn, place: P
             val look = WetLine(argb, style.width, marks, pressure = swell != Swell.NONE, swell = swell)
             val line = look.copy(penOnly = finger.penAlone)
             wet(line, Modifier.matchParentSize()) { drawn ->
-                if (drawn.lifted) finger.lift(tool, drawn, picture) else finger.across.grows(tool, drawn.spots)
+                if (drawn.lifted) {
+                    finger.lift(tool, drawn, picture)
+                } else {
+                    finger.across.grows(tool, drawn.spots, drawn.pressures)
+                }
             }
         }
     }

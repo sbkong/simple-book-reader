@@ -105,25 +105,41 @@ private class Pointers(
 ) {
     private val resting = mutableSetOf<Long>()
     private val lines = mutableMapOf<Long, Line>()
+    private val fingers = mutableSetOf<Long>()
     var latestDown: PointerType = PointerType.Touch
         private set
 
     fun seen(change: PointerInputChange) {
         val pen = change.type == PointerType.Stylus || change.type == PointerType.Eraser
-        if (change.changedToDown()) {
-            latestDown = change.type
-            // Asked first either way, so the guard knows the pen is on the screen.
-            val hand = guard.takesForAHand(pen)
-            if (hand || (wanted.penOnly && !pen)) resting += change.id.value
-        } else if (pen) {
-            guard.penMoved()
-        }
+        if (change.changedToDown()) landed(change, pen) else if (pen) guard.penMoved()
+        if (!change.pressed) fingers -= change.id.value
         if (change.id.value in resting) {
             change.consume()
             if (!change.pressed) resting -= change.id.value
         } else {
             follow(change)
         }
+    }
+
+    /** A touch has come down: a hand to rest, or something to draw with. */
+    private fun landed(change: PointerInputChange, pen: Boolean) {
+        latestDown = change.type
+        // Asked first either way, so the guard knows the pen is on the screen.
+        val hand = guard.takesForAHand(pen)
+        if (hand || (wanted.penOnly && !pen)) resting += change.id.value
+        if (pen) handWasHereFirst() else fingers += change.id.value
+    }
+
+    /**
+     * The pen has come down. Whatever fingers were drawing were the hand that holds it, landed
+     * before it: their lines come to nothing, and they rest from here on.
+     */
+    private fun handWasHereFirst() {
+        val drawing = lines.keys.filter { it in fingers }
+        if (drawing.isEmpty()) return
+        lines -= drawing.toSet()
+        resting += drawing
+        told.onGrowing(null)
     }
 
     /** Adds where the touch is now to its line, and hands the line over when the touch lifts. */
