@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.material3.Text
 import com.irochi.simplebookreader.app.common.FloatingButtons
 import com.irochi.simplebookreader.app.common.BarsChoice
@@ -292,10 +294,13 @@ class AppThemeTest {
         }
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(context.getString(R.string.bar_strength, 50)).performClick()
+        compose.onNodeWithText(context.getString(R.string.bar_strength, 100)).assertIsDisplayed()
+        val slider = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
         compose.waitForIdle()
 
-        assertEquals(listOf(BarStrength.HALF), chosen)
+        assertEquals(listOf(BarStrength(50)), chosen)
+        compose.onNodeWithText(context.getString(R.string.bar_strength, 50)).assertIsDisplayed()
         compose.onNodeWithTag("plate").assertIsDisplayed()
     }
 

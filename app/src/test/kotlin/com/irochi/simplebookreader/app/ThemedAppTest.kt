@@ -116,11 +116,11 @@ class ThemedAppTest {
         val look = ThemeViewModel(settings, turns, bars)
         assertEquals(BarStrength.FULL, look.barsChoice().strength)
 
-        look.barsChoice().onStrength(BarStrength.FAINT)
+        look.barsChoice().onStrength(BarStrength(25))
         compose.waitForIdle()
 
-        assertEquals(BarStrength.FAINT, look.barsChoice().strength)
-        assertEquals(listOf(BarStrength.FAINT), bars.savedStrengths)
+        assertEquals(BarStrength(25), look.barsChoice().strength)
+        assertEquals(listOf(BarStrength(25)), bars.savedStrengths)
     }
 
     @Test
