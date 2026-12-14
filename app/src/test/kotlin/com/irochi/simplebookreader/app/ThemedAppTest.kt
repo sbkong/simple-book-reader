@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.domain.reading.BarStrength
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
@@ -68,6 +69,12 @@ class ThemedAppTest {
             saved += shown
         }
 
+        val savedStrengths = mutableListOf<BarStrength>()
+
+        override suspend fun saveStrength(strength: BarStrength) {
+            savedStrengths += strength
+        }
+
         val wholeScreen = MutableSharedFlow<Boolean>(replay = 1)
         val savedWholeScreen = mutableListOf<Boolean>()
 
@@ -102,6 +109,18 @@ class ThemedAppTest {
         compose.waitForIdle()
         assertEquals(listOf(false, true), bars.saved)
         assertEquals(true, offered)
+    }
+
+    @Test
+    fun theStrengthOfTheFloatingBarsIsOfferedToTheScreensAndKeptWhenChosen() {
+        val look = ThemeViewModel(settings, turns, bars)
+        assertEquals(BarStrength.FULL, look.barsChoice().strength)
+
+        look.barsChoice().onStrength(BarStrength.FAINT)
+        compose.waitForIdle()
+
+        assertEquals(BarStrength.FAINT, look.barsChoice().strength)
+        assertEquals(listOf(BarStrength.FAINT), bars.savedStrengths)
     }
 
     @Test

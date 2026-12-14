@@ -1,7 +1,5 @@
 package com.irochi.simplebookreader.app.reader
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -15,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.reading.PageFit
@@ -33,7 +32,7 @@ fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, deeds: BookDeed
     val mode = layout.mode
     val coverAlone = (mode as? ViewMode.Spread)?.coverAlone
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(ReaderTags.VIEW_OPTIONS)) {
-        Icon(Icons.Filled.MoreVert, stringResource(R.string.reader_view_options))
+        Icon(LineIcons.More, stringResource(R.string.reader_view_options))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         MenuChoice(R.string.view_single, checked = mode == ViewMode.SinglePage) {

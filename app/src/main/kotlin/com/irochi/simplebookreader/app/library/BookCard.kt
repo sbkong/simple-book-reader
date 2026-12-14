@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
@@ -97,7 +96,7 @@ private fun lengthOf(book: Book): String = when (book.format) {
 @Composable
 private fun Tick(modifier: Modifier) {
     Surface(modifier.size(TICK.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(4.dp))
+        Icon(LineIcons.Check, contentDescription = null, modifier = Modifier.padding(4.dp))
     }
 }
 

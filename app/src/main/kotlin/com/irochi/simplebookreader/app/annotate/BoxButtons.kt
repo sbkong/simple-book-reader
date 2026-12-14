@@ -13,10 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 
 /**
@@ -114,12 +111,12 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
 @Composable
 internal fun PageSteps(actions: ToolbarActions) {
     PlainButton(R.string.annotate_previous_page, null, actions.onPrevious) {
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
+        Icon(LineIcons.Before, null)
     }
     PlainButton(R.string.annotate_next_page, null, actions.onNext) {
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        Icon(LineIcons.Next, null)
     }
-    PlainButton(R.string.annotate_done, AnnotateTags.DONE, actions.onDone) { Icon(Icons.Filled.Check, null) }
+    PlainButton(R.string.annotate_done, AnnotateTags.DONE, actions.onDone) { Icon(LineIcons.Check, null) }
 }
 
 @Composable

@@ -9,8 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,7 +74,7 @@ fun LicensesDialog(onClose: () -> Unit) {
                     title = { Text(reading?.covers ?: stringResource(R.string.licenses_title), maxLines = 1) },
                     navigationIcon = {
                         IconButton(back, Modifier.testTag(BookTags.LICENSES_BACK)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.licenses_back))
+                            Icon(LineIcons.Back, stringResource(R.string.licenses_back))
                         }
                     },
                 )

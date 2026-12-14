@@ -8,8 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +95,7 @@ private fun WordsField(onAsk: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onAsk(typed) }),
         trailingIcon = {
-            IconButton(onClick = { onAsk(typed) }) { Icon(Icons.Filled.Search, stringResource(R.string.search_go)) }
+            IconButton(onClick = { onAsk(typed) }) { Icon(LineIcons.Search, stringResource(R.string.search_go)) }
         },
     )
 }

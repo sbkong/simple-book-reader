@@ -2,10 +2,6 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.library.BookOrder
@@ -40,7 +37,7 @@ internal class Arrange(val state: ArrangedState, val arranging: Arranging)
 @Composable
 internal fun ArrangeButtons(arrange: Arrange) {
     IconButton(onClick = arrange.arranging::search, modifier = Modifier.testTag(LibraryTags.SEARCH)) {
-        Icon(Icons.Filled.Search, stringResource(R.string.library_search))
+        Icon(LineIcons.Search, stringResource(R.string.library_search))
     }
     ArrangeMenu(arrange)
 }
@@ -51,7 +48,7 @@ private fun ArrangeMenu(arrange: Arrange) {
     var open by remember { mutableStateOf(false) }
     val now = arrange.state.arrangement
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(LibraryTags.ARRANGE)) {
-        Icon(Icons.Filled.MoreVert, stringResource(R.string.library_arrange))
+        Icon(LineIcons.More, stringResource(R.string.library_arrange))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         ORDERS.forEach { (order, label) ->
@@ -93,7 +90,7 @@ internal fun SearchBar(arrange: Arrange) {
         },
         navigationIcon = {
             IconButton(arrange.arranging::stopSearching, Modifier.testTag(LibraryTags.SEARCH_CLOSE)) {
-                Icon(Icons.Filled.Close, stringResource(R.string.library_search_close))
+                Icon(LineIcons.Close, stringResource(R.string.library_search_close))
             }
         },
     )

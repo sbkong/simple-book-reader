@@ -18,11 +18,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,7 +100,7 @@ private fun BoxScope.TopBar(
     Row(room.then(gap.ofRow()).padding(horizontal = 8.dp, vertical = FLOAT_EDGE.dp).testTag(BookTags.TOP_BAR)) {
         FloatingButtons(gap.ofBack()) {
             IconButton(onClick = bar.onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
+                Icon(LineIcons.Back, stringResource(R.string.reader_back))
             }
         }
         Box(Modifier.weight(1f))
@@ -136,7 +131,7 @@ class BookBar(
 @Composable
 private fun PanelButton(onOpen: () -> Unit) {
     IconButton(onClick = onOpen, modifier = Modifier.testTag(BookTags.CONTENTS)) {
-        Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.book_contents))
+        Icon(LineIcons.Contents, stringResource(R.string.book_contents))
     }
 }
 
@@ -146,7 +141,7 @@ private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
     IconButton(onClick = onToggle, modifier = Modifier.testTag(BookTags.BOOKMARK)) {
         // Filled and coloured when the place is bookmarked, an outline when it is not.
         Icon(
-            imageVector = if (marked) Icons.Filled.Star else StarOutline,
+            imageVector = if (marked) LineIcons.StarMarked else LineIcons.Star,
             contentDescription = description,
             tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
@@ -155,12 +150,17 @@ private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
 
 /** A menu choice that shows a check mark while it is the one in effect. */
 @Composable
-fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
+    MenuChoice(stringResource(label), checked, enabled, onClick)
+
+/** A choice in a menu, ticked when it is the one chosen. */
+@Composable
+fun MenuChoice(label: String, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(label)) },
+        text = { Text(label) },
         onClick = onClick,
         enabled = enabled,
-        leadingIcon = { if (checked) Icon(Icons.Filled.Check, contentDescription = null) },
+        leadingIcon = { if (checked) Icon(LineIcons.Check, contentDescription = null) },
     )
 }
 

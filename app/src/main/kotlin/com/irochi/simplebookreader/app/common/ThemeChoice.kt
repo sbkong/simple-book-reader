@@ -2,14 +2,23 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.annotation.StringRes
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.reading.BarStrength
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 
 /** The look the reader chose for the app, and how to choose another. */
 class ThemeChoice(val theme: ReaderTheme, val onChoose: (ReaderTheme) -> Unit)
 
-/** Whether the bars around an open book are on screen, and what a tap on the middle of the page does about it. */
-class BarsChoice(val shown: Boolean, val onToggle: () -> Unit)
+/**
+ * Whether the bars around an open book are on screen, and what a tap on the middle of the page
+ * does about it; and how strongly they show over the page, with how to choose that.
+ */
+class BarsChoice(
+    val shown: Boolean,
+    val strength: BarStrength = BarStrength.FULL,
+    val onStrength: (BarStrength) -> Unit = {},
+    val onToggle: () -> Unit,
+)
 
 /** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
 class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)

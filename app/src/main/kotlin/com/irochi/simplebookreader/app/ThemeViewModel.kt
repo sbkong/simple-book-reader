@@ -9,6 +9,7 @@ import com.irochi.simplebookreader.app.common.BarsChoice
 import com.irochi.simplebookreader.app.common.FullScreenChoice
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.domain.reading.BarSettings
+import com.irochi.simplebookreader.domain.reading.BarStrength
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
 import com.irochi.simplebookreader.domain.reading.TurnEffect
@@ -38,6 +39,10 @@ class ThemeViewModel @Inject constructor(
     var turnEffect: TurnEffect by mutableStateOf(TurnEffect.DEFAULT)
         private set
 
+    /** How strongly the bars floating over a book show. */
+    var barStrength: BarStrength by mutableStateOf(BarStrength.FULL)
+        private set
+
     /** Whether the app has the whole screen, the device's own bars put away. */
     var fullScreen: Boolean by mutableStateOf(false)
         private set
@@ -51,13 +56,20 @@ class ThemeViewModel @Inject constructor(
         viewModelScope.launch { turns.effect().collect { turnEffect = it } }
         viewModelScope.launch { bars.shown().collect { barsShown = it } }
         viewModelScope.launch { bars.fullScreen().collect { fullScreen = it } }
+        viewModelScope.launch { bars.strength().collect { barStrength = it } }
     }
 
     /** The look as the screens are told it: the device's own for the moment it takes to read the choice. */
     fun themeChoice() = ThemeChoice(theme ?: ReaderTheme.SYSTEM, ::choose)
 
     /** The bars as the screens are told: shown for the moment it takes to read the choice. */
-    fun barsChoice() = BarsChoice(barsShown != false, ::toggleBars)
+    fun barsChoice() = BarsChoice(barsShown != false, barStrength, ::chooseBarStrength, ::toggleBars)
+
+    /** It is on screen at once and kept for next time. */
+    fun chooseBarStrength(strength: BarStrength) {
+        barStrength = strength
+        viewModelScope.launch { bars.saveStrength(strength) }
+    }
 
     /** Puts the bars away, or brings them back. It is on screen at once and kept for next time. */
     fun toggleBars() {
