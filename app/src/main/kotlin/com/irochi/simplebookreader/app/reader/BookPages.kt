@@ -190,6 +190,11 @@ private class TurnedHands(
 
     override fun tappedMiddle() = turning.onMiddleTap()
 
+    override fun kept(): () -> Unit {
+        val was = zoomed.zoom.value
+        return { zoomed.zoom.value = was }
+    }
+
     /**
      * Dragging the pages to the left pulls in what lies to the right. A finger that crosses the
      * pages turns them all the way, so the lifted edge keeps up with it; where they go on a page

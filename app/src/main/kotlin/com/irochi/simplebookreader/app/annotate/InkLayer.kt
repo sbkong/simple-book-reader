@@ -88,7 +88,8 @@ data class Swell(val lightest: Float, val hardest: Float) {
 class DrawnLine(val spots: List<Offset>, val pressures: List<Float> = emptyList(), val lifted: Boolean = true)
 
 /** What a surface tells of a line still being drawn: where it has run so far, or nothing when it came to nothing. */
-fun growingLine(spots: List<Offset>?): DrawnLine = DrawnLine(spots.orEmpty(), lifted = false)
+fun growingLine(spots: List<Offset>?, pressures: List<Float>? = null): DrawnLine =
+    DrawnLine(spots.orEmpty(), pressures.orEmpty(), lifted = false)
 
 /**
  * A surface laid over one page that draws [WetLine] under the pen and reports the line when the pen

@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app
 import android.content.Context
 import com.irochi.simplebookreader.app.annotate.DrawnLine
 import com.irochi.simplebookreader.app.annotate.growingLine
+import com.irochi.simplebookreader.app.common.LocalPenSeen
 import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.library.LibraryActions
 import com.irochi.simplebookreader.app.reader.OpenKeys
@@ -186,6 +187,7 @@ object EnginesModule {
             wetInk = { line, modifier, onStroke ->
                 val swell = WetSwell(line.swell.lightest, line.swell.hardest)
                 val brush = WetBrush(line.argb, line.widthPx, line.seeThrough, line.pressure, line.penOnly, swell)
+                hands.seenElsewhere = LocalPenSeen.current::within
                 LowLatencyInk(brush, modifier, hands, growingTo(onStroke)) {
                     onStroke(DrawnLine(it.spots, it.pressures))
                 }
@@ -197,4 +199,10 @@ object EnginesModule {
 }
 
 /** Tells [onStroke] of a line the surface is still drawing, as a line that has not lifted. */
-private fun growingTo(onStroke: (DrawnLine) -> Unit): (DrawnStroke?) -> Unit = { onStroke(growingLine(it?.spots)) }
+private fun growingTo(onStroke: (DrawnLine) -> Unit): (DrawnStroke?) -> Unit = { onStroke(growingOf(it)) }
+
+/**
+ * What the surface tells of a line it is still drawing, as a line that has not lifted; with
+ * nothing, of one that came to nothing.
+ */
+internal fun growingOf(stroke: DrawnStroke?): DrawnLine = growingLine(stroke?.spots, stroke?.pressures)

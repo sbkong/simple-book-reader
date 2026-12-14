@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.common.PenSeen
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -125,6 +126,82 @@ class TwoFingerGesturesTest {
 
         assertEquals("2 / 5", indicator())
         assertEquals(0, drawn())
+    }
+
+    private fun spreadTwoFingersAndHold() = page().performTouchInput {
+        down(0, center - Offset(40f, 0f))
+        down(1, center + Offset(40f, 0f))
+        moveBy(0, Offset(-200f, 0f))
+        moveBy(1, Offset(200f, 0f))
+    }
+
+    @Test
+    fun twoFingersTheDeviceTakesBackAsItDoesAPalmLeaveThePageAsTheyFoundIt() {
+        showWithThePenInHand()
+
+        spreadTwoFingersAndHold()
+        compose.waitForIdle()
+        assertTrue("enlarged while they move: ${zoomPercent()}", zoomPercent() > 150)
+
+        page().performTouchInput { cancel() }
+        compose.waitForIdle()
+
+        assertEquals("put back", 100, zoomPercent())
+        assertEquals(0, drawn())
+        assertEquals("1 / 5", indicator())
+    }
+
+    @Test
+    fun whileReadingFingersTheDeviceTakesBackLeaveThePageAsTheyFoundItToo() {
+        showWithThePenInHand()
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
+
+        spreadTwoFingersAndHold()
+        compose.waitForIdle()
+        assertTrue("enlarged while they move: ${zoomPercent()}", zoomPercent() > 150)
+
+        page().performTouchInput { cancel() }
+        compose.waitForIdle()
+
+        assertEquals("put back", 100, zoomPercent())
+        assertEquals("and nothing is turned", "1 / 5", indicator())
+    }
+
+    @Test
+    fun fingersMovingThePageTurnOutToBeAHandWhenThePenComesDownAmongThem() {
+        val fingers = TwoFingers { 0L }
+        fingers.begin()
+        assertTrue(fingers.moveThePage(down = 2, pen = false))
+
+        assertFalse("the pen has come: they move the page no further", fingers.moveThePage(down = 3, pen = true))
+        assertTrue(fingers.wereAHand)
+        assertFalse("nor after it has lifted", fingers.moveThePage(down = 2, pen = false))
+
+        fingers.begin()
+        assertFalse("a new touch starts clean", fingers.wereAHand)
+    }
+
+    @Test
+    fun aPenHeldOverTheScreenAnywhereMakesFingersAHand() {
+        var now = 10_000L
+        val seen = PenSeen { now }
+        val fingers = TwoFingers(seen) { now }
+        fingers.begin()
+        assertTrue("no pen was ever seen", fingers.moveThePage(down = 2, pen = false))
+
+        seen.saw()
+        now += 1_000
+        fingers.begin()
+        assertFalse(fingers.moveThePage(down = 2, pen = false))
+        assertFalse("fingers that never moved the page were not taken back", fingers.wereAHand)
+
+        now += 5_000
+        fingers.begin()
+        assertTrue("the pen has been away a while", fingers.moveThePage(down = 2, pen = false))
+        val setBack = PenSeen { now }.also { it.saw() }
+        now -= 100
+        assertFalse("a clock set back is not a pen just seen", setBack.within(5_000))
     }
 
     @Test

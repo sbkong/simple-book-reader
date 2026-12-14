@@ -14,7 +14,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.Pens
+import kotlin.math.roundToInt
 
 /**
  * A page on the screen that lines can be drawn on: where its picture lies, once it has been laid
@@ -45,7 +45,7 @@ internal class PagesOnScreen {
      * The line being drawn on another page, as it runs in the pixels of [page]; nothing while no
      * line is being drawn, or the one that is began on [page] itself, which shows it its own way.
      */
-    fun growingBeside(page: PageOnScreen): Pair<List<Offset>, Tool>? {
+    fun growingBeside(page: PageOnScreen): Pair<DrawnLine, Tool>? {
         val line = growing ?: return null
         return if (line.from === page) null else line.seenFrom(page)
     }
@@ -80,21 +80,36 @@ internal class PagesOnScreen {
     }
 }
 
-/** A line on its way: the page it began on, the tool that draws it, and where it has run in that page's pixels. */
-internal class GrowingLine(val from: PageOnScreen, val tool: Tool, val spots: List<Offset>) {
+/**
+ * A line on its way: the page it began on, the tool that draws it, where it has run in that page's
+ * pixels, and how hard the pen pressed there if it told.
+ */
+internal class GrowingLine(
+    val from: PageOnScreen,
+    val tool: Tool,
+    val spots: List<Offset>,
+    private val pressures: List<Float> = emptyList(),
+) {
     /** The line as it runs in the pixels of [page], once both pages have been laid out. */
-    fun seenFrom(page: PageOnScreen): Pair<List<Offset>, Tool>? {
+    fun seenFrom(page: PageOnScreen): Pair<DrawnLine, Tool>? {
         val from = from.placed
         val here = page.placed
-        return if (from == null || here == null) null else spots.map { here.localPositionOf(from, it) } to tool
+        if (from == null || here == null) return null
+        return DrawnLine(spots.map { here.localPositionOf(from, it) }, pressures, lifted = false) to tool
     }
 }
 
-/** What a line being drawn on another page shows of itself on this one, while it is being drawn. */
+/**
+ * What a line being drawn on another page shows of itself on this one, while it is being drawn:
+ * the very lines this page would keep of it if the pen lifted now, so it is as thick here, and
+ * swells with the pen's pressure here, as on the page it began on.
+ */
 @Composable
-internal fun BoxScope.LineFromBeside(across: Across, pens: Pens, place: PagePlacement) {
+internal fun BoxScope.LineFromBeside(across: Across, place: PagePlacement) {
     Canvas(Modifier.matchParentSize()) {
-        clipRect { drawLive(across.pages.growingBeside(across.seat), pens, place) }
+        val (line, tool) = across.pages.growingBeside(across.seat) ?: return@Canvas
+        val picture = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        clipRect { across.seat.linesOf(tool, line, picture).forEach { draw(it, place) } }
     }
 }
 

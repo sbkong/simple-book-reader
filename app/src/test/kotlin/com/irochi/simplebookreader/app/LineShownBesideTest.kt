@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.engine.ink.DrawnStroke
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -208,10 +209,38 @@ class LineShownBesideTest {
     }
 
     @Test
+    fun aGrowingLineIsAsThickOnTheOtherPageAsTheLineThatIsKeptThere() {
+        useLowLatencySurfaces()
+        show()
+        val clean = bandOfTheRightPage()
+        val surface = surfaces.values.minBy { it.left }
+        val height = bandHeight()
+        val spots = listOf(Offset(surface.width * 0.5f, height), Offset(surface.width * 1.5f, height))
+        val light = listOf(0.1f, 0.1f)
+
+        compose.runOnIdle { surface.report(DrawnLine(spots, light, lifted = false)) }
+        compose.waitForIdle()
+        val growing = changed(clean, bandOfTheRightPage(), 0.05f, 0.45f)
+
+        compose.runOnIdle { surface.report(DrawnLine(spots, light)) }
+        compose.waitForIdle()
+        val kept = changed(clean, bandOfTheRightPage(), 0.05f, 0.45f)
+
+        assertTrue("growing $growing dots, kept $kept", growing > 0 && kept > 0)
+        assertTrue("as thick while it grows ($growing dots) as once kept ($kept)", growing <= kept * 1.2f)
+    }
+
+    @Test
     fun whatASurfaceTellsOfALineStillBeingDrawnIsNotALineThatHasLifted() {
         val spots = listOf(Offset(1f, 2f), Offset(3f, 4f))
         assertEquals(spots, growingLine(spots).spots)
         assertTrue(!growingLine(spots).lifted)
+        val pressed = listOf(0.3f, 0.7f)
+        val told = growingOf(DrawnStroke(spots, pressed))
+        assertEquals(spots, told.spots)
+        assertEquals(pressed, told.pressures)
+        assertTrue(!told.lifted && growingOf(null).spots.isEmpty())
+        assertEquals("how hard the pen pressed goes with it", pressed, growingLine(spots, pressed).pressures)
         assertTrue("a line that came to nothing has no spots", growingLine(null).spots.isEmpty())
         assertTrue(DrawnLine(spots).lifted)
     }
