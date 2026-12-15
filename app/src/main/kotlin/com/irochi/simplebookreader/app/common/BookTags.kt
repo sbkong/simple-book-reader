@@ -18,6 +18,7 @@ object BookTags {
     const val TOP_BAR = "book-top-bar"
     const val THEME = "theme-menu"
     const val BAR_STRENGTH = "book-bar-strength"
+    const val BAR_STRENGTH_BELOW = "book-bar-strength-below"
     const val TAB_LIBRARY = "tab-library"
     const val TAB = "tab-"
     const val TAB_CLOSE = "tab-close-"

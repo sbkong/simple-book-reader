@@ -108,7 +108,7 @@ fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope
  */
 @Composable
 fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit) {
-    val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength())
+    val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength(below = true))
     Column(place, horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(shape = MaterialTheme.shapes.small, tonalElevation = 4.dp, shadowElevation = 1.dp) {
             Text(
@@ -122,11 +122,14 @@ fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit
 }
 
 /**
- * How strongly what floats over a book shows, as the reader chose: the buttons at the top, the
- * bar along the bottom and the tool box alike. In full where no choice is offered.
+ * How strongly what floats over a book shows, as the reader chose: what floats along the top, or
+ * with [below] along the bottom. In full where no choice is offered.
  */
 @Composable
-fun barStrength(): Float = LocalBarsChoice.current?.strength?.share ?: 1f
+fun barStrength(below: Boolean = false): Float {
+    val strengths = LocalBarsChoice.current?.strengths ?: return 1f
+    return if (below) strengths.below.share else strengths.above.share
+}
 
 /** The handle of a bar that floats over the page: a round-ended plate with two short strokes to hold it by. */
 @Composable

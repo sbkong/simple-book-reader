@@ -189,7 +189,8 @@
     <string name="search_cut_short">결과가 많아 처음 %1$d개만 보여요. 낱말을 더 길게 넣어 보세요.</string>
     <string name="note_edit">메모 고치기</string>
     <string name="full_screen">전체 화면</string>
-    <string name="bar_strength">위·아래 판과 도구 상자 불투명도: %1$d%%</string>
+    <string name="bar_strength_above">위쪽 판과 도구 상자 불투명도: %1$d%%</string>
+    <string name="bar_strength_below">아래쪽 막대 불투명도: %1$d%%</string>
     <string name="turn_flip">쪽 넘김: 책장 넘기기</string>
     <string name="turn_slide">쪽 넘김: 밀기</string>
     <string name="turn_fade">쪽 넘김: 흐려짐</string>

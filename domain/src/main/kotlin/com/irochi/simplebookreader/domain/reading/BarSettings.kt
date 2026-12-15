@@ -23,10 +23,13 @@ interface BarSettings {
 
     suspend fun saveFullScreen(on: Boolean)
 
-    /** How strongly the bars that float over the page show. In full strength until the reader chooses. */
-    fun strength(): Flow<BarStrength> = flowOf(BarStrength.FULL)
+    /**
+     * How strongly what floats over the page shows, above and below. In full strength until the
+     * reader chooses.
+     */
+    fun strengths(): Flow<BarStrengths> = flowOf(BarStrengths())
 
-    suspend fun saveStrength(strength: BarStrength) = Unit
+    suspend fun saveStrengths(strengths: BarStrengths) = Unit
 }
 
 /**
@@ -57,5 +60,29 @@ data class BarStrength(val percent: Int) {
         fun ofShare(share: Float): BarStrength = within((share * WHOLE).roundToInt())
 
         private fun within(percent: Int) = BarStrength(percent.coerceIn(FAINTEST, WHOLE))
+    }
+}
+
+/**
+ * How strongly what floats over an open book shows: [above], the buttons along the top and the
+ * tool box among them, and [below], the bar for moving through the book with its label. Each is
+ * set by itself.
+ */
+data class BarStrengths(val above: BarStrength = BarStrength.FULL, val below: BarStrength = BarStrength.FULL) {
+    /** As it is written down: the two percents, the upper first. */
+    fun written(): String = "${above.percent}$BETWEEN${below.percent}"
+
+    companion object {
+        private const val BETWEEN = ","
+
+        /**
+         * The strengths written down as [text]. One number alone, as was written when the two
+         * were set together, is the strength of both.
+         */
+        fun of(text: String?): BarStrengths {
+            val parts = text?.split(BETWEEN).orEmpty()
+            val above = BarStrength.of(parts.firstOrNull())
+            return BarStrengths(above, if (parts.size > 1) BarStrength.of(parts[1]) else above)
+        }
     }
 }

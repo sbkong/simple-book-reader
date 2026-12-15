@@ -1,5 +1,11 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.domain.reading.ContentBounds
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.LineFamily
+import com.irochi.simplebookreader.domain.annotation.MoreTools
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.engine.ink.DrawnStroke
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -65,6 +71,8 @@ class LineShownBesideTest {
     /** Stands in for the low-latency surfaces: where each lies, how wide it is, and how it reports a line. */
     private class Surface(val left: Float, val width: Int, val report: (DrawnLine) -> Unit)
 
+    private val pages = FakePages()
+    private val pens = InMemoryPens()
     private val surfaces = mutableMapOf<Int, Surface>()
     private var wetInk: WetInk? = null
     private var made = 0
@@ -85,11 +93,11 @@ class LineShownBesideTest {
         val storage = ReaderStorage(library, InMemoryReadingPositions(), layouts, InMemoryBookmarks())
         val viewModel = ReaderViewModel(book.id, storage)
         val tools = ReaderTools(
-            openPages = { FakePages() },
+            openPages = { pages },
             onExport = { },
             deskFor = { opened, file ->
                 val scope = CoroutineScope(Dispatchers.Unconfined)
-                AnnotationDesk(opened.id, InMemoryJournal(), file, scope, InMemoryPens()).also { desk = it }
+                AnnotationDesk(opened.id, InMemoryJournal(), file, scope, pens).also { desk = it }
             },
             wetInk = wetInk,
         )
@@ -165,6 +173,31 @@ class LineShownBesideTest {
         assertEquals("one line on each page", 2, kept())
         val after = changed(clean, bandOfTheRightPage(), 0.05f, 0.55f)
         assertTrue("it is still there: $after dots", after > 20)
+    }
+
+    @Test
+    fun aHighlighterStrokeFittedToTheTextIsOneThicknessOnBothPagesAndOneUndoTakesItBackWhole() {
+        pens.kept.value = Pens(more = MoreTools(fitText = setOf(LineFamily.MARKER)))
+        // Text lies under the stroke on the first page only, whose shape alone is known.
+        pages.textBoxes = listOf(ContentBounds(0.1f, 0.38f, 0.9f, 0.42f))
+        pages.shapes = listOf(1.4f)
+        show()
+        compose.runOnIdle { checkNotNull(desk).pick(Tool.HIGHLIGHTER) }
+        compose.waitForIdle()
+
+        carryOntoTheRightPage()
+        send(MotionEvent.ACTION_UP, on(right, 0.6f, 0.4f))
+        compose.waitForIdle()
+
+        val drawn = checkNotNull(desk).state.value.drafts.pending.filterIsInstance<PageAnnotation.Ink>()
+        assertEquals("a stretch on each page", listOf(left, right), drawn.map { it.page })
+        val widths = drawn.map { it.stroke.widthOfPage }
+        assertEquals("as thick as the text makes it", 0.04f * 1.4f * 1.15f, widths.first(), 0.0001f)
+        assertEquals("and the same on the page where no text was found", widths.first(), widths.last(), 0.0001f)
+
+        compose.runOnIdle { checkNotNull(desk).undo() }
+        compose.waitForIdle()
+        assertEquals("one undo takes the whole stroke back", 0, kept())
     }
 
     @Test

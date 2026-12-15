@@ -43,15 +43,16 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     D path              the outline of the path in dashes
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
-    /** A pen writing: aslant, its point in the pen's own colour, and the line it has just written. */
+    /** A pencil aslant, its barrel in the pen's own colour, and the loop of a line it has just written. */
     PEN(
-        "W M4.6 19.4l.9-4 3.1 3.1z;V M15.2 4.3a1.9 1.9 0 0 1 2.7 0l1.8 1.8a1.9 1.9 0 0 1 0 2.7L9 19.5l-4.4.9.9-4.4z;" +
-            "V M13.3 6.2l4.5 4.5;V M12.5 20.2c1.4-1.9 2.8-2 3-.4.2 1.4 1.7 1 3.6-.9",
+        "W M5.15 14.65L15.3 4.5a2.4 2.4 0 0 1 3.4 3.4L8.55 18.05z;" +
+            "V M3.6 19.6L5.15 14.65L15.3 4.5a2.4 2.4 0 0 1 3.4 3.4L8.55 18.05z;V M5.15 14.65l3.4 3.4;" +
+            "V M13.4 19.7c1.7.1 3.3-.8 3.6-2.2.3-1.2-.9-1.8-1.6-.8-.9 1.3 0 3.1 1.6 3 1.2-.1 2.3-.6 3.1-1.3",
     ),
-    /** A broad marker aslant with its chisel tip down, and under it a stroke of its own colour. */
+    /** A broad marker aslant, its cap end up: the body, the collar under it, and the chisel tip in its own colour. */
     HIGHLIGHTER(
-        "V M14.6 4.2a1.5 1.5 0 0 1 2.1-.2l3.2 2.6a1.5 1.5 0 0 1 .2 2.1l-5.6 6.9-5.5-4.5z;" +
-            "V M9 11.1l-2.6 4.6 3.9 3.2 4.2-3.3;V M6.4 15.7l-1.9 3 2.9.5;A .16 .9 .84 .9 .1",
+        "V M13 3.5l7.2 8-5.6 3.9-5-5.6z;V M9.6 9.8l-1.7 1.95 5 5.6 1.7-1.95;" +
+            "W M8.9 12.9l-2.4 2.7 2 3.6 3.4-3z;V M8.9 12.9l-2.4 2.7 2 3.6 3.4-3",
     ),
     /** A letter with a band of the highlighter's colour laid across it. */
     TEXT_HIGHLIGHTER(
@@ -61,10 +62,10 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     /** A block eraser aslant with round corners, its sleeve marked off, on the line it rubs along. */
     ERASER("V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
         "V M21 20.5H7;V M8 9l7 7"),
-    /** A round-cornered frame in dashes, and the pointer that picks out what is inside it. */
-    SELECT("D M10 17H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3;" +
-        "V M12.5 12.5l8 3-3.3 1.6-1.6 3.4z"),
-    /** A strip of tape in its own colour, torn at both ends. */
+    /** A loop of rope in dashes, and the pointer that picks out what is inside it. */
+    SELECT("D M10 18.3c-2.5.7-5 .3-5.7-1.8-.6-1.8.7-3.3.4-5.2-.3-2-.9-4 1-5.5 2-1.6 4.6-1.1 6.9-1.5" +
+        " 2.3-.4 5-.6 5.6 1.6.4 1.4 0 2.7-.1 4;V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
+    /** A strip of tape aslant in its own colour, torn in teeth at both ends. */
     TAPE(
         "W M14.6 4.2l5.2 5.2L9.4 19.8l-5.2-5.2z;" +
             "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",

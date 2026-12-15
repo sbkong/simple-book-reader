@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.data
 
+import com.irochi.simplebookreader.domain.reading.BarStrengths
 import com.irochi.simplebookreader.domain.reading.BarStrength
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -630,15 +631,12 @@ class LibraryStorageTest {
     }
 
     @Test
-    fun theFloatingBarsShowInFullUntilAStrengthIsChosenAndThatIsKept() = runTest {
-        assertEquals(BarStrength.FULL, storage.bars.strength().first())
+    fun whatFloatsOverThePageShowsInFullUntilStrengthsAreChosenAndEachIsKeptByItself() = runTest {
+        assertEquals(BarStrengths(), storage.bars.strengths().first())
 
-        storage.bars.saveStrength(BarStrength(25))
-        assertEquals(BarStrength(25), storage.bars.strength().first())
+        storage.bars.saveStrengths(BarStrengths(above = BarStrength(25), below = BarStrength(60)))
+        assertEquals(BarStrengths(BarStrength(25), BarStrength(60)), storage.bars.strengths().first())
         assertEquals("whether they are shown is another matter", true, storage.bars.shown().first())
-
-        storage.bars.saveStrength(BarStrength(60))
-        assertEquals(BarStrength(60), storage.bars.strength().first())
     }
 
     @Test

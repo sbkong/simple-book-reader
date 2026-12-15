@@ -331,10 +331,17 @@ private fun inkActions(
         }
     }
 
-    /** Lines to be fitted to the text are fitted one by one; any others are drawn together. */
+    /**
+     * The stretches of one stroke are kept together, so one undo takes the stroke back whole; where
+     * they are to be fitted to the text they are fitted as one line, in one thickness.
+     */
     override fun drewTogether(annotations: List<PageAnnotation>) {
         val fitted = annotations.any { fitsText(it, desk.state.value.pens.more) }
-        if (fitted) annotations.forEach(::drew) else desk.drewTogether(annotations)
+        if (fitted) {
+            scope.launch { desk.drewTogether(fittedTogether(annotations, pages)) }
+        } else {
+            desk.drewTogether(annotations)
+        }
     }
 
     override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) =

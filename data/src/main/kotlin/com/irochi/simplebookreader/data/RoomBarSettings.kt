@@ -1,7 +1,7 @@
 package com.irochi.simplebookreader.data
 
 import com.irochi.simplebookreader.domain.reading.BarSettings
-import com.irochi.simplebookreader.domain.reading.BarStrength
+import com.irochi.simplebookreader.domain.reading.BarStrengths
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,10 +16,10 @@ internal class RoomBarSettings(private val dao: SettingDao) : BarSettings {
 
     override suspend fun saveFullScreen(on: Boolean) = dao.upsert(SettingRow(FULL_SCREEN, if (on) ON else OFF))
 
-    override fun strength(): Flow<BarStrength> = dao.valueOf(STRENGTH).map(BarStrength::of)
+    override fun strengths(): Flow<BarStrengths> = dao.valueOf(STRENGTH).map(BarStrengths::of)
 
-    override suspend fun saveStrength(strength: BarStrength) =
-        dao.upsert(SettingRow(STRENGTH, strength.percent.toString()))
+    override suspend fun saveStrengths(strengths: BarStrengths) =
+        dao.upsert(SettingRow(STRENGTH, strengths.written()))
 
     private companion object {
         const val STRENGTH = "bar-strength"

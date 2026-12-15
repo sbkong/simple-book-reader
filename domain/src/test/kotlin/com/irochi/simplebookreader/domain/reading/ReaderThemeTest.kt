@@ -37,4 +37,14 @@ class ReaderThemeTest {
         assertThrows(IllegalArgumentException::class.java) { BarStrength(19) }
         assertThrows(IllegalArgumentException::class.java) { BarStrength(101) }
     }
+
+    @Test
+    fun `what floats above and below is set by itself, and one number written alone is both`() {
+        val chosen = BarStrengths(above = BarStrength(40), below = BarStrength(90))
+        assertEquals("40,90", chosen.written())
+        assertEquals(chosen, BarStrengths.of(chosen.written()))
+        assertEquals(BarStrengths(BarStrength(60), BarStrength(60)), BarStrengths.of("60"), "as it was kept before")
+        assertEquals(BarStrengths(), BarStrengths.of(null))
+        assertEquals(BarStrengths(BarStrength(40), BarStrength.FULL), BarStrengths.of("40,nothing"))
+    }
 }
