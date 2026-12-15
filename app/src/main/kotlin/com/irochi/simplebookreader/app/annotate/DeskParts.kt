@@ -58,15 +58,15 @@ class SelectionDesk internal constructor(
     /** Gives every line picked the shape, place or look [to] makes of it. What is picked stays picked. */
     fun change(to: (PageAnnotation) -> PageAnnotation) = core.inTurn {
         val picked = state.value.selection
-        if (picked != null) {
-            val here = picked.here.map(to)
-            val beside = picked.beside.map(to)
-            val still = Selection(picked.page, here, beside = beside)
-            changeWithFile(picked.inFile, after = { it.copy(selection = still) }) {
-                it.changed(picked.all, here + beside)
-            }
-        }
+        if (picked != null) madeInto(picked, picked.all.map(to))
     }
+
+    /**
+     * What is picked has been made into [made], as when it is carried onto the page beside or
+     * made larger over two pages: one step to undo, and [made] is what is picked from then on.
+     * Nothing happens when what is picked is no longer [was].
+     */
+    fun becomes(was: Selection, made: List<PageAnnotation>) = core.inTurn { madeInto(was, made) }
 
     /** Takes what is picked off the page. */
     fun delete() = core.inTurn {
@@ -105,11 +105,23 @@ class SelectionDesk internal constructor(
     }
 }
 
-/** What was picked on several pages as one selection, on the first of them; null when nothing was picked. */
+/**
+ * What was picked on several pages as one selection, held on the first of them; null when nothing
+ * was picked. The file's own lines are picked on every one of the pages, as the reader's are.
+ */
 private fun together(picked: List<Selection>): Selection? {
     val first = picked.firstOrNull() ?: return null
-    val beside = (first.beside + picked.drop(1).flatMap { it.drawn + it.beside }).distinct()
-    return first.copy(beside = beside.filter { it !in first.drawn })
+    val others = picked.drop(1)
+    val beside = (first.beside + others.flatMap { it.drawn + it.beside }).distinct()
+    val inFile = first.inFile + others.flatMap { it.inFile }
+    return first.copy(inFile = inFile, beside = beside.filter { it !in first.drawn })
+}
+
+/** [was], if it is still what is picked, gives way to [made] in one step, and [made] is picked. */
+private suspend fun DeskCore.madeInto(was: Selection, made: List<PageAnnotation>) {
+    if (state.value.selection == was) {
+        changeWithFile(was.inFile, after = { it.copy(selection = was.of(made)) }) { it.changed(was.all, made) }
+    }
 }
 
 /**

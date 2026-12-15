@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -12,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PageBox
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
@@ -35,6 +37,10 @@ internal class PagePlacement(private val part: ContentBounds) {
         (point.x - part.left) / part.width * picture.width,
         (point.y - part.top) / part.height * picture.height,
     )
+
+    /** A box on the page as it stands on the picture. */
+    fun onPicture(box: PageBox, picture: Size) =
+        Rect(onPicture(PagePoint(box.left, box.top), picture), onPicture(PagePoint(box.right, box.bottom), picture))
 
     /** How wide the whole page would be at the picture's scale. */
     fun pageWidth(picture: Size): Float = picture.width / part.width

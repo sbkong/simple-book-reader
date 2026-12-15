@@ -12,14 +12,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -29,36 +26,38 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.Loop
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.PageBox
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.boxAround
-import com.irochi.simplebookreader.domain.annotation.moved
-import com.irochi.simplebookreader.domain.annotation.scaled
+import kotlin.math.roundToInt
 
-/** What the selection tool works with on one page: the page, what is picked on it, and the desk. */
+/** What the selection tool works with on one page: the page among those on the screen, what is picked, and the desk. */
 internal class SelectionOn(
-    val page: PageIndex,
     val place: PagePlacement,
+    /** What is picked, on whatever page it is held. */
     val picked: Selection?,
     val ink: InkLayer,
-    /** The stretches on this page of strokes picked on another: they are drawn here and follow what is picked. */
-    val beside: List<PageAnnotation> = emptyList(),
-    /** This page among those on the screen; without it the loop picks on this page alone. */
-    val across: Across? = null,
+    val across: Across,
 ) {
+    val page: PageIndex get() = across.seat.page
+
+    /** The reader's own lines picked on this page, which are drawn here while they lie still. */
+    val still: List<PageAnnotation> get() = picked?.drawnOn(page).orEmpty()
+
     /** A path drawn on this page's picture as it runs on every page it may pick on, this page first. */
     fun onEachPage(path: List<Offset>, picture: IntSize): List<Pair<PageIndex, List<PagePoint>>> =
-        across?.pages?.onEachPage(across.seat, path, picture) ?: listOf(page to path.map { place.onPage(it, picture) })
-}
+        across.pages.onEachPage(across.seat, path, picture)
 
-/** How what is picked is being changed while the finger is still down. */
-internal sealed interface Live {
-    /** Moved by so much of the page. */
-    class Moved(val by: Shift) : Live
-
-    /** Made [factor] times as large, the corner at [anchor] staying where it is. */
-    class Sized(val factor: Float, val anchor: PagePoint) : Live
+    /**
+     * What is picked as a finger on this page, whose picture is so large, can take hold of it:
+     * all of it at once, on whatever pages it lies, where the pages on the screen hold all of it;
+     * else only on the page it was picked on, each line staying on its own page. Null when
+     * nothing is picked, or nothing of it can be taken hold of here.
+     */
+    fun held(picture: IntSize): Held? {
+        val picked = picked ?: return null
+        val onGround = across.pages.ground(across.seat)?.let { HeldOnGround.of(it, picked) }
+        return onGround ?: HeldOnPage.of(across.seat, picked, picture)
+    }
 }
 
 /**
@@ -72,9 +71,9 @@ internal class SelectionDrag(
     private val reach: Float,
     start: Offset,
 ) {
-    private val box: PageBox? = on.picked?.box
-    private val corner: PagePoint? = on.picked?.boxToResize?.let { cornerAcrossFrom(start, it) }
-    private val moves = corner == null && box != null && nearBox(start, box)
+    private val held: Held? = on.held(picture)
+    private val anchor: Offset? = held?.takeIf { it.resizes }?.let { cornerAcrossFrom(start, it.box) }
+    private val moves = anchor == null && held != null && nearBox(start, held.box)
     private val boxed = on.ink.state.pens.more.boxSelect
 
     /** Where the finger has been. */
@@ -82,7 +81,7 @@ internal class SelectionDrag(
         private set
 
     /** True when the drag changes what is picked, and false when it picks anew. */
-    val keeps: Boolean get() = corner != null || moves
+    val keeps: Boolean get() = anchor != null || moves
 
     fun to(spot: Offset) {
         path = path + spot
@@ -96,27 +95,24 @@ internal class SelectionDrag(
             else -> path
         }
 
-    /** The change in progress, kept within the page, to show while the finger is down. */
-    val live: Live?
-        get() {
-            val around = box
-            val anchor = corner
-            return when {
-                around == null -> null
-                anchor != null -> Live.Sized(around.scaleWithin(anchor, factorFrom(anchor)), anchor)
-                moves -> on.place.moveOnPage(path.last() - path.first(), picture)
-                    .let { Live.Moved(on.picked?.shiftWithin(it.dx, it.dy) ?: around.shiftWithin(it.dx, it.dy)) }
-                else -> null
-            }
+    /** What the drag has made of what is picked so far; null while it draws a loop. */
+    val live: Reshaped?
+        get() = when {
+            held == null -> null
+            anchor != null -> held.sized(factorFrom(anchor), anchor)
+            moves -> held.moved(path.last() - path.first())
+            else -> null
         }
 
     /** The finger lifted: what is picked takes the change, or the loop drawn picks anew. */
     fun finish() {
         val selecting = on.ink.selecting ?: return
-        when (val change = live) {
-            is Live.Moved -> selecting.change { it.moved(change.by) }
-            is Live.Sized -> selecting.change { it.scaled(change.factor, change.anchor) }
-            null -> if (path.size > 2) selecting.selectAcross(drawnLoops())
+        val made = live
+        val was = on.picked
+        if (made != null && was != null) {
+            selecting.becomes(was, made.lines)
+        } else if (path.size > 2) {
+            selecting.selectAcross(drawnLoops())
         }
     }
 
@@ -126,48 +122,41 @@ internal class SelectionDrag(
     }
 
     /** How many times further from the anchor the finger is now than where it took hold. */
-    private fun factorFrom(anchor: PagePoint): Float {
-        val fixed = on.place.onPicture(anchor, picture.toSize())
+    private fun factorFrom(fixed: Offset): Float {
         val before = (path.first() - fixed).getDistance()
         return if (before == 0f) 1f else (path.last() - fixed).getDistance() / before
     }
 
     /** The corner of the box opposite the one the finger took hold of; null when it took hold of none. */
-    private fun cornerAcrossFrom(spot: Offset, around: PageBox): PagePoint? {
+    private fun cornerAcrossFrom(spot: Offset, around: Rect): Offset? {
         val corners = listOf(
-            PagePoint(around.left, around.top) to PagePoint(around.right, around.bottom),
-            PagePoint(around.right, around.top) to PagePoint(around.left, around.bottom),
-            PagePoint(around.right, around.bottom) to PagePoint(around.left, around.top),
-            PagePoint(around.left, around.bottom) to PagePoint(around.right, around.top),
+            around.topLeft to around.bottomRight,
+            around.topRight to around.bottomLeft,
+            around.bottomRight to around.topLeft,
+            around.bottomLeft to around.topRight,
         )
-        fun near(held: PagePoint) = (on.place.onPicture(held, picture.toSize()) - spot).getDistance() <= reach
-        return corners.firstOrNull { (held, _) -> near(held) }?.second
+        return corners.firstOrNull { (taken, _) -> (taken - spot).getDistance() <= reach }?.second
     }
 
     /** Inside the box, or close enough to it that a box around one thin line can still be taken hold of. */
-    private fun nearBox(spot: Offset, around: PageBox): Boolean {
-        val from = on.place.onPicture(PagePoint(around.left, around.top), picture.toSize())
-        val to = on.place.onPicture(PagePoint(around.right, around.bottom), picture.toSize())
-        return spot.x in (from.x - reach)..(to.x + reach) && spot.y in (from.y - reach)..(to.y + reach)
-    }
+    private fun nearBox(spot: Offset, around: Rect): Boolean =
+        around.inflate(reach).let { spot.x in it.left..it.right && spot.y in it.top..it.bottom }
 }
-
-private fun IntSize.toSize() = Size(width.toFloat(), height.toFloat())
 
 internal fun rectangle(from: Offset, to: Offset): List<Offset> =
     listOf(from, Offset(to.x, from.y), to, Offset(from.x, to.y), from)
 
 /**
  * Lies over a page while the selection tool is in hand: it takes the finger, shows the loop being
- * drawn, and draws what is picked with a box around it, following the finger as it is moved or resized.
+ * drawn, and draws what is picked on this page with the box around all of it. While what is
+ * picked is moved or resized, it draws what this page would keep of it if the finger lifted now.
  */
 @Composable
 internal fun BoxScope.SelectionArea(on: SelectionOn) {
     var loop by remember { mutableStateOf(emptyList<Offset>()) }
-    var live by remember { mutableStateOf<Live?>(null) }
     val boxed = on.ink.state.pens.more.boxSelect
     val telling = tellWhereTheBoxIs(on)
-    val pages = LocalPagesOnScreen.current
+    val pages = on.across.pages
     val area = Modifier.matchParentSize().testTag(AnnotateTags.SELECTION_AREA).then(telling)
     Canvas(
         area.pointerInput(on.page, on.picked, boxed) {
@@ -177,39 +166,36 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
                     val going = drag?.also { it.to(spot) } ?: SelectionDrag(on, size, HANDLE_REACH.dp.toPx(), spot)
                     drag = going
                     loop = going.loop
-                    live = going.live
-                    pages.moving = (going.live as? Live.Moved)?.by
-                    pages.looping = on.across?.seat?.let { it to going.loop }
+                    pages.reshaping = going.live
+                    pages.looping = on.across.seat to going.loop
                 },
                 onEnd = { lifted ->
                     if (lifted) drag?.finish()
                     drag = null
                     loop = emptyList()
-                    live = null
-                    pages.moving = null
+                    pages.reshaping = null
                     pages.looping = null
                 },
             )
         },
     ) {
-        drawPicked(on, live)
-        drawBeside(on, pages.moving)
+        val reshaping = pages.reshaping
+        if (reshaping != null) drawReshaped(on, reshaping) else drawStill(on)
         drawLoop(loop)
-        drawLoop(on.across?.let { pages.loopBeside(it.seat) }.orEmpty())
+        drawLoop(pages.loopBeside(on.across.seat))
     }
 }
 
 /**
  * Tells whoever places the bar for what is picked where on screen the box around it is: whenever
  * the page is laid out anew, whenever what is picked changes, and that it is gone when the
- * selection tool is put down.
+ * selection tool is put down. The page what is picked is held on is the one that tells.
  */
 @Composable
 private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
     val spot = LocalSelectionSpot.current ?: return Modifier
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val around = on.picked?.box
-    fun tell(page: LayoutCoordinates?) = spot.seen(on.page, page?.let { boxOnScreen(around, on.place, it) })
+    fun tell(page: LayoutCoordinates?) = spot.seen(on.page, page?.let { boxOnScreen(on, it) })
     SideEffect { tell(placed) }
     DisposableEffect(on.page) { onDispose { spot.seen(on.page, null) } }
     return Modifier.onGloballyPositioned {
@@ -218,53 +204,37 @@ private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
     }
 }
 
-/** The box as it stands on screen, from where the page's picture is laid out; null when there is no box. */
-private fun boxOnScreen(around: PageBox?, place: PagePlacement, page: LayoutCoordinates): Rect? {
-    if (around == null || !page.isAttached) return null
-    val picture = page.size.toSize()
-    val from = page.localToRoot(place.onPicture(PagePoint(around.left, around.top), picture))
-    val to = page.localToRoot(place.onPicture(PagePoint(around.right, around.bottom), picture))
-    return Rect(from, to)
+/** The box as it stands on screen, from where the page's picture is laid out; null when this page has none to tell. */
+private fun boxOnScreen(on: SelectionOn, page: LayoutCoordinates): Rect? {
+    val tells = page.isAttached && on.picked?.page == on.page
+    val box = if (tells) on.held(page.size)?.box else null
+    return box?.let { Rect(page.localToRoot(it.topLeft), page.localToRoot(it.bottomRight)) }
 }
 
-/** What is picked and the box around it, moved or resized as [live] says. */
-private fun DrawScope.drawPicked(on: SelectionOn, live: Live?) {
-    val picked = on.picked ?: return
-    val body: DrawScope.() -> Unit = { drawBoxed(picked, on.place, following = live != null) }
-    when (live) {
-        is Live.Moved -> on.place.moveOnPicture(live.by, size).let { translate(it.x, it.y, body) }
-        is Live.Sized -> scale(live.factor, on.place.onPicture(live.anchor, size), body)
-        null -> body()
-    }
-}
-
-/** The stretches on this page of strokes picked on another, moved as far as what is picked is being moved. */
-private fun DrawScope.drawBeside(on: SelectionOn, moving: Shift?) {
-    if (on.beside.isEmpty()) return
-    val by = on.place.moveOnPicture(moving ?: Shift(0f, 0f), size)
-    translate(by.x, by.y) {
-        on.beside.forEach { draw(it, on.place) }
-        boxAround(on.beside)?.let { drawBox(it, on.place, handles = false) }
-    }
+/** What this page would keep of what is being moved or resized if the finger lifted now, and the box around it all. */
+private fun DrawScope.drawReshaped(on: SelectionOn, made: Reshaped) {
+    made.lines.filter { it.page == on.page }.forEach { draw(it, on.place) }
+    made.boxSeenFrom(on.across.seat)?.let { drawBox(it, handles = made.resizes) }
 }
 
 /**
- * The lines picked and the box around them. The file's own lines are part of the page's picture,
- * so they are drawn here only while they are [following] the finger.
+ * What is picked on this page as it lies still, and the box around all that is picked. The box
+ * is one, on whatever pages what is picked lies, and every page draws it: each shows what of it
+ * lies over its own picture. Where this page cannot take hold of what is picked, the lines here
+ * have a box of their own with no corners.
  */
-private fun DrawScope.drawBoxed(picked: Selection, place: PagePlacement, following: Boolean) {
-    picked.drawn.forEach { draw(it, place) }
-    if (following) picked.inFile.forEach { draw(it.annotation, place) }
-    picked.box?.let { drawBox(it, place, handles = picked.resizes) }
+private fun DrawScope.drawStill(on: SelectionOn) {
+    on.still.forEach { draw(it, on.place) }
+    val held = on.held(IntSize(size.width.roundToInt(), size.height.roundToInt()))
+    val box = held?.box ?: boxAround(on.still)?.let { on.place.onPicture(it, size) }
+    box?.let { drawBox(it, handles = held?.resizes == true) }
 }
 
-private fun DrawScope.drawBox(around: PageBox, place: PagePlacement, handles: Boolean) {
-    val from = place.onPicture(PagePoint(around.left, around.top), size)
-    val to = place.onPicture(PagePoint(around.right, around.bottom), size)
+private fun DrawScope.drawBox(around: Rect, handles: Boolean) {
     val dashes = StrokeStyle(BOX_LINE, pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH, DASH)))
-    drawRect(BOX_BLUE, from, Size(to.x - from.x, to.y - from.y), style = dashes)
+    drawRect(BOX_BLUE, around.topLeft, around.size, style = dashes)
     // A box with no corners to take hold of is one that cannot be resized.
-    rectangle(from, to).take(if (handles) CORNERS else 0).forEach { corner ->
+    rectangle(around.topLeft, around.bottomRight).take(if (handles) CORNERS else 0).forEach { corner ->
         drawCircle(Color.White, HANDLE, corner)
         drawCircle(BOX_BLUE, HANDLE, corner, style = StrokeStyle(BOX_LINE))
     }

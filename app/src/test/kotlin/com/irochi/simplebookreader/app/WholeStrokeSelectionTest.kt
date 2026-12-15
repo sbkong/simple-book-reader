@@ -38,8 +38,9 @@ class WholeStrokeSelectionTest {
     private val pens = InMemoryPens()
     private val red = InkColor(0xFFD32F2F.toInt())
 
-    private fun desk() =
-        AnnotationDesk(book, journal, FakeAnnotationFile(), CoroutineScope(UnconfinedTestDispatcher()), pens)
+    private val file = FakeAnnotationFile()
+
+    private fun desk() = AnnotationDesk(book, journal, file, CoroutineScope(UnconfinedTestDispatcher()), pens)
 
     private fun line(on: PageIndex, from: Float, to: Float, y: Float = 0.3f) = PageAnnotation.Ink(
         on,
@@ -73,13 +74,11 @@ class WholeStrokeSelectionTest {
         assertEquals(emptyList<PageAnnotation>(), picked(desk)?.besideOn(PageIndex(9)))
         assertEquals(stroke.toSet(), picked(desk)?.all?.toSet())
         assertEquals(0.6f, picked(desk)?.box?.left, "the box is round what is on the page picked on")
-        assertFalse(picked(desk)!!.resizes, "a stroke that runs on over another page is not resized")
-        assertEquals(null, picked(desk)?.boxToResize, "so its box has no corners to take hold of")
+        assertFalse(picked(desk)!!.resizes, "a stroke that runs on over another page is not resized on this page alone")
 
         desk.selecting.select(left, Loop.box(PagePoint(0.1f, 0.7f), PagePoint(0.5f, 0.9f)))
         assertEquals(listOf<PageAnnotation>(alone), picked(desk)?.all, "a line on one page is picked as ever")
         assertTrue(picked(desk)!!.resizes)
-        assertEquals(picked(desk)?.box, picked(desk)?.boxToResize)
     }
 
     @Test
@@ -103,6 +102,61 @@ class WholeStrokeSelectionTest {
 
         desk.selecting.selectAcross(listOf(left to Loop.box(PagePoint(0f, 0f), PagePoint(0.1f, 0.1f))))
         assertEquals(null, picked(desk))
+    }
+
+    @Test
+    fun `a loop carried over two pages picks the file's own lines on both, and they go with what is picked`() {
+        val ofTheFile = listOf(line(left, 0.1f, 0.3f, y = 0.9f), line(right, 0.1f, 0.3f, y = 0.9f))
+        file.inFile += ofTheFile
+        val desk = deskWithTheStroke()
+        val low = Loop.box(PagePoint(0f, 0.7f), PagePoint(1f, 1f))
+
+        desk.selecting.selectAcross(listOf(left to low, right to low))
+
+        assertEquals(ofTheFile, picked(desk)?.inFile?.map { it.annotation }, "the one on the page beside as well")
+        assertEquals(listOf(alone, ofTheFile[0]), picked(desk)?.here, "on the page itself only what lies on it")
+        assertEquals(listOf(alone, ofTheFile[0], ofTheFile[1], elsewhere), picked(desk)?.all)
+        assertEquals(0.1f, picked(desk)?.box?.left, "the box on the page is round what is picked on that page")
+        assertFalse(picked(desk)!!.resizes, "some of it lies on another page")
+        assertEquals(listOf<PageAnnotation>(alone), picked(desk)?.drawnOn(left), "the file's own are in the picture")
+        assertEquals(listOf<PageAnnotation>(elsewhere), picked(desk)?.drawnOn(right))
+
+        desk.selecting.delete()
+
+        assertEquals(emptyList<PageAnnotation>(), file.shown, "the file's own lines on both pages are hidden")
+        assertEquals(stroke, pending(desk))
+        desk.undo()
+        val back = (stroke + alone + elsewhere + ofTheFile).toSet()
+        assertEquals(back, pending(desk).toSet(), "and come back as the reader's")
+    }
+
+    @Test
+    fun `what is picked gives way to what a drag made of it, in one step, and that is picked from then on`() {
+        val desk = deskWithTheStroke()
+        desk.selecting.select(left, Loop.box(PagePoint(0.1f, 0.7f), PagePoint(0.5f, 0.9f)))
+        val was = picked(desk)!!
+        val made = listOf(line(left, 0.9f, 1f, y = 0.8f), line(right, 0f, 0.1f, y = 0.8f)).asOneStroke("s2")
+
+        desk.selecting.becomes(was, made)
+
+        assertEquals((stroke + elsewhere + made).toSet(), pending(desk).toSet())
+        assertEquals(made.take(1), picked(desk)?.drawn)
+        assertEquals(made.drop(1), picked(desk)?.beside, "the stretch that came to lie on the page beside")
+
+        desk.selecting.becomes(was, emptyList())
+        assertEquals((stroke + elsewhere + made).toSet(), pending(desk).toSet(), "what is picked is no longer that")
+
+        val onTheRight = made.drop(1).map { it.moved(Shift(0.5f, 0f)) }
+        desk.selecting.becomes(picked(desk)!!, onTheRight)
+        assertEquals(right, picked(desk)?.page, "held on the page it has all gone to")
+        assertEquals(onTheRight, picked(desk)?.drawn)
+
+        desk.selecting.becomes(picked(desk)!!, emptyList())
+        assertEquals(null, picked(desk), "nothing is left of it")
+        desk.undo()
+        desk.undo()
+        desk.undo()
+        assertEquals((stroke + alone + elsewhere).toSet(), pending(desk).toSet(), "each was one step")
     }
 
     @Test

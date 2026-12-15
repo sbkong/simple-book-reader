@@ -35,10 +35,12 @@ import kotlinx.coroutines.sync.withLock
 enum class Tool { NONE, PEN, HIGHLIGHTER, TEXT_HIGHLIGHTER, ERASER, NOTE, SELECT, TAPE, STYLE }
 
 /**
- * The lines the reader has picked out on one page to move, resize, recolour or remove together:
- * [drawn] are the reader's own, and [inFile] the file's own, which become the reader's as soon as
- * they are changed. A stroke is picked whole: [beside] are the stretches, on other pages, of the
- * strokes picked here, and whatever is done to what is picked is done to them too.
+ * The lines the reader has picked out to move, resize, recolour or remove together. [drawn] are
+ * the reader's own on [page], the page the selection is held on, and [beside] the reader's own on
+ * other pages: the stretches there of the strokes picked here, for a stroke is picked whole, and
+ * what a loop carried over the edge picked there. [inFile] are the file's own, on whatever page,
+ * which become the reader's as soon as they are changed. Whatever is done to what is picked is
+ * done to all of it.
  */
 data class Selection(
     val page: PageIndex,
@@ -47,27 +49,40 @@ data class Selection(
     val beside: List<PageAnnotation> = emptyList(),
 ) {
     /** What is picked on the page itself. */
-    val here: List<PageAnnotation> get() = drawn + inFile.map { it.annotation }
+    val here: List<PageAnnotation> get() = drawn + inFile.map { it.annotation }.filter { it.page == page }
 
-    val all: List<PageAnnotation> get() = here + beside
+    val all: List<PageAnnotation> get() = drawn + inFile.map { it.annotation } + beside
 
     /** The box around what is picked on the page. */
     val box get() = boxAround(here)
 
     /**
-     * Whether what is picked can be made larger or smaller: not while a stroke among it runs on
-     * over another page, where there is no saying from here how far that page lies.
+     * Whether what is picked can be made larger or smaller on its page alone: not while some of
+     * it lies on another page, where there is no saying from here how far that page lies.
      */
-    val resizes: Boolean get() = beside.isEmpty()
-
-    /** The box whose corners resize what is picked; none when it cannot be resized. */
-    val boxToResize get() = box.takeIf { resizes }
+    val resizes: Boolean get() = all.all { it.page == page }
 
     /** As far towards [dx] and [dy] as everything picked can go, each stretch staying on its own page. */
     fun shiftWithin(dx: Float, dy: Float): Shift = shiftWithinAll(boxesByPage(all), dx, dy)
 
     /** The stretches on [other], a page beside the one picked on. */
     fun besideOn(other: PageIndex): List<PageAnnotation> = beside.filter { it.page == other }
+
+    /**
+     * The reader's own lines picked on [shown], which the selection draws there itself. The
+     * file's own are part of the page's picture.
+     */
+    fun drawnOn(shown: PageIndex): List<PageAnnotation> = if (shown == page) drawn else besideOn(shown)
+
+    /**
+     * What is picked once it has been made into [made], all the reader's own now: held on the
+     * page it was held on while any of it is still there, else on the first page that has any;
+     * null when nothing is left of it.
+     */
+    fun of(made: List<PageAnnotation>): Selection? {
+        val held = if (made.any { it.page == page }) page else made.minOfOrNull { it.page.value }?.let(::PageIndex)
+        return held?.let { on -> Selection(on, made.filter { it.page == on }, beside = made.filter { it.page != on }) }
+    }
 }
 
 data class DeskState(
