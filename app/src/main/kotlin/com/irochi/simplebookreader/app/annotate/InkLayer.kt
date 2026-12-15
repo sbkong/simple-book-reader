@@ -58,8 +58,8 @@ class InkLayer(
 
 /**
  * What a pen is to the page beyond a thing that draws. With [onBegin], a pen that touches a page
- * being read begins annotating, which [onBegin] does. While the pen [writesAlone], as it does
- * once it has begun that way, a finger draws nothing and is left to turn the pages.
+ * being read begins annotating, which [onBegin] does. While the pen [writesAlone], which is while
+ * the reader has only the pen draw, a finger draws nothing and is left to turn and enlarge the pages.
  */
 class PenHand(
     val writesAlone: Boolean = false,

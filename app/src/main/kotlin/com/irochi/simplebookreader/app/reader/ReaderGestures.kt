@@ -70,8 +70,11 @@ internal class HandBesideThePen(private val now: () -> Long = SystemClock::uptim
     private val PointerType.isPen: Boolean get() = this == PointerType.Stylus || this == PointerType.Eraser
 
     private companion object {
-        /** As long as the ink engine takes fingers for a resting hand after the pen was used. */
-        const val QUIET_MILLIS = 5_000L
+        /**
+         * A hand lifts and comes down again between strokes well within this long. It is short: a
+         * finger that means to turn the page must not be kept waiting after the pen has lifted.
+         */
+        const val QUIET_MILLIS = 1_000L
     }
 }
 
