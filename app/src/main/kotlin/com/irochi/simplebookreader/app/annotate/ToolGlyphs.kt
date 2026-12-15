@@ -58,22 +58,20 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
             "V M8.45 11.31L6.47 13.29L10.71 17.53L12.69 15.55;V M7.04 13.85L3.22 17.67L8.17 18.94L10.15 16.96",
     ),
     /**
-     * A fountain pen aslant: its nib with slit and breather hole, a band, and a short broad barrel in the
+     * A fountain pen aslant: its nib with its slit, a band, and a short broad barrel in the
      * pen's colour.
      */
     FOUNTAIN(
         "W M10.01 9.19L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L14.81 13.99z;" +
             "V M10.01 9.19L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L14.81 13.99z;" +
             "V M10.01 9.19L8.73 10.46L13.54 15.27L14.81 13.99;" +
-            "V M9.09 10.81L6.05 12.30L3.50 20.50L11.70 17.95L13.19 14.91;V M4.63 19.37L7.18 16.82;" +
-            "V M7.60 15.27a0.80 0.80 0 1 0 1.13 1.13a0.80 0.80 0 1 0 -1.13 -1.13",
+            "V M9.09 10.81L6.05 12.30L3.50 20.50L11.70 17.95L13.19 14.91;V M4.77 19.23L7.88 16.12",
     ),
     /** A broad-nibbed pen aslant: the nib straight onto a short broad barrel in the pen's colour. */
     CALLIGRAPHY(
         "W M8.73 10.46L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.54 15.27z;" +
             "V M8.73 10.46L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.54 15.27z;" +
-            "V M8.73 10.46L6.05 12.30L3.50 20.50L11.70 17.95L13.54 15.27;V M4.63 19.37L7.18 16.82;" +
-            "V M7.60 15.27a0.80 0.80 0 1 0 1.13 1.13a0.80 0.80 0 1 0 -1.13 -1.13",
+            "V M8.73 10.46L6.05 12.30L3.50 20.50L11.70 17.95L13.54 15.27;V M4.77 19.23L7.88 16.12",
     ),
     /** A pencil aslant: a sharp cone on a short broad barrel in the pencil's colour. */
     PENCIL(

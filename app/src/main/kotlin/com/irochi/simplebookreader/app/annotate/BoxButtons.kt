@@ -105,7 +105,8 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        ToolGlyph(look.glyph, look.accent, Modifier.size(BOX_GLYPH.dp))
+        // A dark grey on light and a pale grey on dark, as the pictures are in Samsung Notes: not the full ink.
+        ToolGlyph(look.glyph, look.accent, Modifier.size(BOX_GLYPH.dp), tint = ink.copy(alpha = GREYED))
     }
 }
 
@@ -139,6 +140,7 @@ internal const val BUTTON = 40
 
 /** A tool's picture in the box: large in its button, as in the app the pictures are modelled on. */
 private const val BOX_GLYPH = 26
+private const val GREYED = 0.72f
 
 /** How far the plate keeps from the edges of the room and from what floats beside it, in dp. */
 private const val ISLAND_EDGE = 6
