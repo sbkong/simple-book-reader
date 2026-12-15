@@ -201,6 +201,27 @@ class LineShownBesideTest {
     }
 
     @Test
+    fun theEraserTakesAStrokeWholeOnBothPagesAndOneUndoBringsItBackWhole() {
+        show()
+        carryOntoTheRightPage()
+        send(MotionEvent.ACTION_UP, on(right, 0.6f, 0.4f))
+        compose.waitForIdle()
+        val drawn = checkNotNull(desk).state.value.drafts.pending.filterIsInstance<PageAnnotation.Ink>()
+        assertEquals(2, drawn.size)
+        assertTrue("both stretches bear the stroke's name", drawn.first().stroke.whole != null)
+        assertEquals(drawn.first().stroke.whole, drawn.last().stroke.whole)
+
+        val onTheLeftStretch = drawn.first().stroke.points.first()
+        compose.runOnIdle { checkNotNull(desk).eraseAt(left, onTheLeftStretch, pageAspect = 0.7f) }
+        compose.waitForIdle()
+        assertEquals("the stretch on the other page went with it", 0, kept())
+
+        compose.runOnIdle { checkNotNull(desk).undo() }
+        compose.waitForIdle()
+        assertEquals("one undo brings the whole stroke back", 2, kept())
+    }
+
+    @Test
     fun aLineCalledOffLeavesNothingOnTheOtherPage() {
         show()
         val clean = bandOfTheRightPage()

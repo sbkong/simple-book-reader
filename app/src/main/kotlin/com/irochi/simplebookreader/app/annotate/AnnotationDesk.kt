@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.domain.annotation.rubbedBy
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
@@ -219,7 +220,7 @@ class AnnotationDesk(
             val found = newestAt(page, eraser, pens.more.erases::takes)
             if (found != null) {
                 val rubbed = found.annotation
-                changeWithFile(found.inFile) { it.rubbed(rubbed, rubbed.leftBy(eraser), joins = passOpen) }
+                changeWithFile(found.inFile) { it.rubbedBy(eraser, rubbed, joins = passOpen) }
                 passOpen = true
             }
         }

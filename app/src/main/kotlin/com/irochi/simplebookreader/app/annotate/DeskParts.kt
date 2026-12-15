@@ -128,6 +128,13 @@ class TouchUps internal constructor(private val core: DeskCore) {
         core.state.value.drafts.pendingOn(page).any { it.isTape && it.isHitBy(at, TAPE_REACH, pageAspect) }
 
     /** Lifts every tape for now, or lays them back. No tape is turned over by it. */
+    /**
+     * Lines just drawn have been given their final look, as when they are made as thick as the
+     * text under them: each of [drawn] is now the one of [made] in the same place, within the
+     * step that drew them.
+     */
+    fun fitted(drawn: List<PageAnnotation>, made: List<PageAnnotation>) = core.change { it.settled(drawn, made) }
+
     fun liftTapes(lifted: Boolean) = core.state.update { it.copy(tapesLifted = lifted) }
 
     /**

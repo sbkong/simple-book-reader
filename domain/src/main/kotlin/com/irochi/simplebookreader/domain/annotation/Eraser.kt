@@ -125,3 +125,16 @@ private fun between(a: Float, halfB: Float, c: Float): ClosedFloatingPointRange<
     val leaves = min((-halfB + sqrt(root)) / a, 1f)
     return if (enters < leaves) enters..leaves else null
 }
+
+/**
+ * The eraser took [gone] away. One that cuts leaves the pieces outside its reach. One that takes
+ * whole lines takes the whole stroke: every other stretch of it goes too, on whatever page it
+ * lies, in the same step. [joins] is as with [Drafts.rubbed].
+ */
+fun Drafts.rubbedBy(eraser: Eraser, gone: PageAnnotation, joins: Boolean): Drafts {
+    val first = rubbed(gone, gone.leftBy(eraser), joins)
+    if (eraser.cuts) return first
+    return gone.otherStretchesAmong(pending).fold(first) { taken, stretch ->
+        taken.rubbed(stretch, emptyList(), joins = true)
+    }
+}

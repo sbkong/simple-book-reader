@@ -105,7 +105,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        ToolGlyph(look.glyph, look.accent)
+        ToolGlyph(look.glyph, look.accent, Modifier.size(BOX_GLYPH.dp))
     }
 }
 
@@ -136,6 +136,9 @@ private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @
 
 /** A button is as tall as the plates of the book's own buttons, so that the tool box sits in a row with them. */
 internal const val BUTTON = 40
+
+/** A tool's picture in the box: large in its button, as in the app the pictures are modelled on. */
+private const val BOX_GLYPH = 30
 
 /** How far the plate keeps from the edges of the room and from what floats beside it, in dp. */
 private const val ISLAND_EDGE = 6
