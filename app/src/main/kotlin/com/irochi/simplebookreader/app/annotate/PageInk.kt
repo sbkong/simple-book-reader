@@ -302,7 +302,9 @@ internal class FingerOn(
         partsInside(drawn, picture).mapNotNull { part ->
             val points = part.spots.map { place.onPage(it, picture) }
             val line = LinePoints(page, points, part.pressures, place.aspect(picture))
-            if (points.size >= 2) lineOf(tool, line, pens) else null
+            // A line still being drawn is shown as it is drawn: it is made neat only once the pen has
+            // lifted, or its beginning would be shown straight and then jump into its curve.
+            if (points.size >= 2) lineOf(tool, line, pens, neaten = drawn.lifted) else null
         }
 }
 
@@ -347,6 +349,8 @@ private suspend fun AwaitPointerEventScope.followStep(finger: PointerId, onMove:
         touch?.pressed != true -> Step.LIFTED
         else -> {
             touch.consume()
+            // Every place the finger was since the last frame, not only the last: a fast curve stays a curve.
+            touch.historical.forEach { onMove(it.position) }
             onMove(touch.position)
             Step.MOVED
         }
@@ -366,9 +370,9 @@ private class LinePoints(
  * reader's settings make into a neat shape or a straight line is kept as that, in one thickness
  * all along.
  */
-private fun lineOf(tool: Tool, line: LinePoints, pens: Pens): PageAnnotation? {
+private fun lineOf(tool: Tool, line: LinePoints, pens: Pens, neaten: Boolean): PageAnnotation? {
     val family = FAMILIES[tool] ?: LineFamily.PEN
-    val neat = pens.neat(family, line.points, line.pageAspect)
+    val neat = if (neaten) pens.neat(family, line.points, line.pageAspect) else line.points
     val pressures = if (neat === line.points) line.pressures else emptyList()
     val stroke = when (tool) {
         Tool.PEN -> pens.pen(neat, pressures)
