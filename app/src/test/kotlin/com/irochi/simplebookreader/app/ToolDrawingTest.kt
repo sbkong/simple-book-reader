@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.ui.unit.Density
+import com.irochi.simplebookreader.app.annotate.pointerPicture
 import androidx.compose.ui.graphics.luminance
 import com.irochi.simplebookreader.app.annotate.glyphOf
 import android.graphics.Bitmap
@@ -144,6 +146,20 @@ class ToolDrawingTest {
     }
 
     @Test
+    fun thePointerUnderAHoveringPenIsTheToolsOwnPictureDrawnSmallInGrey() {
+        val density = Density(2f)
+        val eraser = pointerPicture(Glyph.ERASER, density).asAndroidBitmap()
+        val loop = pointerPicture(Glyph.SELECT, density).asAndroidBitmap()
+
+        assertEquals("22 dp across", 44, eraser.width)
+        assertEquals(44, eraser.height)
+        val grey = pixels(eraser) { Color(it).alpha > 0.5f }
+        assertTrue("the eraser is drawn: ${grey.size} dots", grey.size > 60)
+        assertEquals("on nothing: its corner is clear", 0f, Color(eraser.getPixel(0, 0)).alpha)
+        assertTrue("the loop is another picture", pixels(loop) { Color(it).alpha > 0.5f } != grey)
+    }
+
+    @Test
     fun theToolBoxShowsEachToolAsItIsSetInItsPanel() {
         assertEquals(Glyph.FOUNTAIN, glyphOf(Tool.PEN, Pens()))
         assertEquals(Glyph.PEN, glyphOf(Tool.PEN, Pens(penType = PenKind.BALLPOINT)))
@@ -153,7 +169,7 @@ class ToolDrawingTest {
         assertEquals(Glyph.HIGHLIGHTER, glyphOf(Tool.HIGHLIGHTER, Pens()))
         assertEquals(Glyph.MARKER, glyphOf(Tool.HIGHLIGHTER, Pens(markerType = PenKind.MARKER)))
         assertEquals(Glyph.ERASER, glyphOf(Tool.ERASER, Pens()))
-        assertEquals(Glyph.ERASER_PART, glyphOf(Tool.ERASER, Pens(eraserCuts = true)))
+        assertEquals("the eraser has one picture", Glyph.ERASER, glyphOf(Tool.ERASER, Pens(eraserCuts = true)))
         assertEquals("a free loop", Glyph.SELECT, glyphOf(Tool.SELECT, Pens()))
         assertEquals("a frame", Glyph.SELECT_BOX, glyphOf(Tool.SELECT, Pens(more = MoreTools(boxSelect = true))))
         assertEquals(Glyph.NOTE, glyphOf(Tool.NOTE, Pens()))

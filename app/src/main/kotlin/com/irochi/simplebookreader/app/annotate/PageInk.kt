@@ -67,7 +67,7 @@ fun PageInk(
     // First in line, so that it stays as it is while the others come and go with the tool: it is
     // in the middle of following the pen when the tool comes into hand.
     val first = modifier.onGloballyPositioned { seat.where = it }.penBegins(page to part, beginning, begun)
-    Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps)) {
+    Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps).toolPointer(tool, pens)) {
         DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf))
         BegunLine(begun.value, beginning, place)
         LineFromBeside(across, place)
