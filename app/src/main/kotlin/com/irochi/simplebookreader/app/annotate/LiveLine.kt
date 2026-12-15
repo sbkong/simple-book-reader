@@ -23,6 +23,6 @@ internal typealias LinesOf = (Tool, DrawnLine, IntSize) -> List<PageAnnotation>
 internal fun DrawScope.drawLive(live: LiveLine?, linesOf: LinesOf, place: PagePlacement) {
     if (live == null) return
     val picture = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    val kept = asMarkedOn(live.paper, linesOf(live.tool, DrawnLine(live.spots), picture))
+    val kept = asMarkedOn(live.paper, linesOf(live.tool, DrawnLine(live.spots, lifted = false), picture))
     clipRect { kept.forEach { draw(it, place) } }
 }

@@ -67,7 +67,9 @@ fun BookScaffold(
         drawerState = panel,
         // Only an open panel answers swipes, so swiping from the edge still turns pages.
         gesturesEnabled = panel.isOpen,
-        drawerContent = { ModalDrawerSheet { panel(closePanel) } },
+        // The panel begins under whatever floats along the top, the row of open books for one: its
+        // own tabs must not lie behind it.
+        drawerContent = { ModalDrawerSheet(Modifier.padding(top = LocalFloatTop.current)) { panel(closePanel) } },
     ) {
         // The book has the whole screen at all times. Its buttons float over it, so showing them
         // or putting them away never moves or resizes what is being read.
