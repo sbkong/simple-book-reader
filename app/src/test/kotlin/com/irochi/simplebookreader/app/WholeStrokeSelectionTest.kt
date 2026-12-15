@@ -83,6 +83,29 @@ class WholeStrokeSelectionTest {
     }
 
     @Test
+    fun `one loop carried over two pages picks on both, on the first page that has something in it`() {
+        val desk = deskWithTheStroke()
+        val low = Loop.box(PagePoint(0f, 0.7f), PagePoint(1f, 0.9f))
+
+        desk.selecting.selectAcross(listOf(left to low, right to low))
+        assertEquals(left, picked(desk)?.page)
+        assertEquals(listOf<PageAnnotation>(alone), picked(desk)?.drawn)
+        assertEquals(listOf<PageAnnotation>(elsewhere), picked(desk)?.beside)
+
+        desk.selecting.selectAcross(listOf(left to Loop.box(PagePoint(0f, 0f), PagePoint(0.1f, 0.1f)), right to low))
+        assertEquals(right, picked(desk)?.page, "nothing in the loop on the page it began on")
+        assertEquals(listOf<PageAnnotation>(elsewhere), picked(desk)?.all)
+
+        val everything = Loop.box(PagePoint(0f, 0f), PagePoint(1f, 1f))
+        desk.selecting.selectAcross(listOf(left to everything, right to everything))
+        assertEquals(listOf(stroke[0], stroke[2], alone), picked(desk)?.drawn)
+        assertEquals(listOf(stroke[1], elsewhere), picked(desk)?.beside, "a stretch picked twice over is there once")
+
+        desk.selecting.selectAcross(listOf(left to Loop.box(PagePoint(0f, 0f), PagePoint(0.1f, 0.1f))))
+        assertEquals(null, picked(desk))
+    }
+
+    @Test
     fun `everything on a page picked at once takes the strokes that run on with it`() {
         val desk = deskWithTheStroke()
 

@@ -29,7 +29,18 @@ class SelectionDesk internal constructor(
     private val named: () -> String = { UUID.randomUUID().toString() },
 ) {
     /** Picks the lines on [page] that [loop] goes round; the setting says whether a line partly inside counts. */
-    fun select(page: PageIndex, loop: Loop) = pickOn(page) { loop.picks(it, core.state.value.pens.more.partly) }
+    fun select(page: PageIndex, loop: Loop) = selectAcross(listOf(page to loop))
+
+    /**
+     * Picks with one loop carried over several pages, given as it runs on each: what it goes round
+     * on any of them is picked together. The first page that has something picked is the page the
+     * selection is on, and what is picked on the others goes along with it.
+     */
+    fun selectAcross(loops: List<Pair<PageIndex, Loop>>) = core.inTurn {
+        val partly = state.value.pens.more.partly
+        val picked = loops.mapNotNull { (page, loop) -> pickedOn(page) { loop.picks(it, partly) } }
+        state.update { it.copy(selection = together(picked)) }
+    }
 
     /**
      * Picks every line, pen, highlighter and tape, the reader's and the file's alike, on the first
@@ -38,11 +49,6 @@ class SelectionDesk internal constructor(
      */
     fun selectAll(onScreen: List<PageIndex>) = core.inTurn {
         val picked = onScreen.firstNotNullOfOrNull { page -> pickedOn(page) { it is PageAnnotation.Ink } }
-        state.update { it.copy(selection = picked) }
-    }
-
-    private fun pickOn(page: PageIndex, picks: (PageAnnotation) -> Boolean) = core.inTurn {
-        val picked = pickedOn(page, picks)
         state.update { it.copy(selection = picked) }
     }
 
@@ -97,6 +103,13 @@ class SelectionDesk internal constructor(
             }
         }
     }
+}
+
+/** What was picked on several pages as one selection, on the first of them; null when nothing was picked. */
+private fun together(picked: List<Selection>): Selection? {
+    val first = picked.firstOrNull() ?: return null
+    val beside = (first.beside + picked.drop(1).flatMap { it.drawn + it.beside }).distinct()
+    return first.copy(beside = beside.filter { it !in first.drawn })
 }
 
 /**
