@@ -2,7 +2,7 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.annotation.StringRes
 import com.irochi.simplebookreader.app.R
-import com.irochi.simplebookreader.domain.reading.BarStrength
+import com.irochi.simplebookreader.domain.reading.BarStrengths
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 
@@ -15,8 +15,8 @@ class ThemeChoice(val theme: ReaderTheme, val onChoose: (ReaderTheme) -> Unit)
  */
 class BarsChoice(
     val shown: Boolean,
-    val strength: BarStrength = BarStrength.FULL,
-    val onStrength: (BarStrength) -> Unit = {},
+    val strengths: BarStrengths = BarStrengths(),
+    val onStrengths: (BarStrengths) -> Unit = {},
     val onToggle: () -> Unit,
 )
 

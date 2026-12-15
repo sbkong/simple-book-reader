@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.domain.reading.BarStrengths
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.material3.Text
@@ -279,13 +280,13 @@ class AppThemeTest {
     }
 
     @Test
-    fun theMenuSetsHowStronglyTheFloatingBarsShowAndTheyShowSo() {
-        val chosen = mutableListOf<BarStrength>()
-        var strength by mutableStateOf(BarStrength.FULL)
+    fun theMenuSetsHowStronglyWhatFloatsAboveAndBelowShowsEachOnItsOwnSlider() {
+        val chosen = mutableListOf<BarStrengths>()
+        var strengths by mutableStateOf(BarStrengths())
         compose.setContent {
-            val bars = BarsChoice(shown = true, strength = strength, onStrength = {
+            val bars = BarsChoice(shown = true, strengths = strengths, onStrengths = {
                 chosen += it
-                strength = it
+                strengths = it
             }) {}
             AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}, bars = bars) {
                 ThemeMenu()
@@ -294,13 +295,18 @@ class AppThemeTest {
         }
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(context.getString(R.string.bar_strength, 100)).assertIsDisplayed()
-        val slider = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
+        compose.onNodeWithText(context.getString(R.string.bar_strength_above, 100)).assertIsDisplayed()
+        val above = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
+        above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
+        compose.waitForIdle()
+        val below = compose.onNodeWithTag(BookTags.BAR_STRENGTH_BELOW)
+        below.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.8f)) }
         compose.waitForIdle()
 
-        assertEquals(listOf(BarStrength(50)), chosen)
-        compose.onNodeWithText(context.getString(R.string.bar_strength, 50)).assertIsDisplayed()
+        val half = BarStrengths(above = BarStrength(50))
+        assertEquals(listOf(half, half.copy(below = BarStrength(80))), chosen)
+        compose.onNodeWithText(context.getString(R.string.bar_strength_above, 50)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.bar_strength_below, 80)).assertIsDisplayed()
         compose.onNodeWithTag("plate").assertIsDisplayed()
     }
 

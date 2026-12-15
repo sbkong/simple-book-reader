@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.SliderState
 import androidx.compose.ui.unit.dp
@@ -173,33 +174,6 @@ private fun FullScreenSwitch(onChosen: () -> Unit) {
         choice.onChoose(!choice.on)
     }
 }
-
-/**
- * How strongly the bars floating over a book show, set on a slider: the bars follow it while it
- * is dragged, so the reader sees what is chosen. Absent where no choice is offered.
- */
-@Composable
-private fun BarStrengths() {
-    val choice = LocalBarsChoice.current ?: return
-    val faintest = BarStrength(BarStrength.FAINTEST).share
-    HorizontalDivider()
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).width(STRENGTH_WIDE.dp)) {
-        Text(stringResource(R.string.bar_strength, choice.strength.percent))
-        // One handle and one answer for as long as the menu is open: new ones would end a drag under way.
-        val handle = remember { SliderState(choice.strength.share, NO_STEPS, faintest..1f) }
-        val tell by rememberUpdatedState(choice.onStrength)
-        val onChange = remember(handle) {
-            { to: Float ->
-                handle.value = to
-                tell(BarStrength.ofShare(to))
-            }
-        }
-        Slider(handle, onValueChange = onChange, modifier = Modifier.testTag(BookTags.BAR_STRENGTH))
-    }
-}
-
-private const val STRENGTH_WIDE = 220
-private const val NO_STEPS = 0
 
 /** The ways of the pen, each to take up or drop. Absent where no choice is offered. */
 @Composable
