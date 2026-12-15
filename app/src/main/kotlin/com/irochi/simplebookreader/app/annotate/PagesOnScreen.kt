@@ -17,7 +17,6 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.reading.ContentBounds
-import com.irochi.simplebookreader.domain.annotation.Shift
 import kotlin.math.roundToInt
 
 /**
@@ -42,6 +41,15 @@ internal class PageOnScreen(val page: PageIndex) {
         val mine = here.localPositionOf(from, spot)
         val inside = mine.x in 0f..here.size.width.toFloat() && mine.y in 0f..here.size.height.toFloat()
         return if (inside) SpotOnPage(page, place.onPage(mine, here.size), place.aspect(here.size)) else null
+    }
+
+    /** This page's place on the ground that is the pixels of the page laid out at [from]; null while it has none. */
+    fun lotSeenFrom(from: LayoutCoordinates): Lot? {
+        val here = placed?.takeIf { it.size.width > 0 && it.size.height > 0 } ?: return null
+        val corner = from.localPositionOf(here, Offset.Zero)
+        val far = from.localPositionOf(here, Offset(here.size.width.toFloat(), here.size.height.toFloat()))
+        val scale = Offset((far.x - corner.x) / here.size.width, (far.y - corner.y) / here.size.height)
+        return Lot(this, here.size, corner, scale)
     }
 
     /** The lines [tool] leaves on this page of a line given in this page's own pixels, in a picture so large. */
@@ -72,10 +80,16 @@ internal class PagesOnScreen {
     }
 
     /**
-     * How far what is picked is being moved just now, while the finger is still down: the
-     * stretches of it that lie on the pages beside follow as far.
+     * What a drag is making of what is picked just now, while the finger is still down: every
+     * page shows what it would keep of it if the finger lifted.
      */
-    var moving: Shift? by mutableStateOf(null)
+    var reshaping: Reshaped? by mutableStateOf(null)
+
+    /** The pages on the screen as they lie around [seat], in its pixels; null until it has been laid out. */
+    fun ground(seat: PageOnScreen): Ground? {
+        val from = seat.placed ?: return null
+        return Ground(seat, pages.values.sortedBy { it.page.value }.mapNotNull { it.lotSeenFrom(from) })
+    }
 
     /** The loop the selection tool is drawing just now, in the pixels of the page it began on. */
     var looping: Pair<PageOnScreen, List<Offset>>? by mutableStateOf(null)

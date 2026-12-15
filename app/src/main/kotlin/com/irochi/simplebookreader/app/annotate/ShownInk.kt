@@ -17,7 +17,7 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
  * while the tapes are lifted.
  */
 internal fun shownOn(page: PageIndex, state: DeskState): List<PageAnnotation> {
-    val picked = state.selection?.let { if (it.page == page) it.drawn else it.besideOn(page) }.orEmpty()
+    val picked = state.selection?.drawnOn(page).orEmpty()
     val shown = state.drafts.pendingOn(page).filter { drawn -> picked.none { it === drawn } }
     return if (state.tapesLifted) shown.map(::lifted) else shown
 }

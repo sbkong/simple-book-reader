@@ -50,8 +50,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Two pages side by side with a stroke over both: picked on one page, its stretch on the other is
- * drawn there all the same, and follows while what is picked is dragged.
+ * Two pages side by side. A stroke over both is one thing: picked, it has one box, and is moved
+ * and resized whole. What is picked is carried over the edge onto the page beside, and each page
+ * keeps what has come to lie on it.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "mdpi")
@@ -83,6 +84,12 @@ class StrokeBesideDrawingTest {
         Stroke(listOf(PagePoint(from, HEIGHT), PagePoint(to, HEIGHT)), InkColor(RED), 0.02f, PenKind.PEN),
     )
 
+    /** A line that goes down the page as it goes across, so that the box around it is not flat. */
+    private fun slope(on: PageIndex, from: Float, to: Float) = PageAnnotation.Ink(
+        on,
+        Stroke(listOf(PagePoint(from, HEIGHT), PagePoint(to, HEIGHT + 0.2f)), InkColor(RED), 0.02f, PenKind.PEN),
+    )
+
     private fun isRed(color: Int) =
         android.graphics.Color.red(color) > 180 && android.graphics.Color.green(color) < 90
 
@@ -94,6 +101,13 @@ class StrokeBesideDrawingTest {
         val picture = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
         val across = 0 until picture.width
         return (0 until picture.height).filter { y -> across.any { x -> wanted(picture.getPixel(x, y)) } }
+    }
+
+    /** How far across the page tagged [tag] [wanted] pixels are found. */
+    private fun columnsOn(tag: String, wanted: (Int) -> Boolean): List<Int> {
+        val picture = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+        val down = 0 until picture.height
+        return (0 until picture.width).filter { x -> down.any { y -> wanted(picture.getPixel(x, y)) } }
     }
 
     /** The two pages with a stroke over both, picked on the left one. */
@@ -202,15 +216,116 @@ class StrokeBesideDrawingTest {
 
         compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[0].performTouchInput { up() }
         compose.waitForIdle()
-        assertNull("nothing is being moved once the finger has lifted", pages.moving)
+        assertNull("nothing is being moved once the finger has lifted", pages.reshaping)
         val kept = desk.state.value.drafts.pending.map { (it as PageAnnotation.Ink).stroke.points.first().y }
         assertEquals("both stretches were moved as far", listOf(0.5f, 0.5f), kept.map { Math.round(it * 10) / 10f })
         assertTrue("and are drawn there: ${rowsOn("right", ::isRed)}", rowsOn("right", ::isRed).all { it in 70..80 })
     }
 
     @Test
-    fun aStrokeThatRunsOnOverAnotherPageDoesNotGoAcrossTheEdgeAndHasNoCornersToResizeItBy() {
+    fun aStrokeOverBothPagesHasOneBoxAndGrowsOverBothWhenACornerIsDragged() {
         showBothWithTheStrokePicked()
+        // The stroke runs from the middle of the left page to the middle of the right one: its box does too.
+        val onTheRight = columnsOn("right", ::isBoxBlue)
+        assertTrue("the box goes on over the page beside: $onTheRight", onTheRight.min() < 5)
+        assertTrue("as far as the stroke does: $onTheRight", onTheRight.max() in 70..90)
+        assertTrue("and has round handles on its corners there", rowsOn("right", ::isBoxBlue).size > 12)
+
+        val before = columnsOn("right", ::isRed).max()
+        // The corner on the right page is taken and carried further right: the far corner, on the left page, stays.
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[1].performTouchInput {
+            down(Offset(75f, 45f))
+            moveTo(Offset(100f, 45f))
+            moveTo(Offset(120f, 45f))
+        }
+        compose.waitForIdle()
+        val during = columnsOn("right", ::isRed)
+        assertTrue("it reaches further right while the finger is down: $during", during.max() > before + 20)
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[1].performTouchInput { up() }
+        compose.waitForIdle()
+
+        val kept = desk.state.value.drafts.pending.map { (it as PageAnnotation.Ink) }
+        assertEquals(listOf(left, right), kept.map { it.page })
+        assertEquals("the left end stayed", 0.5f, kept[0].stroke.points.first().x, 0.01f)
+        assertEquals("the right end went with the finger", 0.8f, kept[1].stroke.points.last().x, 0.01f)
+        val thick = kept.map { Math.round(it.stroke.widthOfPage * 1000) / 1000f }
+        assertEquals("and it is as much thicker", listOf(0.026f, 0.026f), thick)
+        assertEquals("still one stroke", listOf("s1", "s1"), kept.map { it.stroke.whole })
+        assertEquals("and still picked whole", kept, desk.state.value.selection?.all)
+    }
+
+    @Test
+    fun whatIsPickedIsCarriedOverTheEdgeOntoThePageBeside() {
+        val line = slope(left, 0.2f, 0.6f)
+        showBoth(Tool.SELECT, listOf(line))
+        desk.selecting.selectAll(listOf(left, right))
+        compose.waitForIdle()
+
+        // Taken hold of in the middle of its box, and carried across the edge between the pages.
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[0].performTouchInput {
+            down(Offset(60f, 60f))
+            moveTo(Offset(120f, 60f))
+            moveTo(Offset(180f, 60f))
+        }
+        compose.waitForIdle()
+        assertTrue("while the finger is down it is drawn on the page beside", columnsOn("right", ::isRed).isNotEmpty())
+        assertTrue("and no longer on the page it came from", columnsOn("left", ::isRed).isEmpty())
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[0].performTouchInput { up() }
+        compose.waitForIdle()
+
+        val kept = desk.state.value.drafts.pending.single() as PageAnnotation.Ink
+        assertEquals(right, kept.page)
+        assertEquals(listOf(0f, 0.4f), kept.stroke.points.map { Math.round(it.x * 100) / 100f })
+        assertNull("all on one page, it is one line", kept.stroke.whole)
+        assertEquals("what is picked is now held on the page it lies on", right, desk.state.value.selection?.page)
+        assertTrue("and drawn there: ${columnsOn("right", ::isRed)}", columnsOn("right", ::isRed).max() in 40..65)
+        desk.undo()
+        assertEquals("one undo takes it back", listOf<PageAnnotation>(line), desk.state.value.drafts.pending)
+    }
+
+    @Test
+    fun aLineLetGoAcrossTheEdgeIsOneStrokeOnBothPagesAndOneLineAgainWhenCarriedBack() {
+        showBoth(Tool.SELECT, listOf(slope(left, 0.2f, 0.6f)))
+        desk.selecting.selectAll(listOf(left, right))
+        compose.waitForIdle()
+
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[0].performTouchInput {
+            down(Offset(60f, 60f))
+            moveTo(Offset(110f, 60f))
+            moveTo(Offset(165f, 60f))
+            up()
+        }
+        compose.waitForIdle()
+
+        val across = desk.state.value.drafts.pending.map { it as PageAnnotation.Ink }
+        assertEquals(listOf(left, right), across.map { it.page })
+        fun xs(line: PageAnnotation.Ink) = line.stroke.points.map { Math.round(it.x * 100) / 100f }
+        assertEquals(listOf(listOf(0.9f, 1f), listOf(0f, 0.3f)), across.map(::xs))
+        assertTrue("its two stretches bear a name", across[0].stroke.whole != null)
+        assertEquals("the same one", across[0].stroke.whole, across[1].stroke.whole)
+        assertEquals(across.take(1), desk.state.value.selection?.drawn)
+        assertEquals(across.drop(1), desk.state.value.selection?.beside)
+
+        // Taken hold of on the page beside, where the box now reaches, and carried back.
+        compose.onAllNodesWithTag(AnnotateTags.SELECTION_AREA)[1].performTouchInput {
+            down(Offset(15f, 60f))
+            moveTo(Offset(-40f, 60f))
+            moveTo(Offset(-90f, 60f))
+            up()
+        }
+        compose.waitForIdle()
+
+        val back = desk.state.value.drafts.pending.single() as PageAnnotation.Ink
+        assertEquals(left, back.page)
+        assertEquals(listOf(0.2f, 0.3f, 0.6f), back.stroke.points.map { Math.round(it.x * 100) / 100f })
+        assertNull("one line again, and no stroke in stretches", back.stroke.whole)
+    }
+
+    @Test
+    fun aStrokeThatRunsOnOverAPageNotOnTheScreenDoesNotLeaveTheEdgeAndHasNoCornersToResizeItBy() {
+        showBoth(Tool.SELECT, listOf(line(left, 0.5f, 1f), line(PageIndex(7), 0f, 0.5f)).asOneStroke("s1"))
+        desk.selecting.selectAll(listOf(left, right))
+        compose.waitForIdle()
         val box = rowsOn("left", ::isBoxBlue)
         assertTrue("the box is a thin frame with no round handles on its corners: $box", box.size in 1..8)
 
@@ -224,7 +339,7 @@ class StrokeBesideDrawingTest {
         compose.waitForIdle()
 
         val kept = desk.state.value.drafts.pending.map { (it as PageAnnotation.Ink).stroke }
-        assertEquals("not sideways, across the edge", listOf(0.5f, 0f), kept.map { it.points.first().x })
+        assertEquals("not sideways, away from the edge", listOf(0.5f, 0f), kept.map { it.points.first().x })
         assertEquals("as thick as it was", listOf(0.02f, 0.02f), kept.map { it.widthOfPage })
         assertTrue("moved down: ${kept.map { it.points.first().y }}", kept.all { it.points.first().y > 0.45f })
     }
