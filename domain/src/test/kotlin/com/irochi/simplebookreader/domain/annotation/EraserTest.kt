@@ -121,4 +121,51 @@ class EraserTest {
     private companion object {
         const val NEAR = 0.001f
     }
+
+    private fun stretch(page: Int, whole: String?) = PageAnnotation.Ink(
+        PageIndex(page),
+        Stroke(listOf(PagePoint(0.1f, 0.5f), PagePoint(0.9f, 0.5f)), black, 0.004f, PenKind.PEN, whole = whole),
+    )
+
+    @Test
+    fun `the stretches of one stroke bear one name and find each other on whatever pages they lie`() {
+        val alone = stretch(0, null)
+        val (left, right) = listOf(stretch(0, null), stretch(1, null)).asOneStroke("s1")
+        val another = stretch(2, "s2")
+        val all = listOf(alone, left, right, another)
+
+        assertEquals(listOf(right), left.otherStretchesAmong(all))
+        assertEquals(listOf(left), right.otherStretchesAmong(all))
+        assertEquals(emptyList<PageAnnotation>(), alone.otherStretchesAmong(all), "a line that is all of its stroke")
+        assertEquals(emptyList<PageAnnotation>(), another.otherStretchesAmong(all))
+        val note = PageAnnotation.Note(PageIndex(0), PagePoint(0.1f, 0.1f), "note")
+        assertEquals(listOf(note), listOf(note).asOneStroke("s1"), "only drawn lines are stretches")
+        assertEquals(emptyList<PageAnnotation>(), note.otherStretchesAmong(all))
+    }
+
+    @Test
+    fun `the name of its stroke is written down with a stretch and read back, with a tape's pattern too`() {
+        val named = stretch(0, "3f2a-9c")
+        assertEquals(named, decodeAnnotation(PageIndex(0), encodeAnnotation(named)))
+        val plain = stretch(0, null)
+        assertEquals(plain, decodeAnnotation(PageIndex(0), encodeAnnotation(plain)))
+        val tape = PageAnnotation.Ink(PageIndex(1), Pens().tape(named.stroke.points).copy(whole = "w"))
+        assertEquals(tape, decodeAnnotation(PageIndex(1), encodeAnnotation(tape)))
+    }
+
+    @Test
+    fun `an eraser that takes whole lines takes every stretch of a stroke, one that cuts only what it touches`() {
+        val (left, right) = listOf(stretch(0, null), stretch(1, null)).asOneStroke("s1")
+        val other = stretch(1, null)
+        val drawn = Drafts.NONE.changed(emptyList(), listOf(left, right)).drew(other)
+        val at = PagePoint(0.5f, 0.5f)
+
+        val whole = drawn.rubbedBy(Eraser(at, 0.02f, 0.7f, cuts = false), left, joins = false)
+        assertEquals(listOf(other), whole.pending)
+        assertEquals(listOf(left, right, other).toSet(), whole.undo().pending.toSet(), "one undo brings both back")
+
+        val cut = drawn.rubbedBy(Eraser(at, 0.02f, 0.7f, cuts = true), left, joins = false)
+        assertTrue(right in cut.pending, "the stretch on the other page stays")
+        assertTrue(left !in cut.pending)
+    }
 }

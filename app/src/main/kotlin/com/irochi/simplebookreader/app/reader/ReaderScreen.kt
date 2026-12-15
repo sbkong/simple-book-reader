@@ -322,25 +322,19 @@ private fun inkActions(
     scope: CoroutineScope,
     askNote: (PageIndex, PagePoint) -> Unit,
 ) = object : InkActions {
-    /** A highlighter or tape line the reader wants fitted to the text is first measured against the text under it. */
-    override fun drew(annotation: PageAnnotation) {
-        if (fitsText(annotation, desk.state.value.pens.more)) {
-            scope.launch { desk.drew(fittedToText(annotation, pages)) }
-        } else {
-            desk.drew(annotation)
-        }
-    }
+    /** One line is a stroke of one stretch. */
+    override fun drew(annotation: PageAnnotation) = drewTogether(listOf(annotation))
 
     /**
-     * The stretches of one stroke are kept together, so one undo takes the stroke back whole; where
-     * they are to be fitted to the text they are fitted as one line, in one thickness.
+     * The stretches of one stroke are kept together, so one undo takes the stroke back whole. A
+     * highlighter or tape line the reader wants fitted to the text is then measured against the
+     * text under it and made that thick, all its stretches alike, within the same step.
      */
     override fun drewTogether(annotations: List<PageAnnotation>) {
-        val fitted = annotations.any { fitsText(it, desk.state.value.pens.more) }
-        if (fitted) {
-            scope.launch { desk.drewTogether(fittedTogether(annotations, pages)) }
-        } else {
-            desk.drewTogether(annotations)
+        // Kept at once, as drawn, so the line never leaves the page; measuring the text takes a moment.
+        if (annotations.size == 1) desk.drew(annotations.single()) else desk.drewTogether(annotations)
+        if (annotations.any { fitsText(it, desk.state.value.pens.more) }) {
+            scope.launch { desk.touchUps.fitted(annotations, fittedTogether(annotations, pages)) }
         }
     }
 

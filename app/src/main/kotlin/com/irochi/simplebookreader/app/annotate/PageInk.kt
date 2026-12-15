@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.domain.annotation.asOneStroke
+import java.util.UUID
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -284,7 +286,12 @@ internal class FingerOn(
 
     /** One line is drawn; the lines a stroke left on several pages are drawn together, and taken back together. */
     private fun keep(lines: List<PageAnnotation>) {
-        if (lines.size == 1) actions.drew(lines.single()) else if (lines.isNotEmpty()) actions.drewTogether(lines)
+        if (lines.size == 1) {
+            actions.drew(lines.single())
+        } else if (lines.isNotEmpty()) {
+            // Stretches of one stroke: they bear one name, so that whatever is done to one is done to all.
+            actions.drewTogether(lines.asOneStroke(UUID.randomUUID().toString()))
+        }
     }
 
     /**

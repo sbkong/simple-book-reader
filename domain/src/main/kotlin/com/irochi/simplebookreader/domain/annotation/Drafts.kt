@@ -61,16 +61,33 @@ data class Drafts(
 
     private fun did(step: Step) = Drafts(step.doneOn(pending), done + step, undone = emptyList())
 
+    /**
+     * Lines just drawn have since been given their final look, as when they are made as thick as
+     * the text under them: each of [drawn] is now the one of [made] in the same place. It is no
+     * step of its own: the step that drew them now draws them as made. Nothing happens when one
+     * of them is no longer there, taken back or rubbed out in the meantime.
+     */
+    fun settled(drawn: List<PageAnnotation>, made: List<PageAnnotation>): Drafts {
+        if (drawn.size != made.size || !pending.containsAll(drawn)) return this
+        val now = drawn.zip(made).toMap()
+        return Drafts(pending.map { now[it] ?: it }, done.map { it.with(now) }, undone)
+    }
+
     /** One thing the reader did. */
     sealed interface Step {
         fun doneOn(pending: List<PageAnnotation>): List<PageAnnotation>
 
         fun undoneOn(pending: List<PageAnnotation>): List<PageAnnotation>
 
+        /** The same step with every annotation it brought that [now] has another for given as that other. */
+        fun with(now: Map<PageAnnotation, PageAnnotation>): Step = this
+
         data class Drew(val annotation: PageAnnotation) : Step {
             override fun doneOn(pending: List<PageAnnotation>) = pending + annotation
 
             override fun undoneOn(pending: List<PageAnnotation>) = pending - annotation
+
+            override fun with(now: Map<PageAnnotation, PageAnnotation>) = Drew(now[annotation] ?: annotation)
         }
 
         data class Erased(val annotation: PageAnnotation) : Step {
@@ -94,6 +111,8 @@ data class Drafts(
             override fun doneOn(pending: List<PageAnnotation>) = pending - gone.toSet() + left
 
             override fun undoneOn(pending: List<PageAnnotation>) = pending - left.toSet() + gone
+
+            override fun with(now: Map<PageAnnotation, PageAnnotation>) = Rubbed(gone, left.map { now[it] ?: it })
 
             /** The pass went on: a piece it had left may go again, and whatever else it meets goes too. */
             fun then(alsoGone: PageAnnotation, alsoLeft: List<PageAnnotation>): Rubbed {

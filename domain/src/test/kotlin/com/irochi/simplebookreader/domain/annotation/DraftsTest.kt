@@ -240,4 +240,31 @@ class DraftsTest {
         assertEquals(listOf(recoloured), changed.pending)
         assertEquals(listOf(inFile), changed.undo().pending)
     }
+
+    private fun thick(line: PageAnnotation.Ink) = line.copy(stroke = line.stroke.copy(widthOfPage = 0.02f))
+
+    @Test
+    fun `lines given their final look after they were drawn are still the one step that drew them`() {
+        val drawn = Drafts.NONE.drew(first)
+        val fitted = drawn.settled(listOf(first), listOf(thick(first)))
+        assertEquals(listOf(thick(first)), fitted.pending)
+        assertEquals(emptyList<PageAnnotation>(), fitted.undo().pending, "one undo takes it back")
+        assertEquals(listOf(thick(first)), fitted.undo().redo().pending, "and redo brings it back as it was made")
+
+        val together = Drafts.NONE.changed(emptyList(), listOf(first, second))
+        val both = together.settled(listOf(first, second), listOf(thick(first), thick(second)))
+        assertEquals(listOf(thick(first), thick(second)), both.pending)
+        assertEquals(emptyList<PageAnnotation>(), both.undo().pending)
+    }
+
+    @Test
+    fun `a line taken back before its final look came stays taken back`() {
+        val undone = Drafts.NONE.drew(first).undo()
+        assertEquals(undone, undone.settled(listOf(first), listOf(thick(first))))
+        val drawn = Drafts.NONE.drew(first)
+        assertEquals(drawn, drawn.settled(listOf(first), emptyList()), "as many are made as were drawn")
+        val later = Drafts.NONE.drew(first).drew(second).settled(listOf(first), listOf(thick(first)))
+        assertEquals(listOf(thick(first), second), later.pending, "what was drawn after it keeps its place")
+        assertEquals(listOf(thick(first)), later.undo().pending)
+    }
 }

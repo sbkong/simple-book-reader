@@ -35,10 +35,17 @@ private fun pressureOrNull(rest: List<String>): Float? = rest.singleOrNull()?.to
  * tape or the dashes or dots of a broken line.
  */
 internal fun kindWritten(stroke: Stroke): String =
-    listOfNotNull(stroke.kind.name, stroke.pattern?.name ?: stroke.dash?.name).joinToString(PATTERN)
+    listOfNotNull(stroke.kind.name, stroke.pattern?.name ?: stroke.dash?.name).joinToString(PATTERN) +
+        stroke.whole?.let { WHOLE + it }.orEmpty()
 
 /** The colour, thickness and kind of pen a stroke was drawn with, and its pattern or its dashes if it has them. */
-private class Pen(val color: InkColor, val width: Float, val kind: PenKind, val marked: String) {
+private class Pen(
+    val color: InkColor,
+    val width: Float,
+    val kind: PenKind,
+    val marked: String,
+    val whole: String? = null,
+) {
     val pattern: TapePattern? get() = TapePattern.entries.firstOrNull { it.name == marked }
     val dash: PenLine? get() = PenLine.entries.firstOrNull { it.broken && it.name == marked }
 }
@@ -46,9 +53,13 @@ private class Pen(val color: InkColor, val width: Float, val kind: PenKind, val 
 private fun penOrNull(fields: List<String>): Pen? {
     val color = fields[0].toIntOrNull()
     val width = fields[1].toFloatOrNull()?.takeIf { it > 0f }
-    val kind = PenKind.entries.firstOrNull { it.name == fields[2].substringBefore(PATTERN) }
-    val marked = fields[2].substringAfter(PATTERN, "")
-    return if (color == null || width == null || kind == null) null else Pen(InkColor(color), width, kind, marked)
+    // After the kind and what marks it, the name of the stroke the line is a stretch of, if it is one.
+    val described = fields[2].substringBefore(WHOLE)
+    val whole = fields[2].substringAfter(WHOLE, "").ifEmpty { null }
+    val kind = PenKind.entries.firstOrNull { it.name == described.substringBefore(PATTERN) }
+    val marked = described.substringAfter(PATTERN, "")
+    if (color == null || width == null || kind == null) return null
+    return Pen(InkColor(color), width, kind, marked, whole)
 }
 
 /**
@@ -59,9 +70,12 @@ private fun strokeOrNull(spots: List<Spot?>, pen: Pen): Stroke? {
     val read = spots.filterNotNull()
     val pressures = read.mapNotNull { it.pressure }
     val whole = read.isNotEmpty() && read.size == spots.size && (pressures.isEmpty() || pressures.size == read.size)
-    val line = { Stroke(read.map { it.point }, pen.color, pen.width, pen.kind, pressures, pen.pattern, pen.dash) }
+    val line = {
+        Stroke(read.map { it.point }, pen.color, pen.width, pen.kind, pressures, pen.pattern, pen.dash, pen.whole)
+    }
     return if (whole) line() else null
 }
 
 private const val INK_FIELDS = 4
 private const val PATTERN = ":"
+private const val WHOLE = "#"

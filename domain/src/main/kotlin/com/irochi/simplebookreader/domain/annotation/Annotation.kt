@@ -77,6 +77,12 @@ data class Stroke(
     val pattern: TapePattern? = null,
     /** Dashes or dots when the line is drawn broken; null for a whole line. */
     val dash: PenLine? = null,
+    /**
+     * What the reader drew in one go and this line is a stretch of, when that ran over more than
+     * one page: every stretch of it bears the same name. Null for a line that is all of its stroke.
+     * One stroke is one thing to the reader, on however many pages it lies.
+     */
+    val whole: String? = null,
 ) {
     init {
         require(points.isNotEmpty()) { "A stroke has at least one point" }
@@ -224,3 +230,19 @@ private fun distanceToSegment(point: PagePoint, from: PagePoint, to: PagePoint, 
     val along = if (lengthSquared == 0f) 0f else (((px - ax) * dx + (py - ay) * dy) / lengthSquared).coerceIn(0f, 1f)
     return hypot(px - (ax + along * dx), py - (ay + along * dy))
 }
+
+/** These lines as the stretches of one stroke named [whole]; anything that is no drawn line stays as it is. */
+fun List<PageAnnotation>.asOneStroke(whole: String): List<PageAnnotation> =
+    map { if (it is PageAnnotation.Ink) it.copy(stroke = it.stroke.copy(whole = whole)) else it }
+
+/**
+ * The other stretches, among [all], of the stroke this line is a stretch of: none for a line that
+ * is all of its stroke.
+ */
+fun PageAnnotation.otherStretchesAmong(all: List<PageAnnotation>): List<PageAnnotation> {
+    val whole = strokeName ?: return emptyList()
+    return all.filter { it != this && it.strokeName == whole }
+}
+
+/** The name of the stroke a drawn line is a stretch of; null for anything else. */
+private val PageAnnotation.strokeName: String? get() = (this as? PageAnnotation.Ink)?.stroke?.whole
