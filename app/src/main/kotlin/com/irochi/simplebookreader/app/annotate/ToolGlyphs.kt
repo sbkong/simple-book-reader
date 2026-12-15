@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.domain.annotation.Pens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
@@ -51,8 +52,35 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     ),
     /** A broad marker aslant, its cap end up: the body, the collar under it, and the chisel tip in its own colour. */
     HIGHLIGHTER(
-        "V M13 3.5l7.2 8-5.6 3.9-5-5.6z;V M9.6 9.8l-1.7 1.95 5 5.6 1.7-1.95;" +
-            "W M8.9 12.9l-2.4 2.7 2 3.6 3.4-3z;V M8.9 12.9l-2.4 2.7 2 3.6 3.4-3",
+        "V M13.6 2.6l8 8.9-6.2 4.4-5.6-6.3z;V M9.8 9.6l-1.9 2.2 5.6 6.3 1.9-2.2;" +
+            "W M9 13l-2.7 3 2.2 4.1 3.9-3.3z;V M9 13l-2.7 3 2.2 4.1 3.9-3.3",
+    ),
+    /** A fountain pen's nib aslant, with its slit and breather hole, under a collar in the pen's colour. */
+    FOUNTAIN(
+        "W M12.4 6.4l3.1-3.1 5.2 5.2-3.1 3.1z;V M12.4 6.4l3.1-3.1 5.2 5.2-3.1 3.1z;" +
+            "V M12.4 6.4L6.3 11.6 3.8 20.2l8.6-2.5 5.2-6.1;V M3.8 20.2l6.6-6.6;" +
+            "V M10 12.9a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0",
+    ),
+    /** A pen with a broad flat nib, and the broad stroke it leaves in its colour. */
+    CALLIGRAPHY(
+        "V M4.2 17.8l1.3-5.3L14.3 3.7a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11.5 18.5z;V M5.5 12.5l6 6;" +
+            "W M12.6 21l7.2-3.4v-2.3l-7.2 3.4z",
+    ),
+    /** A pencil aslant: its wood cut in scallops, its lead in the pencil's colour, and the band of its rubber. */
+    PENCIL(
+        "W M3.8 20.2l.8-2.6 1.8 1.8z;V M3.8 20.2l1.7-5.6L15.9 4.2l3.9 3.9L9.4 18.5z;" +
+            "V M5.5 14.6c1.2-.4 2 .4 1.9 1.4 1-.2 1.9.6 1.6 1.7;V M13.5 6.6l3.9 3.9",
+    ),
+    /** A brush aslant: its handle, and its hairs full of its colour. */
+    BRUSH(
+        "V M20.2 3.8l-8.5 8.5;" +
+            "W M11.6 12.4c2 .2 3 1.6 2.7 3.2-.5 2.6-3.7 4-8.6 3.9 1.7-.9 2.1-2 2.2-3.4.2-2 1.7-3.6 3.7-3.7z;" +
+            "V M11.6 12.4c2 .2 3 1.6 2.7 3.2-.5 2.6-3.7 4-8.6 3.9 1.7-.9 2.1-2 2.2-3.4.2-2 1.7-3.6 3.7-3.7z",
+    ),
+    /** A marker aslant like the highlighter, with a round tip in its own colour. */
+    MARKER(
+        "V M13.6 2.6l8 8.9-6.2 4.4-5.6-6.3z;V M9.8 9.6l-1.9 2.2 5.6 6.3 1.9-2.2;" +
+            "W M9 13l-2.6 2.9a2.4 2.4 0 0 0 3.5 3.3l3-2.6z;V M9 13l-2.6 2.9a2.4 2.4 0 0 0 3.5 3.3l3-2.6",
     ),
     /** A letter with a band of the highlighter's colour laid across it. */
     TEXT_HIGHLIGHTER(
@@ -62,13 +90,19 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     /** A block eraser aslant with round corners, its sleeve marked off, on the line it rubs along. */
     ERASER("V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
         "V M21 20.5H7;V M8 9l7 7"),
-    /** A loop of rope in dashes, and the pointer that picks out what is inside it. */
-    SELECT("D M10 18.3c-2.5.7-5 .3-5.7-1.8-.6-1.8.7-3.3.4-5.2-.3-2-.9-4 1-5.5 2-1.6 4.6-1.1 6.9-1.5" +
-        " 2.3-.4 5-.6 5.6 1.6.4 1.4 0 2.7-.1 4;V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
-    /** A strip of tape aslant in its own colour, torn in teeth at both ends. */
+    /** The eraser on a line in dashes: it takes out only the part of a line it passes over. */
+    ERASER_PART(
+        "V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
+            "D M21.5 20.5H7;V M8 9l7 7",
+    ),
+    /** A round-cornered frame in dashes, and the pointer that picks out what is inside it. */
+    SELECT_BOX("D M10 18H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3;" +
+        "V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
+    /** A round loop in dashes, and the pointer that picks out what is inside it. */
+    SELECT("D M10.6 17.9a7.2 7 0 1 1 7.8-6.3;V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
+    /** A strip of tape aslant, torn in teeth at both ends. */
     TAPE(
-        "W M14.6 4.2l5.2 5.2L9.4 19.8l-5.2-5.2z;" +
-            "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",
+        "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",
     ),
     STYLE("V M7 16.5L12 4.5l5 12;V M8.9 12.5h6.2;A .2 .88 .8 .88 .12"),
     /** A sheet with a few lines on it and one corner folded up. */
@@ -127,6 +161,32 @@ internal val Tool.glyph: Glyph
         Tool.NOTE -> Glyph.NOTE
         Tool.PEN, Tool.NONE -> Glyph.PEN
     }
+
+/**
+ * The picture of [tool] in the tool box as [pens] have it set: the kind of pen or highlighter in
+ * use, the eraser that takes whole lines or the one that cuts, the loop or the frame of the
+ * selection tool. What the reader chose in a tool's panel is seen on the tool itself.
+ */
+internal fun glyphOf(tool: Tool, pens: Pens): Glyph = when (tool) {
+    Tool.PEN -> PEN_GLYPHS[pens.penType] ?: Glyph.PEN
+    Tool.HIGHLIGHTER -> Glyph.MARKER.takeIf { pens.markerType == PenKind.MARKER } ?: Glyph.HIGHLIGHTER
+    else -> otherGlyphOf(tool, pens)
+}
+
+/** The eraser that cuts or takes whole lines, the selection tool's frame or loop; any other tool has one picture. */
+private fun otherGlyphOf(tool: Tool, pens: Pens): Glyph = when {
+    tool == Tool.ERASER && pens.eraserCuts -> Glyph.ERASER_PART
+    tool == Tool.SELECT && pens.more.boxSelect -> Glyph.SELECT_BOX
+    else -> tool.glyph
+}
+
+private val PEN_GLYPHS = mapOf(
+    PenKind.PEN to Glyph.FOUNTAIN,
+    PenKind.CALLIGRAPHY to Glyph.CALLIGRAPHY,
+    PenKind.BALLPOINT to Glyph.PEN,
+    PenKind.PENCIL to Glyph.PENCIL,
+    PenKind.BRUSH to Glyph.BRUSH,
+)
 
 /**
  * Draws [glyph] in [tint], or in the colour text has here. [accent] colours the part that shows
@@ -230,7 +290,7 @@ private const val DASHED = 'D'
 
 /** A written path's square is this many units wide, and its outline this many units thick. */
 private const val GRID = 24f
-private const val OUTLINE_WIDE = 1.7f
+private const val OUTLINE_WIDE = 2f
 private const val DASH_LONG = 2.3f
 private const val DASH_GAP = 2.2f
 private const val CLOSED = "z"

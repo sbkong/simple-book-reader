@@ -75,7 +75,8 @@ private fun ShutFromOutside(outside: TouchesOutside, shuts: Boolean, onShut: () 
 private fun Tools(box: BoxAtWork) {
     TOOLS.forEach { (tool, name) ->
         Box {
-            val look = Look(tool.glyph, name, AnnotateTags.tool(tool), box.state.tool == tool, accentOf(tool, box.pens))
+            val glyph = glyphOf(tool, box.pens)
+            val look = Look(glyph, name, AnnotateTags.tool(tool), box.state.tool == tool, accentOf(tool, box.pens))
             BoxButton(look) { box.touch(tool) }
             if (box.opened == Opened.Panel(tool)) ToolPanel(tool, box)
         }
