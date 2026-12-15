@@ -12,11 +12,12 @@ import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /**
  * What the page shows of the reader's annotations: all of them but the lines picked out, which the
- * selection draws itself so that they follow the finger; and tapes that cover as see-through ones
+ * selection draws itself so that they follow the finger, on this page and, where a stroke picked
+ * runs on over another, on that one; and tapes that cover as see-through ones
  * while the tapes are lifted.
  */
 internal fun shownOn(page: PageIndex, state: DeskState): List<PageAnnotation> {
-    val picked = state.selection?.takeIf { it.page == page }?.drawn.orEmpty()
+    val picked = state.selection?.let { if (it.page == page) it.drawn else it.besideOn(page) }.orEmpty()
     val shown = state.drafts.pendingOn(page).filter { drawn -> picked.none { it === drawn } }
     return if (state.tapesLifted) shown.map(::lifted) else shown
 }

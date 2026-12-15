@@ -80,8 +80,10 @@ fun PageInk(
 /** With the selection tool in hand, where lines are picked out and what is picked on this page is moved. */
 @Composable
 private fun BoxScope.Picking(page: PageIndex, place: PagePlacement, ink: InkLayer) {
-    val picked = ink.state.selection?.takeIf { it.page == page }
-    if (ink.state.tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink))
+    val selection = ink.state.selection
+    val picked = selection?.takeIf { it.page == page }
+    val beside = selection?.besideOn(page).orEmpty()
+    if (ink.state.tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink, beside))
 }
 
 /** This page's place among the pages on the screen, held for as long as the page is shown. */

@@ -55,7 +55,7 @@ internal class BarAtWork(
 
     fun resize(size: Int) = desk.selecting.change { it.lineSize(size) }
 
-    fun paste() = desk.selecting.paste(actions.page(), MIDDLE)
+    fun paste() = desk.selecting.paste(actions.page(), MIDDLE, actions.pages())
 
     /** The colours to give what is picked; none is shown as chosen, since the lines picked may differ. */
     fun palette() = Palette(Palettes.INK, state.pens.more.recent, chosen = null) {

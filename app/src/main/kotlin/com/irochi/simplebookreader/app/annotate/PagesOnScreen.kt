@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.Shift
 import kotlin.math.roundToInt
 
 /**
@@ -50,6 +51,12 @@ internal class PagesOnScreen {
         val line = growing ?: return null
         return if (line.from === page) null else line.seenFrom(page)
     }
+
+    /**
+     * How far what is picked is being moved just now, while the finger is still down: the
+     * stretches of it that lie on the pages beside follow as far.
+     */
+    var moving: Shift? by mutableStateOf(null)
 
     fun put(page: PageOnScreen) {
         pages[page.page] = page
