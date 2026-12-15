@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.Loop
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageBox
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Shift
@@ -35,7 +36,14 @@ import com.irochi.simplebookreader.domain.annotation.moved
 import com.irochi.simplebookreader.domain.annotation.scaled
 
 /** What the selection tool works with on one page: the page, what is picked on it, and the desk. */
-internal class SelectionOn(val page: PageIndex, val place: PagePlacement, val picked: Selection?, val ink: InkLayer)
+internal class SelectionOn(
+    val page: PageIndex,
+    val place: PagePlacement,
+    val picked: Selection?,
+    val ink: InkLayer,
+    /** The stretches on this page of strokes picked on another: they are drawn here and follow what is picked. */
+    val beside: List<PageAnnotation> = emptyList(),
+)
 
 /** How what is picked is being changed while the finger is still down. */
 internal sealed interface Live {
@@ -58,7 +66,7 @@ internal class SelectionDrag(
     start: Offset,
 ) {
     private val box: PageBox? = on.picked?.box
-    private val corner: PagePoint? = box?.let { cornerAcrossFrom(start, it) }
+    private val corner: PagePoint? = on.picked?.boxToResize?.let { cornerAcrossFrom(start, it) }
     private val moves = corner == null && box != null && nearBox(start, box)
     private val boxed = on.ink.state.pens.more.boxSelect
 
@@ -90,7 +98,7 @@ internal class SelectionDrag(
                 around == null -> null
                 anchor != null -> Live.Sized(around.scaleWithin(anchor, factorFrom(anchor)), anchor)
                 moves -> on.place.moveOnPage(path.last() - path.first(), picture)
-                    .let { Live.Moved(around.shiftWithin(it.dx, it.dy)) }
+                    .let { Live.Moved(on.picked?.shiftWithin(it.dx, it.dy) ?: around.shiftWithin(it.dx, it.dy)) }
                 else -> null
             }
         }
@@ -152,6 +160,7 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
     var live by remember { mutableStateOf<Live?>(null) }
     val boxed = on.ink.state.pens.more.boxSelect
     val telling = tellWhereTheBoxIs(on)
+    val pages = LocalPagesOnScreen.current
     val area = Modifier.matchParentSize().testTag(AnnotateTags.SELECTION_AREA).then(telling)
     Canvas(
         area.pointerInput(on.page, on.picked, boxed) {
@@ -162,17 +171,20 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
                     drag = going
                     loop = going.loop
                     live = going.live
+                    pages.moving = (going.live as? Live.Moved)?.by
                 },
                 onEnd = { lifted ->
                     if (lifted) drag?.finish()
                     drag = null
                     loop = emptyList()
                     live = null
+                    pages.moving = null
                 },
             )
         },
     ) {
         drawPicked(on, live)
+        drawBeside(on, pages.moving)
         drawLoop(loop)
     }
 }
@@ -216,6 +228,13 @@ private fun DrawScope.drawPicked(on: SelectionOn, live: Live?) {
     }
 }
 
+/** The stretches on this page of strokes picked on another, moved as far as what is picked is being moved. */
+private fun DrawScope.drawBeside(on: SelectionOn, moving: Shift?) {
+    if (on.beside.isEmpty()) return
+    val by = on.place.moveOnPicture(moving ?: Shift(0f, 0f), size)
+    translate(by.x, by.y) { on.beside.forEach { draw(it, on.place) } }
+}
+
 /**
  * The lines picked and the box around them. The file's own lines are part of the page's picture,
  * so they are drawn here only while they are [following] the finger.
@@ -223,15 +242,16 @@ private fun DrawScope.drawPicked(on: SelectionOn, live: Live?) {
 private fun DrawScope.drawBoxed(picked: Selection, place: PagePlacement, following: Boolean) {
     picked.drawn.forEach { draw(it, place) }
     if (following) picked.inFile.forEach { draw(it.annotation, place) }
-    picked.box?.let { drawBox(it, place) }
+    picked.box?.let { drawBox(it, place, handles = picked.resizes) }
 }
 
-private fun DrawScope.drawBox(around: PageBox, place: PagePlacement) {
+private fun DrawScope.drawBox(around: PageBox, place: PagePlacement, handles: Boolean) {
     val from = place.onPicture(PagePoint(around.left, around.top), size)
     val to = place.onPicture(PagePoint(around.right, around.bottom), size)
     val dashes = StrokeStyle(BOX_LINE, pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH, DASH)))
     drawRect(BOX_BLUE, from, Size(to.x - from.x, to.y - from.y), style = dashes)
-    rectangle(from, to).take(CORNERS).forEach { corner ->
+    // A box with no corners to take hold of is one that cannot be resized.
+    rectangle(from, to).take(if (handles) CORNERS else 0).forEach { corner ->
         drawCircle(Color.White, HANDLE, corner)
         drawCircle(BOX_BLUE, HANDLE, corner, style = StrokeStyle(BOX_LINE))
     }

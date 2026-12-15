@@ -62,7 +62,7 @@ internal fun BoxScope.DryInk(dry: Dry) {
  */
 @Composable
 internal fun shownHere(page: PageIndex, state: DeskState, dry: Boolean): List<PageAnnotation> {
-    val picked = state.selection?.takeIf { it.page == page }
+    val picked = state.selection
     return remember(state.drafts.pending, picked, state.tapesLifted, dry) {
         if (dry) shownOn(page, state) else emptyList()
     }

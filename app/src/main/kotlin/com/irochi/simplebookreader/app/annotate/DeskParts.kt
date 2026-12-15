@@ -6,18 +6,28 @@ import com.irochi.simplebookreader.domain.annotation.Loop
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Shift
+import com.irochi.simplebookreader.domain.annotation.asStrokesOfTheirOwn
 import com.irochi.simplebookreader.domain.annotation.boxAround
+import com.irochi.simplebookreader.domain.annotation.boxesByPage
 import com.irochi.simplebookreader.domain.annotation.flipped
 import com.irochi.simplebookreader.domain.annotation.isHitBy
 import com.irochi.simplebookreader.domain.annotation.isTape
 import com.irochi.simplebookreader.domain.annotation.moved
+import com.irochi.simplebookreader.domain.annotation.otherStretchesAmong
+import com.irochi.simplebookreader.domain.annotation.putDownOn
+import com.irochi.simplebookreader.domain.annotation.restyledBy
+import com.irochi.simplebookreader.domain.annotation.shiftWithinAll
 import kotlinx.coroutines.flow.update
+import java.util.UUID
 
 /**
  * Picking lines out on a page and changing them together. Whatever is done to a selection is one
  * step to undo. The file's own lines among those picked become the reader's when they are changed.
  */
-class SelectionDesk internal constructor(private val core: DeskCore) {
+class SelectionDesk internal constructor(
+    private val core: DeskCore,
+    private val named: () -> String = { UUID.randomUUID().toString() },
+) {
     /** Picks the lines on [page] that [loop] goes round; the setting says whether a line partly inside counts. */
     fun select(page: PageIndex, loop: Loop) = pickOn(page) { loop.picks(it, core.state.value.pens.more.partly) }
 
@@ -43,9 +53,11 @@ class SelectionDesk internal constructor(private val core: DeskCore) {
     fun change(to: (PageAnnotation) -> PageAnnotation) = core.inTurn {
         val picked = state.value.selection
         if (picked != null) {
-            val changed = picked.all.map(to)
-            changeWithFile(picked.inFile, after = { it.copy(selection = Selection(picked.page, changed)) }) {
-                it.changed(picked.all, changed)
+            val here = picked.here.map(to)
+            val beside = picked.beside.map(to)
+            val still = Selection(picked.page, here, beside = beside)
+            changeWithFile(picked.inFile, after = { it.copy(selection = still) }) {
+                it.changed(picked.all, here + beside)
             }
         }
     }
@@ -65,33 +77,39 @@ class SelectionDesk internal constructor(private val core: DeskCore) {
     }
 
     /**
-     * Puts down what was copied, with its middle at [at] on [page] or as near as the page allows.
-     * What was put down is picked, ready to be moved on.
+     * Puts down what was copied, with its middle at [at] on [page] or as near as the pages allow.
+     * A stroke copied whole is put down whole, a new stroke of its own: the stretches it had on
+     * other pages go as many pages further on, where such a page is among those [onScreen]. What
+     * was put down is picked, ready to be moved on.
      */
-    fun paste(page: PageIndex, at: PagePoint) = core.inTurn {
+    fun paste(page: PageIndex, at: PagePoint, onScreen: List<PageIndex> = listOf(page)) = core.inTurn {
         val copied = state.value.clipboard
-        val box = boxAround(copied)
+        val origin = copied.firstOrNull()?.page ?: page
+        val laid = copied.putDownOn(page, origin) { there -> onScreen.any { it.value == there } }
+        val box = boxAround(laid.filter { it.page == page })
         if (box != null) {
-            val shift = box.shiftWithin(at.x - (box.left + box.right) / 2, at.y - (box.top + box.bottom) / 2)
-            val put = copied.map { it.on(page).moved(Shift(shift.dx, shift.dy)) }
-            changeWithFile(emptyList(), after = { it.copy(selection = Selection(page, put)) }) {
+            val middle = Shift(at.x - (box.left + box.right) / 2, at.y - (box.top + box.bottom) / 2)
+            val shift = shiftWithinAll(boxesByPage(laid), middle.dx, middle.dy)
+            val put = laid.map { it.moved(shift) }.asStrokesOfTheirOwn(named)
+            val (here, beside) = put.partition { it.page == page }
+            changeWithFile(emptyList(), after = { it.copy(selection = Selection(page, here, beside = beside)) }) {
                 it.changed(emptyList(), put)
             }
         }
     }
 }
 
-/** What [picks] takes of the page's lines, the reader's and the file's; null when it takes none. */
+/**
+ * What [picks] takes of the page's lines, the reader's and the file's; null when it takes none. A
+ * stroke is taken whole: with one stretch of it come all its others, on this page and on any other.
+ */
 private suspend fun DeskCore.pickedOn(page: PageIndex, picks: (PageAnnotation) -> Boolean): Selection? {
-    val drawn = state.value.drafts.pendingOn(page).filter(picks)
+    val drafts = state.value.drafts
+    val taken = drafts.pendingOn(page).filter(picks)
+    val others = taken.otherStretchesAmong(drafts.pending)
+    val drawn = drafts.pendingOn(page).filter { it in taken || it in others }
     val inFile = file.on(page).filter { picks(it.annotation) }
-    return Selection(page, drawn, inFile).takeIf { it.all.isNotEmpty() }
-}
-
-private fun PageAnnotation.on(page: PageIndex): PageAnnotation = when (this) {
-    is PageAnnotation.Ink -> copy(page = page)
-    is PageAnnotation.Highlight -> copy(page = page)
-    is PageAnnotation.Note -> copy(page = page)
+    return Selection(page, drawn, inFile, others.filter { it.page != page }).takeIf { it.all.isNotEmpty() }
 }
 
 /** Touching up what is already on a page. */
@@ -108,19 +126,25 @@ class TouchUps internal constructor(private val core: DeskCore) {
         val spot = Eraser(at, DeskCore.REACH, pageAspect, cuts = false)
         val found = newestAt(page, spot) { line -> styled(line).let { it != null && it != line } }
         if (found != null) {
-            val restyled = listOfNotNull(styled(found.annotation))
-            changeWithFile(found.inFile) { it.rubbed(found.annotation, restyled, joins = passOpen) }
+            changeWithFile(found.inFile) { it.restyledBy(found.annotation, joins = passOpen, ::styled) }
             passOpen = true
         }
     }
 
     /**
      * Turns over the newest tape at the spot: one that covered shows what is under it, one that
-     * showed it covers it again. Nothing happens where there is no tape.
+     * showed it covers it again. Nothing happens where there is no tape. A style tool's touch and a
+     * tape's turning take the whole stroke, on whatever pages it lies.
      */
     fun flipTapeAt(page: PageIndex, at: PagePoint, pageAspect: Float) = core.inTurn {
         val found = newestAt(page, Eraser(at, TAPE_REACH, pageAspect, cuts = false)) { it.isTape }
-        if (found != null) changeWithFile(found.inFile) { it.replaced(found.annotation, found.annotation.flipped()) }
+        if (found != null) {
+            changeWithFile(found.inFile) { drafts ->
+                // A tape laid over two pages in one go is one tape: it turns over on both.
+                val tape = listOf(found.annotation) + found.annotation.otherStretchesAmong(drafts.pending)
+                drafts.changed(tape, tape.map { it.flipped() })
+            }
+        }
     }
 
     /** Whether a tape lies at the spot among those the reader laid, so that a tap there is for the tape. */

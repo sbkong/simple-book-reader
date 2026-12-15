@@ -14,7 +14,10 @@ import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.ToolMemory
+import com.irochi.simplebookreader.domain.annotation.Shift
 import com.irochi.simplebookreader.domain.annotation.boxAround
+import com.irochi.simplebookreader.domain.annotation.boxesByPage
+import com.irochi.simplebookreader.domain.annotation.shiftWithinAll
 import com.irochi.simplebookreader.domain.annotation.isHitBy
 import com.irochi.simplebookreader.domain.annotation.leftBy
 import com.irochi.simplebookreader.domain.library.BookId
@@ -34,17 +37,37 @@ enum class Tool { NONE, PEN, HIGHLIGHTER, TEXT_HIGHLIGHTER, ERASER, NOTE, SELECT
 /**
  * The lines the reader has picked out on one page to move, resize, recolour or remove together:
  * [drawn] are the reader's own, and [inFile] the file's own, which become the reader's as soon as
- * they are changed.
+ * they are changed. A stroke is picked whole: [beside] are the stretches, on other pages, of the
+ * strokes picked here, and whatever is done to what is picked is done to them too.
  */
 data class Selection(
     val page: PageIndex,
     val drawn: List<PageAnnotation>,
     val inFile: List<SavedAnnotation> = emptyList(),
+    val beside: List<PageAnnotation> = emptyList(),
 ) {
-    val all: List<PageAnnotation> get() = drawn + inFile.map { it.annotation }
+    /** What is picked on the page itself. */
+    val here: List<PageAnnotation> get() = drawn + inFile.map { it.annotation }
 
-    /** The box around everything picked. */
-    val box get() = boxAround(all)
+    val all: List<PageAnnotation> get() = here + beside
+
+    /** The box around what is picked on the page. */
+    val box get() = boxAround(here)
+
+    /**
+     * Whether what is picked can be made larger or smaller: not while a stroke among it runs on
+     * over another page, where there is no saying from here how far that page lies.
+     */
+    val resizes: Boolean get() = beside.isEmpty()
+
+    /** The box whose corners resize what is picked; none when it cannot be resized. */
+    val boxToResize get() = box.takeIf { resizes }
+
+    /** As far towards [dx] and [dy] as everything picked can go, each stretch staying on its own page. */
+    fun shiftWithin(dx: Float, dy: Float): Shift = shiftWithinAll(boxesByPage(all), dx, dy)
+
+    /** The stretches on [other], a page beside the one picked on. */
+    fun besideOn(other: PageIndex): List<PageAnnotation> = beside.filter { it.page == other }
 }
 
 data class DeskState(
