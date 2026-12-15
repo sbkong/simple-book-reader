@@ -124,10 +124,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val deskState by desk.state.collectAsStateWithLifecycle()
     // The search match the reader chose to look at; it stays marked on its page until the reader is done with it.
     val finding = remember(viewModel) { Finding<PageIndex>({ viewModel.goTo(it.target) }) }
-    // Both are kept when the screen is made anew, as on turning the tablet or coming back to the app:
-    // annotating that the pen began is still the pen's, with fingers reading on.
-    val kept = rememberSaveable { mutableStateOf(false) } to rememberSaveable { mutableStateOf(false) }
-    val annotating = remember(desk) { Annotating(desk, kept.first, kept.second) }
+    val annotatingNow = rememberSaveable { mutableStateOf(false) }
+    val annotating = remember(desk) { Annotating(desk, annotatingNow) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     var sliding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -164,7 +162,9 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         val placeShown = bars || sliding
         PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions, Clear(placeShown))) {
             val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
-            val pen = PenHand(annotating.byPen, annotating::startByPen, tools.restingHand)
+            // What fingers do while annotating is the reader's one choice: with only the pen drawing
+            // they read on, turning and enlarging the page; otherwise they draw as the pen does.
+            val pen = PenHand(annotating.on && deskState.pens.penOnly, annotating::start, tools.restingHand)
             val ink = InkLayer(deskState, actions, tools.wetInk, desk.selecting, desk.touchUps, pen)
             PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
             FoundBar(finding)
@@ -278,28 +278,17 @@ private const val PLACE_LABEL = 32
  * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book
  * or the pen, and ends with the tool put down. What was drawn is kept as it is drawn.
  */
-private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>, begunByPen: MutableState<Boolean>) {
+private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) {
     var on by now
-        private set
-
-    /** Whether annotating began with a pen touching the page: then only the pen draws, and fingers read. */
-    var byPen by begunByPen
         private set
 
     fun start() {
         on = true
-        byPen = false
         desk.pick(desk.state.value.startingTool)
-    }
-
-    fun startByPen() {
-        start()
-        byPen = true
     }
 
     fun finish() {
         on = false
-        byPen = false
         desk.pick(Tool.NONE)
     }
 }

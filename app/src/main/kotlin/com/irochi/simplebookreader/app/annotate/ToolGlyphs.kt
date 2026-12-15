@@ -44,43 +44,64 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     D path              the outline of the path in dashes
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
-    /** A pencil aslant, its barrel in the pen's own colour, and the loop of a line it has just written. */
+    /**
+     * A ballpoint aslant: its cone, its barrel in the pen's own colour with a round end, and the
+     * loop of a line it has just written.
+     */
     PEN(
-        "W M5.15 14.65L15.3 4.5a2.4 2.4 0 0 1 3.4 3.4L8.55 18.05z;" +
-            "V M3.6 19.6L5.15 14.65L15.3 4.5a2.4 2.4 0 0 1 3.4 3.4L8.55 18.05z;V M5.15 14.65l3.4 3.4;" +
-            "V M13.4 19.7c1.7.1 3.3-.8 3.6-2.2.3-1.2-.9-1.8-1.6-.8-.9 1.3 0 3.1 1.6 3 1.2-.1 2.3-.6 3.1-1.3",
+        "W M5.34 15.12L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L8.88 18.66z;" +
+            "V M4 20L5.34 15.12L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L8.88 18.66z;V M5.34 15.12L8.88 18.66;" +
+            "V M13.6 20.2c1.6.1 3.1-.7 3.4-2 .3-1.2-.9-1.8-1.6-.8-.8 1.2 0 2.9 1.5 2.8 1.2-.1 2.2-.6 3-1.2",
     ),
-    /** A broad marker aslant, its cap end up: the body, the collar under it, and the chisel tip in its own colour. */
+    /**
+     * A broad marker aslant: a body with a flat end, a collar, and a chisel tip in its own colour.
+     */
     HIGHLIGHTER(
-        "V M13.6 2.6l8 8.9-6.2 4.4-5.6-6.3z;V M9.8 9.6l-1.9 2.2 5.6 6.3 1.9-2.2;" +
-            "W M9 13l-2.7 3 2.2 4.1 3.9-3.3z;V M9 13l-2.7 3 2.2 4.1 3.9-3.3",
+        "W M6.26 14.34L2.73 17.88L7.82 19.58L9.66 17.74z;" +
+            "V M6.76 11.44L13.12 5.08L18.92 10.88L12.56 17.24z;" +
+            "V M7.54 12.22L5.84 13.92L10.08 18.16L11.78 16.46;V M6.26 14.34L2.73 17.88L7.82 19.58L9.66 17.74z",
     ),
-    /** A fountain pen's nib aslant, with its slit and breather hole, under a collar in the pen's colour. */
+    /**
+     * A fountain pen aslant: its nib with shoulders, slit and breather hole, and its barrel in the pen's colour.
+     */
     FOUNTAIN(
-        "W M12.4 6.4l3.1-3.1 5.2 5.2-3.1 3.1z;V M12.4 6.4l3.1-3.1 5.2 5.2-3.1 3.1z;" +
-            "V M12.4 6.4L6.3 11.6 3.8 20.2l8.6-2.5 5.2-6.1;V M3.8 20.2l6.6-6.6;" +
-            "V M10 12.9a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0",
+        "W M10.29 10.45L15.24 5.50A2.30 2.30 0 0 1 18.50 8.76L13.55 13.71z;" +
+            "V M4 20L6.90 11.59L10.29 10.45L15.24 5.50A2.30 2.30 0 0 1 18.50 8.76L13.55 13.71L12.41 17.10z;" +
+            "V M10.29 10.45L13.55 13.71;V M4.71 19.29L7.96 16.04;" +
+            "V M8.53 14.06a1 1 0 1 0 1.41 1.41a1 1 0 1 0 -1.41 -1.41",
     ),
-    /** A pen with a broad flat nib, and the broad stroke it leaves in its colour. */
+    /**
+     * A pen aslant with a broad nib cut straight across, and its barrel in the pen's colour.
+     */
     CALLIGRAPHY(
-        "V M4.2 17.8l1.3-5.3L14.3 3.7a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11.5 18.5z;V M5.5 12.5l6 6;" +
-            "W M12.6 21l7.2-3.4v-2.3l-7.2 3.4z",
+        "W M7.04 13.42L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L10.58 16.96z;" +
+            "V M2.16 17.74L6.26 21.84L10.58 16.96L18.50 9.04A2.50 2.50 0 0 0 14.96 5.50L7.04 13.42z;" +
+            "V M7.04 13.42L10.58 16.96;V M4.42 19.58L7.11 16.89",
     ),
-    /** A pencil aslant: its wood cut in scallops, its lead in the pencil's colour, and the band of its rubber. */
+    /**
+     * A pencil aslant: its lead in its colour, its wood cut in a curve, and the band of its rubber at the flat end.
+     */
     PENCIL(
-        "W M3.8 20.2l.8-2.6 1.8 1.8z;V M3.8 20.2l1.7-5.6L15.9 4.2l3.9 3.9L9.4 18.5z;" +
-            "V M5.5 14.6c1.2-.4 2 .4 1.9 1.4 1-.2 1.9.6 1.6 1.7;V M13.5 6.6l3.9 3.9",
+        "W M4 20L4.58 17.89L6.11 19.42z;V M4 20L5.34 15.12L15.67 4.80L19.20 8.33L8.88 18.66z;" +
+            "V M5.34 15.12Q8.38 15.62 8.88 18.66;V M13.40 7.06L16.94 10.60",
     ),
-    /** A brush aslant: its handle, and its hairs full of its colour. */
+    /**
+     * A brush aslant: its hairs full of its colour, a ferrule and a thin handle.
+     */
     BRUSH(
-        "V M20.2 3.8l-8.5 8.5;" +
-            "W M11.6 12.4c2 .2 3 1.6 2.7 3.2-.5 2.6-3.7 4-8.6 3.9 1.7-.9 2.1-2 2.2-3.4.2-2 1.7-3.6 3.7-3.7z;" +
-            "V M11.6 12.4c2 .2 3 1.6 2.7 3.2-.5 2.6-3.7 4-8.6 3.9 1.7-.9 2.1-2 2.2-3.4.2-2 1.7-3.6 3.7-3.7z",
+        "W M4 20C2.59 16.32 5.13 13.78 8.03 13.85L10.15 15.97C10.22 18.87 7.68 21.41 4 20z;" +
+            "V M4 20C2.59 16.32 5.13 13.78 8.03 13.85L10.15 15.97C10.22 18.87 7.68 21.41 4 20z;" +
+            "V M8.03 13.85L9.59 12.29L11.71 14.41L10.15 15.97;" +
+            "V M9.83 12.54L16.76 5.61A1.15 1.15 0 0 1 18.39 7.24L11.46 14.17",
     ),
-    /** A marker aslant like the highlighter, with a round tip in its own colour. */
+    /**
+     * The same marker with a round tip in its own colour.
+     */
     MARKER(
-        "V M13.6 2.6l8 8.9-6.2 4.4-5.6-6.3z;V M9.8 9.6l-1.9 2.2 5.6 6.3 1.9-2.2;" +
-            "W M9 13l-2.6 2.9a2.4 2.4 0 0 0 3.5 3.3l3-2.6z;V M9 13l-2.6 2.9a2.4 2.4 0 0 0 3.5 3.3l3-2.6",
+        "W M6.26 14.34L4.42 16.18A2.4 2.4 0 0 0 7.82 19.58L9.66 17.74z;" +
+            "V M6.76 11.44L13.12 5.08L18.92 10.88L12.56 17.24z;" +
+            "V M7.54 12.22L5.84 13.92L10.08 18.16L11.78 16.46;" +
+            "V M6.26 14.34L4.42 16.18A2.4 2.4 0 0 0 7.82 19.58L9.66 17.74z",
     ),
     /** A letter with a band of the highlighter's colour laid across it. */
     TEXT_HIGHLIGHTER(

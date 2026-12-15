@@ -1,5 +1,8 @@
 package com.irochi.simplebookreader.app
 
+import java.time.Duration
+import org.robolectric.shadows.ShadowSystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import android.view.InputDevice
@@ -179,34 +182,35 @@ class PenBeginsTest {
     }
 
     @Test
-    fun onceThePenHasBegunAFingerDrawsNothingAndThePenGoesOnDrawing() {
+    fun withOnlyThePenDrawingAFingerDrawsNothingAndTurnsThePage() {
+        pens.kept.value = Pens(penOnly = true)
         show()
         pen(onPage(0.3f, 0.3f), onPage(0.6f, 0.3f))
+        assertEquals(1, drawn().size)
 
-        finger(onPage(0.3f, 0.5f), onPage(0.6f, 0.5f))
+        // The pen has been off the page a moment: a finger now is a finger, not the hand that holds it.
+        clock += 2_000
+        ShadowSystemClock.advanceBy(Duration.ofMillis(2_000))
+        finger(onPage(0.8f, 0.5f), onPage(0.2f, 0.5f))
+        compose.waitForIdle()
         assertEquals("the finger left no line", 1, drawn().size)
-
-        pen(onPage(0.3f, 0.7f), onPage(0.6f, 0.7f))
-        assertEquals(2, drawn().size)
+        val place = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).fetchSemanticsNode()
+        assertEquals("and turned the page", "2 / 3", place.config[SemanticsProperties.Text].first().text)
+        assertTrue("still annotating", annotating())
     }
 
     @Test
-    fun annotatingBegunByThePenIsStillThePensWhenTheScreenIsMadeAnew() {
+    fun whereFingersMayDrawTheyDoAlsoAfterThePenHasBegunAndStillWhenTheScreenIsMadeAnew() {
         val restoring = StateRestorationTester(compose)
         show(restoring)
-        pen(onPage(0.3f, 0.4f), onPage(0.6f, 0.4f))
-        assertEquals(1, drawn().size)
+        pen(onPage(0.3f, 0.3f), onPage(0.6f, 0.3f))
+        clock += 6_000
+        finger(onPage(0.3f, 0.5f), onPage(0.6f, 0.5f))
+        assertEquals("the finger's line is kept as well", 2, drawn().size)
 
         // As on turning the tablet, or coming back after the app was put away.
         restoring.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
-        compose.runOnIdle { checkNotNull(desk).pick(Tool.PEN) }
-        compose.waitForIdle()
-        val before = drawn().size
-        finger(onPage(0.3f, 0.6f), onPage(0.6f, 0.6f))
-        compose.waitForIdle()
-
-        assertEquals("a finger still draws nothing: it reads", before, drawn().size)
         assertTrue("still annotating", annotating())
     }
 
@@ -257,16 +261,16 @@ class PenBeginsTest {
         assertTrue(beside.keepsOff(PointerType.Stylus, PenOnPage.BEGINS))
         assertTrue(beside.keepsOff(PointerType.Eraser, PenOnPage.WRITES))
 
-        now = 1_000
+        now = 500
         assertTrue("a hand beside the pen", beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
         assertFalse("where the pen only begins, a finger reads", beside.keepsOff(PointerType.Touch, PenOnPage.BEGINS))
-        now = 4_999
+        now = 999
         assertTrue(beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
-        now = 5_001
+        now = 1_001
         assertFalse("the pen has been away", beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
 
         beside.seen(PointerType.Stylus)
-        now = 6_000
+        now = 1_500
         assertTrue("the pen was seen again", beside.keepsOff(PointerType.Touch, PenOnPage.WRITES))
         assertFalse(HandBesideThePen { now }.keepsOff(PointerType.Touch, PenOnPage.WRITES))
     }
