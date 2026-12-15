@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -55,7 +57,7 @@ class PenBeginsTest {
     private lateinit var screen: View
     private var clock = 0L
 
-    private fun show() {
+    private fun show(restoring: StateRestorationTester? = null) {
         runBlocking { library.add(book) }
         val storage = ReaderStorage(library, InMemoryReadingPositions(), InMemoryReadingLayouts(), InMemoryBookmarks())
         val viewModel = ReaderViewModel(book.id, storage)
@@ -67,10 +69,11 @@ class PenBeginsTest {
                 AnnotationDesk(opened.id, InMemoryJournal(), file, scope, pens).also { desk = it }
             },
         )
-        compose.setContent {
+        val content: @Composable () -> Unit = {
             screen = LocalView.current
             ReaderScreen(viewModel, tools, onClose = {})
         }
+        if (restoring != null) restoring.setContent(content) else compose.setContent(content)
         compose.waitForIdle()
     }
 
@@ -185,6 +188,26 @@ class PenBeginsTest {
 
         pen(onPage(0.3f, 0.7f), onPage(0.6f, 0.7f))
         assertEquals(2, drawn().size)
+    }
+
+    @Test
+    fun annotatingBegunByThePenIsStillThePensWhenTheScreenIsMadeAnew() {
+        val restoring = StateRestorationTester(compose)
+        show(restoring)
+        pen(onPage(0.3f, 0.4f), onPage(0.6f, 0.4f))
+        assertEquals(1, drawn().size)
+
+        // As on turning the tablet, or coming back after the app was put away.
+        restoring.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.runOnIdle { checkNotNull(desk).pick(Tool.PEN) }
+        compose.waitForIdle()
+        val before = drawn().size
+        finger(onPage(0.3f, 0.6f), onPage(0.6f, 0.6f))
+        compose.waitForIdle()
+
+        assertEquals("a finger still draws nothing: it reads", before, drawn().size)
+        assertTrue("still annotating", annotating())
     }
 
     @Test

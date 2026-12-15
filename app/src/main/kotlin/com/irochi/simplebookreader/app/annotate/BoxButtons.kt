@@ -94,7 +94,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(CHOSEN_ROUND.dp))
             .background(back)
             .clickable(enabled = look.enabled, role = Role.Button, onClick = onClick)
             .alpha(if (look.enabled) 1f else FADED)
@@ -148,4 +148,7 @@ private const val GROUP_GAP = 4
 
 /** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
 private const val CHOSEN = 0.14f
+
+/** The tool in hand stands on a square with round corners. */
+private const val CHOSEN_ROUND = 12
 private const val FADED = 0.38f

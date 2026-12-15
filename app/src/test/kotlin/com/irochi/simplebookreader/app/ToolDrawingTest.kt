@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.ui.graphics.luminance
+import com.irochi.simplebookreader.app.annotate.glyphOf
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -127,16 +129,35 @@ class ToolDrawingTest {
     }
 
     @Test
-    fun theTapesPictureIsFilledWithTheTapesOwnColour() {
+    fun theTapesPictureIsAnOutlineLikeTheOtherToolsAndNotFilled() {
         compose.setContent {
             Box(Modifier.size(48.dp).background(Color.White).testTag("tape")) {
-                ToolGlyph(Glyph.TAPE, Color(0xFFF57C00))
+                ToolGlyph(Glyph.TAPE, Color(0xFFF57C00), tint = Color.Black)
             }
         }
 
         val picture = compose.onNodeWithTag("tape").captureToImage().asAndroidBitmap()
 
-        assertTrue(pixels(picture, ::isOrange).size > 40)
+        assertEquals("nothing is filled with the tape's colour", 0, pixels(picture, ::isOrange).size)
+        val dark = pixels(picture) { Color(it).luminance() < 0.3f }
+        assertTrue("its outline is drawn: ${dark.size} dots", dark.size > 40)
+    }
+
+    @Test
+    fun theToolBoxShowsEachToolAsItIsSetInItsPanel() {
+        assertEquals(Glyph.FOUNTAIN, glyphOf(Tool.PEN, Pens()))
+        assertEquals(Glyph.PEN, glyphOf(Tool.PEN, Pens(penType = PenKind.BALLPOINT)))
+        assertEquals(Glyph.PENCIL, glyphOf(Tool.PEN, Pens(penType = PenKind.PENCIL)))
+        assertEquals(Glyph.BRUSH, glyphOf(Tool.PEN, Pens(penType = PenKind.BRUSH)))
+        assertEquals(Glyph.CALLIGRAPHY, glyphOf(Tool.PEN, Pens(penType = PenKind.CALLIGRAPHY)))
+        assertEquals(Glyph.HIGHLIGHTER, glyphOf(Tool.HIGHLIGHTER, Pens()))
+        assertEquals(Glyph.MARKER, glyphOf(Tool.HIGHLIGHTER, Pens(markerType = PenKind.MARKER)))
+        assertEquals(Glyph.ERASER, glyphOf(Tool.ERASER, Pens()))
+        assertEquals(Glyph.ERASER_PART, glyphOf(Tool.ERASER, Pens(eraserCuts = true)))
+        assertEquals("a free loop", Glyph.SELECT, glyphOf(Tool.SELECT, Pens()))
+        assertEquals("a frame", Glyph.SELECT_BOX, glyphOf(Tool.SELECT, Pens(more = MoreTools(boxSelect = true))))
+        assertEquals(Glyph.NOTE, glyphOf(Tool.NOTE, Pens()))
+        assertEquals(Glyph.TAPE, glyphOf(Tool.TAPE, Pens()))
     }
 
     /** Shows one page 300 x 300 with the selection tool in hand; the desk decides what is picked. */

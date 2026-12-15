@@ -124,8 +124,10 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
     val deskState by desk.state.collectAsStateWithLifecycle()
     // The search match the reader chose to look at; it stays marked on its page until the reader is done with it.
     val finding = remember(viewModel) { Finding<PageIndex>({ viewModel.goTo(it.target) }) }
-    val annotatingNow = rememberSaveable { mutableStateOf(false) }
-    val annotating = remember(desk) { Annotating(desk, annotatingNow) }
+    // Both are kept when the screen is made anew, as on turning the tablet or coming back to the app:
+    // annotating that the pen began is still the pen's, with fingers reading on.
+    val kept = rememberSaveable { mutableStateOf(false) } to rememberSaveable { mutableStateOf(false) }
+    val annotating = remember(desk) { Annotating(desk, kept.first, kept.second) }
     var noteAt by remember { mutableStateOf<Pair<PageIndex, PagePoint>?>(null) }
     var sliding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -276,12 +278,12 @@ private const val PLACE_LABEL = 32
  * Whether the reader is annotating. It begins with a tool in hand, the one last used in this book
  * or the pen, and ends with the tool put down. What was drawn is kept as it is drawn.
  */
-private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) {
+private class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>, begunByPen: MutableState<Boolean>) {
     var on by now
         private set
 
     /** Whether annotating began with a pen touching the page: then only the pen draws, and fingers read. */
-    var byPen by mutableStateOf(false)
+    var byPen by begunByPen
         private set
 
     fun start() {
