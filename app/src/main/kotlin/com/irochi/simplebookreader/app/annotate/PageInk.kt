@@ -52,6 +52,7 @@ fun PageInk(
     val place = PagePlacement(part)
     val pens = ink.state.pens
     val seat = seatOf(page)
+    seat.place = place
     val across = Across(LocalPagesOnScreen.current, seat)
     val finger = FingerOn(page, place, ink, across)
     seat.linesOf = finger::linesOf
@@ -73,17 +74,18 @@ fun PageInk(
         LineFromBeside(across, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
-        Picking(page, place, ink)
+        Picking(across, place, ink)
     }
 }
 
 /** With the selection tool in hand, where lines are picked out and what is picked on this page is moved. */
 @Composable
-private fun BoxScope.Picking(page: PageIndex, place: PagePlacement, ink: InkLayer) {
+private fun BoxScope.Picking(across: Across, place: PagePlacement, ink: InkLayer) {
+    val page = across.seat.page
     val selection = ink.state.selection
     val picked = selection?.takeIf { it.page == page }
     val beside = selection?.besideOn(page).orEmpty()
-    if (ink.state.tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink, beside))
+    if (ink.state.tool == Tool.SELECT) SelectionArea(SelectionOn(page, place, picked, ink, beside, across))
 }
 
 /** This page's place among the pages on the screen, held for as long as the page is shown. */
@@ -108,6 +110,14 @@ internal class Across(val pages: PagesOnScreen, val seat: PageOnScreen) {
         val line = GrowingLine(seat, tool, spots, pressures).takeIf { tool.drawsLines && spots.isNotEmpty() }
         pages.growing = line
     }
+
+    /**
+     * Where a spot given in this page's pixels lies: on this page, or once the finger has been
+     * carried over the edge, on the page beside. So a tool that works where it touches works on
+     * whatever page it is over.
+     */
+    fun under(spot: Offset, picture: IntSize): SpotOnPage =
+        pages.beside(seat, spot) ?: SpotOnPage(seat.page, seat.place.onPage(spot, picture), seat.place.aspect(picture))
 }
 
 /**
@@ -242,14 +252,15 @@ internal class FingerOn(
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
 
     fun erase(rubbing: Rubbing, picture: IntSize) =
-        actions.eraseAt(page, place.onPage(rubbing.spot, picture), place.aspect(picture), rubbing.starts)
+        across.under(rubbing.spot, picture).let { actions.eraseAt(it.page, it.at, it.aspect, rubbing.starts) }
 
     /** What a tool that works by touching lines does where the finger is: the eraser rubs, the style tool restyles. */
     fun touched(tool: Tool, rubbing: Rubbing, picture: IntSize) {
-        val at = place.onPage(rubbing.spot, picture)
         when (tool) {
             Tool.ERASER -> erase(rubbing, picture)
-            Tool.STYLE -> ink.touchUps?.restyleAt(page, at, place.aspect(picture), rubbing.starts)
+            Tool.STYLE -> across.under(rubbing.spot, picture).let {
+                ink.touchUps?.restyleAt(it.page, it.at, it.aspect, rubbing.starts)
+            }
             else -> Unit
         }
     }

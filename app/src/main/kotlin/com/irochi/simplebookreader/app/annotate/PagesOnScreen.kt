@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.annotation.Shift
 import kotlin.math.roundToInt
 
@@ -28,9 +30,26 @@ internal class PageOnScreen(val page: PageIndex) {
     /** Where the picture lies now, while it is on the screen. */
     val placed: LayoutCoordinates? get() = where?.takeIf { it.isAttached }
 
+    /** How the page lies in its picture: which part of it the picture shows. */
+    var place: PagePlacement = PagePlacement(ContentBounds.WHOLE_PAGE)
+
+    /**
+     * Where a spot lies on this page, when it lies on its picture at all: the spot is given in
+     * the pixels of the page laid out at [from].
+     */
+    fun spotFrom(from: LayoutCoordinates, spot: Offset): SpotOnPage? {
+        val here = placed ?: return null
+        val mine = here.localPositionOf(from, spot)
+        val inside = mine.x in 0f..here.size.width.toFloat() && mine.y in 0f..here.size.height.toFloat()
+        return if (inside) SpotOnPage(page, place.onPage(mine, here.size), place.aspect(here.size)) else null
+    }
+
     /** The lines [tool] leaves on this page of a line given in this page's own pixels, in a picture so large. */
     var linesOf: (Tool, DrawnLine, IntSize) -> List<PageAnnotation> = { _, _, _ -> emptyList() }
 }
+
+/** A spot on a page: the page, the spot in the page's own terms, and the page's width over its height. */
+internal class SpotOnPage(val page: PageIndex, val at: PagePoint, val aspect: Float)
 
 /**
  * The pages now on the screen. A line begun on one of them and carried over others is kept on
@@ -57,6 +76,45 @@ internal class PagesOnScreen {
      * stretches of it that lie on the pages beside follow as far.
      */
     var moving: Shift? by mutableStateOf(null)
+
+    /** The loop the selection tool is drawing just now, in the pixels of the page it began on. */
+    var looping: Pair<PageOnScreen, List<Offset>>? by mutableStateOf(null)
+
+    /** The loop being drawn on another page, as it runs in the pixels of [page]; nothing while none is. */
+    fun loopBeside(page: PageOnScreen): List<Offset> {
+        val (begun, spots) = looping ?: return emptyList()
+        val from = begun.placed
+        val here = page.placed
+        val seen = from != null && here != null && begun !== page
+        return if (seen) spots.map { here.localPositionOf(from, it) } else emptyList()
+    }
+
+    /**
+     * The page a spot lies on once it has left the page a touch began on: an eraser or a loop
+     * carried from one page onto the one beside works there as it did here. Null while the spot
+     * is still on [begun], or on no page at all.
+     */
+    fun beside(begun: PageOnScreen, spot: Offset): SpotOnPage? {
+        val from = begun.placed ?: return null
+        val found = pages.values.mapNotNull { it.spotFrom(from, spot) }
+        val stillHere = found.any { it.page == begun.page }
+        return if (stillHere) null else found.firstOrNull()
+    }
+
+    /**
+     * A path drawn in the pixels of [begun], whose picture is so large, as it runs on every page
+     * on the screen, in each page's own terms: the page it began on first.
+     */
+    fun onEachPage(begun: PageOnScreen, spots: List<Offset>, picture: IntSize): List<Pair<PageIndex, List<PagePoint>>> {
+        val here = begun.page to spots.map { begun.place.onPage(it, picture) }
+        val from = begun.placed ?: return listOf(here)
+        val others = pages.values.filter { it !== begun }.sortedBy { it.page.value }.mapNotNull { other ->
+            other.placed?.let { there ->
+                other.page to spots.map { other.place.onPage(there.localPositionOf(from, it), there.size) }
+            }
+        }
+        return listOf(here) + others
+    }
 
     fun put(page: PageOnScreen) {
         pages[page.page] = page

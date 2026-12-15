@@ -32,6 +32,7 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageBox
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Shift
+import com.irochi.simplebookreader.domain.annotation.boxAround
 import com.irochi.simplebookreader.domain.annotation.moved
 import com.irochi.simplebookreader.domain.annotation.scaled
 
@@ -43,7 +44,13 @@ internal class SelectionOn(
     val ink: InkLayer,
     /** The stretches on this page of strokes picked on another: they are drawn here and follow what is picked. */
     val beside: List<PageAnnotation> = emptyList(),
-)
+    /** This page among those on the screen; without it the loop picks on this page alone. */
+    val across: Across? = null,
+) {
+    /** A path drawn on this page's picture as it runs on every page it may pick on, this page first. */
+    fun onEachPage(path: List<Offset>, picture: IntSize): List<Pair<PageIndex, List<PagePoint>>> =
+        across?.pages?.onEachPage(across.seat, path, picture) ?: listOf(page to path.map { place.onPage(it, picture) })
+}
 
 /** How what is picked is being changed while the finger is still down. */
 internal sealed interface Live {
@@ -109,13 +116,13 @@ internal class SelectionDrag(
         when (val change = live) {
             is Live.Moved -> selecting.change { it.moved(change.by) }
             is Live.Sized -> selecting.change { it.scaled(change.factor, change.anchor) }
-            null -> if (path.size > 2) selecting.select(on.page, drawnLoop())
+            null -> if (path.size > 2) selecting.selectAcross(drawnLoops())
         }
     }
 
-    private fun drawnLoop(): Loop {
-        fun onPage(spot: Offset) = on.place.onPage(spot, picture)
-        return if (boxed) Loop.box(onPage(path.first()), onPage(path.last())) else Loop(path.map(::onPage))
+    /** The loop drawn, on every page on the screen: carried over the edge, it picks on the page beside too. */
+    private fun drawnLoops(): List<Pair<PageIndex, Loop>> = on.onEachPage(path, picture).map { (page, spots) ->
+        page to if (boxed) Loop.box(spots.first(), spots.last()) else Loop(spots)
     }
 
     /** How many times further from the anchor the finger is now than where it took hold. */
@@ -172,6 +179,7 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
                     loop = going.loop
                     live = going.live
                     pages.moving = (going.live as? Live.Moved)?.by
+                    pages.looping = on.across?.seat?.let { it to going.loop }
                 },
                 onEnd = { lifted ->
                     if (lifted) drag?.finish()
@@ -179,6 +187,7 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
                     loop = emptyList()
                     live = null
                     pages.moving = null
+                    pages.looping = null
                 },
             )
         },
@@ -186,6 +195,7 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
         drawPicked(on, live)
         drawBeside(on, pages.moving)
         drawLoop(loop)
+        drawLoop(on.across?.let { pages.loopBeside(it.seat) }.orEmpty())
     }
 }
 
@@ -232,7 +242,10 @@ private fun DrawScope.drawPicked(on: SelectionOn, live: Live?) {
 private fun DrawScope.drawBeside(on: SelectionOn, moving: Shift?) {
     if (on.beside.isEmpty()) return
     val by = on.place.moveOnPicture(moving ?: Shift(0f, 0f), size)
-    translate(by.x, by.y) { on.beside.forEach { draw(it, on.place) } }
+    translate(by.x, by.y) {
+        on.beside.forEach { draw(it, on.place) }
+        boxAround(on.beside)?.let { drawBox(it, on.place, handles = false) }
+    }
 }
 
 /**
