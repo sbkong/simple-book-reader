@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.stylusHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -30,7 +30,7 @@ internal fun Modifier.toolPointer(tool: Tool, pens: Pens): Modifier {
     val glyph = glyphOf(tool, pens)
     val density = LocalDensity.current
     val pointer = remember(glyph, density) { pointerOf(glyph, density) }
-    return pointerHoverIcon(pointer, overrideDescendants = true)
+    return stylusHoverIcon(pointer, overrideDescendants = true)
 }
 
 /** A pointer that is [glyph], with its middle where the pen points. */
