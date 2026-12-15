@@ -716,7 +716,7 @@ class ToolBoxTest {
                 val written = stroke.path?.let { PathParser().parsePathString(it).toNodes().size > 1 } ?: false
                 val complete = wanted?.let { it == stroke.numbers.size } ?: (shaped || written)
                 assertTrue("$glyph ${stroke.kind}", complete)
-                assertEquals("$glyph: a path or numbers, not both", stroke.path == null, stroke.kind !in "VWD")
+                assertEquals("$glyph: a path or numbers, not both", stroke.path == null, stroke.kind !in "VWDU")
                 assertTrue("$glyph stays inside its room", stroke.numbers.all { it in 0f..2f })
             }
         }

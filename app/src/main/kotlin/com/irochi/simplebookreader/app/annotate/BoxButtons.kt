@@ -94,7 +94,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
-            .clip(RoundedCornerShape(CHOSEN_ROUND.dp))
+            .clip(CircleShape)
             .background(back)
             .clickable(enabled = look.enabled, role = Role.Button, onClick = onClick)
             .alpha(if (look.enabled) 1f else FADED)
@@ -138,7 +138,7 @@ private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @
 internal const val BUTTON = 40
 
 /** A tool's picture in the box: large in its button, as in the app the pictures are modelled on. */
-private const val BOX_GLYPH = 30
+private const val BOX_GLYPH = 26
 
 /** How far the plate keeps from the edges of the room and from what floats beside it, in dp. */
 private const val ISLAND_EDGE = 6
@@ -148,7 +148,4 @@ private const val GROUP_GAP = 4
 
 /** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
 private const val CHOSEN = 0.14f
-
-/** The tool in hand stands on a square with round corners. */
-private const val CHOSEN_ROUND = 12
 private const val FADED = 0.38f

@@ -42,85 +42,80 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
  *     V path              the outline of the path
  *     W path              the path filled with the tool's own colour
  *     D path              the outline of the path in dashes
+ *     U path              the path shaded softly
  */
 internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
-    /**
-     * A ballpoint aslant: its cone, its barrel in the pen's own colour with a round end, and the
-     * loop of a line it has just written.
-     */
+    /** A ballpoint aslant: a cone with a round point on a short broad barrel in the pen's colour. */
     PEN(
-        "W M5.34 15.12L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L8.88 18.66z;" +
-            "V M4 20L5.34 15.12L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L8.88 18.66z;V M5.34 15.12L8.88 18.66;" +
-            "V M13.6 20.2c1.6.1 3.1-.7 3.4-2 .3-1.2-.9-1.8-1.6-.8-.8 1.2 0 2.9 1.5 2.8 1.2-.1 2.2-.6 3-1.2",
+        "W M8.45 10.74L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.26 15.55z;" +
+            "V M8.45 10.74L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.26 15.55z;" +
+            "V M8.45 10.74L3.92 18.52Q3.64 20.36 5.48 20.08L13.26 15.55",
     ),
-    /**
-     * A broad marker aslant: a body with a flat end, a collar, and a chisel tip in its own colour.
-     */
+    /** A highlighter aslant: a broad barrel in its colour, a collar, and a chisel tip. */
     HIGHLIGHTER(
-        "W M6.26 14.34L2.73 17.88L7.82 19.58L9.66 17.74z;" +
-            "V M6.76 11.44L13.12 5.08L18.92 10.88L12.56 17.24z;" +
-            "V M7.54 12.22L5.84 13.92L10.08 18.16L11.78 16.46;V M6.26 14.34L2.73 17.88L7.82 19.58L9.66 17.74z",
+        "W M7.67 10.53L12.90 5.30Q14.18 4.02 15.45 5.30L18.70 8.55Q19.98 9.82 18.70 11.10L13.47 16.33z;" +
+            "V M7.67 10.53L12.90 5.30Q14.18 4.02 15.45 5.30L18.70 8.55Q19.98 9.82 18.70 11.10L13.47 16.33z;" +
+            "V M8.45 11.31L6.47 13.29L10.71 17.53L12.69 15.55;V M7.04 13.85L3.22 17.67L8.17 18.94L10.15 16.96",
     ),
     /**
-     * A fountain pen aslant: its nib with shoulders, slit and breather hole, and its barrel in the pen's colour.
+     * A fountain pen aslant: its nib with slit and breather hole, a band, and a short broad barrel in the
+     * pen's colour.
      */
     FOUNTAIN(
-        "W M10.29 10.45L15.24 5.50A2.30 2.30 0 0 1 18.50 8.76L13.55 13.71z;" +
-            "V M4 20L6.90 11.59L10.29 10.45L15.24 5.50A2.30 2.30 0 0 1 18.50 8.76L13.55 13.71L12.41 17.10z;" +
-            "V M10.29 10.45L13.55 13.71;V M4.71 19.29L7.96 16.04;" +
-            "V M8.53 14.06a1 1 0 1 0 1.41 1.41a1 1 0 1 0 -1.41 -1.41",
+        "W M10.01 9.19L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L14.81 13.99z;" +
+            "V M10.01 9.19L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L14.81 13.99z;" +
+            "V M10.01 9.19L8.73 10.46L13.54 15.27L14.81 13.99;" +
+            "V M9.09 10.81L6.05 12.30L3.50 20.50L11.70 17.95L13.19 14.91;V M4.63 19.37L7.18 16.82;" +
+            "V M7.60 15.27a0.80 0.80 0 1 0 1.13 1.13a0.80 0.80 0 1 0 -1.13 -1.13",
     ),
-    /**
-     * A pen aslant with a broad nib cut straight across, and its barrel in the pen's colour.
-     */
+    /** A broad-nibbed pen aslant: the nib straight onto a short broad barrel in the pen's colour. */
     CALLIGRAPHY(
-        "W M7.04 13.42L14.96 5.50A2.50 2.50 0 0 1 18.50 9.04L10.58 16.96z;" +
-            "V M2.16 17.74L6.26 21.84L10.58 16.96L18.50 9.04A2.50 2.50 0 0 0 14.96 5.50L7.04 13.42z;" +
-            "V M7.04 13.42L10.58 16.96;V M4.42 19.58L7.11 16.89",
+        "W M8.73 10.46L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.54 15.27z;" +
+            "V M8.73 10.46L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.54 15.27z;" +
+            "V M8.73 10.46L6.05 12.30L3.50 20.50L11.70 17.95L13.54 15.27;V M4.63 19.37L7.18 16.82;" +
+            "V M7.60 15.27a0.80 0.80 0 1 0 1.13 1.13a0.80 0.80 0 1 0 -1.13 -1.13",
     ),
-    /**
-     * A pencil aslant: its lead in its colour, its wood cut in a curve, and the band of its rubber at the flat end.
-     */
+    /** A pencil aslant: a sharp cone on a short broad barrel in the pencil's colour. */
     PENCIL(
-        "W M4 20L4.58 17.89L6.11 19.42z;V M4 20L5.34 15.12L15.67 4.80L19.20 8.33L8.88 18.66z;" +
-            "V M5.34 15.12Q8.38 15.62 8.88 18.66;V M13.40 7.06L16.94 10.60",
+        "W M8.45 10.74L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.26 15.55z;" +
+            "V M8.45 10.74L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.26 15.55z;" +
+            "V M8.45 10.74L3.64 20.36L13.26 15.55",
     ),
-    /**
-     * A brush aslant: its hairs full of its colour, a ferrule and a thin handle.
-     */
+    /** A brush aslant: a tuft of hairs on a short broad barrel in the brush's colour. */
     BRUSH(
-        "W M4 20C2.59 16.32 5.13 13.78 8.03 13.85L10.15 15.97C10.22 18.87 7.68 21.41 4 20z;" +
-            "V M4 20C2.59 16.32 5.13 13.78 8.03 13.85L10.15 15.97C10.22 18.87 7.68 21.41 4 20z;" +
-            "V M8.03 13.85L9.59 12.29L11.71 14.41L10.15 15.97;" +
-            "V M9.83 12.54L16.76 5.61A1.15 1.15 0 0 1 18.39 7.24L11.46 14.17",
+        "W M8.87 10.32L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.68 15.13z;" +
+            "V M8.87 10.32L14.11 5.09Q15.24 3.95 16.37 5.09L18.91 7.63Q20.05 8.76 18.91 9.89L13.68 15.13z;" +
+            "V M8.31 12.58C4.63 12.58 2.51 16.40 3.50 20.50C6.05 18.52 11.00 18.38 11.42 15.69;" +
+            "V M8.87 10.32L8.31 12.58;V M13.68 15.13L11.42 15.69",
     ),
-    /**
-     * The same marker with a round tip in its own colour.
-     */
+    /** The highlighter with a round tip: a marker. */
     MARKER(
-        "W M6.26 14.34L4.42 16.18A2.4 2.4 0 0 0 7.82 19.58L9.66 17.74z;" +
-            "V M6.76 11.44L13.12 5.08L18.92 10.88L12.56 17.24z;" +
-            "V M7.54 12.22L5.84 13.92L10.08 18.16L11.78 16.46;" +
-            "V M6.26 14.34L4.42 16.18A2.4 2.4 0 0 0 7.82 19.58L9.66 17.74z",
+        "W M7.67 10.53L12.90 5.30Q14.18 4.02 15.45 5.30L18.70 8.55Q19.98 9.82 18.70 11.10L13.47 16.33z;" +
+            "V M7.67 10.53L12.90 5.30Q14.18 4.02 15.45 5.30L18.70 8.55Q19.98 9.82 18.70 11.10L13.47 16.33z;" +
+            "V M8.45 11.31L6.47 13.29L10.71 17.53L12.69 15.55;" +
+            "V M7.04 13.85L4.91 15.97A2.2 2.2 0 0 0 8.03 19.09L10.15 16.96",
     ),
     /** A letter with a band of the highlighter's colour laid across it. */
     TEXT_HIGHLIGHTER(
         "W M4.5 9.5h15a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5" +
             "h-15A1.5 1.5 0 0 1 3 15v-4a1.5 1.5 0 0 1 1.5-1.5z;V M7.5 5.5h9;V M12 5.5v13.5",
     ),
-    /** A block eraser aslant with round corners, its sleeve marked off, on the line it rubs along. */
-    ERASER("V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
-        "V M21 20.5H7;V M8 9l7 7"),
-    /** The eraser on a line in dashes: it takes out only the part of a line it passes over. */
-    ERASER_PART(
-        "V M7 20.5l-3.8-3.8a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5 5a2.2 2.2 0 0 1 0 3.1L12.5 20.5;" +
-            "D M21.5 20.5H7;V M8 9l7 7",
+    /** A block eraser aslant: round at its lower end, its upper part shaded. */
+    ERASER(
+        "U M8.38 9.54L12.62 5.30Q14.04 3.88 15.45 5.30L18.70 8.55Q20.12 9.96 18.70 11.38L14.46 15.62z;" +
+            "V M5.34 12.58A4.3 4.3 0 0 0 11.42 18.66L18.70 11.38Q20.12 9.96 18.70 8.55L15.45 5.30" +
+            "Q14.04 3.88 12.62 5.30z;V M8.38 9.54L14.46 15.62",
     ),
-    /** A round-cornered frame in dashes, and the pointer that picks out what is inside it. */
-    SELECT_BOX("D M10 18H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3;" +
-        "V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
-    /** A round loop in dashes, and the pointer that picks out what is inside it. */
-    SELECT("D M10.6 17.9a7.2 7 0 1 1 7.8-6.3;V M12.3 11.6l8.4 2.6-3.6 1.9-1.7 3.9z"),
+    /** A square with round corners in dashes: what the selection tool drags out when it is set to a frame. */
+    SELECT_BOX(
+        "D M7.2 4.4h9.6a2.8 2.8 0 0 1 2.8 2.8v9.6a2.8 2.8 0 0 1-2.8 2.8H7.2" +
+            "a2.8 2.8 0 0 1-2.8-2.8V7.2a2.8 2.8 0 0 1 2.8-2.8z",
+    ),
+    /** A loop in dashes, round as a cloud: what the selection tool draws when it is set to a free loop. */
+    SELECT(
+        "D M12 4.3c2.1 0 3.6 1.5 4.2 3.8 2.4.6 4.1 2.4 4.1 4.8 0 2.8-2.2 4.7-5 4.7H8.7c-2.8 0-5-1.9-5-4.7" +
+            " 0-2.4 1.7-4.2 4.1-4.8.6-2.3 2.1-3.8 4.2-3.8z",
+    ),
     /** A strip of tape aslant, torn in teeth at both ends. */
     TAPE(
         "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",
@@ -168,8 +163,8 @@ private const val SMALL_STAR =
 private const val ROUND_SQUARE = "V M14.9 13.6h4.2a1.3 1.3 0 0 1 1.3 1.3v4.2a1.3 1.3 0 0 1-1.3 1.3" +
     "h-4.2a1.3 1.3 0 0 1-1.3-1.3v-4.2a1.3 1.3 0 0 1 1.3-1.3z"
 
-/** An arrow that turns back on itself. */
-private const val TURN_BACK = "V M9 14L4 9l5-5;V M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
+/** An arrow to the left on a line that comes up from below round a corner. */
+private const val TURN_BACK = "V M9 13.5L4.5 9 9 4.5;V M4.5 9h13a2 2 0 0 1 2 2v8"
 
 internal val Tool.glyph: Glyph
     get() = when (this) {
@@ -194,12 +189,9 @@ internal fun glyphOf(tool: Tool, pens: Pens): Glyph = when (tool) {
     else -> otherGlyphOf(tool, pens)
 }
 
-/** The eraser that cuts or takes whole lines, the selection tool's frame or loop; any other tool has one picture. */
-private fun otherGlyphOf(tool: Tool, pens: Pens): Glyph = when {
-    tool == Tool.ERASER && pens.eraserCuts -> Glyph.ERASER_PART
-    tool == Tool.SELECT && pens.more.boxSelect -> Glyph.SELECT_BOX
-    else -> tool.glyph
-}
+/** The selection tool's frame or loop; any other tool has one picture. */
+private fun otherGlyphOf(tool: Tool, pens: Pens): Glyph =
+    if (tool == Tool.SELECT && pens.more.boxSelect) Glyph.SELECT_BOX else tool.glyph
 
 private val PEN_GLYPHS = mapOf(
     PenKind.PEN to Glyph.FOUNTAIN,
@@ -226,6 +218,9 @@ internal fun ToolGlyph(
     // A mirrored picture is the same strokes seen from behind.
     Canvas(modifier) { scale(if (glyph.mirrored) -1f else 1f, 1f) { strokes.forEach { draw(it, colors) } } }
 }
+
+/** Draws [glyph] over the whole of what is drawn on, in [colors]. */
+internal fun DrawScope.drawGlyph(glyph: Glyph, colors: GlyphColors) = glyphStrokes(glyph).forEach { draw(it, colors) }
 
 /** One stroke of a picture: its kind, and its numbers or, for a stroke written as a path, the path. */
 internal class GlyphStroke(val kind: Char, val numbers: List<Float>, val closed: Boolean, val path: String? = null)
@@ -261,7 +256,11 @@ private fun DrawScope.drawWritten(kind: Char, written: String, colors: GlyphColo
     val dashes = PathEffect.dashPathEffect(floatArrayOf(DASH_LONG, DASH_GAP)).takeIf { kind == DASHED }
     val outline = StrokeStyle(OUTLINE_WIDE, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashes)
     scale(unit, unit, pivot = Offset.Zero) {
-        if (kind == FILLED) drawPath(path, colors.accent) else drawPath(path, colors.ink, style = outline)
+        when (kind) {
+            FILLED -> drawPath(path, colors.accent)
+            SHADED -> drawPath(path, colors.ink.copy(alpha = SOFT))
+            else -> drawPath(path, colors.ink, style = outline)
+        }
     }
 }
 
@@ -305,8 +304,9 @@ private fun pathThrough(stroke: GlyphStroke, n: List<Float>): Path = Path().appl
 internal const val GLYPH = 24
 
 /** The kinds of stroke that are written as a path, and what each is. */
-private const val PATHS = "VWD"
+private const val PATHS = "VWDU"
 private const val FILLED = 'W'
+private const val SHADED = 'U'
 private const val DASHED = 'D'
 
 /** A written path's square is this many units wide, and its outline this many units thick. */
