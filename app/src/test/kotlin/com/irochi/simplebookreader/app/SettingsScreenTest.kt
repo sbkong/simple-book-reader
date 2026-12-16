@@ -30,6 +30,7 @@ import com.irochi.simplebookreader.app.common.SettingsScreen
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.common.drawsHere
+import com.irochi.simplebookreader.app.common.sampleTextOf
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import org.junit.Assert.assertEquals
@@ -192,6 +193,18 @@ class SettingsScreenTest {
         val sample = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
         // The room round the sample is 16 and the buttons' plate ends 54 down the page.
         assertTrue("clear of the buttons: ${heading.boundsInRoot}", heading.boundsInRoot.top - sample.top > CLEAR)
+    }
+
+    @Test
+    fun theSamplePagesAreTheOpeningOfTheAppsOwnSampleBook() {
+        showAll()
+        compose.onNodeWithText(text(R.string.sample_text_1)).assertExists()
+
+        tab("turn")
+        choose(R.string.turn_none)
+        compose.onNodeWithText(text(R.string.sample_text_2)).assertExists()
+        assertEquals(R.string.sample_text_1, sampleTextOf(1))
+        assertEquals(R.string.sample_text_2, sampleTextOf(2))
     }
 
     @Test

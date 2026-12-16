@@ -291,8 +291,10 @@
     <string name="habit_touch_begins">Touching a page you are reading with the pen starts annotating at once.</string>
     <string name="habit_kept_for_writing">While reading, swiping with the pen does not turn the page.</string>
     <string name="habit_kept_from_back">Swiping in from the edge with the pen does not go back.</string>
-    <string name="sample_heading">Sample page %1$d</string>
-    <string name="sample_line">Page %1$d line %2$d. A line of sample text to read.</string>
+    <!-- The sample pages: the opening of The Nine Cloud Dream (Kim Man-jung, 17th century), retold. -->
+    <string name="sample_heading">The Nine Cloud Dream · %1$d</string>
+    <string name="sample_text_1">There are five famous mountains under heaven: Mount Tai in the east, Mount Hua in the west, Mount Song at the centre, Hengshan in the north and Mount Heng in the south. Of the five, Mount Heng lies farthest from the heart of the land, down where the south ends at the Nine Doubts Mountains. Of its seventy-two peaks, five stand highest — Zhurong, Zigai, Tianzhu, Shilin and Lotus Peak — and they are so often wrapped in cloud that only on a clear day can their whole shape be seen.</string>
+    <string name="sample_text_2">In the days of the Tang, an old monk came from India and built a hermitage beneath Lotus Peak. People called him the Master of the Six Contemplations. When he began to teach, disciples gathered in their hundreds, and among them was a young monk named Seongjin. His face was as fair as snow and his mind as clear as autumn water; at twenty he had already mastered the scriptures. The Master loved him above all the others and meant one day to hand his way down to him.</string>
     <string name="sample_place">3 / 12</string>
     <string name="sample_pen_only">Only the pen draws here now. Try a finger.</string>
     <string name="sample_pen_and_finger">Pen and finger both draw here now.</string>

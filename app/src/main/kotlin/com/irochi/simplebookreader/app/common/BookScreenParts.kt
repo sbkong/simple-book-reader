@@ -82,8 +82,8 @@ fun BookScaffold(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Pinned, the panel stands beside the book and stays: choosing a place in it or
-                // touching the book does not put it away.
-                if (side.pinned) PinnedPanel(Pinning(true, onPin = {}, onClose = side::unpin)) { panel {} }
+                // touching the book does not put it away, and put away it comes back pinned.
+                if (side.beside) PinnedPanel(Pinning(true, onPin = side::unpin, onClose = side::shut)) { panel {} }
                 BookUnderItsButtons(bar, options, content) { side.asked { scope.launch { drawer.open() } } }
             }
         }
