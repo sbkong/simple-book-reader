@@ -122,85 +122,19 @@ fun Modifier.paper(paper: Paper): Modifier = when (paper) {
     Paper.SEPIA -> graphicsLayer { colorFilter = ColorFilter.tint(SEPIA_PAPER, BlendMode.Multiply) }
 }
 
-/** The top-bar button and menu for choosing the look. It is absent where no choice is offered. */
+/**
+ * The top-bar button that opens the settings: a screen of their own, since there are too many of
+ * them for a menu and a menu hides what they change. It is absent where no choice is offered.
+ */
 @Composable
 fun ThemeMenu() {
-    val choice = LocalThemeChoice.current ?: return
-    var open by remember { mutableStateOf(false) }
-    var licenses by remember { mutableStateOf(false) }
+    if (LocalThemeChoice.current == null) return
+    var open by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
         Icon(LineIcons.Settings, stringResource(R.string.theme_menu))
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        THEMES.forEach { (theme, label) ->
-            MenuChoice(label, checked = choice.theme == theme) {
-                open = false
-                choice.onChoose(theme)
-            }
-        }
-        TurnChoices { open = false }
-        FullScreenSwitch { open = false }
-        BarStrengths()
-        PenSwitch { open = false }
-        HorizontalDivider()
-        MenuChoice(R.string.licenses_title) {
-            open = false
-            licenses = true
-        }
-    }
-    if (licenses) LicensesDialog { licenses = false }
+    if (open) SettingsScreen { open = false }
 }
-
-/** How pages are turned, for every book. Absent where no choice is offered. */
-@Composable
-private fun TurnChoices(onChosen: () -> Unit) {
-    val choice = LocalTurnChoice.current ?: return
-    HorizontalDivider()
-    TURNS.forEach { (effect, label) ->
-        MenuChoice(label, checked = choice.effect == effect) {
-            onChosen()
-            choice.onChoose(effect)
-        }
-    }
-}
-
-/** Gives the app the whole screen, or gives the device its bars back. Absent where no choice is offered. */
-@Composable
-private fun FullScreenSwitch(onChosen: () -> Unit) {
-    val choice = LocalFullScreenChoice.current ?: return
-    HorizontalDivider()
-    MenuChoice(R.string.full_screen, checked = choice.on) {
-        onChosen()
-        choice.onChoose(!choice.on)
-    }
-}
-
-/** The ways of the pen, each to take up or drop. Absent where no choice is offered. */
-@Composable
-private fun PenSwitch(onChosen: () -> Unit) {
-    val choice = LocalPenChoice.current ?: return
-    HorizontalDivider()
-    PenHabit.entries.forEach { habit ->
-        MenuChoice(habit.label, checked = habit in choice.chosen) {
-            onChosen()
-            choice.onChoose(habit, habit !in choice.chosen)
-        }
-    }
-}
-
-private val TURNS = listOf(
-    TurnEffect.FLIP to R.string.turn_flip,
-    TurnEffect.SLIDE to R.string.turn_slide,
-    TurnEffect.FADE to R.string.turn_fade,
-    TurnEffect.NONE to R.string.turn_none,
-)
-
-private val THEMES = listOf(
-    ReaderTheme.SYSTEM to R.string.theme_system,
-    ReaderTheme.LIGHT to R.string.theme_light,
-    ReaderTheme.DARK to R.string.theme_dark,
-    ReaderTheme.SEPIA to R.string.theme_sepia,
-)
 
 private const val SEPIA_PAPER_ARGB = 0xFFF4ECD8
 private const val SEPIA_SHADE_ARGB = 0xFFEADFC6

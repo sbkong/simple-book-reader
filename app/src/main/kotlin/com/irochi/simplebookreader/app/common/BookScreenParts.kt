@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,31 +59,55 @@ fun BookScaffold(
     options: @Composable RowScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val panel = rememberDrawerState(DrawerValue.Closed)
+    val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val closePanel: () -> Unit = { scope.launch { panel.close() } }
+    val side = remember { SidePanel() }
+    val closePanel: () -> Unit = { scope.launch { drawer.close() } }
     // Back closes the side panel first, then the book.
-    BackHandler(onBack = if (panel.isOpen) closePanel else bar.onClose)
+    BackHandler(onBack = if (drawer.isOpen) closePanel else bar.onClose)
     ModalNavigationDrawer(
-        drawerState = panel,
+        drawerState = drawer,
         // Only an open panel answers swipes, so swiping from the edge still turns pages.
-        gesturesEnabled = panel.isOpen,
+        gesturesEnabled = drawer.isOpen,
         // The panel begins under whatever floats along the top, the row of open books for one: its
         // own tabs must not lie behind it.
-        drawerContent = { ModalDrawerSheet(Modifier.padding(top = LocalFloatTop.current)) { panel(closePanel) } },
+        drawerContent = {
+            ModalDrawerSheet(Modifier.padding(top = LocalFloatTop.current)) {
+                val pinning = Pinning(false, onPin = { side.pin(closePanel) }, onClose = closePanel)
+                // While the panel is pinned beside the book, this one, out of sight, holds nothing.
+                if (!side.pinned) PanelWithPin(pinning) { panel(closePanel) }
+            }
+        },
     ) {
-        // The book has the whole screen at all times. Its buttons float over it, so showing them
-        // or putting them away never moves or resizes what is being read.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-                val clear = LocalFloatTop.current + if (bar.shown) FLOATING_ROW.dp else 0.dp
-                val gap = remember { TopGap() }
-                CompositionLocalProvider(LocalClearTop provides clear, LocalTopGap provides gap) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
-                }
-                if (bar.shown) TopBar(bar, gap, options) { scope.launch { panel.open() } }
+            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                // Pinned, the panel stands beside the book and stays: choosing a place in it or
+                // touching the book does not put it away.
+                if (side.pinned) PinnedPanel(Pinning(true, onPin = {}, onClose = side::unpin)) { panel {} }
+                BookUnderItsButtons(bar, options, content) { side.asked { scope.launch { drawer.open() } } }
             }
         }
+    }
+}
+
+/**
+ * The book with its buttons floating over it. Its buttons never move or resize what is being
+ * read, whether they are shown or put away; only a panel pinned beside it takes room from it.
+ */
+@Composable
+private fun RowScope.BookUnderItsButtons(
+    bar: BookBar,
+    options: @Composable RowScope.() -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+    onPanel: () -> Unit,
+) {
+    Box(Modifier.weight(1f).fillMaxHeight()) {
+        val clear = LocalFloatTop.current + if (bar.shown) FLOATING_ROW.dp else 0.dp
+        val gap = remember { TopGap() }
+        CompositionLocalProvider(LocalClearTop provides clear, LocalTopGap provides gap) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
+        }
+        if (bar.shown) TopBar(bar, gap, options, onPanel)
     }
 }
 
