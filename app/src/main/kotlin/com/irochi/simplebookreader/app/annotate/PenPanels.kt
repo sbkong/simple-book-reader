@@ -13,11 +13,12 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 /** The panel of each tool that has one: a few rows, from top to bottom. Every choice is kept for every book. */
 internal val PANELS: Map<Tool, List<@Composable (Setting) -> Unit>> = mapOf(
     Tool.PEN to listOf(
-        { PensTop(LineFamily.PEN, it) }, { PenSize(it) }, { PenLines(it) }, { PenSwitches(it) },
-        { PenColors(it) },
+        { PensTop(LineFamily.PEN, it) }, { TrialSheet(LineFamily.PEN, it) }, { PenSize(it) }, { PenLines(it) },
+        { PenSwitches(it) }, { PenColors(it) },
     ),
     Tool.HIGHLIGHTER to listOf(
-        { PensTop(LineFamily.MARKER, it) }, { MarkerSize(it) }, { MarkerSwitches(it) }, { MarkerColors(it) },
+        { PensTop(LineFamily.MARKER, it) }, { TrialSheet(LineFamily.MARKER, it) }, { MarkerSize(it) },
+        { MarkerSwitches(it) }, { MarkerColors(it) },
     ),
     Tool.ERASER to listOf({ EraserTop(it) }, { EraserKinds(it) }, { EraserAll(it) }),
     Tool.SELECT to listOf({ SelectTop(it) }, { SelectPartly(it) }, { SelectAll(it) }),

@@ -179,6 +179,8 @@ object AnnotateTags {
     const val DELETE = "annotate-delete"
     const val PASTE = "annotate-paste"
     const val PASTE_AWAY = "annotate-paste-away"
+    const val TRIAL_SHEET = "annotate-trial-sheet"
+    const val TRIAL_CLEAR = "annotate-trial-clear"
     const val SELECTION_AREA = "annotate-selection-area"
 
     const val SETTINGS = "annotate-settings"

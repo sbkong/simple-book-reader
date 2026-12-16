@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
@@ -66,6 +67,15 @@ internal class SpotOnPage(val page: PageIndex, val at: PagePoint, val aspect: Fl
  */
 internal class PagesOnScreen {
     private val pages = mutableMapOf<PageIndex, PageOnScreen>()
+
+    /** How wide and how tall a whole page is on the screen just now, in pixels; null while none is laid out. */
+    val pageSize: Size?
+        get() = pages.values.firstNotNullOfOrNull { seat ->
+            seat.placed?.size?.takeIf { it.width > 0 && it.height > 0 }?.let { picture ->
+                val wide = seat.place.pageWidth(picture)
+                Size(wide, wide / seat.place.aspect(picture))
+            }
+        }
 
     /** The line being drawn just now, if one is: every page it runs over shows its share of it at once. */
     var growing: GrowingLine? by mutableStateOf(null)

@@ -223,6 +223,8 @@
     <string name="selection_delete">삭제</string>
     <string name="selection_paste">붙여넣기</string>
     <string name="selection_paste_away">붙여넣기 닫기</string>
+    <string name="trial_sheet">여기에 써 보세요</string>
+    <string name="trial_clear">연습 종이 지우기</string>
     <string name="quick_color">빠른 색상</string>
     <string name="settings_close">설정 닫기</string>
     <string name="palette_no_recent">최근에 사용한 색상이 없어요</string>

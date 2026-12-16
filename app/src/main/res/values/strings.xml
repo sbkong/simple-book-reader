@@ -233,6 +233,8 @@
     <string name="selection_delete">Delete</string>
     <string name="selection_paste">Paste</string>
     <string name="selection_paste_away">Dismiss paste</string>
+    <string name="trial_sheet">Try the pen here</string>
+    <string name="trial_clear">Clear the trial sheet</string>
     <string name="quick_color">Quick colour</string>
     <string name="settings_close">Close settings</string>
     <string name="palette_no_recent">No colours picked yet</string>

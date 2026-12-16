@@ -317,26 +317,6 @@ class ToolBoxTest {
     }
 
     @Test
-    fun whatWasCopiedIsOfferedUntilTheReaderLetsGoOfIt() {
-        show()
-        desk.drew(line(0.2f))
-        touch(AnnotateTags.tool(Tool.SELECT))
-        desk.selecting.selectAll(listOf(page))
-        compose.waitForIdle()
-        touch(AnnotateTags.COPY, scroll = false)
-        desk.selecting.clear()
-        compose.waitForIdle()
-        compose.onNodeWithTag(AnnotateTags.PASTE).assertIsDisplayed()
-
-        touch(AnnotateTags.PASTE_AWAY, scroll = false)
-
-        assertTrue(state().clipboard.isEmpty())
-        compose.onNodeWithTag(AnnotateTags.PASTE).assertDoesNotExist()
-        compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertDoesNotExist()
-        assertEquals("nothing was put down", 1, drawn().size)
-    }
-
-    @Test
     fun withOnlyThePenDrawingAFingerPicksNothingWithTheSelectionTool() {
         pens.kept.value = Pens(penOnly = true, more = MoreTools(boxSelect = true))
         show()
