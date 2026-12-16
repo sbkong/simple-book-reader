@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,8 +73,10 @@ internal class SelectionDrag(
     private val picture: IntSize,
     private val reach: Float,
     start: Offset,
+    /** The pen's button was held as it touched: the loop takes away from what is picked, and never moves it. */
+    private val takesAway: Boolean = false,
 ) {
-    private val held: Held? = on.held(picture)
+    private val held: Held? = on.held(picture).takeUnless { takesAway }
     private val anchor: Offset? = held?.takeIf { it.resizes }?.let { cornerAcrossFrom(start, it.frame) }
     private val moves = anchor == null && held != null && nearBox(start, held.frame)
     private val boxed = on.ink.state.pens.more.boxSelect
@@ -110,10 +114,11 @@ internal class SelectionDrag(
         val selecting = on.ink.selecting ?: return
         val made = live
         val was = on.picked
-        if (made != null && was != null) {
-            selecting.becomes(was, made.lines)
-        } else if (path.size > 2) {
-            selecting.selectAcross(drawnLoops())
+        when {
+            made != null && was != null -> selecting.becomes(was, made.lines)
+            path.size <= 2 -> Unit
+            takesAway -> selecting.unpickAcross(drawnLoops())
+            else -> selecting.selectAcross(drawnLoops())
         }
     }
 
@@ -164,11 +169,16 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
     Canvas(
         area.pointerInput(on.page, on.picked, boxed) {
             var drag: SelectionDrag? = null
+            var takesAway = false
             trackFinger(
                 // With only the pen drawing, a finger picks nothing: it is left to turn and enlarge the pages.
-                takes = { now.ink.works(it.type) },
+                takes = {
+                    takesAway = it.type == PointerType.Stylus && currentEvent.buttons.isPrimaryPressed
+                    now.ink.works(it.type)
+                },
                 onMove = { spot ->
-                    val going = drag?.also { it.to(spot) } ?: SelectionDrag(on, size, HANDLE_REACH.dp.toPx(), spot)
+                    val going = drag?.also { it.to(spot) }
+                        ?: SelectionDrag(on, size, HANDLE_REACH.dp.toPx(), spot, takesAway)
                     drag = going
                     loop = going.loop
                     pages.reshaping = going.live

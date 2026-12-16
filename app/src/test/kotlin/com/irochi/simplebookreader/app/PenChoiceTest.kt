@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -103,9 +104,16 @@ class PenChoiceTest {
         compose.waitForIdle()
     }
 
+    /**
+     * Draws a line across the page. While a panel is open the first touch on the page only shuts
+     * it, and is kept from the page; the line is drawn with the next.
+     */
     private fun draw() {
-        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
-        compose.waitForIdle()
+        val shuts = compose.onAllNodesWithTag(AnnotateTags.SETTINGS).fetchSemanticsNodes().isNotEmpty()
+        repeat(if (shuts) 2 else 1) {
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+        }
     }
 
     private fun lastStroke() = (checkNotNull(desk).state.value.drafts.pending.last() as PageAnnotation.Ink).stroke

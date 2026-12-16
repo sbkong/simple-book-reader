@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app.annotate
 
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.Drafts
 import com.irochi.simplebookreader.domain.annotation.Eraser
 import com.irochi.simplebookreader.domain.annotation.Loop
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
@@ -104,6 +105,29 @@ class SelectionDesk internal constructor(
         }
     }
 }
+
+/**
+ * Takes away from what is picked whatever a loop goes round, given as the loop runs on each page:
+ * the rest stays picked. A stroke is taken away whole, as it is picked whole. Nothing happens
+ * while nothing is picked.
+ */
+internal fun SelectionDesk.unpickAcross(loops: List<Pair<PageIndex, Loop>>) = core.inTurn {
+    val was = state.value.selection
+    if (was != null) {
+        val partly = state.value.pens.more.partly
+        val round = loops.mapNotNull { (page, loop) -> pickedOn(page) { loop.picks(it, partly) } }
+        state.update { now -> now.copy(selection = was.without(round.flatMap { it.all })) }
+    }
+}
+
+/**
+ * The reader has turned to other pages. What was picked belongs to the pages it was picked on,
+ * and is let go of; the steps taken belong to them too, and are forgotten, since taking one back
+ * would change a page that is no longer in front of the reader. What is drawn stays as it is,
+ * and so does what was copied.
+ */
+fun SelectionDesk.pagesTurned() =
+    core.state.update { it.copy(drafts = Drafts.waiting(it.drafts.pending), selection = null) }
 
 /** Lets go of what was copied: there is nothing to put down any more. */
 internal fun SelectionDesk.forget() = core.state.update { it.copy(clipboard = emptyList()) }

@@ -180,6 +180,7 @@ object AnnotateTags {
     const val PASTE = "annotate-paste"
     const val PASTE_AWAY = "annotate-paste-away"
     const val TRIAL_SHEET = "annotate-trial-sheet"
+    const val KEPT_FROM_PAGE = "annotate-kept-from-page"
     const val TRIAL_CLEAR = "annotate-trial-clear"
     const val SELECTION_AREA = "annotate-selection-area"
 
