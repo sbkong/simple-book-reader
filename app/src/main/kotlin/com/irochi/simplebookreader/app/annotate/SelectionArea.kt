@@ -8,6 +8,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -27,7 +28,7 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.Loop
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
-import com.irochi.simplebookreader.domain.annotation.boxAround
+import com.irochi.simplebookreader.domain.annotation.boxAsDrawn
 import kotlin.math.roundToInt
 
 /** What the selection tool works with on one page: the page among those on the screen, what is picked, and the desk. */
@@ -72,8 +73,8 @@ internal class SelectionDrag(
     start: Offset,
 ) {
     private val held: Held? = on.held(picture)
-    private val anchor: Offset? = held?.takeIf { it.resizes }?.let { cornerAcrossFrom(start, it.box) }
-    private val moves = anchor == null && held != null && nearBox(start, held.box)
+    private val anchor: Offset? = held?.takeIf { it.resizes }?.let { cornerAcrossFrom(start, it.frame) }
+    private val moves = anchor == null && held != null && nearBox(start, held.frame)
     private val boxed = on.ink.state.pens.more.boxSelect
 
     /** Where the finger has been. */
@@ -155,6 +156,8 @@ internal fun rectangle(from: Offset, to: Offset): List<Offset> =
 internal fun BoxScope.SelectionArea(on: SelectionOn) {
     var loop by remember { mutableStateOf(emptyList<Offset>()) }
     val boxed = on.ink.state.pens.more.boxSelect
+    // The reader's choice as it is when the touch lands, not as it was when this page was first touched.
+    val now by rememberUpdatedState(on)
     val telling = tellWhereTheBoxIs(on)
     val pages = on.across.pages
     val area = Modifier.matchParentSize().testTag(AnnotateTags.SELECTION_AREA).then(telling)
@@ -162,6 +165,8 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
         area.pointerInput(on.page, on.picked, boxed) {
             var drag: SelectionDrag? = null
             trackFinger(
+                // With only the pen drawing, a finger picks nothing: it is left to turn and enlarge the pages.
+                takes = { now.ink.works(it.type) },
                 onMove = { spot ->
                     val going = drag?.also { it.to(spot) } ?: SelectionDrag(on, size, HANDLE_REACH.dp.toPx(), spot)
                     drag = going
@@ -207,7 +212,7 @@ private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
 /** The box as it stands on screen, from where the page's picture is laid out; null when this page has none to tell. */
 private fun boxOnScreen(on: SelectionOn, page: LayoutCoordinates): Rect? {
     val tells = page.isAttached && on.picked?.page == on.page
-    val box = if (tells) on.held(page.size)?.box else null
+    val box = if (tells) on.held(page.size)?.frame else null
     return box?.let { Rect(page.localToRoot(it.topLeft), page.localToRoot(it.bottomRight)) }
 }
 
@@ -226,7 +231,7 @@ private fun DrawScope.drawReshaped(on: SelectionOn, made: Reshaped) {
 private fun DrawScope.drawStill(on: SelectionOn) {
     on.still.forEach { draw(it, on.place) }
     val held = on.held(IntSize(size.width.roundToInt(), size.height.roundToInt()))
-    val box = held?.box ?: boxAround(on.still)?.let { on.place.onPicture(it, size) }
+    val box = held?.frame ?: boxAsDrawn(on.still, on.place.aspect(size))?.let { on.place.onPicture(it, size) }
     box?.let { drawBox(it, handles = held?.resizes == true) }
 }
 

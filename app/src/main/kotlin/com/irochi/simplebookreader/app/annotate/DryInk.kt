@@ -42,8 +42,9 @@ internal class Dry(
     val place: PagePlacement get() = PagePlacement(part)
 }
 
+/** [marking] is the text the text highlighter would mark if it lifted now, drawn as it will be kept. */
 @Composable
-internal fun BoxScope.DryInk(dry: Dry) {
+internal fun BoxScope.DryInk(dry: Dry, marking: PageAnnotation? = null) {
     var room by remember { mutableStateOf(IntSize.Zero) }
     val paper = LocalPaper.current
     val shown = remember(dry.waiting, paper) { asMarkedOn(paper, dry.waiting) }
@@ -52,6 +53,7 @@ internal fun BoxScope.DryInk(dry: Dry) {
     val kept by inkPictureOf(wanted, dry.part)
     Canvas(Modifier.matchParentSize().onSizeChanged { room = it }) {
         drawKept(kept, wanted)
+        asMarkedOn(paper, listOfNotNull(marking)).forEach { draw(it, dry.place) }
         drawLive(dry.live?.let { LiveLine(it.spots, it.tool, paper) }, dry.linesOf, dry.place)
     }
 }

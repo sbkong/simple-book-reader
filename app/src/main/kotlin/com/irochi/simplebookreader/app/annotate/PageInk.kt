@@ -4,7 +4,6 @@ import com.irochi.simplebookreader.domain.annotation.asOneStroke
 import java.util.UUID
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -48,6 +47,7 @@ fun PageInk(
     dry: Boolean = true,
 ) {
     var live by remember { mutableStateOf(emptyList<Offset>()) }
+    var picture by remember { mutableStateOf(IntSize.Zero) }
     val tool = ink.state.tool
     val place = PagePlacement(part)
     val pens = ink.state.pens
@@ -67,9 +67,12 @@ fun PageInk(
     val taps = Modifier.tapeTaps(active = tool == Tool.NONE, where = Triple(page, part, drawn), finger = finger)
     // First in line, so that it stays as it is while the others come and go with the tool: it is
     // in the middle of following the pen when the tool comes into hand.
-    val first = modifier.onGloballyPositioned { seat.where = it }.penBegins(page to part, beginning, begun)
+    val seen = modifier.onGloballyPositioned { seat.where = it }.onSizeChanged { picture = it }
+    val first = seen.penBegins(page to part, beginning, begun)
+    val marking = textBeingMarked(tool, live, finger, picture)
     Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps).toolPointer(tool, pens)) {
-        DryInk(Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf))
+        val lines = Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf)
+        DryInk(lines, marking)
         BegunLine(begun.value, beginning, place)
         LineFromBeside(across, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
@@ -151,9 +154,6 @@ private class Hands(private val tool: Tool, val wet: WetInk?) {
     fun ordinaryLine(live: List<Offset>): LiveLine? = when {
         wet != null -> null
         tool.drawsLines -> LiveLine(live, tool)
-        // What is being marked is shown, while the pen moves, as a highlighter's line from where it
-        // landed to where it is; the letters between are marked once it lifts.
-        tool == Tool.TEXT_HIGHLIGHTER && live.size > 1 -> LiveLine(listOf(live.first(), live.last()), Tool.HIGHLIGHTER)
         else -> null
     }
 }
@@ -196,7 +196,7 @@ private fun BoxScope.FingerArea(
         Modifier.matchParentSize().pointerInput(tool, where) {
             when (tool) {
                 Tool.NONE -> Unit
-                Tool.NOTE -> detectTapGestures { now.pinNote(it, size) }
+                Tool.NOTE -> tapsOf(takes = { now.draws(it.type) }) { now.pinNote(it, size) }
                 else -> trackFinger(
                     takes = { now.draws(it.type) },
                     onMove = { spot ->
@@ -223,16 +223,16 @@ internal val Tool.drawsLines: Boolean get() = this == Tool.PEN || this == Tool.H
 
 /** Turns what a finger does on one page's picture into requests about that page. */
 internal class FingerOn(
-    private val page: PageIndex,
-    private val place: PagePlacement,
-    private val ink: InkLayer,
+    val page: PageIndex,
+    val place: PagePlacement,
+    val ink: InkLayer,
     val across: Across,
 ) {
     val pens: Pens = ink.state.pens
     private val actions = ink.actions
 
     /** Only a pen draws: the reader set it so, or annotating began with the pen and fingers are left to turn pages. */
-    val penAlone: Boolean get() = pens.penOnly || ink.pen.writesAlone
+    val penAlone: Boolean get() = ink.penAlone
 
     /**
      * Whether a touch of this kind draws: any does, unless only a pen may. With a tool that lays a
@@ -242,7 +242,7 @@ internal class FingerOn(
     fun draws(touch: PointerType): Boolean {
         val pen = touch == PointerType.Stylus || touch == PointerType.Eraser
         val resting = ink.state.tool.drawsLines && ink.pen.restsAsHand(pen)
-        return (pen || !penAlone) && !resting
+        return ink.works(touch) && !resting
     }
 
     fun pinNote(spot: Offset, picture: IntSize) = actions.askNote(page, place.onPage(spot, picture))
@@ -289,8 +289,8 @@ internal class FingerOn(
 
     /** The text highlighter marks the text between where it landed and where it lifted, on this page. */
     private fun markText(drawn: DrawnLine, picture: IntSize) {
-        val onPage = partsInside(drawn, picture).firstOrNull()?.spots?.map { place.onPage(it, picture) }.orEmpty()
-        if (onPage.size >= 2) actions.markTextAlong(page, thinned(onPage))
+        val along = textLine(drawn.spots, picture)
+        if (along.isNotEmpty()) actions.markTextAlong(page, along)
     }
 
     /** One line is drawn; the lines a stroke left on several pages are drawn together, and taken back together. */
@@ -317,14 +317,19 @@ internal class FingerOn(
         }
 }
 
-/** No more than [MOST_LOOKED_UP] of the points, evenly taken, with the first and the last among them. */
-private fun thinned(points: List<PagePoint>): List<PagePoint> {
-    val step = (points.size + MOST_LOOKED_UP - 1) / MOST_LOOKED_UP
-    return points.filterIndexed { index, _ -> index % step == 0 || index == points.lastIndex }
+/** A touch that comes down and lifts again in the same place, if it [takes] the touch: a tap, told [onTap]. */
+private suspend fun PointerInputScope.tapsOf(takes: (PointerInputChange) -> Boolean, onTap: (Offset) -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        if (takes(down)) {
+            down.consume()
+            waitForUpOrCancellation()?.let { up ->
+                up.consume()
+                onTap(up.position)
+            }
+        }
+    }
 }
-
-/** Looking a point up in the book's text takes a moment; a line is looked up at no more points than this. */
-private const val MOST_LOOKED_UP = 48
 
 /**
  * Follows one finger from the moment it touches until it lifts. The first spot is where it lands,

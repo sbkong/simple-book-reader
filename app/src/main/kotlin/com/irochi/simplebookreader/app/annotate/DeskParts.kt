@@ -25,7 +25,7 @@ import java.util.UUID
  * step to undo. The file's own lines among those picked become the reader's when they are changed.
  */
 class SelectionDesk internal constructor(
-    private val core: DeskCore,
+    internal val core: DeskCore,
     private val named: () -> String = { UUID.randomUUID().toString() },
 ) {
     /** Picks the lines on [page] that [loop] goes round; the setting says whether a line partly inside counts. */
@@ -104,6 +104,9 @@ class SelectionDesk internal constructor(
         }
     }
 }
+
+/** Lets go of what was copied: there is nothing to put down any more. */
+internal fun SelectionDesk.forget() = core.state.update { it.copy(clipboard = emptyList()) }
 
 /**
  * What was picked on several pages as one selection, held on the first of them; null when nothing

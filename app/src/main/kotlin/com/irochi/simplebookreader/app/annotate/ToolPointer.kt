@@ -2,7 +2,10 @@ package com.irochi.simplebookreader.app.annotate
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -11,7 +14,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.stylusHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -22,15 +29,47 @@ import com.irochi.simplebookreader.domain.annotation.Pens
 /**
  * Where a pen is held just over the page with the eraser or the selection tool in hand, the
  * device shows that tool's picture in place of its own pointer, as Samsung Notes does: the eraser,
- * or the loop or the frame the selection tool is set to. With any other tool nothing is changed.
+ * or the loop or the frame the selection tool is set to. With any other tool nothing is changed,
+ * but for this: a pen held with its side button pressed, or turned to its eraser end, would rub
+ * out if it touched, whatever tool is in hand, and so it shows the eraser.
  */
 @Composable
 internal fun Modifier.toolPointer(tool: Tool, pens: Pens): Modifier {
-    if (tool != Tool.ERASER && tool != Tool.SELECT) return this
-    val glyph = glyphOf(tool, pens)
+    var rubs by remember { mutableStateOf(false) }
+    val shown = toolPointedWith(tool, rubs)
     val density = LocalDensity.current
-    val pointer = remember(glyph, density) { pointerOf(glyph, density) }
-    return stylusHoverIcon(pointer, overrideDescendants = true)
+    val pointer = remember(shown, pens, density) { shown?.let { pointerOf(glyphOf(it, pens), density) } }
+    val watched = if (tool == Tool.NONE) this else penWatched { rubs = it }
+    return if (pointer == null) watched else watched.stylusHoverIcon(pointer, overrideDescendants = true)
+}
+
+/** The tool whose picture a pen over the page shows; null when the device's own pointer is left as it is. */
+internal fun toolPointedWith(inHand: Tool, penRubs: Boolean): Tool? = when {
+    inHand == Tool.NONE -> null
+    penRubs -> Tool.ERASER
+    inHand == Tool.ERASER || inHand == Tool.SELECT -> inHand
+    else -> null
+}
+
+/** Tells [onSeen], whenever a pen moves over this or on it, whether that pen would rub out. */
+private fun Modifier.penWatched(onSeen: (rubs: Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            // Only looked at, before anyone else and without keeping it: the touch goes on to whoever takes it.
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            penRubs(event.changes.map { it.type }, event.buttons.isPrimaryPressed)?.let(onSeen)
+        }
+    }
+}
+
+/**
+ * Whether the pen among these touches would rub out: it is turned to its eraser end, or its side
+ * button is held. Null when no pen is among them, which says nothing about the pen.
+ */
+internal fun penRubs(touches: List<PointerType>, buttonHeld: Boolean): Boolean? = when {
+    PointerType.Eraser in touches -> true
+    PointerType.Stylus in touches -> buttonHeld
+    else -> null
 }
 
 /** A pointer that is [glyph], with its middle where the pen points. */

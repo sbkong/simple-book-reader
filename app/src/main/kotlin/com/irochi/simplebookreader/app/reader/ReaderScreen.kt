@@ -79,6 +79,7 @@ import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
 import com.irochi.simplebookreader.domain.annotation.throughout
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
+import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.entryBeingRead
 import kotlinx.coroutines.CoroutineScope
@@ -337,10 +338,13 @@ private fun inkActions(
     /** The text the line ran over is looked up in the book, then marked. Off the text, nothing happens. */
     override fun markTextAlong(page: PageIndex, along: List<PagePoint>) {
         scope.launch {
-            val boxes = pages.textBoxesBetween(page, along.first(), along.last(), along.drop(1).dropLast(1))
+            val boxes = textAlong(page, along)
             if (boxes.isNotEmpty()) desk.drew(PageAnnotation.Highlight(page, boxes, desk.state.value.pens.markerInk))
         }
     }
+
+    override suspend fun textAlong(page: PageIndex, along: List<PagePoint>): List<ContentBounds> =
+        pages.textBoxesBetween(page, along.first(), along.last(), along.drop(1).dropLast(1))
 
     override fun askNote(page: PageIndex, at: PagePoint) = askNote(page, at)
 }

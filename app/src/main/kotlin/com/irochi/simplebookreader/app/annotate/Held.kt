@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageBox
+import com.irochi.simplebookreader.domain.annotation.boxAsDrawn
 import com.irochi.simplebookreader.domain.annotation.moved
 import com.irochi.simplebookreader.domain.annotation.scaled
 import java.util.UUID
@@ -15,25 +16,41 @@ import java.util.UUID
  * lifted now, on whatever pages they have come to lie, and the [box] around them in the pixels of
  * the page [from]. Every page shows its share of it while the finger is down.
  */
-internal class Reshaped(val from: PageOnScreen, val lines: List<PageAnnotation>, val box: Rect, val resizes: Boolean) {
-    /** The box in the pixels of [page]; null while either page is not laid out. */
+internal class Reshaped(
+    val from: PageOnScreen,
+    val lines: List<PageAnnotation>,
+    val box: Rect,
+    val resizes: Boolean,
+    /** The frame shown around them, as thick as they are drawn; see [Held.frame]. */
+    val frame: Rect = box,
+) {
+    /** The frame in the pixels of [page]; null while either page is not laid out. */
     fun boxSeenFrom(page: PageOnScreen): Rect? {
         val here = page.placed
         val there = from.placed
         return if (here == null || there == null) {
             null
         } else {
-            Rect(here.localPositionOf(there, box.topLeft), here.localPositionOf(there, box.bottomRight))
+            Rect(here.localPositionOf(there, frame.topLeft), here.localPositionOf(there, frame.bottomRight))
         }
     }
 }
 
 private fun aNewName(): String = UUID.randomUUID().toString()
 
+/** The rectangle with its corners put where [place] says. */
+private fun Rect.placed(place: (Offset) -> Offset): Rect = Rect(place(topLeft), place(bottomRight))
+
 /** What is picked, as a finger on one page can take hold of it. */
 internal interface Held {
-    /** The box around it, in that page's pixels. */
+    /** The box around the middles of its lines, in that page's pixels: what it is moved and resized by. */
     val box: Rect
+
+    /**
+     * The frame shown around it and taken hold of: round the lines as thick as they are drawn, so
+     * that a broad tape is seen to be picked whole.
+     */
+    val frame: Rect
 
     /** Whether the box has corners to make it larger or smaller by. */
     val resizes: Boolean
@@ -58,22 +75,26 @@ internal class HeldOnGround private constructor(
 ) : Held {
     override val resizes: Boolean get() = true
 
+    override val frame: Rect by lazy { ground.frameAround(picked.all) ?: box }
+
     private val strokes by lazy { ground.strokesOf(picked.all).orEmpty() }
 
     override fun moved(by: Offset): Reshaped {
         val within = ground.shiftWithin(box, by)
-        return made(box.translate(within), grown = 1f) { it + within }
+        return made(Rect(box.topLeft, box.bottomRight), grown = 1f) { it + within }
     }
 
     override fun sized(factor: Float, anchor: Offset): Reshaped {
         val grown = ground.scaleWithin(box, anchor, factor)
         fun place(spot: Offset) = anchor + (spot - anchor) * grown
-        return made(Rect(place(box.topLeft), place(box.bottomRight)), grown, ::place)
+        return made(box, grown, ::place)
     }
 
-    private fun made(box: Rect, grown: Float, place: (Offset) -> Offset): Reshaped {
+    /** What is picked with every spot of it put where [place] says, and its box and frame with it. */
+    private fun made(was: Rect, grown: Float, place: (Offset) -> Offset): Reshaped {
         val lines = strokes.flatMap { ground.cut(it.changed(grown, place), named) }
-        return Reshaped(ground.from, lines + picked.all.filter { it !is PageAnnotation.Ink }, box, resizes)
+        val others = picked.all.filter { it !is PageAnnotation.Ink }
+        return Reshaped(ground.from, lines + others, was.placed(place), resizes, frame.placed(place))
     }
 
     companion object {
@@ -99,13 +120,17 @@ internal class HeldOnPage private constructor(
 
     override val box: Rect get() = seat.place.onPicture(around, room)
 
+    override val frame: Rect
+        get() = boxAsDrawn(picked.here, seat.place.aspect(picture))?.let { seat.place.onPicture(it, room) } ?: box
+
     override val resizes: Boolean get() = picked.resizes
 
     override fun moved(by: Offset): Reshaped {
         val asked = seat.place.moveOnPage(by, picture)
         val shift = picked.shiftWithin(asked.dx, asked.dy)
         val lines = picked.all.map { it.moved(shift) }
-        return Reshaped(seat, lines, box.translate(seat.place.moveOnPicture(shift, room)), resizes)
+        val moved = seat.place.moveOnPicture(shift, room)
+        return Reshaped(seat, lines, box.translate(moved), resizes, frame.translate(moved))
     }
 
     override fun sized(factor: Float, anchor: Offset): Reshaped {
@@ -113,7 +138,7 @@ internal class HeldOnPage private constructor(
         val grown = around.scaleWithin(fixed, factor)
         fun place(spot: Offset) = anchor + (spot - anchor) * grown
         val lines = picked.all.map { it.scaled(grown, fixed) }
-        return Reshaped(seat, lines, Rect(place(box.topLeft), place(box.bottomRight)), resizes)
+        return Reshaped(seat, lines, box.placed(::place), resizes, frame.placed(::place))
     }
 
     companion object {
