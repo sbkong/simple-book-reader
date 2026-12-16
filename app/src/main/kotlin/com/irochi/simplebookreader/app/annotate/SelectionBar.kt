@@ -29,8 +29,9 @@ import com.irochi.simplebookreader.domain.annotation.recoloured
 /**
  * Shown over the pages while lines are picked out: they can be cut, copied or removed, or given
  * another size and colour under "change style". With the selection tool in hand and something
- * copied, it offers to put that down on the page on screen, for as long as the reader likes:
- * the cross beside it lets go of what was copied, and the offer goes away.
+ * copied, it offers to put that down on the page on screen, for as long as the reader likes.
+ * Where that offer is all the bar holds, a cross beside it lets go of what was copied and the bar
+ * goes away; while something is picked the bar goes with the selection, and needs no cross.
  */
 @Composable
 fun SelectionBar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions, modifier: Modifier = Modifier) {
@@ -71,13 +72,13 @@ internal class BarAtWork(
 private fun BarDeeds(bar: BarAtWork, canPaste: Boolean, onStyle: () -> Unit) {
     Row(Modifier.padding(horizontal = 4.dp)) {
         if (bar.state.selection != null) PickedDeeds(bar, onStyle)
-        if (canPaste) PasteDeeds(bar)
+        if (canPaste) BarButton(R.string.selection_paste, AnnotateTags.PASTE, bar::paste)
+        if (canPaste && bar.state.selection == null) PasteAway(bar)
     }
 }
 
 @Composable
-private fun PasteDeeds(bar: BarAtWork) {
-    BarButton(R.string.selection_paste, AnnotateTags.PASTE, bar::paste)
+private fun PasteAway(bar: BarAtWork) {
     IconButton({ bar.desk.selecting.forget() }, Modifier.testTag(AnnotateTags.PASTE_AWAY)) {
         Icon(LineIcons.Close, stringResource(R.string.selection_paste_away))
     }

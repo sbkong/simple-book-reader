@@ -54,7 +54,8 @@ fun PageInk(
     val seat = seatOf(page)
     seat.place = place
     val across = Across(LocalPagesOnScreen.current, seat)
-    val finger = FingerOn(page, place, ink, across)
+    val outside = LocalTouchesOutside.current
+    val finger = FingerOn(page, place, ink, across) { outside.shutSomething }
     seat.linesOf = finger::linesOf
     // The surface draws only what it can draw as it will be kept: a pen's plain line. What marks is
     // multiplied with the page, a tape is a band, a broad nib is wide by the way it goes and a line
@@ -227,6 +228,12 @@ internal class FingerOn(
     val place: PagePlacement,
     val ink: InkLayer,
     val across: Across,
+    /**
+     * Whether the touch now on the screen shut an open panel. A line drawn with such a touch is
+     * kept like any other, so the reader can go straight on drawing; a mere touch was only meant
+     * to shut the panel, and leaves no dot.
+     */
+    private val shutAPanel: () -> Boolean = { false },
 ) {
     val pens: Pens = ink.state.pens
     private val actions = ink.actions
@@ -278,12 +285,15 @@ internal class FingerOn(
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
         across.pages.growing = null
         val first = drawn.spots.firstOrNull() ?: return
-        // A mere touch on a tape turns the tape over, whatever is in hand; with the tape in hand a touch lays nothing.
-        val touch = isTouch(drawn.spots, place.pageWidth(picture)) && (tool == Tool.TAPE || onTape(first, picture))
-        when {
-            touch -> flipTape(first, picture)
-            tool == Tool.TEXT_HIGHLIGHTER -> markText(drawn, picture)
-            else -> keep(across.pages.linesAcross(across.seat, tool, drawn).ifEmpty { linesOf(tool, drawn, picture) })
+        val touch = Touched(isTouch(drawn.spots, place.pageWidth(picture)), shutAPanel()) { onTape(first, picture) }
+        when (liftedAs(tool, touch)) {
+            Lifted.NOTHING -> Unit
+            Lifted.TAPE_TURNED -> flipTape(first, picture)
+            Lifted.TEXT_MARKED -> markText(drawn, picture)
+            Lifted.LINE -> {
+                val acrossPages = across.pages.linesAcross(across.seat, tool, drawn)
+                keep(acrossPages.ifEmpty { linesOf(tool, drawn, picture) })
+            }
         }
     }
 

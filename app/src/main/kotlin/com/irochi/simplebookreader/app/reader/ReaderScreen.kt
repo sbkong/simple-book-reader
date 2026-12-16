@@ -157,6 +157,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         },
     ) {
         val onScreen = reading.visible
+        // What is picked belongs to the pages it was picked on: turning away from them lets go of it.
+        LaunchedEffect(onScreen) { desk.selecting.clear() }
         val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
         val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
         // What floats along the bottom comes and goes with the buttons at the top, and stays while it is held.

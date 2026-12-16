@@ -193,14 +193,18 @@ internal fun BoxScope.SelectionArea(on: SelectionOn) {
 
 /**
  * Tells whoever places the bar for what is picked where on screen the box around it is: whenever
- * the page is laid out anew, whenever what is picked changes, and that it is gone when the
- * selection tool is put down. The page what is picked is held on is the one that tells.
+ * the page is laid out anew, whenever what is picked changes, at every step while it is moved or
+ * resized, so that the bar goes along with it and does not jump after it once the finger lifts,
+ * and that it is gone when the selection tool is put down. The page what is picked is held on is
+ * the one that tells.
  */
 @Composable
 private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
     val spot = LocalSelectionSpot.current ?: return Modifier
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    fun tell(page: LayoutCoordinates?) = spot.seen(on.page, page?.let { boxOnScreen(on, it) })
+    // Read here, so that every step of a drag tells anew.
+    val reshaping = on.across.pages.reshaping
+    fun tell(page: LayoutCoordinates?) = spot.seen(on.page, page?.let { boxOnScreen(on, it, reshaping) })
     SideEffect { tell(placed) }
     DisposableEffect(on.page) { onDispose { spot.seen(on.page, null) } }
     return Modifier.onGloballyPositioned {
@@ -209,12 +213,19 @@ private fun tellWhereTheBoxIs(on: SelectionOn): Modifier {
     }
 }
 
-/** The box as it stands on screen, from where the page's picture is laid out; null when this page has none to tell. */
-private fun boxOnScreen(on: SelectionOn, page: LayoutCoordinates): Rect? {
+/**
+ * The box as it stands on screen, from where the page's picture is laid out: as [reshaping] has
+ * made it while what is picked is moved or resized. Null when this page has none to tell.
+ */
+private fun boxOnScreen(on: SelectionOn, page: LayoutCoordinates, reshaping: Reshaped?): Rect? {
     val tells = page.isAttached && on.picked?.page == on.page
-    val box = if (tells) on.held(page.size)?.frame else null
+    val box = if (tells) frameNow(on, page, reshaping) else null
     return box?.let { Rect(page.localToRoot(it.topLeft), page.localToRoot(it.bottomRight)) }
 }
+
+/** The frame round what is picked, in this page's pixels: as a drag has made it so far, or as it lies still. */
+private fun frameNow(on: SelectionOn, page: LayoutCoordinates, reshaping: Reshaped?): Rect? =
+    reshaping?.boxSeenFrom(on.across.seat) ?: on.held(page.size)?.frame
 
 /** What this page would keep of what is being moved or resized if the finger lifted now, and the box around it all. */
 private fun DrawScope.drawReshaped(on: SelectionOn, made: Reshaped) {
