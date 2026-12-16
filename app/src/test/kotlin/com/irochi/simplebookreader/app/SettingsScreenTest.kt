@@ -169,6 +169,32 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun choosingTheEffectAlreadyInEffectTurnsTheSampleAgain() {
+        showAll()
+        tab("turn")
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(SETTLED)
+        val atRest = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).captureToImage().asAndroidBitmap()
+
+        compose.onNodeWithText(text(R.string.turn_slide)).performClick()
+        compose.mainClock.advanceTimeBy(MIDWAY)
+
+        val turning = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).captureToImage().asAndroidBitmap()
+        assertEquals("the effect is the one it was", TurnEffect.SLIDE, effect)
+        assertFalse("and the sample is on its way to the next page again", atRest.sameAs(turning))
+    }
+
+    @Test
+    fun theSamplesPageBeginsBelowTheButtonsThatFloatOverIt() {
+        showAll()
+
+        val heading = compose.onNodeWithText(context.getString(R.string.sample_heading, 1)).fetchSemanticsNode()
+        val sample = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
+        // The room round the sample is 16 and the buttons' plate ends 54 down the page.
+        assertTrue("clear of the buttons: ${heading.boundsInRoot}", heading.boundsInRoot.top - sample.top > CLEAR)
+    }
+
+    @Test
     fun everyWayOfThePenHasALineThatSaysWhatItDoes() {
         showAll()
         tab("pen")
@@ -244,6 +270,9 @@ class SettingsScreenTest {
         const val DIM = 70
         const val BRIGHT = 200
         const val TALL = 600f
+        const val SETTLED = 2_000L
+        const val MIDWAY = 300L
+        const val CLEAR = 60f
 
         /** A line drawn across the sample page is at least so many pixels of blue. */
         const val LINE = 40

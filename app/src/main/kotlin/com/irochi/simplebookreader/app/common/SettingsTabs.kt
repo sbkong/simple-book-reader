@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,9 +27,17 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 internal fun settingsTabs(): List<SettingsTab> {
     val turn = LocalTurnChoice.current
     val pen = LocalPenChoice.current
+    // How many times an effect has been chosen: the sample turns each time, even for the one in effect.
+    var asked by remember { mutableIntStateOf(0) }
     return listOfNotNull(
         SettingsTab(R.string.settings_tab_look, "look", { LookChoices() }) { LookSample() },
-        turn?.let { SettingsTab(R.string.settings_tab_turn, "turn", { TurnChoices(it) }) { TurnSample(it.effect) } },
+        turn?.let { now ->
+            val choices = TurnChoice(now.effect) {
+                asked++
+                now.onChoose(it)
+            }
+            SettingsTab(R.string.settings_tab_turn, "turn", { TurnChoices(choices) }) { TurnSample(now.effect, asked) }
+        },
         pen?.let { SettingsTab(R.string.settings_tab_pen, "pen", { PenChoices(it) }) { HabitSample(it.chosen) } },
         SettingsTab(R.string.settings_tab_about, "about", { About() }) { LookSample() },
     )

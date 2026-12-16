@@ -44,12 +44,14 @@ import com.irochi.simplebookreader.domain.reading.lookOf
 
 /**
  * A page of made-up text, shown as the pages of a book are on the paper chosen: black on white,
- * light on dark, or on the tone of old paper. It is no page of any book of the reader's.
+ * light on dark, or on the tone of old paper. It is no page of any book of the reader's. Its text
+ * begins [top] down the page: further down where something floats over the top of it.
  */
 @Composable
-internal fun SamplePage(number: Int, modifier: Modifier = Modifier) {
+internal fun SamplePage(number: Int, modifier: Modifier = Modifier, top: Int = SAMPLE_TOP) {
     val paper = Modifier.paper(LocalPaper.current).background(Color.White)
-    Column(modifier.fillMaxSize().then(paper).padding(horizontal = 18.dp, vertical = 16.dp)) {
+    val within = Modifier.padding(start = 18.dp, end = 18.dp, top = top.dp, bottom = 16.dp)
+    Column(modifier.fillMaxSize().then(paper).then(within)) {
         Text(stringResource(R.string.sample_heading, number), color = Color.Black, fontWeight = FontWeight.Bold)
         repeat(SAMPLE_LINES) { line ->
             Text(
@@ -73,7 +75,8 @@ internal fun Modifier.pageShaped(): Modifier = fillMaxHeight().aspectRatio(PAGE_
 @Composable
 internal fun BoxScope.LookSample() {
     Box(Modifier.align(Alignment.Center).pageShaped()) {
-        SamplePage(1)
+        // Clear of the buttons at the top, as a book's own page is laid out clear of them.
+        SamplePage(1, top = UNDER_THE_BUTTONS)
         Row(Modifier.fillMaxWidth().padding(6.dp)) {
             FloatingButtons { SampleButton(LineIcons.Back) }
             Box(Modifier.weight(1f))
@@ -98,14 +101,15 @@ private fun SampleButton(icon: ImageVector) {
 
 /**
  * A page turning to the next by the effect chosen, worked out as a book's own turn is. It turns
- * once whenever the effect is chosen, and again when the sample is touched.
+ * once whenever an effect is chosen, the one already in effect too, which [asked] counts, and
+ * again when the sample is touched.
  */
 @Composable
-internal fun BoxScope.TurnSample(effect: TurnEffect) {
+internal fun BoxScope.TurnSample(effect: TurnEffect, asked: Int = 0) {
     val turned = remember { Animatable(0f) }
     var again by remember { mutableIntStateOf(0) }
     var width by remember { mutableIntStateOf(0) }
-    LaunchedEffect(effect, again) {
+    LaunchedEffect(effect, again, asked) {
         turned.snapTo(0f)
         turned.animateTo(1f, tween(SAMPLE_TURN_MILLIS))
     }
@@ -118,6 +122,8 @@ internal fun BoxScope.TurnSample(effect: TurnEffect) {
 }
 
 private const val SAMPLE_LINES = 12
+private const val SAMPLE_TOP = 16
+private const val UNDER_THE_BUTTONS = 58
 internal const val PAGE_SHAPE = 0.72f
 private const val SAMPLE_READ = 0.25f
 private const val SAMPLE_TURN_MILLIS = 700
