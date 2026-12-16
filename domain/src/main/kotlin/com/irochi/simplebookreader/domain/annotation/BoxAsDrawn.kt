@@ -14,6 +14,8 @@ fun boxAsDrawn(annotations: List<PageAnnotation>, pageAspect: Float): PageBox? =
             PageBox(middle.left - across, middle.top - down, middle.right + across, middle.bottom + down)
         }
     }.reduceOrNull { all, next ->
-        val corner = PagePoint(minOf(all.left, next.left), minOf(all.top, next.top))
-        PageBox(corner.x, corner.y, maxOf(all.right, next.right), maxOf(all.bottom, next.bottom))
+        // Not yet kept to the page: a broad line by the edge reaches past it until the last step.
+        val left = minOf(all.left, next.left)
+        val top = minOf(all.top, next.top)
+        PageBox(left, top, maxOf(all.right, next.right), maxOf(all.bottom, next.bottom))
     }?.let { PageBox(maxOf(it.left, 0f), maxOf(it.top, 0f), minOf(it.right, 1f), minOf(it.bottom, 1f)) }

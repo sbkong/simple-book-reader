@@ -51,6 +51,16 @@ class BoxAsDrawnTest {
     }
 
     @Test
+    fun `several lines close to the page's edges have a box that stops at the edges`() {
+        val byTheLeft = line(0.03f, PagePoint(0.01f, 0.25f), PagePoint(0.3f, 0.3f))
+        val byTheTop = line(0.03f, PagePoint(0.5f, 0.005f), PagePoint(0.6f, 0.2f))
+        val byTheCorner = line(0.03f, PagePoint(0.8f, 0.9f), PagePoint(0.995f, 0.995f))
+
+        assertBox(0f, 0f, 1f, 1f, boxAsDrawn(listOf(byTheLeft, byTheTop, byTheCorner), pageAspect = 1f))
+        assertBox(0f, 0f, 0.615f, 0.315f, boxAsDrawn(listOf(byTheTop, byTheLeft), pageAspect = 1f))
+    }
+
+    @Test
     fun `what is not a line has no box`() {
         val note = PageAnnotation.Note(page, PagePoint(0.5f, 0.5f), "a note")
 
