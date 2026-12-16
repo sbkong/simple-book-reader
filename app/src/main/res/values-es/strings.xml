@@ -282,8 +282,8 @@
     <string name="settings_back">Cerrar ajustes</string>
     <string name="settings_tab_look">Aspecto</string>
     <string name="settings_tab_turn">Paso de página</string>
-    <string name="settings_tab_pen">Lápiz óptico</string>
-    <string name="settings_tab_about">Acerca de</string>
+    <string name="settings_tab_pen">Lápiz</string>
+    <string name="settings_tab_about">Info</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="habit_pen_only">Al anotar, los dedos pasan páginas y hacen zoom; solo dibuja el lápiz óptico.</string>
     <string name="habit_touch_begins">Al leer, tocar una página con el lápiz óptico empieza a anotar enseguida.</string>
