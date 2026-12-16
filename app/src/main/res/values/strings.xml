@@ -129,7 +129,7 @@
     <string name="tab_library">Library</string>
     <string name="tab_book">Open book: %1$s</string>
     <string name="tab_close">Close %1$s</string>
-    <string name="theme_menu">Theme</string>
+    <string name="theme_menu">Settings</string>
     <string name="theme_system">Same as device</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -280,4 +280,23 @@
     <string name="annotate_pen_starts">Touching the page with the pen starts annotating</string>
     <string name="pen_kept">The pen does not turn pages</string>
     <string name="pen_kept_from_back">The pen does not swipe back from the edge</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Close settings</string>
+    <string name="settings_tab_look">Look</string>
+    <string name="settings_tab_turn">Page turn</string>
+    <string name="settings_tab_pen">Pen</string>
+    <string name="settings_tab_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="habit_pen_only">Fingers turn pages and zoom while annotating; only the pen draws.</string>
+    <string name="habit_touch_begins">Touching a page you are reading with the pen starts annotating at once.</string>
+    <string name="habit_kept_for_writing">While reading, swiping with the pen does not turn the page.</string>
+    <string name="habit_kept_from_back">Swiping in from the edge with the pen does not go back.</string>
+    <string name="sample_heading">Sample page %1$d</string>
+    <string name="sample_line">Page %1$d line %2$d. A line of sample text to read.</string>
+    <string name="sample_place">3 / 12</string>
+    <string name="sample_pen_only">Only the pen draws here now. Try a finger.</string>
+    <string name="sample_pen_and_finger">Pen and finger both draw here now.</string>
+    <string name="panel_pin">Pin the list</string>
+    <string name="panel_unpin">Unpin the list</string>
+    <string name="panel_close">Close the list</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.DeskState
@@ -251,6 +252,8 @@ class AppThemeTest {
 
         listOf(R.string.turn_none, R.string.turn_fade, R.string.turn_slide).forEach {
             compose.onNodeWithTag(BookTags.THEME).performClick()
+            // The settings are a screen with a tab for each kind of setting.
+            compose.onNodeWithTag(BookTags.settingsTab("turn")).performClick()
             compose.onNodeWithText(context.getString(it)).performClick()
             compose.waitForIdle()
         }
@@ -272,7 +275,7 @@ class AppThemeTest {
 
         repeat(2) {
             compose.onNodeWithTag(BookTags.THEME).performClick()
-            compose.onNodeWithText(context.getString(R.string.full_screen)).performClick()
+            compose.onNodeWithText(context.getString(R.string.full_screen)).performScrollTo().performClick()
             compose.waitForIdle()
         }
 
@@ -295,7 +298,7 @@ class AppThemeTest {
         }
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(context.getString(R.string.bar_strength_above, 100)).assertIsDisplayed()
+        shown(context.getString(R.string.bar_strength_above, 100))
         val above = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
         above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
         compose.waitForIdle()
@@ -305,10 +308,13 @@ class AppThemeTest {
 
         val half = BarStrengths(above = BarStrength(50))
         assertEquals(listOf(half, half.copy(below = BarStrength(80))), chosen)
-        compose.onNodeWithText(context.getString(R.string.bar_strength_above, 50)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.bar_strength_below, 80)).assertIsDisplayed()
+        shown(context.getString(R.string.bar_strength_above, 50))
+        shown(context.getString(R.string.bar_strength_below, 80))
         compose.onNodeWithTag("plate").assertIsDisplayed()
     }
+
+    /** The settings scroll where the screen is small: a line is brought into sight and must then be there. */
+    private fun shown(text: String) = compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
 
     @Test
     fun theMenuSaysNothingAboutTurningPagesWhereThatCannotBeChosen() {

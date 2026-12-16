@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
@@ -218,7 +219,9 @@ class PenKeptForWritingTest {
 
     private fun choose(habit: PenHabit) {
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(context.getString(habit.label)).performClick()
+        // The settings are a screen with a tab for each kind of setting.
+        compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
+        compose.onNodeWithText(context.getString(habit.label)).performScrollTo().performClick()
         compose.waitForIdle()
     }
 

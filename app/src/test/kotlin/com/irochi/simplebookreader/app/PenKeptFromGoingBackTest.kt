@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.IntSize
 import androidx.core.view.ViewCompat
 import com.irochi.simplebookreader.app.common.AppTheme
@@ -189,14 +190,16 @@ class PenKeptFromGoingBackTest {
         assertEquals(false, kept)
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
+        compose.onNodeWithText(label).performScrollTo().performClick()
         compose.waitForIdle()
         assertFalse(pens.kept.value.penGoesBack)
         assertEquals(true, kept)
         assertTrue("turning pages is another choice", pens.kept.value.penTurns)
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
-        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
+        compose.onNodeWithText(label).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(Pens(), pens.kept.value)
     }

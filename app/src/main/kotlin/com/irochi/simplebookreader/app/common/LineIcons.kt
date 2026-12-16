@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
  */
 internal object LineIcons {
     val Close by lazy { icon("Close", "M6,6L18,18M18,6L6,18") }
+    val Pin by lazy { icon("Pin", "M9,4H15L14.2,10L17,13V14.5H7V13L9.8,10ZM12,14.5V20.5") }
     val Check by lazy { icon("Check", "M5,12.5L10,17.5L19,7") }
     val Add by lazy { icon("Add", "M12,5V19M5,12H19") }
     val Back by lazy { icon("Back", "M19,12H5M11,6L5,12L11,18", mirrored = true) }

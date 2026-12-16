@@ -212,6 +212,8 @@ class AppNavigationTest {
     private fun chooseTheme(label: Int) {
         compose.onNodeWithTag(BookTags.THEME).performClick()
         compose.onNodeWithText(context.getString(label)).performClick()
+        // The settings are a screen of their own: the reader goes back from it to what was open.
+        compose.onNodeWithTag(BookTags.SETTINGS_CLOSE).performClick()
         compose.waitForIdle()
     }
 
