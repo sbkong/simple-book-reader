@@ -9,6 +9,7 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageBox
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.boxAround
+import com.irochi.simplebookreader.domain.annotation.boxAsDrawn
 
 /**
  * One page as it lies on the ground: the pixels of one page on the screen carried on past its
@@ -40,13 +41,23 @@ internal class Lot(val seat: PageOnScreen, val size: IntSize, private val corner
     /**
      * The box around the lines among [lines], which are this page's, on the ground; null when
      * there is no line among them, or one of them runs over a part of the page the picture does
-     * not show.
+     * not show. It goes round the middles of the lines: what they are moved and resized by.
      */
     fun boxOf(lines: List<PageAnnotation>): Rect? {
-        val around = boxAround(lines) ?: return null
-        val box = Rect(onGround(PagePoint(around.left, around.top)), onGround(PagePoint(around.right, around.bottom)))
+        val box = boxAround(lines)?.let(::onGround) ?: return null
         return box.takeIf { picture.inflate(NEAR).let { shown -> shown.around(box) == shown } }
     }
+
+    /**
+     * The frame shown around the lines among [lines]: round them as thick as they are drawn, so a
+     * broad tape lies inside it whole, and no further than the picture goes. Null when there is
+     * no line among them.
+     */
+    fun frameOf(lines: List<PageAnnotation>): Rect? =
+        boxAsDrawn(lines, seat.place.aspect(size))?.let(::onGround)?.intersect(picture)
+
+    private fun onGround(box: PageBox): Rect =
+        Rect(onGround(PagePoint(box.left, box.top)), onGround(PagePoint(box.right, box.bottom)))
 
     private companion object {
         /** A line that ends on the picture's very edge may be found a hair outside it. */
@@ -75,6 +86,10 @@ internal class Ground(val from: PageOnScreen, val lots: List<Lot>) {
         val boxes = pages.mapNotNull { (page, onIt) -> lotOf(page)?.boxOf(onIt) }
         return boxes.reduceOrNull(Rect::around)?.takeIf { boxes.size == pages.size }
     }
+
+    /** The one frame shown around [lines], on whatever pages among those here they lie: see [Lot.frameOf]. */
+    fun frameAround(lines: List<PageAnnotation>): Rect? =
+        lines.groupBy { it.page }.mapNotNull { (page, onIt) -> lotOf(page)?.frameOf(onIt) }.reduceOrNull(Rect::around)
 
     /** How far [box] can go when asked to go [by] so much, without any of it leaving the room. */
     fun shiftWithin(box: Rect, by: Offset): Offset {

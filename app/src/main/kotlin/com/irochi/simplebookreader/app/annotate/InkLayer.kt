@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.annotate
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerType
 import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.FavoritePen
@@ -14,6 +15,7 @@ import com.irochi.simplebookreader.domain.annotation.PenLine
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.annotation.TapePattern
 import com.irochi.simplebookreader.domain.annotation.hex
+import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Paper
 
 /** What drawing on a page can ask for. */
@@ -36,6 +38,12 @@ interface InkActions {
      */
     fun markTextAlong(page: PageIndex, along: List<PagePoint>) = markText(page, along.first(), along.last())
 
+    /**
+     * The boxes around the text a line [along] these points runs over: what [markTextAlong] would
+     * mark. It is asked while the line is drawn, to show what lifting now would mark.
+     */
+    suspend fun textAlong(page: PageIndex, along: List<PagePoint>): List<ContentBounds> = emptyList()
+
     /** The reader tapped a spot to pin a note there. */
     fun askNote(page: PageIndex, at: PagePoint)
 }
@@ -54,7 +62,16 @@ class InkLayer(
     /** Restyles lines and turns tapes over; without it those tools do nothing. */
     val touchUps: TouchUps? = null,
     val pen: PenHand = PenHand(),
-)
+) {
+    /** Only a pen works the tools: the reader set it so, and fingers are left to turn and enlarge the pages. */
+    val penAlone: Boolean get() = state.pens.penOnly || pen.writesAlone
+
+    /**
+     * Whether a touch of this kind works the tool in hand, whichever tool that is: a pen always
+     * does, and a finger does unless only the pen may.
+     */
+    fun works(touch: PointerType): Boolean = touch == PointerType.Stylus || touch == PointerType.Eraser || !penAlone
+}
 
 /**
  * What a pen is to the page beyond a thing that draws. With [onBegin], a pen that touches a page
@@ -161,6 +178,7 @@ object AnnotateTags {
     const val COPY = "annotate-copy"
     const val DELETE = "annotate-delete"
     const val PASTE = "annotate-paste"
+    const val PASTE_AWAY = "annotate-paste-away"
     const val SELECTION_AREA = "annotate-selection-area"
 
     const val SETTINGS = "annotate-settings"

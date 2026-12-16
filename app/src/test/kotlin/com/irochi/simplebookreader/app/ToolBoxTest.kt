@@ -317,6 +317,53 @@ class ToolBoxTest {
     }
 
     @Test
+    fun whatWasCopiedIsOfferedUntilTheReaderLetsGoOfIt() {
+        show()
+        desk.drew(line(0.2f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+        desk.selecting.selectAll(listOf(page))
+        compose.waitForIdle()
+        touch(AnnotateTags.COPY, scroll = false)
+        desk.selecting.clear()
+        compose.waitForIdle()
+        compose.onNodeWithTag(AnnotateTags.PASTE).assertIsDisplayed()
+
+        touch(AnnotateTags.PASTE_AWAY, scroll = false)
+
+        assertTrue(state().clipboard.isEmpty())
+        compose.onNodeWithTag(AnnotateTags.PASTE).assertDoesNotExist()
+        compose.onNodeWithTag(AnnotateTags.SELECTION_BAR).assertDoesNotExist()
+        assertEquals("nothing was put down", 1, drawn().size)
+    }
+
+    @Test
+    fun withOnlyThePenDrawingAFingerPicksNothingWithTheSelectionTool() {
+        pens.kept.value = Pens(penOnly = true, more = MoreTools(boxSelect = true))
+        show()
+        desk.drew(line(0.5f))
+        touch(AnnotateTags.tool(Tool.SELECT))
+
+        drag(0.15f, 0.4f, 0.45f, 0.6f)
+        assertNull("a finger is left to read with", state().selection)
+
+        desk.set(pens.kept.value.copy(penOnly = false))
+        compose.waitForIdle()
+        drag(0.15f, 0.4f, 0.45f, 0.6f)
+        assertEquals(1, state().selection?.all?.size)
+    }
+
+    @Test
+    fun withOnlyThePenDrawingAFingerPinsNoNote() {
+        pens.kept.value = Pens(penOnly = true)
+        show()
+        touch(AnnotateTags.tool(Tool.NOTE))
+
+        tapPage(0.5f, 0.5f)
+
+        compose.onNodeWithTag(AnnotateTags.NOTE_FIELD).assertDoesNotExist()
+    }
+
+    @Test
     fun draggingARectangleWithTheSelectionToolPicksTheLinesInsideAndDraggingThemMovesThem() {
         pens.kept.value = Pens(more = MoreTools(boxSelect = true))
         show()

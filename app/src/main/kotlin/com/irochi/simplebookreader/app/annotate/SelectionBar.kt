@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Palettes
@@ -26,7 +29,8 @@ import com.irochi.simplebookreader.domain.annotation.recoloured
 /**
  * Shown over the pages while lines are picked out: they can be cut, copied or removed, or given
  * another size and colour under "change style". With the selection tool in hand and something
- * copied, it offers to put that down on the page on screen.
+ * copied, it offers to put that down on the page on screen, for as long as the reader likes:
+ * the cross beside it lets go of what was copied, and the offer goes away.
  */
 @Composable
 fun SelectionBar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions, modifier: Modifier = Modifier) {
@@ -67,7 +71,15 @@ internal class BarAtWork(
 private fun BarDeeds(bar: BarAtWork, canPaste: Boolean, onStyle: () -> Unit) {
     Row(Modifier.padding(horizontal = 4.dp)) {
         if (bar.state.selection != null) PickedDeeds(bar, onStyle)
-        if (canPaste) BarButton(R.string.selection_paste, AnnotateTags.PASTE, bar::paste)
+        if (canPaste) PasteDeeds(bar)
+    }
+}
+
+@Composable
+private fun PasteDeeds(bar: BarAtWork) {
+    BarButton(R.string.selection_paste, AnnotateTags.PASTE, bar::paste)
+    IconButton({ bar.desk.selecting.forget() }, Modifier.testTag(AnnotateTags.PASTE_AWAY)) {
+        Icon(LineIcons.Close, stringResource(R.string.selection_paste_away))
     }
 }
 
