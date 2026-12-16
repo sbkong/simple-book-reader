@@ -281,8 +281,9 @@
     <string name="habit_touch_begins">읽는 중에 펜을 쪽에 대면 바로 필기가 시작됩니다.</string>
     <string name="habit_kept_for_writing">읽는 중에 펜으로 쓸어도 쪽이 넘어가지 않습니다.</string>
     <string name="habit_kept_from_back">펜으로 화면 가장자리에서 쓸어도 뒤로 가지 않습니다.</string>
-    <string name="sample_heading">견본 쪽 %1$d</string>
-    <string name="sample_line">%1$d쪽 %2$d째 줄. 읽어 보는 견본 글입니다.</string>
+    <string name="sample_heading">구운몽 · %1$d</string>
+    <string name="sample_text_1">천하에 이름난 산이 다섯 있으니, 동쪽의 태산, 서쪽의 화산, 가운데의 숭산, 북쪽의 항산, 남쪽의 형산이다. 다섯 산 가운데 형산이 중원에서 가장 멀리 떨어져, 남쪽 끝 구의산에 닿아 있다. 형산의 일흔두 봉우리 가운데 축융, 자개, 천주, 석름, 연화 다섯 봉우리가 가장 높은데, 늘 구름에 싸여 있어 맑은 날이 아니면 그 모습을 다 볼 수 없다.</string>
+    <string name="sample_text_2">당나라 때 천축에서 한 노승이 와서 연화봉 아래에 암자를 지었다. 사람들은 그를 육관대사라 불렀다. 대사가 불법을 펴자 제자 수백 명이 모여들었는데, 그 가운데 성진이라는 젊은 제자가 있었다. 얼굴은 눈처럼 희고 정신은 가을 물처럼 맑아, 스무 살에 이미 경전을 다 꿰었다. 대사는 성진을 누구보다 아껴, 언젠가 자신의 도를 그에게 물려주려 하였다.</string>
     <string name="sample_place">3 / 12</string>
     <string name="sample_pen_only">지금은 펜으로만 그어집니다. 손가락으로 그어 보세요.</string>
     <string name="sample_pen_and_finger">지금은 펜과 손가락 모두 그어집니다.</string>

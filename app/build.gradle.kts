@@ -8,7 +8,12 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
-val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
+// Where the upload key's settings are kept may be told by the Gradle property simplebookreader.uploadKey
+// (in the user's own gradle.properties); otherwise they are in keystore.properties beside gradlew.
+val uploadKeyFile = providers.gradleProperty("simplebookreader.uploadKey")
+    .map { File(it) }
+    .getOrElse(rootProject.file("keystore.properties"))
+val uploadKey = uploadKeyFile.takeIf { it.exists() }?.let { file ->
     Properties().apply { file.inputStream().use(::load) }
 }
 
@@ -32,12 +37,14 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
     buildFeatures { compose = true }
+    // The app's languages are listed for the system, so its language can be chosen apart from the device's.
+    androidResources { generateLocaleConfig = true }
     signingConfigs {
-        // The upload key is the owner's and is never committed. Where it is kept is told in
-        // keystore.properties, a file beside gradlew that is not committed either.
+        // The upload key is the owner's and is never committed, nor are its settings (see uploadKeyFile).
         if (uploadKey != null) {
             create("upload") {
-                storeFile = rootProject.file(uploadKey.getProperty("storeFile"))
+                // The key file is named from where the settings file is, unless its path is whole.
+                storeFile = uploadKeyFile.absoluteFile.parentFile.resolve(uploadKey.getProperty("storeFile"))
                 storePassword = uploadKey.getProperty("storePassword")
                 keyAlias = uploadKey.getProperty("keyAlias")
                 keyPassword = uploadKey.getProperty("keyPassword")

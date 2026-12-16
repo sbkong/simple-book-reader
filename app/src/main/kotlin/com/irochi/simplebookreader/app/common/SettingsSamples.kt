@@ -43,9 +43,10 @@ import com.irochi.simplebookreader.domain.reading.Turning
 import com.irochi.simplebookreader.domain.reading.lookOf
 
 /**
- * A page of made-up text, shown as the pages of a book are on the paper chosen: black on white,
- * light on dark, or on the tone of old paper. It is no page of any book of the reader's. Its text
- * begins [top] down the page: further down where something floats over the top of it.
+ * A page of the app's own sample book (the opening of The Nine Cloud Dream, retold in the app's
+ * language), shown as the pages of a book are on the paper chosen: black on white, light on dark,
+ * or on the tone of old paper. It is no page of any book of the reader's. Its text begins [top]
+ * down the page: further down where something floats over the top of it.
  */
 @Composable
 internal fun SamplePage(number: Int, modifier: Modifier = Modifier, top: Int = SAMPLE_TOP) {
@@ -53,17 +54,18 @@ internal fun SamplePage(number: Int, modifier: Modifier = Modifier, top: Int = S
     val within = Modifier.padding(start = 18.dp, end = 18.dp, top = top.dp, bottom = 16.dp)
     Column(modifier.fillMaxSize().then(paper).then(within)) {
         Text(stringResource(R.string.sample_heading, number), color = Color.Black, fontWeight = FontWeight.Bold)
-        repeat(SAMPLE_LINES) { line ->
-            Text(
-                stringResource(R.string.sample_line, number, line + 1),
-                color = Color.Black,
-                fontSize = 11.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 5.dp),
-            )
-        }
+        Text(
+            stringResource(sampleTextOf(number)),
+            color = Color.Black,
+            fontSize = 11.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
+
+/** The passage on sample page [number]: the first page has the first, every other the second. */
+internal fun sampleTextOf(number: Int): Int = if (number == 1) R.string.sample_text_1 else R.string.sample_text_2
 
 /** The shape of a page standing in the room there is for a sample. */
 internal fun Modifier.pageShaped(): Modifier = fillMaxHeight().aspectRatio(PAGE_SHAPE).clipToBounds()
@@ -121,7 +123,6 @@ internal fun BoxScope.TurnSample(effect: TurnEffect, asked: Int = 0) {
     }
 }
 
-private const val SAMPLE_LINES = 12
 private const val SAMPLE_TOP = 16
 private const val UNDER_THE_BUTTONS = 58
 internal const val PAGE_SHAPE = 0.72f

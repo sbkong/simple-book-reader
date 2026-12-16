@@ -28,28 +28,42 @@ import com.irochi.simplebookreader.app.R
 /**
  * Whether the side panel of an open book is pinned. Unpinned it comes in over the book and goes
  * when a place is chosen in it or the book is touched. Pinned it stands beside the book and
- * stays until it is unpinned or shut, so the reader can go from place to place with it in sight.
+ * stays, so the reader can go from place to place with it in sight; put away, it stays pinned and
+ * comes back beside the book. Only its pin unpins it.
  */
 @Stable
 internal class SidePanel {
     var pinned by mutableStateOf(false)
         private set
+    private var away by mutableStateOf(false)
+
+    /** Whether the pinned panel stands beside the book now. */
+    val beside: Boolean get() = pinned && !away
 
     /** Pins the panel beside the book; [shutTheOther] puts away the one that lay over the book. */
     fun pin(shutTheOther: () -> Unit) {
         pinned = true
+        away = false
         shutTheOther()
     }
 
     fun unpin() {
         pinned = false
+        away = false
     }
 
-    /** The button for the panel was touched: it puts a pinned panel away, and else does [open]. */
-    fun asked(open: () -> Unit) = if (pinned) unpin() else open()
+    /** Puts the pinned panel away; it stays pinned. */
+    fun shut() {
+        away = true
+    }
+
+    /** The button for the panel was touched: a pinned panel goes or comes back, else it does [open]. */
+    fun asked(open: () -> Unit) {
+        if (pinned) away = !away else open()
+    }
 }
 
-/** Whether the panel is pinned, and what its pin and its cross do. */
+/** Whether the panel is pinned, and what its pin (pin or unpin) and its cross (put away) do. */
 internal data class Pinning(val pinned: Boolean, val onPin: () -> Unit, val onClose: () -> Unit)
 
 /** The panel under a row with its pin and its cross. */
@@ -59,7 +73,7 @@ internal fun PanelWithPin(pinning: Pinning, panel: @Composable () -> Unit) {
     Row(row, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f))
         val says = if (pinning.pinned) R.string.panel_unpin else R.string.panel_pin
-        IconButton(if (pinning.pinned) pinning.onClose else pinning.onPin, Modifier.testTag(BookTags.PANEL_PIN)) {
+        IconButton(pinning.onPin, Modifier.testTag(BookTags.PANEL_PIN)) {
             val tint = if (pinning.pinned) MaterialTheme.colorScheme.primary else LocalContentColor.current
             Icon(LineIcons.Pin, stringResource(says), tint = tint)
         }

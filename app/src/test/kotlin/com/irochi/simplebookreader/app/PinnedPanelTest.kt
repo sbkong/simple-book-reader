@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The side panel of an open book can be pinned: it then stands beside the book and stays while
- * the reader goes from place to place, until it is unpinned or shut.
+ * the reader goes from place to place, until it is unpinned or shut; shut, it comes back pinned.
  */
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 @RunWith(RobolectricTestRunner::class)
@@ -101,18 +101,22 @@ class PinnedPanelTest {
     }
 
     @Test
-    fun theCrossAndTheListButtonAlsoPutAPinnedPanelAway() {
+    fun theCrossAndTheListButtonPutAPinnedPanelAwayAndItComesBackPinned() {
         show()
+        val whole = page().fetchSemanticsNode().boundsInRoot
         tap(BookTags.CONTENTS)
         tap(BookTags.PANEL_PIN)
         tap(BookTags.PANEL_CLOSE)
-        assertFalse(pinned())
+        assertFalse("the cross puts it away", pinned())
+        assertEquals("and the book has the whole screen", whole, page().fetchSemanticsNode().boundsInRoot)
 
         tap(BookTags.CONTENTS)
-        tap(BookTags.PANEL_PIN)
-        assertTrue(pinned())
+        assertTrue("opened again, it is still pinned beside the book", pinned())
+
         tap(BookTags.CONTENTS)
         assertFalse("the button that opens the panel puts a pinned one away", pinned())
+        tap(BookTags.CONTENTS)
+        assertTrue("and brings it back pinned", pinned())
     }
 
     @Test
@@ -130,7 +134,18 @@ class PinnedPanelTest {
         assertEquals("the panel that lay over the book is put away", 1, shut)
 
         side.asked { opened++ }
+        assertTrue("the button puts a pinned panel away but leaves it pinned", side.pinned)
+        assertFalse(side.beside)
+        side.asked { opened++ }
+        assertTrue("and brings it back beside the book", side.beside)
+        assertEquals("the panel over the book was never opened while pinned", 1, opened)
+
+        side.shut()
+        assertTrue(side.pinned)
+        assertFalse(side.beside)
+
+        side.unpin()
         assertFalse(side.pinned)
-        assertEquals("nothing was opened by the touch that unpinned", 1, opened)
+        assertFalse(side.beside)
     }
 }
