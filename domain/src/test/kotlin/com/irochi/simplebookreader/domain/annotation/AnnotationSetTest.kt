@@ -56,6 +56,13 @@ class AnnotationSetTest {
     }
 
     @Test
+    fun `the generator points at where the app is published`() {
+        val generator = written(noted).getValue("generator").jsonObject
+
+        assertEquals("https://github.com/sbkong/simple-book-reader", generator.text("id"))
+    }
+
+    @Test
     fun `a book with no identifier is still described`() {
         val json = encodeAnnotationSet(SharedBook("Alice", null), listOf(plain), SetStamp("s", 0))
 
