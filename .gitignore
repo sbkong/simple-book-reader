@@ -13,3 +13,6 @@ captures/
 engine-pdf/src/main/cpp/pdfium/
 # The upload key and its passwords belong to the owner.
 keystore.properties
+
+# Files made for the store (bundles and their mapping), kept by version but never committed.
+/upload/
