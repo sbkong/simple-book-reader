@@ -40,6 +40,12 @@ class ToolPointerTest {
     }
 
     @Test
+    fun `a pen that has gone from over the page no longer rubs out, even with its button held`() {
+        assertEquals(false, penRubs(listOf(PointerType.Stylus), buttonHeld = true, gone = true))
+        assertEquals(false, penRubs(listOf(PointerType.Eraser), buttonHeld = false, gone = true))
+    }
+
+    @Test
     fun `a finger says nothing about the pen`() {
         assertNull(penRubs(listOf(PointerType.Touch), buttonHeld = true))
         assertNull(penRubs(emptyList(), buttonHeld = false))

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -57,16 +58,20 @@ private fun Modifier.penWatched(onSeen: (rubs: Boolean) -> Unit): Modifier = poi
         while (true) {
             // Only looked at, before anyone else and without keeping it: the touch goes on to whoever takes it.
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            penRubs(event.changes.map { it.type }, event.buttons.isPrimaryPressed)?.let(onSeen)
+            val gone = event.type == PointerEventType.Exit
+            penRubs(event.changes.map { it.type }, event.buttons.isPrimaryPressed, gone)?.let(onSeen)
         }
     }
 }
 
 /**
  * Whether the pen among these touches would rub out: it is turned to its eraser end, or its side
- * button is held. Null when no pen is among them, which says nothing about the pen.
+ * button is held. Null when no pen is among them, which says nothing about the pen. A pen that
+ * has [gone] from over the page rubs nothing out: when it comes back it is not shown, for the
+ * moment before it is first seen to move, with the eraser it had when it left.
  */
-internal fun penRubs(touches: List<PointerType>, buttonHeld: Boolean): Boolean? = when {
+internal fun penRubs(touches: List<PointerType>, buttonHeld: Boolean, gone: Boolean = false): Boolean? = when {
+    gone -> false
     PointerType.Eraser in touches -> true
     PointerType.Stylus in touches -> buttonHeld
     else -> null
