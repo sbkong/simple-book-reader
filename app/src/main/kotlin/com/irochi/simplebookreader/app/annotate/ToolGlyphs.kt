@@ -114,6 +114,18 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
         "D M12 4.3c2.1 0 3.6 1.5 4.2 3.8 2.4.6 4.1 2.4 4.1 4.8 0 2.8-2.2 4.7-5 4.7H8.7c-2.8 0-5-1.9-5-4.7" +
             " 0-2.4 1.7-4.2 4.1-4.8.6-2.3 2.1-3.8 4.2-3.8z",
     ),
+
+    /** The selection loop with a minus at its upper right: taking away from what is picked. */
+    SELECT_MINUS(
+        "D M12 4.3c2.1 0 3.6 1.5 4.2 3.8 2.4.6 4.1 2.4 4.1 4.8 0 2.8-2.2 4.7-5 4.7H8.7c-2.8 0-5-1.9-5-4.7" +
+            " 0-2.4 1.7-4.2 4.1-4.8.6-2.3 2.1-3.8 4.2-3.8z;L .72 .12 .98 .12 .1",
+    ),
+
+    /** The selection frame with a minus at its upper right. */
+    SELECT_BOX_MINUS(
+        "D M7.2 4.4h9.6a2.8 2.8 0 0 1 2.8 2.8v9.6a2.8 2.8 0 0 1-2.8 2.8H7.2" +
+            "a2.8 2.8 0 0 1-2.8-2.8V7.2a2.8 2.8 0 0 1 2.8-2.8z;L .76 .06 1 .06 .1",
+    ),
     /** A strip of tape aslant, torn in teeth at both ends. */
     TAPE(
         "V M14.6 4.2l1.1 1.6 1.6-.1-.1 1.6 1.6.2-.3 1.5 1.3.4L9.4 19.8l-1.1-1.6-1.6.1.1-1.6-1.6-.2.3-1.5-1.3-.4z",

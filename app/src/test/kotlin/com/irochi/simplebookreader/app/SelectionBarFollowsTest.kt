@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -142,6 +143,7 @@ class SelectionBarFollowsTest {
         show()
         pickALine()
         assertEquals(1, state().selection?.all?.size)
+        assertTrue("the line just drawn can be taken back", state().drafts.canUndo)
 
         val next = ApplicationProvider.getApplicationContext<Context>().getString(R.string.annotate_next_page)
         compose.onNodeWithContentDescription(next).performScrollTo().performClick()
@@ -150,5 +152,7 @@ class SelectionBarFollowsTest {
         assertEquals("nothing is picked once the pages have changed", null, state().selection)
         bar().assertDoesNotExist()
         assertEquals("the line itself is kept", 1, state().drafts.pending.size)
+        assertFalse("and there is no step to take back on pages no longer in front", state().drafts.canUndo)
+        assertFalse(state().drafts.canRedo)
     }
 }

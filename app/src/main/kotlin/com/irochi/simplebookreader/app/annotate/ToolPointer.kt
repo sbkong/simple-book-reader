@@ -32,25 +32,41 @@ import com.irochi.simplebookreader.domain.annotation.Pens
  * device shows that tool's picture in place of its own pointer, as Samsung Notes does: the eraser,
  * or the loop or the frame the selection tool is set to. With any other tool nothing is changed,
  * but for this: a pen held with its side button pressed, or turned to its eraser end, would rub
- * out if it touched, whatever tool is in hand, and so it shows the eraser.
+ * out if it touched, whatever tool is in hand, and so it shows the eraser. With the selection
+ * tool in hand the button takes away from what is picked instead, and the loop or the frame is
+ * shown with a minus at its upper right.
  */
 @Composable
 internal fun Modifier.toolPointer(tool: Tool, pens: Pens): Modifier {
     var rubs by remember { mutableStateOf(false) }
-    val shown = toolPointedWith(tool, rubs)
+    val shown = glyphPointedWith(tool, pens, rubs)
     val density = LocalDensity.current
-    val pointer = remember(shown, pens, density) { shown?.let { pointerOf(glyphOf(it, pens), density) } }
+    val pointer = remember(shown, density) { shown?.let { pointerOf(it, density) } }
     val watched = if (tool == Tool.NONE) this else penWatched { rubs = it }
     return if (pointer == null) watched else watched.stylusHoverIcon(pointer, overrideDescendants = true)
 }
 
-/** The tool whose picture a pen over the page shows; null when the device's own pointer is left as it is. */
+/**
+ * The tool whose picture a pen over the page shows; null when the device's own pointer is left as
+ * it is. With [penRubs], the pen's button is held or it is turned to its eraser end: that rubs
+ * out with any tool but the selection tool, which stays in hand and takes away instead.
+ */
 internal fun toolPointedWith(inHand: Tool, penRubs: Boolean): Tool? = when {
     inHand == Tool.NONE -> null
+    inHand == Tool.SELECT -> Tool.SELECT
     penRubs -> Tool.ERASER
-    inHand == Tool.ERASER || inHand == Tool.SELECT -> inHand
+    inHand == Tool.ERASER -> inHand
     else -> null
 }
+
+/** The picture a pen over the page shows; the selection tool's has a minus while it takes away. */
+internal fun glyphPointedWith(inHand: Tool, pens: Pens, penRubs: Boolean): Glyph? {
+    val tool = toolPointedWith(inHand, penRubs) ?: return null
+    val glyph = glyphOf(tool, pens)
+    return if (tool == Tool.SELECT && penRubs) MINUS[glyph] ?: glyph else glyph
+}
+
+private val MINUS = mapOf(Glyph.SELECT to Glyph.SELECT_MINUS, Glyph.SELECT_BOX to Glyph.SELECT_BOX_MINUS)
 
 /** Tells [onSeen], whenever a pen moves over this or on it, whether that pen would rub out. */
 private fun Modifier.penWatched(onSeen: (rubs: Boolean) -> Unit): Modifier = pointerInput(Unit) {

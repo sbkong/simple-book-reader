@@ -159,7 +159,7 @@ class TrialSheetTest {
     }
 
     @Test
-    fun aLineDrawnWithTheTouchThatShutsThePanelIsKeptSoTheReaderCanGoStraightOn() {
+    fun aLineDrawnWithTheTouchThatShutsThePanelIsNotDrawnEitherAndTheNextOneIs() {
         show()
         openPanelOf(Tool.HIGHLIGHTER)
         val page = compose.onNodeWithTag(ReaderTags.pageImage(PageIndex(0)))
@@ -167,8 +167,21 @@ class TrialSheetTest {
         page.performTouchInput { swipe(Offset(width * 0.2f, height * 0.9f), Offset(width * 0.8f, height * 0.9f)) }
         compose.waitForIdle()
 
-        assertFalse(panelIsOpen())
+        assertFalse("the touch shut the panel", panelIsOpen())
+        assertTrue("and did nothing else, though it moved: ${drawn()}", drawn().isEmpty())
+        compose.onNodeWithTag(AnnotateTags.KEPT_FROM_PAGE).assertDoesNotExist()
+
+        page.performTouchInput { swipe(Offset(width * 0.2f, height * 0.9f), Offset(width * 0.8f, height * 0.9f)) }
+        compose.waitForIdle()
         assertEquals(1, drawn().size)
+    }
+
+    @Test
+    fun whileNoPanelIsOpenNothingLiesOverThePage() {
+        show()
+        tap(AnnotateTags.tool(Tool.HIGHLIGHTER))
+
+        compose.onNodeWithTag(AnnotateTags.KEPT_FROM_PAGE).assertDoesNotExist()
     }
 
     @Test

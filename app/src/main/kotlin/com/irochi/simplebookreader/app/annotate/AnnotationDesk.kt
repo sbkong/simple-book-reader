@@ -65,6 +65,19 @@ data class Selection(
     /** As far towards [dx] and [dy] as everything picked can go, each stretch staying on its own page. */
     fun shiftWithin(dx: Float, dy: Float): Shift = shiftWithinAll(boxesByPage(all), dx, dy)
 
+    /**
+     * What is picked once [gone] have been taken away from it: held on the page it was held on
+     * while anything is left there, else on the first page that has any; null when nothing is left.
+     */
+    fun without(gone: List<PageAnnotation>): Selection? {
+        val away = gone.toSet()
+        val own = (drawn + beside).filter { it !in away }
+        val file = inFile.filter { it.annotation !in away }
+        val pages = own.map { it.page } + file.map { it.annotation.page }
+        val held = page.takeIf { it in pages } ?: pages.minByOrNull { it.value }
+        return held?.let { on -> Selection(on, own.filter { it.page == on }, file, own.filter { it.page != on }) }
+    }
+
     /** The stretches on [other], a page beside the one picked on. */
     fun besideOn(other: PageIndex): List<PageAnnotation> = beside.filter { it.page == other }
 

@@ -54,6 +54,7 @@ import com.irochi.simplebookreader.app.annotate.ToolbarActions
 import com.irochi.simplebookreader.app.annotate.TouchesOutside
 import com.irochi.simplebookreader.app.annotate.besideSelection
 import com.irochi.simplebookreader.app.annotate.shownOn
+import com.irochi.simplebookreader.app.annotate.pagesTurned
 import com.irochi.simplebookreader.app.annotate.tellingTouchesTo
 import com.irochi.simplebookreader.app.common.AnnotationList
 import com.irochi.simplebookreader.app.common.AnnotationListing
@@ -157,8 +158,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         },
     ) {
         val onScreen = reading.visible
-        // What is picked belongs to the pages it was picked on: turning away from them lets go of it.
-        LaunchedEffect(onScreen) { desk.selecting.clear() }
+        // What is picked and the steps taken belong to the pages in front of the reader.
+        LaunchedEffect(onScreen) { desk.selecting.pagesTurned() }
         val steps = Triple(turning.onPrevious, turning.onNext, annotating::finish)
         val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
         // What floats along the bottom comes and goes with the buttons at the top, and stays while it is held.

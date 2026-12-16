@@ -106,9 +106,16 @@ class PenMenusTest {
 
     private fun lacks(tag: String) = compose.onNodeWithTag(tag).assertDoesNotExist()
 
+    /**
+     * Draws a line across the page. While a panel is open the first touch on the page only shuts
+     * it, and is kept from the page; the line is drawn with the next.
+     */
     private fun draw() {
-        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
-        compose.waitForIdle()
+        val shuts = compose.onAllNodesWithTag(AnnotateTags.SETTINGS).fetchSemanticsNodes().isNotEmpty()
+        repeat(if (shuts) 2 else 1) {
+            compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+        }
     }
 
     private fun lastStroke() = (checkNotNull(desk).state.value.drafts.pending.last() as PageAnnotation.Ink).stroke
@@ -338,14 +345,19 @@ class PenMenusTest {
     }
 
     @Test
-    fun aPanelIsShutByATouchOutsideItAndTheTouchStillDrawsItsLine() {
+    fun aPanelIsShutByATouchOutsideItAndThatTouchDrawsNothingWhileTheNextDrawsItsLine() {
         show()
         take(Tool.PEN)
         shows(AnnotateTags.SETTINGS)
 
-        draw()
+        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
 
         lacks(AnnotateTags.SETTINGS)
+        val left = checkNotNull(desk).state.value.drafts.pending
+        assertTrue("the touch that shut the panel left nothing: $left", left.isEmpty())
+
+        draw()
         assertEquals(PenKind.PEN, lastStroke().kind)
     }
 

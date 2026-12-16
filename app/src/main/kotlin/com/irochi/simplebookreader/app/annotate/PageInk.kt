@@ -54,8 +54,7 @@ fun PageInk(
     val seat = seatOf(page)
     seat.place = place
     val across = Across(LocalPagesOnScreen.current, seat)
-    val outside = LocalTouchesOutside.current
-    val finger = FingerOn(page, place, ink, across) { outside.shutSomething }
+    val finger = FingerOn(page, place, ink, across)
     seat.linesOf = finger::linesOf
     // The surface draws only what it can draw as it will be kept: a pen's plain line. What marks is
     // multiplied with the page, a tape is a band, a broad nib is wide by the way it goes and a line
@@ -71,7 +70,7 @@ fun PageInk(
     val seen = modifier.onGloballyPositioned { seat.where = it }.onSizeChanged { picture = it }
     val first = seen.penBegins(page to part, beginning, begun)
     val marking = textBeingMarked(tool, live, finger, picture)
-    Box(first.penErases(active = tool != Tool.NONE, onErase = finger::erase).then(taps).toolPointer(tool, pens)) {
+    Box(first.penErases(Rubs.with(tool), onErase = finger::erase).then(taps).toolPointer(tool, pens)) {
         val lines = Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf)
         DryInk(lines, marking)
         BegunLine(begun.value, beginning, place)
@@ -79,6 +78,7 @@ fun PageInk(
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
         Picking(across, place, ink)
+        KeptFromThePage(LocalTouchesOutside.current)
     }
 }
 
@@ -228,12 +228,6 @@ internal class FingerOn(
     val place: PagePlacement,
     val ink: InkLayer,
     val across: Across,
-    /**
-     * Whether the touch now on the screen shut an open panel. A line drawn with such a touch is
-     * kept like any other, so the reader can go straight on drawing; a mere touch was only meant
-     * to shut the panel, and leaves no dot.
-     */
-    private val shutAPanel: () -> Boolean = { false },
 ) {
     val pens: Pens = ink.state.pens
     private val actions = ink.actions
@@ -285,9 +279,8 @@ internal class FingerOn(
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
         across.pages.growing = null
         val first = drawn.spots.firstOrNull() ?: return
-        val touch = Touched(isTouch(drawn.spots, place.pageWidth(picture)), shutAPanel()) { onTape(first, picture) }
+        val touch = Touched(isTouch(drawn.spots, place.pageWidth(picture))) { onTape(first, picture) }
         when (liftedAs(tool, touch)) {
-            Lifted.NOTHING -> Unit
             Lifted.TAPE_TURNED -> flipTape(first, picture)
             Lifted.TEXT_MARKED -> markText(drawn, picture)
             Lifted.LINE -> {

@@ -22,18 +22,32 @@ import androidx.compose.ui.unit.IntSize
  * mouse's; a pen's tip alone never reports one, so on a pen it can only be the side button.
  */
 @Composable
-internal fun Modifier.penErases(active: Boolean, onErase: (Rubbing, IntSize) -> Unit): Modifier {
+internal fun Modifier.penErases(rubs: Rubs, onErase: (Rubbing, IntSize) -> Unit): Modifier {
     val erase by rememberUpdatedState(onErase)
-    if (!active) return this
+    val now by rememberUpdatedState(rubs)
+    if (!rubs.active) return this
     return pointerInput(Unit) {
         val erasing = ErasingPens()
         awaitPointerEventScope {
             while (true) {
                 // Seen before anything inside, so a touch taken here never reaches the pen or the page.
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                erasing.taken(event.changes, event.buttons.isPrimaryPressed).forEach { erase(it, size) }
+                val held = now.byButton && event.buttons.isPrimaryPressed
+                erasing.taken(event.changes, held).forEach { erase(it, size) }
             }
         }
+    }
+}
+
+/**
+ * Whether a pen rubs out at all, which is while a tool is in hand, and whether its side button
+ * makes it: not with the selection tool in hand, where the button takes away from what is picked.
+ * The eraser end of a pen that has one rubs out either way.
+ */
+internal class Rubs(val active: Boolean, val byButton: Boolean = true) {
+    companion object {
+        /** How a pen rubs out while [tool] is in hand. */
+        fun with(tool: Tool) = Rubs(active = tool != Tool.NONE, byButton = tool != Tool.SELECT)
     }
 }
 
