@@ -49,6 +49,25 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import com.irochi.simplebookreader.app.reader.BookBeingRead
+import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
+import com.irochi.simplebookreader.app.reader.ReaderState
+import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.BoxSide
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.PanelPlace
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
+import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,6 +94,7 @@ class SettingsScreenTest {
     private var theme by mutableStateOf(ReaderTheme.LIGHT)
     private var effect by mutableStateOf(TurnEffect.SLIDE)
     private val menu = KeptForNow()
+    private val places = PlacesForNow()
     private var quick: QuickSettings
         get() = menu.kept.value
         set(chosen) {
@@ -99,16 +119,35 @@ class SettingsScreenTest {
         }
     }
 
-    /** Everything that can be chosen is offered, as in the app; [fromABook] as when a book is being read. */
-    private fun showAll(fromABook: Boolean = false) {
+    /** The book the settings are opened from, when they are opened from one: ten pages, read at the fourth. */
+    private val beingRead = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(10), addedAt = 1L)
+    private val drawnOnIt = PageAnnotation.Ink(
+        PageIndex(3),
+        Stroke(listOf(PagePoint(0.2f, 0.2f), PagePoint(0.6f, 0.2f)), InkColor(-16777216), 0.01f, PenKind.PEN),
+    )
+    private val itsPages = FakePages()
+
+    /**
+     * Everything that can be chosen is offered, as in the app. With [fromABook] the settings are
+     * opened from a book being read; with [forAllBooks] and no book, the layout they change is
+     * the one for books that have none of their own.
+     */
+    private fun showAll(fromABook: Boolean = false, forAllBooks: Boolean = false) {
         compose.setContent {
             val turn = TurnChoice(effect) { effect = it }
             val bars = BarsChoice(shown = true) {}
             AppTheme(ThemeChoice(theme) { theme = it }, turn, bars, FullScreenChoice(false) {}) {
                 WithPenChoice(pens) {
                     WithQuickChoice(menu) {
-                        val read = LayoutChoice(layout, book).takeIf { fromABook }
-                        CompositionLocalProvider(LocalLayoutChoice provides read) { SettingsScreen { closed++ } }
+                        WithPanelPlaces(places) {
+                            val laidOut = LayoutChoice(layout, book).takeIf { fromABook || forAllBooks }
+                            val reading = ReaderState.Reading(beingRead, PageIndex(3), layout, emptyList())
+                            val read = BookBeingRead(reading, itsPages) { listOf(drawnOnIt) }.takeIf { fromABook }
+                            CompositionLocalProvider(
+                                LocalLayoutChoice provides laidOut,
+                                LocalBookBeingRead provides read,
+                            ) { SettingsScreen { closed++ } }
+                        }
                     }
                 }
             }
@@ -161,13 +200,13 @@ class SettingsScreenTest {
             compose.onNodeWithTag(BookTags.settingsTab(it)).assertExists()
         }
         compose.onNodeWithTag(BookTags.settingsTab("view")).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.settings_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.settings_title_default)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.theme_sepia)).assertExists()
         compose.onNodeWithText(text(R.string.turn_slide)).assertDoesNotExist()
         compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).assertIsDisplayed()
         place().assertTextEquals("1 / $last")
-        val gears = compose.onAllNodesWithTag(BookTags.THEME).fetchSemanticsNodes()
-        assertEquals("no settings inside the settings", 0, gears.size)
+        compose.onNodeWithTag(BookTags.THEME).performClick()
+        assertEquals("the button for the settings is on the book too, and there it leaves them", 1, closed)
     }
 
     @Test
@@ -258,25 +297,36 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun openedFromABookTheSettingsChangeThatBooksLayoutAndTheSampleIsLaidOutAsItIs() {
+    fun openedFromABookTheSettingsShowThatBookWhereItIsBeingReadAndSayWhoseTheyAre() {
+        showAll(fromABook = true)
+
+        compose.onNodeWithText(context.getString(R.string.settings_title_book, "Deep Learning")).assertIsDisplayed()
+        place().assertTextEquals("4 / 10")
+        tab("view")
+        compose.onNodeWithText(text(R.string.view_for_book)).assertExists()
+
+        tapAt(RIGHT)
+        place().assertTextEquals("5 / 10")
+        assertFalse("the book's own pages are borrowed, and given back open", itsPages.closed)
+    }
+
+    @Test
+    fun openedFromABookTheSettingsChangeThatBooksLayoutAndTheBookShownIsLaidOutAsItIs() {
         showAll(fromABook = true)
         tab("view")
-        compose.onNodeWithText(text(R.string.view_explained)).assertExists()
-        tapAt(RIGHT)
-        place().assertTextEquals("2 / $last")
 
         choose(R.string.view_spread)
         assertEquals(ViewMode.Spread(coverAlone = true), layout.mode)
-        place().assertTextEquals("2-3 / $last")
+        place().assertTextEquals("4-5 / 10")
 
         choose(R.string.view_right_to_left)
         assertEquals(PageTurnDirection.RIGHT_TO_LEFT, layout.direction)
         tapAt(LEFT)
-        place().assertTextEquals("4-5 / $last")
+        place().assertTextEquals("6-7 / 10")
     }
 
     @Test
-    fun aChangeMadeInTheSampleBooksOwnMenuIsTheBooksTooAndTheSampleHasNothingToDoWithItsFile() {
+    fun aChangeMadeInTheMenuOfTheBookShownIsTheBooksTooAndNothingIsDoneWithItsFileFromThere() {
         showAll(fromABook = true)
 
         openMenu()
@@ -285,8 +335,69 @@ class SettingsScreenTest {
         compose.onNodeWithText(text(R.string.view_crop_margins)).performClick()
         compose.waitForIdle()
 
-        assertTrue("the book being read is laid out as the sample now is", layout.cropMargins)
+        assertTrue("the book being read is laid out as the one shown now is", layout.cropMargins)
         assertEquals(ViewMode.SinglePage, layout.mode)
+    }
+
+    @Test
+    fun openedWhereNoBookIsReadTheSettingsChangeTheLayoutForBooksThatHaveNoneAndShowTheSampleSo() {
+        showAll(forAllBooks = true)
+
+        compose.onNodeWithText(text(R.string.settings_title_default)).assertIsDisplayed()
+        tab("view")
+        compose.onNodeWithText(text(R.string.view_for_default)).assertExists()
+        place().assertTextEquals("1 / $last")
+        tapAt(RIGHT)
+        place().assertTextEquals("2 / $last")
+
+        choose(R.string.view_spread)
+        assertEquals(ViewMode.Spread(coverAlone = true), layout.mode)
+        place().assertTextEquals("2-3 / $last")
+    }
+
+    @Test
+    fun theToolBoxAndThePanelsArePutWhereTheReaderChoosesAndMadeAsLargeAsTheyChoose() {
+        showAll()
+        tab("places")
+        fun sides(named: Int) = compose.onAllNodesWithText(text(named))
+
+        // Each of the three has the four sides under its name: the tool box, the list, the settings.
+        sides(R.string.side_right)[0].performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(BoxSide.RIGHT, pens.kept.value.more.side)
+
+        sides(R.string.side_bottom)[1].performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(PanelPlace(BoxSide.BOTTOM, 360), places.kept.value.list)
+
+        val size = compose.onNodeWithTag(BookTags.PLACE_SIZE + "list").performScrollTo()
+        size.performSemanticsAction(SemanticsActions.SetProgress) { check(it(500f)) }
+        compose.waitForIdle()
+        assertEquals(PanelPlace(BoxSide.BOTTOM, 500), places.kept.value.list)
+        compose.onNodeWithText(context.getString(R.string.places_size, 500)).assertExists()
+    }
+
+    @Test
+    fun theChoicesOfTheSettingsStandAtTheSideChosenForThemAsWideAsChosen() {
+        showAll()
+        val choices = { compose.onNodeWithTag(BookTags.SETTINGS_CHOICES).fetchSemanticsNode().boundsInRoot }
+        assertEquals("along the left, 400 across, as they come", 0f to 400f, choices().left to choices().width)
+        place().assertTextEquals("1 / $last")
+        tapAt(RIGHT)
+
+        places.kept.value = PanelPlaces(settings = PanelPlace(BoxSide.RIGHT, 300))
+        compose.waitForIdle()
+        assertEquals(980f to 300f, choices().left to choices().width)
+        place().assertTextEquals("2-3 / $last")
+
+        places.kept.value = PanelPlaces(settings = PanelPlace(BoxSide.BOTTOM, 300))
+        compose.waitForIdle()
+        assertEquals("along the bottom, 300 tall", 500f to 300f, choices().top to choices().height)
+        assertEquals(1280f, choices().width)
+
+        places.kept.value = PanelPlaces(settings = PanelPlace(BoxSide.TOP, 640))
+        compose.waitForIdle()
+        assertEquals("no more than most of the room", 0f to 560f, choices().top to choices().height)
     }
 
     @Test
@@ -394,6 +505,17 @@ class SettingsScreenTest {
         assertEquals(1, closed)
         compose.onNodeWithContentDescription(text(R.string.reader_back)).performClick()
         assertEquals(2, closed)
+    }
+
+    /** Where the panels stand, kept for as long as the test runs. */
+    private class PlacesForNow : PanelPlacesKept {
+        val kept = MutableStateFlow(PanelPlaces())
+
+        override fun places(): Flow<PanelPlaces> = kept
+
+        override suspend fun save(places: PanelPlaces) {
+            kept.value = places
+        }
     }
 
     /** A menu of quick settings kept for as long as the test runs. */

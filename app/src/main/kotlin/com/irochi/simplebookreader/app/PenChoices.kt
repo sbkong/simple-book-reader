@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.irochi.simplebookreader.app.common.BoxSideChoice
+import com.irochi.simplebookreader.app.common.LocalBoxSideChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenChoice
 import com.irochi.simplebookreader.app.common.PenHabit
@@ -22,10 +24,30 @@ import kotlinx.coroutines.launch
 internal fun WithPenChoice(pens: PenSettings, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val kept by remember(pens) { pens.pens() }.collectAsState(initial = null)
-    val choice = kept?.let { now ->
-        PenChoice(now.habits()) { habit, taken -> scope.launch { pens.save(now.with(habit, taken)) } }
-    }
-    CompositionLocalProvider(LocalPenChoice provides choice, LocalPenSettings provides pens, content = content)
+    val chosen = kept?.let { now -> ChosenOfPens(now) { changed -> scope.launch { pens.save(changed) } } }
+    Offered(Offer(chosen, pens), content)
+}
+
+/** What the settings choose of the pens as they stand [now], each choice kept at once. */
+private class ChosenOfPens(now: Pens, keep: (Pens) -> Unit) {
+    val ways = PenChoice(now.habits()) { habit, taken -> keep(now.with(habit, taken)) }
+    val box = BoxSideChoice(now.more.side) { side -> keep(now.copy(more = now.more.copy(side = side))) }
+}
+
+/** The pens and their choices as the screens are offered them; no choice until the pens have been read. */
+private class Offer(chosen: ChosenOfPens?, val pens: PenSettings) {
+    val ways: PenChoice? = chosen?.ways
+    val box: BoxSideChoice? = chosen?.box
+}
+
+@Composable
+private fun Offered(offer: Offer, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalPenChoice provides offer.ways,
+        LocalBoxSideChoice provides offer.box,
+        LocalPenSettings provides offer.pens,
+        content = content,
+    )
 }
 
 /** The ways of the pen that are chosen in these settings. */

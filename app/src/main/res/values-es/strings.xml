@@ -278,7 +278,6 @@
     <string name="annotate_pen_starts">Tocar la página con el lápiz óptico empieza a anotar</string>
     <string name="pen_kept">El lápiz óptico no pasa páginas</string>
     <string name="pen_kept_from_back">El lápiz óptico no vuelve atrás desde el borde</string>
-    <string name="settings_title">Ajustes</string>
     <string name="settings_back">Cerrar ajustes</string>
     <string name="settings_tab_look">Aspecto</string>
     <string name="settings_tab_turn">Paso de página</string>
@@ -293,10 +292,22 @@
     <string name="panel_unpin">Dejar de fijar la lista</string>
     <string name="panel_close">Cerrar la lista</string>
     <string name="settings_tab_view">Vista</string>
-    <string name="view_explained">Es la vista del libro que estás leyendo. Cada libro guarda la suya.</string>
     <string name="quick_explained">Elige qué ajustes van en el menú ⋯ sobre el libro.</string>
     <string name="quick_view_mode">Vista de páginas</string>
     <string name="quick_fit">Ajuste de página</string>
     <string name="quick_theme">Tema</string>
     <string name="quick_turn">Efecto de paso de página</string>
+    <string name="settings_title_default">Ajustes (por defecto)</string>
+    <string name="settings_title_book">Ajustes (%1$s)</string>
+    <string name="view_for_book">Solo se aplica a este libro.</string>
+    <string name="view_for_default">El valor por defecto para los libros que abras. Un libro cuya vista cambiaste recuerda la suya.</string>
+    <string name="settings_tab_places">Disposición</string>
+    <string name="places_tool_box">Caja de herramientas</string>
+    <string name="places_list">Panel de lista</string>
+    <string name="places_settings">Panel de ajustes</string>
+    <string name="places_size">Tamaño: %1$d</string>
+    <string name="side_top">Arriba</string>
+    <string name="side_bottom">Abajo</string>
+    <string name="side_left">Izquierda</string>
+    <string name="side_right">Derecha</string>
 </resources>

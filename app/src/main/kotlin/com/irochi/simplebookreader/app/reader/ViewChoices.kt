@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app.reader
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
@@ -36,5 +37,17 @@ interface ViewChoices {
 /** How the book on screen is laid out, and what changes that: what the settings show and change for it. */
 class LayoutChoice(val layout: ReadingLayout, val choices: ViewChoices)
 
-/** Null where no paged book is on screen: there is then no layout to choose. */
+/**
+ * The layout the settings show and change: that of the book on screen, or where no paged book is
+ * on screen the one for books that have none of their own. Null where neither can be chosen.
+ */
 val LocalLayoutChoice = staticCompositionLocalOf<LayoutChoice?> { null }
+
+/**
+ * The paged book on screen, for the settings to show what is chosen on the book itself: where it
+ * is being read, its pages, and what the reader has [drawn] on it up to now.
+ */
+class BookBeingRead(val reading: ReaderState.Reading, val pages: PageSource, val drawn: () -> List<PageAnnotation>)
+
+/** Null where no paged book is on screen. */
+val LocalBookBeingRead = staticCompositionLocalOf<BookBeingRead?> { null }

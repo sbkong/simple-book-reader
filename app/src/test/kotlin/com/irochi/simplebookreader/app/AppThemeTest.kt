@@ -236,7 +236,7 @@ class AppThemeTest {
         compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) { chosen += it }) { ThemeMenu() } }
 
         listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_sepia).forEach {
-            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.openSettings()
             // The choices scroll under the sample book where the screen is small.
             compose.onNodeWithText(context.getString(it)).performScrollTo().performClick()
             compose.waitForIdle()
@@ -252,7 +252,7 @@ class AppThemeTest {
         compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}, turn) { ThemeMenu() } }
 
         listOf(R.string.turn_none, R.string.turn_fade, R.string.turn_slide).forEach {
-            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.openSettings()
             // The settings are a screen with a tab for each kind of setting.
             compose.onNodeWithTag(BookTags.settingsTab("turn")).performClick()
             // The choices scroll under the sample book where the screen is small.
@@ -276,7 +276,7 @@ class AppThemeTest {
         }
 
         repeat(2) {
-            compose.onNodeWithTag(BookTags.THEME).performClick()
+            compose.openSettings()
             compose.onNodeWithText(context.getString(R.string.full_screen)).performScrollTo().performClick()
             compose.waitForIdle()
         }
@@ -299,7 +299,7 @@ class AppThemeTest {
             }
         }
 
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
         shown(context.getString(R.string.bar_strength_above, 100))
         val above = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
         above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
@@ -322,7 +322,7 @@ class AppThemeTest {
     fun theMenuSaysNothingAboutTurningPagesWhereThatCannotBeChosen() {
         compose.setContent { AppTheme(ThemeChoice(ReaderTheme.LIGHT) {}) { ThemeMenu() } }
 
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
 
         shown(context.getString(R.string.theme_sepia))
         compose.onNodeWithText(context.getString(R.string.turn_slide)).assertDoesNotExist()

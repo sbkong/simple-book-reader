@@ -270,7 +270,6 @@
     <string name="annotate_pen_starts">用笔触碰页面即开始批注</string>
     <string name="pen_kept">不用笔翻页</string>
     <string name="pen_kept_from_back">禁止用笔从边缘滑动返回</string>
-    <string name="settings_title">设置</string>
     <string name="settings_back">关闭设置</string>
     <string name="settings_tab_look">显示</string>
     <string name="settings_tab_turn">翻页</string>
@@ -285,10 +284,22 @@
     <string name="panel_unpin">取消固定列表</string>
     <string name="panel_close">关闭列表</string>
     <string name="settings_tab_view">视图</string>
-    <string name="view_explained">这是正在阅读的这本书的视图。每本书各自保存。</string>
     <string name="quick_explained">选择要放进书页上方 ⋯ 菜单的设置。</string>
     <string name="quick_view_mode">页面视图</string>
     <string name="quick_fit">适合方式</string>
     <string name="quick_theme">主题</string>
     <string name="quick_turn">翻页效果</string>
+    <string name="settings_title_default">设置（默认）</string>
+    <string name="settings_title_book">设置（%1$s）</string>
+    <string name="view_for_book">仅应用于这本书。</string>
+    <string name="view_for_default">新打开的书的默认设置。单独改过视图的书会记住自己的视图。</string>
+    <string name="settings_tab_places">布局</string>
+    <string name="places_tool_box">工具箱位置</string>
+    <string name="places_list">列表位置</string>
+    <string name="places_settings">设置栏位置</string>
+    <string name="places_size">大小：%1$d</string>
+    <string name="side_top">上</string>
+    <string name="side_bottom">下</string>
+    <string name="side_left">左</string>
+    <string name="side_right">右</string>
 </resources>

@@ -84,14 +84,4 @@ internal fun PanelWithPin(pinning: Pinning, panel: @Composable () -> Unit) {
     panel()
 }
 
-/** The panel standing beside the book, as wide as it is when it lies over the book. */
-@Composable
-internal fun PinnedPanel(pinning: Pinning, panel: @Composable () -> Unit) {
-    val room = Modifier.width(PINNED_WIDE.dp).fillMaxHeight().padding(top = LocalFloatTop.current)
-    Surface(room.testTag(BookTags.PANEL_PINNED), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column { PanelWithPin(pinning, panel) }
-    }
-}
-
-private const val PINNED_WIDE = 360
 private const val PIN_ROW = 44

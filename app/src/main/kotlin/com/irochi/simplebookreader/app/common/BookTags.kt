@@ -26,6 +26,12 @@ object BookTags {
     const val PANEL_PIN = "book-panel-pin"
     const val PANEL_CLOSE = "book-panel-close"
     const val PANEL_PINNED = "book-panel-pinned"
+    const val PANEL_OVER = "book-panel-over"
+    const val PANEL_SCRIM = "book-panel-scrim"
+    const val PANEL_TABS = "book-panel-tabs"
+    const val SETTINGS_TABS = "settings-tabs"
+    const val SETTINGS_CHOICES = "settings-choices"
+    const val PLACE_SIZE = "place-size-"
 
     fun settingsTab(name: String) = "settings-tab-$name"
     const val BAR_STRENGTH = "book-bar-strength"

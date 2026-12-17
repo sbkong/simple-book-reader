@@ -2,7 +2,9 @@ package com.irochi.simplebookreader.app.settings
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +21,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -39,14 +43,19 @@ import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.LocalPenChoice
-import com.irochi.simplebookreader.app.common.LocalWithinSettings
+import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PenHabit
+import com.irochi.simplebookreader.app.common.showingMoreToScroll
+import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
+import com.irochi.simplebookreader.domain.annotation.BoxSide
+import com.irochi.simplebookreader.domain.reading.PanelPlace
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
 
 /**
  * The settings, on a screen of their own over whatever was open: a tab for each kind of setting,
- * and beside the choices the app's sample book, open in the reader itself, on which every choice
- * is seen and tried at once. Every choice is kept at once; going back shows the book or the
- * library as it was left.
+ * and beside the choices a book, open in the reader itself, on which every choice is seen and
+ * tried at once: the book being read, or the app's sample where none is. Every choice is kept at
+ * once; going back shows the book or the library as it was left.
  */
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
@@ -62,7 +71,9 @@ fun SettingsScreen(onClose: () -> Unit) {
                     chosen = it
                     beside.licences = false
                 }
-                BoxWithConstraints { SettingsLaidOut(Shown(tabbed, beside, onClose), wide = maxWidth >= WIDE.dp) }
+                val place = LocalPlacesChoice.current?.places?.settings ?: PanelPlaces.SETTINGS
+                val shown = Shown(tabbed, beside, onClose)
+                BoxWithConstraints { SettingsLaidOut(shown, laidOut(place, maxWidth, maxHeight)) }
             }
         }
     }
@@ -70,10 +81,10 @@ fun SettingsScreen(onClose: () -> Unit) {
 
 /** What the choices ask of what stands beside them. */
 internal class Beside {
-    /** Goes up when a choice is best seen by a page turning: the sample book then turns one. */
+    /** Goes up when a choice is best seen by a page turning: the book shown then turns one. */
     var turns by mutableIntStateOf(0)
 
-    /** The licences are read where the sample book stands, until they are left. */
+    /** The licences are read where the book stands, until they are left. */
     var licences by mutableStateOf(false)
 }
 
@@ -86,36 +97,86 @@ private class Tabbed(val tabs: List<SettingsTab>, val at: Int, val onChoose: (In
 private class Shown(val tabbed: Tabbed, val beside: Beside, val onClose: () -> Unit)
 
 /**
- * The choices and the sample book: side by side where there is room for both, as on a tablet,
- * and otherwise the book over the choices.
+ * How the choices and the book stand on the screen: side by side or one over the other, which of
+ * them comes first, and how much the choices take; half of the room where [size] is null.
  */
-@Composable
-private fun SettingsLaidOut(shown: Shown, wide: Boolean) {
-    if (wide) {
-        Row {
-            Choices(shown.tabbed, shown.onClose, Modifier.width(SIDE.dp).fillMaxHeight())
-            BesideTheChoices(shown, Modifier.weight(1f).fillMaxHeight())
-        }
-    } else {
-        Column {
-            BesideTheChoices(shown, Modifier.fillMaxWidth().weight(BOOK_SHARE))
-            Choices(shown.tabbed, shown.onClose, Modifier.fillMaxWidth().weight(1f - BOOK_SHARE))
-        }
+internal class Laid(val sideBySide: Boolean, val choicesFirst: Boolean, val size: Dp?)
+
+/**
+ * The choices stand where the reader put them, as large as they chose and never nearly all of the
+ * room. Where the screen is too narrow for the two side by side, a side chosen to the left or the
+ * right gives way: the book stands over the choices, each with half of the room.
+ */
+internal fun laidOut(place: PanelPlace, wide: Dp, tall: Dp): Laid {
+    val first = place.side == BoxSide.LEFT || place.side == BoxSide.TOP
+    val upright = place.side.upright
+    return when {
+        upright && wide >= WIDE.dp -> Laid(sideBySide = true, first, minOf(place.size.dp, wide * MOST))
+        upright -> Laid(sideBySide = false, choicesFirst = false, size = null)
+        else -> Laid(sideBySide = false, first, minOf(place.size.dp, tall * MOST))
     }
 }
 
-/** The way back, the tabs, and under them the choices of the tab that is shown. */
+/**
+ * The choices and the book as they are [laid] out. Each is the same piece of screen wherever it
+ * stands, so moving the choices to another side opens nothing anew.
+ */
 @Composable
-private fun Choices(tabbed: Tabbed, onClose: () -> Unit, modifier: Modifier) {
-    Column(modifier) {
+private fun SettingsLaidOut(shown: Shown, laid: Laid) {
+    val choices = remember { movableContentOf<Shown, Modifier> { now, room -> Choices(now, room) } }
+    val book = remember { movableContentOf<Shown, Modifier> { now, room -> BesideTheChoices(now, room) } }
+    val parts = Parts(shown, laid, choices, book)
+    if (laid.sideBySide) Row { parts.InARow(this) } else Column { parts.InAColumn(this) }
+}
+
+/** The two parts of the screen, to be put side by side or one over the other. */
+private class Parts(
+    private val shown: Shown,
+    private val laid: Laid,
+    private val choices: @Composable (Shown, Modifier) -> Unit,
+    private val book: @Composable (Shown, Modifier) -> Unit,
+) {
+    @Composable
+    fun InARow(row: RowScope) = with(row) {
+        val taken = Modifier.fillMaxHeight().then(laid.size?.let { Modifier.width(it) } ?: Modifier.weight(1f))
+        InOrder(taken, Modifier.weight(1f).fillMaxHeight())
+    }
+
+    @Composable
+    fun InAColumn(column: ColumnScope) = with(column) {
+        val taken = Modifier.fillMaxWidth().then(laid.size?.let { Modifier.height(it) } ?: Modifier.weight(1f))
+        InOrder(taken, Modifier.weight(1f).fillMaxWidth())
+    }
+
+    @Composable
+    private fun InOrder(forChoices: Modifier, forBook: Modifier) {
+        if (laid.choicesFirst) choices(shown, forChoices)
+        book(shown, forBook)
+        if (!laid.choicesFirst) choices(shown, forChoices)
+    }
+}
+
+/** The way back, what the settings are for, the tabs, and under them the choices of the tab that is shown. */
+@Composable
+private fun Choices(shown: Shown, modifier: Modifier) {
+    val tabbed = shown.tabbed
+    Column(modifier.testTag(BookTags.SETTINGS_CHOICES)) {
         Row(Modifier.height(TITLE.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClose, Modifier.testTag(BookTags.SETTINGS_CLOSE)) {
+            IconButton(shown.onClose, Modifier.testTag(BookTags.SETTINGS_CLOSE)) {
                 Icon(LineIcons.Back, stringResource(R.string.settings_back))
             }
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+            val large = MaterialTheme.typography.titleLarge
+            Text(titleOfSettings(), style = large, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // No tab is made wider than its name needs, so that on a tablet all of them are in sight at once.
-        PrimaryScrollableTabRow(selectedTabIndex = tabbed.at, edgePadding = 4.dp, minTabWidth = 0.dp) {
+        val scroll = rememberScrollState()
+        // No tab is made wider than its name needs; where they still do not all fit, the row shows there are more.
+        PrimaryScrollableTabRow(
+            selectedTabIndex = tabbed.at,
+            modifier = Modifier.showingMoreToScroll(scroll).testTag(BookTags.SETTINGS_TABS),
+            scrollState = scroll,
+            edgePadding = 4.dp,
+            minTabWidth = 0.dp,
+        ) {
             tabbed.tabs.forEachIndexed { position, tab ->
                 Tab(
                     selected = position == tabbed.at,
@@ -131,8 +192,19 @@ private fun Choices(tabbed: Tabbed, onClose: () -> Unit, modifier: Modifier) {
 }
 
 /**
- * What stands beside the choices, on a ground a little apart from them: the sample book, or the
- * licences while those are read. The sample book has no button for the settings: these are they.
+ * What the settings are for, said in their name: opened from a paged book, that book, whose own
+ * what is chosen for its layout is; opened anywhere else, what holds until a book says otherwise.
+ */
+@Composable
+private fun titleOfSettings(): String {
+    val book = LocalBookBeingRead.current?.reading?.book?.title
+    val forAll = stringResource(R.string.settings_title_default)
+    return book?.let { stringResource(R.string.settings_title_book, it) } ?: forAll
+}
+
+/**
+ * What stands beside the choices, on a ground a little apart from them: the book the choices are
+ * seen on, or the licences while those are read.
  */
 @Composable
 private fun BesideTheChoices(shown: Shown, modifier: Modifier) {
@@ -141,16 +213,13 @@ private fun BesideTheChoices(shown: Shown, modifier: Modifier) {
             if (shown.beside.licences) {
                 Licenses { shown.beside.licences = false }
             } else {
-                CompositionLocalProvider(LocalWithinSettings provides true) {
-                    SampleBook(shown.beside.turns, shown.onClose)
-                }
+                SampleBook(shown.beside.turns, shown.onClose)
             }
         }
     }
 }
 
 private const val WIDE = 700
-private const val SIDE = 400
-private const val BOOK_SHARE = 0.5f
+private const val MOST = 0.7f
 private const val BOOK_EDGE = 12
 private const val TITLE = 56

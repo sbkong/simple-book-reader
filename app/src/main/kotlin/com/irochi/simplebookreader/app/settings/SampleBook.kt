@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.settings
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +30,11 @@ import com.irochi.simplebookreader.app.common.BarsChoice
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFloatTop
+import com.irochi.simplebookreader.app.common.LocalLeavingSettings
+import com.irochi.simplebookreader.app.reader.BookBeingRead
 import com.irochi.simplebookreader.app.reader.LayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
+import com.irochi.simplebookreader.app.reader.PageSource
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderState
@@ -37,6 +42,7 @@ import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
 import com.irochi.simplebookreader.app.reader.ViewChoices
+import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -44,6 +50,7 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.reading.BarStrengths
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 
 /**
@@ -60,18 +67,21 @@ val LocalPenSettings = staticCompositionLocalOf<PenSettings?> { null }
 val LocalRestingHand = staticCompositionLocalOf<((pen: Boolean) -> Boolean)?> { null }
 
 /**
- * The sample book, open in the reader itself: what the settings change is seen on it at once, and
- * it is turned, enlarged and drawn on exactly as a book is, because it is one. It is laid out as
- * the book being read is, where the settings were opened from a book, and a change of its layout
- * is that book's too. [turns] goes up when the reader would see a page turn: the book then turns one.
+ * The book the settings show what is chosen on, open in the reader itself: it is turned, enlarged
+ * and drawn on exactly as a book is, because it is one. Opened from a paged book, it is that
+ * book, at the page being read and with what was drawn on it; anywhere else it is the app's own
+ * sample book. Either way nothing done to it is kept: leaving the settings, the reader finds
+ * their book on the page they left it and with nothing tried on it. Only its layout is the book's
+ * own, each following the other. [turns] goes up when the reader would see a page turn: the book
+ * then turns one.
  */
 @Composable
 internal fun SampleBook(turns: Int, onClose: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag(BookTags.SETTINGS_SAMPLE)) {
-        val beingRead = LocalLayoutChoice.current
+        val layout = LocalLayoutChoice.current
         val room = ScreenShape(maxWidth.value.toInt(), maxHeight.value.toInt())
-        val reader = sampleReader(beingRead?.layout ?: ReadingLayout.startingOn(room))
-        LaidOutAsTheBook(reader, beingRead)
+        val reader = bookShown(layout?.layout ?: ReadingLayout.startingOn(room))
+        LaidOutAsTheBook(reader, layout)
         LaunchedEffect(turns) { if (turns > 0) reader.turnOnce() }
         var bars by remember { mutableStateOf(true) }
         val strengths = LocalBarsChoice.current?.strengths ?: BarStrengths()
@@ -79,8 +89,10 @@ internal fun SampleBook(turns: Int, onClose: () -> Unit) {
             // The bars come and go here without those of the book being read doing so.
             LocalBarsChoice provides BarsChoice(bars, strengths) { bars = !bars },
             LocalFloatTop provides 0.dp,
+            // The button for the settings is on this book too: here it leaves them.
+            LocalLeavingSettings provides onClose,
         ) {
-            // The sample lies in the middle of the screen: the device's own bars are not beside it.
+            // The book lies in the middle of the screen: the device's own bars are not beside it.
             Box(Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(ALL_INSETS.dp))) {
                 ReaderScreen(reader.viewModel, reader.tools, onClose)
             }
@@ -88,7 +100,7 @@ internal fun SampleBook(turns: Int, onClose: () -> Unit) {
     }
 }
 
-/** The sample book's reader: what turns it, and what it is read and drawn on with. */
+/** The reader of the book the settings show: what turns it, and what it is read and drawn on with. */
 internal class SampleReader(val viewModel: ReaderViewModel, val tools: ReaderTools) {
     /** Turns one page on, or back where the book has come to its end. */
     fun turnOnce() {
@@ -98,37 +110,63 @@ internal class SampleReader(val viewModel: ReaderViewModel, val tools: ReaderToo
     }
 }
 
-/** The sample book in the app's language, opened once for as long as the settings show it. */
+/** What a book in the settings is drawn on with: nothing of it is the reader's own to change. */
+private class Trying(val scope: CoroutineScope, val pens: PenSettings, val hand: (Boolean) -> Boolean)
+
+/**
+ * The book to show, opened once for as long as the settings show it: the book being read, or the
+ * sample in the app's language. Its pens are the reader's as they stand, tried and not changed.
+ */
 @Composable
-private fun sampleReader(startingLayout: ReadingLayout): SampleReader {
+private fun bookShown(startingLayout: ReadingLayout): SampleReader {
     val context = LocalContext.current
     val language = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
-    val pens = LocalPenSettings.current ?: remember { PensForNow() }
-    val hand = LocalRestingHand.current ?: EVERY_TOUCH_A_FINGER
-    val reader = remember(language, pens, hand) {
-        val text = context.resources.openRawResource(R.raw.sample_book).bufferedReader().use { it.readText() }
-        val words = sampleWords(text)
-        val pages = SamplePages(words)
-        val book = Book(SAMPLE, words.title, BookFormat.PDF, pages.pageCount, addedAt = 0L)
-        val kept = SampleKept()
-        val storage = ReaderStorage(SampleLibrary(book), kept, kept, kept, startingLayout)
-        val tools = ReaderTools(
-            openPages = { pages },
-            deskFor = { opened, file -> AnnotationDesk(opened.id, NothingWrittenDown, file, scope, pens) },
-            onExport = null,
-            restingHand = hand,
-        )
-        SampleReader(ReaderViewModel(SAMPLE, storage), tools)
+    val own = LocalPenSettings.current
+    val pens = remember(own) { own?.let(::PensTried) ?: PensForNow() }
+    val trying = Trying(scope, pens, LocalRestingHand.current ?: EVERY_TOUCH_A_FINGER)
+    val read = LocalBookBeingRead.current
+    // The book being read is opened anew only when it is another book, or its file was changed.
+    val reader = remember(language, pens, trying.hand, read?.reading?.book?.id, read?.reading?.revision) {
+        if (read != null) readerOf(read, trying) else sampleReader(context.resources, startingLayout, trying)
     }
     DisposableEffect(reader) { onDispose { reader.viewModel.viewModelScope.cancel() } }
     return reader
 }
 
+/** The app's own sample book, in the language of [resources]. */
+private fun sampleReader(resources: Resources, startingLayout: ReadingLayout, trying: Trying): SampleReader {
+    val text = resources.openRawResource(R.raw.sample_book).bufferedReader().use { it.readText() }
+    val words = sampleWords(text)
+    val pages = SamplePages(words)
+    val book = Book(SAMPLE, words.title, BookFormat.PDF, pages.pageCount, addedAt = 0L)
+    val storage = SampleKept().let { ReaderStorage(SampleLibrary(book), it, it, it, startingLayout) }
+    return SampleReader(ReaderViewModel(book.id, storage), toolsFor(pages, NothingWrittenDown, trying))
+}
+
 /**
- * Keeps the sample laid out as the book being read is, and that book as the sample: whichever is
- * changed, by the settings or by the sample's own menu, the other follows. Where no book is being
- * read the sample's layout is its own.
+ * The book being read, shown apart from itself: on the page it is at, laid out as it is, with
+ * what was drawn on it. Its pages are borrowed from the open book and given back unclosed.
+ */
+private fun readerOf(read: BookBeingRead, trying: Trying): SampleReader {
+    val reading = read.reading
+    val kept = SampleKept(reading.page, reading.layout)
+    val storage = ReaderStorage(SampleLibrary(reading.book), kept, kept, kept, reading.layout)
+    val tools = toolsFor(BorrowedPages(read.pages), DrawnBefore(read.drawn()), trying)
+    return SampleReader(ReaderViewModel(reading.book.id, storage), tools)
+}
+
+/** A book that is no file to change or copy, drawn on with [trying] and written down in [journal]. */
+private fun toolsFor(pages: PageSource, journal: AnnotationJournal, trying: Trying) = ReaderTools(
+    openPages = { pages },
+    deskFor = { opened, file -> AnnotationDesk(opened.id, journal, file, trying.scope, trying.pens) },
+    onExport = null,
+    restingHand = trying.hand,
+)
+
+/**
+ * Keeps the book shown laid out as the layout the settings change, and that layout as the book
+ * shown: whichever is changed, by the settings or by the book's own menu, the other follows.
  */
 @Composable
 private fun LaidOutAsTheBook(reader: SampleReader, beingRead: LayoutChoice?) {

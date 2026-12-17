@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.common.BookTags
@@ -64,6 +65,9 @@ class AppNavigationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val epub = FakeEpubSession()
 
+    /** The pages of every paged book opened, in the order they were opened. */
+    private val opened = mutableListOf<FakePages>()
+
     @BindValue
     @JvmField
     val storage: LibraryStorage = LibraryStorage.inMemory(context)
@@ -78,7 +82,7 @@ class AppNavigationTest {
 
     @BindValue
     @JvmField
-    val engines: Engines = Engines({ FakePages() }, { _, _ -> epub })
+    val engines: Engines = Engines({ FakePages().also { opened += it } }, { _, _ -> epub })
 
     @Before
     fun addTwoBooks() {
@@ -209,8 +213,41 @@ class AppNavigationTest {
         }
     }
 
+    @Test
+    fun theLayoutChosenWhereNoBookIsReadIsForBooksWithNoneOfTheirOwnAndABookIsOpenedSo() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary()
+            compose.openSettings()
+            compose.onNodeWithText(context.getString(R.string.settings_title_default)).assertExists()
+            compose.onNodeWithTag(BookTags.settingsTab("view")).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.view_for_default)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performScrollTo().performClick()
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                runBlocking { storage.layoutDefault.layout().first() }?.cropMargins == true
+            }
+            compose.onNodeWithTag(BookTags.SETTINGS_CLOSE).performClick()
+            compose.waitForIdle()
+
+            openFromLibrary("Deep Learning")
+            awaitTag(ReaderTags.PAGE_INDICATOR).assertTextEquals("1 / 2")
+            compose.waitUntil(TIMEOUT_MILLIS) { opened.lastOrNull()?.lastCropped == true }
+
+            compose.openSettings()
+            val forTheBook = context.getString(R.string.settings_title_book, "Deep Learning")
+            compose.onNodeWithText(forTheBook).assertExists()
+            compose.onNodeWithTag(BookTags.settingsTab("view")).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.view_for_book)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performScrollTo().performClick()
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                runBlocking { storage.readingLayouts.layoutOf(BookId("b1")) }?.cropMargins == false
+            }
+            val forAll = runBlocking { storage.layoutDefault.layout().first() }
+            assertEquals("the layout for all books is as it was", true, forAll?.cropMargins)
+        }
+    }
+
     private fun chooseTheme(label: Int) {
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
         compose.onNodeWithText(context.getString(label)).performClick()
         // The settings are a screen of their own: the reader goes back from it to what was open.
         compose.onNodeWithTag(BookTags.SETTINGS_CLOSE).performClick()
