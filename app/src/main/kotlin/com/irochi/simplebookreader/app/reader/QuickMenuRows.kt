@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.reader
 
 import androidx.compose.runtime.Composable
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.Chosen
 import com.irochi.simplebookreader.app.common.FullScreenRow
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.app.common.PenHabitRow
@@ -43,61 +44,81 @@ private class Picking(val of: LayoutChoice, val onPicked: () -> Unit) {
 /** The rows of a setting that is about how the book is laid out. */
 @Composable
 private fun LayoutRows(item: QuickItem, picking: Picking) {
-    rowsOf(item, picking.of.layout).forEach { row ->
-        MenuChoice(row.label, row.checked, row.enabled) { picking.pick(row.change) }
+    rowsOf(item, picking.of.layout, picking.of.comes).forEach { row ->
+        MenuChoice(row.label, Chosen(row.checked, row.changed), row.enabled) { picking.pick(row.change) }
     }
 }
 
-/** One row of a setting of the layout: what it is called, whether it is in effect, and what choosing it does. */
+/**
+ * One row of a setting of the layout: what it is called, whether it is in effect, whether that is
+ * otherwise than the layout comes, and what choosing it does.
+ */
 private class LayoutRow(
     val label: Int,
     val checked: Boolean,
+    val changed: Boolean,
     val enabled: Boolean = true,
     val change: ViewChoices.() -> Unit,
 )
 
-/** The rows of [item] for a book laid out as [layout] is; none for a setting that is not about the layout. */
-private fun rowsOf(item: QuickItem, layout: ReadingLayout): List<LayoutRow> = when (item) {
-    QuickItem.VIEW_MODE -> modeRows(layout)
-    QuickItem.FIT -> fitRows(layout)
-    QuickItem.COVER_ALONE -> listOf(coverRow(layout))
-    QuickItem.RIGHT_TO_LEFT -> listOf(directionRow(layout))
-    QuickItem.CROP_MARGINS -> listOf(marginsRow(layout))
+/**
+ * The rows of [item] for a book laid out as [layout] is, each measured against how the layout
+ * [comes]; none for a setting that is not about the layout.
+ */
+private fun rowsOf(item: QuickItem, layout: ReadingLayout, comes: ReadingLayout): List<LayoutRow> = when (item) {
+    QuickItem.VIEW_MODE -> modeRows(layout, comes)
+    QuickItem.FIT -> fitRows(layout, comes)
+    QuickItem.COVER_ALONE -> listOf(coverRow(layout, comes))
+    QuickItem.RIGHT_TO_LEFT -> listOf(directionRow(layout, comes))
+    QuickItem.CROP_MARGINS -> listOf(marginsRow(layout, comes))
     else -> emptyList()
 }
 
 /** How many pages are on screen, and whether they are turned or scrolled. Facing pages keep their cover as it is. */
-private fun modeRows(layout: ReadingLayout): List<LayoutRow> {
+private fun modeRows(layout: ReadingLayout, comes: ReadingLayout): List<LayoutRow> {
     val facing = ViewMode.Spread(coverAloneIn(layout) ?: true)
+    // Facing pages are one way of showing a book, whether their cover stands alone or not.
+    val another = kindOf(layout.mode) != kindOf(comes.mode)
     return listOf(
         R.string.view_single to ViewMode.SinglePage,
         R.string.view_spread to facing,
         R.string.view_sliding to ViewMode.SlidingSpread,
         R.string.view_continuous to ViewMode.Continuous,
-    ).map { (label, mode) -> LayoutRow(label, checked = layout.mode == mode) { show(mode) } }
+    ).map { (label, mode) ->
+        val mine = layout.mode == mode
+        LayoutRow(label, checked = mine, changed = mine && another) { show(mode) }
+    }
 }
 
+private fun kindOf(mode: ViewMode) = mode::class
+
 /** Whether a page is first shown whole, or as wide as the screen. */
-private fun fitRows(layout: ReadingLayout): List<LayoutRow> =
-    listOf(R.string.view_fit_page to PageFit.WHOLE_PAGE, R.string.view_fit_width to PageFit.WIDTH)
-        .map { (label, fit) -> LayoutRow(label, checked = layout.fit == fit) { fit(fit) } }
+private fun fitRows(layout: ReadingLayout, comes: ReadingLayout): List<LayoutRow> =
+    listOf(R.string.view_fit_page to PageFit.WHOLE_PAGE, R.string.view_fit_width to PageFit.WIDTH).map { (label, fit) ->
+        val mine = layout.fit == fit
+        LayoutRow(label, checked = mine, changed = mine && fit != comes.fit) { fit(fit) }
+    }
 
 /** Only facing pages have a cover that may stand alone: for any other layout the row is there but cannot be chosen. */
-private fun coverRow(layout: ReadingLayout): LayoutRow {
+private fun coverRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {
     val alone = coverAloneIn(layout)
-    return LayoutRow(R.string.view_cover_alone, checked = alone == true, enabled = alone != null) {
+    // Facing pages come with their cover alone, unless the layout they come as says otherwise.
+    val changed = alone != null && alone != (coverAloneIn(comes) ?: true)
+    return LayoutRow(R.string.view_cover_alone, checked = alone == true, changed, enabled = alone != null) {
         show(ViewMode.Spread(coverAlone = alone == false))
     }
 }
 
-private fun directionRow(layout: ReadingLayout): LayoutRow {
+private fun directionRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {
     val leftward = layout.direction == PageTurnDirection.RIGHT_TO_LEFT
     val other = if (leftward) PageTurnDirection.LEFT_TO_RIGHT else PageTurnDirection.RIGHT_TO_LEFT
-    return LayoutRow(R.string.view_right_to_left, checked = leftward) { read(other) }
+    return LayoutRow(R.string.view_right_to_left, leftward, changed = layout.direction != comes.direction) { read(other) }
 }
 
-private fun marginsRow(layout: ReadingLayout): LayoutRow =
-    LayoutRow(R.string.view_crop_margins, checked = layout.cropMargins) { cropMargins(!layout.cropMargins) }
+private fun marginsRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {
+    val cut = layout.cropMargins
+    return LayoutRow(R.string.view_crop_margins, cut, changed = cut != comes.cropMargins) { cropMargins(!cut) }
+}
 
 /** Whether the cover stands alone, where pages face each other; null for any other layout. */
 private fun coverAloneIn(layout: ReadingLayout): Boolean? = (layout.mode as? ViewMode.Spread)?.coverAlone

@@ -13,49 +13,91 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BarStrengths
+import com.irochi.simplebookreader.app.common.BarsChoice
+import com.irochi.simplebookreader.app.common.Chosen
+import com.irochi.simplebookreader.app.common.FullScreenChoice
 import com.irochi.simplebookreader.app.common.FullScreenRow
+import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalBoxSideChoice
+import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
+import com.irochi.simplebookreader.app.common.LocalThemeChoice
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.MenuChoice
+import com.irochi.simplebookreader.app.common.OnShow
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.PenHabitRow
 import com.irochi.simplebookreader.app.common.QuickChoice
+import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.ThemeRows
+import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.common.TurnRows
 import com.irochi.simplebookreader.app.common.habitOf
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.QuickRows
 import com.irochi.simplebookreader.domain.reading.QuickItem
+import com.irochi.simplebookreader.domain.reading.BarStrengths as Strengths
 import com.irochi.simplebookreader.domain.reading.QuickSettings
+import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import com.irochi.simplebookreader.domain.reading.TurnEffect
 
 /**
  * The tabs of the settings: how the app looks, how pages are turned, the ways of the pen, how a
  * book is laid out, what is in the menu of quick settings, where the panels stand, and about the
- * app. A tab is there only where its choice is offered.
+ * app. A tab is there only where its choice is offered. Each but the last can be had as it comes
+ * again, all of it at once.
  */
 @Composable
 internal fun settingsTabs(beside: Beside): List<SettingsTab> {
-    val places = LocalPlacesChoice.current
-    val box = LocalBoxSideChoice.current
+    val look = LookOffered(LocalThemeChoice.current, LocalFullScreenChoice.current, LocalBarsChoice.current)
+    val placing = Placing(LocalBoxSideChoice.current, LocalPlacesChoice.current)
     return listOfNotNull(
-        SettingsTab(R.string.settings_tab_look, "look") { LookChoices() },
-        LocalTurnChoice.current?.let {
+        SettingsTab(R.string.settings_tab_look, "look", look.asItComes) { LookChoices() },
+        LocalTurnChoice.current?.let { turn ->
             // The book shown turns a page each time an effect is chosen, the one in effect too.
-            SettingsTab(R.string.settings_tab_turn, "turn") { TurnRows { beside.turns++ } }
+            SettingsTab(R.string.settings_tab_turn, "turn", asItComes(turn)) { TurnRows { beside.turns++ } }
         },
-        LocalPenChoice.current?.let { SettingsTab(R.string.settings_tab_pen, "pen") { PenChoices() } },
-        LocalLayoutChoice.current?.let { SettingsTab(R.string.settings_tab_view, "view") { LayoutChoices() } },
-        LocalQuickChoice.current?.let { SettingsTab(R.string.reader_view_options, "quick") { QuickChoices(it) } },
-        Placing(box, places).takeIf { it.any }?.let { placing ->
-            SettingsTab(R.string.settings_tab_places, "places") { PlaceChoices(placing) }
+        LocalPenChoice.current?.let { pen ->
+            SettingsTab(R.string.settings_tab_pen, "pen", AsItComes(pen.chosen != pen.comes, pen.onReset)) { PenChoices() }
+        },
+        LocalLayoutChoice.current?.let { layout ->
+            val comes = AsItComes(layout.changed) { layout.choices.lookLike(layout.comes) }
+            SettingsTab(R.string.settings_tab_view, "view", comes) { LayoutChoices() }
+        },
+        LocalQuickChoice.current?.let { quick ->
+            val comes = AsItComes(quick.settings != QuickSettings(), quick.onReset)
+            SettingsTab(R.string.reader_view_options, "quick", comes) { QuickChoices(quick) }
+        },
+        placing.takeIf { it.any }?.let {
+            // What is placed is brought out on the book, to be seen where it goes.
+            val shown = OnShow(list = true, toolBox = true)
+            SettingsTab(R.string.settings_tab_places, "places", it.asItComes, shown) { PlaceChoices(it) }
         },
         SettingsTab(R.string.settings_tab_about, "about") { About(beside) },
     )
 }
+
+/** The look of the app as far as it can be chosen here: any of the three may not be offered. */
+private class LookOffered(val theme: ThemeChoice?, val screen: FullScreenChoice?, val bars: BarsChoice?) {
+    private val changed: Boolean
+        get() = listOf(
+            theme != null && theme.theme != ReaderTheme.SYSTEM,
+            screen != null && screen.on,
+            bars != null && bars.strengths != Strengths(),
+        ).any { it }
+
+    val asItComes: AsItComes
+        get() = AsItComes(changed) {
+            theme?.onChoose?.invoke(ReaderTheme.SYSTEM)
+            screen?.onChoose?.invoke(false)
+            bars?.onStrengths?.invoke(Strengths())
+        }
+}
+
+private fun asItComes(turn: TurnChoice) = AsItComes(turn.effect != TurnEffect.DEFAULT) { turn.onChoose(TurnEffect.DEFAULT) }
 
 /** The look of the app, whether it has the whole screen, and how strongly what floats over a book shows. */
 @Composable
@@ -94,7 +136,8 @@ private fun QuickChoices(choice: QuickChoice) {
     Explained(R.string.quick_explained)
     QuickItem.entries.forEach { item ->
         val within = item in choice.settings.chosen
-        MenuChoice(QUICK_NAMED[item] ?: habitOf(item)?.label ?: R.string.reader_view_options, checked = within) {
+        val name = QUICK_NAMED[item] ?: habitOf(item)?.label ?: R.string.reader_view_options
+        MenuChoice(name, Chosen(within, changed = within != (item in QuickSettings.LAYOUT))) {
             choice.onChoose(item, !within)
         }
     }

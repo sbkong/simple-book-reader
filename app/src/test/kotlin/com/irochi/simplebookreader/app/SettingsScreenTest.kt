@@ -9,7 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -60,6 +63,7 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -93,6 +97,7 @@ class SettingsScreenTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var theme by mutableStateOf(ReaderTheme.LIGHT)
     private var effect by mutableStateOf(TurnEffect.SLIDE)
+    private var fullScreen by mutableStateOf(false)
     private val menu = KeptForNow()
     private val places = PlacesForNow()
     private var quick: QuickSettings
@@ -136,11 +141,12 @@ class SettingsScreenTest {
         compose.setContent {
             val turn = TurnChoice(effect) { effect = it }
             val bars = BarsChoice(shown = true) {}
-            AppTheme(ThemeChoice(theme) { theme = it }, turn, bars, FullScreenChoice(false) {}) {
+            AppTheme(ThemeChoice(theme) { theme = it }, turn, bars, FullScreenChoice(fullScreen) { fullScreen = it }) {
                 WithPenChoice(pens) {
                     WithQuickChoice(menu) {
                         WithPanelPlaces(places) {
-                            val laidOut = LayoutChoice(layout, book).takeIf { fromABook || forAllBooks }
+                            // It comes as the test first has it: one page at a time, turned from the left.
+                            val laidOut = LayoutChoice(layout, book, CAME).takeIf { fromABook || forAllBooks }
                             val reading = ReaderState.Reading(beingRead, PageIndex(3), layout, emptyList())
                             val read = BookBeingRead(reading, itsPages) { listOf(drawnOnIt) }.takeIf { fromABook }
                             CompositionLocalProvider(
@@ -377,6 +383,108 @@ class SettingsScreenTest {
         compose.onNodeWithText(context.getString(R.string.places_size, 500)).assertExists()
     }
 
+    /** The choices marked as not being as they come, by what they are called. */
+    private fun marked(): List<String> {
+        val changed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.settings_changed))
+        return compose.onAllNodes(changed, useUnmergedTree = false).fetchSemanticsNodes().map { node ->
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text }
+        }
+    }
+
+    private fun reset() = compose.onNodeWithTag(BookTags.SETTINGS_RESET)
+
+    @Test
+    fun whatIsNotAsItComesIsMarkedAndTheTabIsHadAsItComesAgainAllAtOnce() {
+        showAll()
+        assertEquals("the test begins with a look that is not the device's own", listOf(text(R.string.theme_light)), marked())
+        reset().assertIsEnabled()
+
+        choose(R.string.theme_dark)
+        choose(R.string.full_screen)
+        assertEquals(listOf(text(R.string.theme_dark), text(R.string.full_screen)), marked())
+        reset().assertIsEnabled()
+
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals(ReaderTheme.SYSTEM, theme)
+        assertEquals(false, fullScreen)
+        assertEquals(emptyList<String>(), marked())
+        reset().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theWaysOfThePenAndThePageTurnAreHadAsTheyComeAgainEachUnderItsOwnTab() {
+        showAll()
+        tab("turn")
+        assertEquals("the test begins with a turn that is not the one pages come with", listOf(text(R.string.turn_slide)), marked())
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals(TurnEffect.DEFAULT, effect)
+        assertEquals(emptyList<String>(), marked())
+
+        tab("pen")
+        reset().assertIsNotEnabled()
+        choose(R.string.annotate_pen_only)
+        choose(R.string.annotate_pen_starts)
+        choose(R.string.pen_kept)
+        assertEquals(3, marked().size)
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals("all four ways as the pen comes, in one change", Pens(), pens.kept.value)
+        assertEquals(emptyList<String>(), marked())
+    }
+
+    @Test
+    fun aBooksLayoutIsHadAsBooksComeAgainAndTheMenuOfQuickSettingsAsItComes() {
+        showAll(fromABook = true)
+        tab("view")
+        reset().assertIsNotEnabled()
+        choose(R.string.view_continuous)
+        choose(R.string.view_crop_margins)
+        choose(R.string.view_fit_width)
+        val changed = listOf(R.string.view_continuous, R.string.view_crop_margins, R.string.view_fit_width).map(::text)
+        assertEquals(changed, marked())
+
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals("as the book came", CAME, layout)
+        assertEquals(emptyList<String>(), marked())
+
+        tab("quick")
+        choose(R.string.quick_theme)
+        choose(R.string.quick_fit)
+        assertEquals("one put in, one taken out", listOf(text(R.string.quick_fit), text(R.string.quick_theme)), marked())
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals(QuickSettings(), quick)
+    }
+
+    @Test
+    fun whileThePlacesAreChosenTheListAndTheToolBoxAreOutOnTheBookToBeSeenAndAwayAgainAfterwards() {
+        showAll()
+        fun out(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        assertFalse("reading, neither is out", out(BookTags.PANEL_PINNED) || out(AnnotateTags.TOOL_BOX))
+
+        tab("places")
+        assertTrue("the list stands out beside the book", out(BookTags.PANEL_PINNED))
+        assertTrue("and the tool box is out", out(AnnotateTags.TOOL_BOX))
+
+        compose.onAllNodesWithText(text(R.string.side_right))[1].performScrollTo().performClick()
+        compose.waitForIdle()
+        val list = compose.onNodeWithTag(BookTags.PANEL_PINNED).fetchSemanticsNode().boundsInRoot
+        val book = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
+        assertEquals("the list is seen going to the side chosen", book.right, list.right)
+        assertEquals(listOf(text(R.string.side_right)), marked())
+
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals(PanelPlaces(), places.kept.value)
+        assertEquals(emptyList<String>(), marked())
+
+        tab("look")
+        assertFalse("put away again as they were", out(BookTags.PANEL_PINNED) || out(AnnotateTags.TOOL_BOX))
+    }
+
     @Test
     fun theChoicesOfTheSettingsStandAtTheSideChosenForThemAsWideAsChosen() {
         showAll()
@@ -530,6 +638,7 @@ class SettingsScreenTest {
     }
 
     private companion object {
+        val CAME = ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT)
         const val RIGHT = 0.9f
         const val LEFT = 0.1f
         const val BRIGHT = 235

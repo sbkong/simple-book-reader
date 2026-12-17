@@ -21,6 +21,7 @@ import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.domain.reading.LayoutDefault
 import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
+import com.irochi.simplebookreader.domain.reading.QuickSettings
 import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
@@ -62,7 +63,9 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
     val scope = rememberCoroutineScope()
     val now by remember(kept) { kept.quick() }.collectAsState(initial = null)
     val choice = now?.let { menu ->
-        QuickChoice(menu) { item, taken -> scope.launch { kept.save(menu.with(item, taken)) } }
+        QuickChoice(menu, onReset = { scope.launch { kept.save(QuickSettings()) } }) { item, taken ->
+            scope.launch { kept.save(menu.with(item, taken)) }
+        }
     }
     CompositionLocalProvider(LocalQuickChoice provides choice, content = content)
 }
@@ -97,7 +100,8 @@ internal fun WithLayoutDefault(kept: LayoutDefault, starting: ReadingLayout, con
     val chosen by remember(kept) { kept.layout() }.collectAsState(initial = null)
     val now = chosen ?: starting
     val choices = remember(kept, now) { ForAllBooks(now) { scope.launch { kept.save(it) } } }
-    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices), content = content)
+    // The layout for all books comes as this screen would lay a book out.
+    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices, starting), content = content)
 }
 
 /** Changing the layout for all books: each change is kept at once. */
@@ -108,4 +112,8 @@ private class ForAllBooks(private val now: ReadingLayout, private val keep: (Rea
         val changed = change(now)
         if (changed != now) keep(changed)
     }
+
+    /** In one change, where the two that a book makes of it would each start from the layout as it was. */
+    override fun lookLike(other: ReadingLayout) =
+        arrange { it.copy(mode = other.mode, direction = other.direction, cropMargins = other.cropMargins, fit = other.fit) }
 }

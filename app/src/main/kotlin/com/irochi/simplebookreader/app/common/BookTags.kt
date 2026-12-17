@@ -31,6 +31,7 @@ object BookTags {
     const val PANEL_TABS = "book-panel-tabs"
     const val SETTINGS_TABS = "settings-tabs"
     const val SETTINGS_CHOICES = "settings-choices"
+    const val SETTINGS_RESET = "settings-reset"
     const val PLACE_SIZE = "place-size-"
 
     fun settingsTab(name: String) = "settings-tab-$name"

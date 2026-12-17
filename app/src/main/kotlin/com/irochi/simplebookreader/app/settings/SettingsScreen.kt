@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +22,9 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +46,8 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.LineIcons
+import com.irochi.simplebookreader.app.common.LocalMarkingChanged
+import com.irochi.simplebookreader.app.common.LocalOnShow
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PenHabit
@@ -186,9 +192,25 @@ private fun Choices(shown: Shown, modifier: Modifier) {
                 )
             }
         }
+        tabbed.shown.asItComes?.let { AsItComesRow(it) }
         val scrolled = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
-        Column(scrolled, content = tabbed.shown.choices)
+        // What is not as it comes is marked here, so that the reader sees what they changed.
+        CompositionLocalProvider(LocalMarkingChanged provides true) { Column(scrolled, content = tabbed.shown.choices) }
     }
+}
+
+/**
+ * Under the tabs and apart from the choices: what has everything under the tab as it comes
+ * again. It can be touched only while something there was changed.
+ */
+@Composable
+private fun AsItComesRow(comes: AsItComes) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+        TextButton(comes.onReset, Modifier.testTag(BookTags.SETTINGS_RESET), enabled = comes.changed) {
+            Text(stringResource(R.string.settings_reset))
+        }
+    }
+    HorizontalDivider()
 }
 
 /**
@@ -213,7 +235,10 @@ private fun BesideTheChoices(shown: Shown, modifier: Modifier) {
             if (shown.beside.licences) {
                 Licenses { shown.beside.licences = false }
             } else {
-                SampleBook(shown.beside.turns, shown.onClose)
+                // The tab open says what of the book's surroundings is brought out to be seen.
+                CompositionLocalProvider(LocalOnShow provides shown.tabbed.shown.onShow) {
+                    SampleBook(shown.beside.turns, shown.onClose)
+                }
             }
         }
     }

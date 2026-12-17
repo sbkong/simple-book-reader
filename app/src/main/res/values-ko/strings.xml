@@ -302,4 +302,6 @@
     <string name="side_bottom">아래</string>
     <string name="side_left">왼쪽</string>
     <string name="side_right">오른쪽</string>
+    <string name="settings_reset">기본값으로 돌리기</string>
+    <string name="settings_changed">바꿈</string>
 </resources>

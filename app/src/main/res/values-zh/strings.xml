@@ -302,4 +302,6 @@
     <string name="side_bottom">下</string>
     <string name="side_left">左</string>
     <string name="side_right">右</string>
+    <string name="settings_reset">恢复默认</string>
+    <string name="settings_changed">已更改</string>
 </resources>

@@ -313,4 +313,6 @@
     <string name="side_bottom">Bottom</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
+    <string name="settings_reset">Reset to defaults</string>
+    <string name="settings_changed">Changed</string>
 </resources>

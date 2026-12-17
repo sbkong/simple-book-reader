@@ -310,4 +310,6 @@
     <string name="side_bottom">Embaixo</string>
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
+    <string name="settings_reset">Restaurar padrões</string>
+    <string name="settings_changed">Alterado</string>
 </resources>

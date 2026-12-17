@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -37,7 +38,7 @@ internal fun BarStrengths() {
 /** One strength with its name and percent over a slider that sets it, and is seen setting it while it is slid. */
 @Composable
 private fun StrengthSlider(@StringRes label: Int, tag: String, strength: BarStrength, onSet: (BarStrength) -> Unit) {
-    Text(stringResource(label, strength.percent))
+    Text(stringResource(label, strength.percent), Modifier.fillMaxWidth().markedIf(strength != BarStrength.FULL))
     val sliding = Sliding(R.string.slider_strength, tag, numbers = BarStrength.FAINTEST..FULL, live = true, step = STEP)
     SizeSlider(strength.percent, sliding) { onSet(BarStrength(it)) }
 }

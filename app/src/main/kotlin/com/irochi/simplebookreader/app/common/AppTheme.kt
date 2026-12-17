@@ -76,6 +76,12 @@ val LocalQuickChoice = staticCompositionLocalOf<QuickChoice?> { null }
  */
 val LocalLeavingSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/**
+ * True among the choices of the settings: a choice that is not as it comes is marked there, so
+ * that the reader sees what they changed. The same rows in a menu are not marked.
+ */
+val LocalMarkingChanged = staticCompositionLocalOf { false }
+
 /** Null where the panels stand as they come and cannot be arranged, as on a screen shown alone in a test. */
 val LocalPlacesChoice = staticCompositionLocalOf<PlacesChoice?> { null }
 
