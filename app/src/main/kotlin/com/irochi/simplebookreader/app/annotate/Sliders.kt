@@ -53,29 +53,40 @@ import kotlin.math.roundToInt
 /**
  * What a slider is for and how it is found: its name for screen readers and its tag for tests.
  * With a [tint] it sets how strongly that colour marks, and shows the colour growing along its
- * track. [upright] it stands on end, with more at the top.
+ * track. [upright] it stands on end, with more at the top. It runs through [numbers], a sign at
+ * either end taking it one [step]; a [live] one tells every move of its thumb at once.
  */
-internal class Sliding(val name: Int, val tag: String, val tint: Color? = null, val upright: Boolean = false)
+internal class Sliding(
+    val name: Int,
+    val tag: String,
+    val tint: Color? = null,
+    val upright: Boolean = false,
+    val numbers: IntRange = Nib.SIZES,
+    val live: Boolean = false,
+    val step: Int = 1,
+)
 
 /**
- * A size or a strength from 1 to 100, set by sliding or a step at a time with the signs at its
- * ends. The number rides on the thumb. [onChange] is told once the finger lets go, or at each
- * step, so that one change of setting is made of one slide.
+ * The app's one slider: a number set by sliding, or a step at a time with the signs at its ends.
+ * The number rides on the thumb, and the thumb is taken hold of anywhere along a band well wider
+ * than it looks. A pen's size or strength is told to [onChange] once the finger lets go, or at
+ * each step, so that one change of setting is made of one slide; a [Sliding.live] slider, as the
+ * settings have, tells every move, so that what it sets is seen following the finger.
  */
 @Composable
 internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
     var held by remember(value) { mutableStateOf<Int?>(null) }
-    val slide = Slide(held ?: value, { held = it }) { held?.let(onChange) }
+    val slide = if (sliding.live) Slide(value, onChange) {} else Slide(held ?: value, { held = it }) { held?.let(onChange) }
     val less = @Composable {
-        StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(stepped(value, -1)) }
+        StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(sliding.stepped(value, -1)) }
     }
     val more = @Composable {
-        StepSign(Glyph.PLUS, R.string.slider_more, sliding.tag + MORE) { onChange(stepped(value, 1)) }
+        StepSign(Glyph.PLUS, R.string.slider_more, sliding.tag + MORE) { onChange(sliding.stepped(value, 1)) }
     }
     if (sliding.upright) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             more()
-            Track(slide, sliding, Modifier.size(THUMB.dp, UPRIGHT.dp), onChange)
+            Track(slide, sliding, Modifier.size(HOLD.dp, UPRIGHT.dp), onChange)
             less()
         }
     } else {
@@ -84,11 +95,14 @@ internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             less()
-            Track(slide, sliding, Modifier.weight(1f).height(THUMB.dp), onChange)
+            Track(slide, sliding, Modifier.weight(1f).height(HOLD.dp), onChange)
             more()
         }
     }
 }
+
+/** One step of this slider up or down from [value], never past either end. */
+private fun Sliding.stepped(value: Int, steps: Int): Int = stepped(value, steps * step, numbers)
 
 /** A slide under way: the number its thumb shows, and what moving the thumb and letting it go do. */
 private class Slide(val shown: Int, val onMove: (Int) -> Unit, val onLetGo: () -> Unit)
@@ -112,7 +126,11 @@ private fun StepSign(glyph: Glyph, name: Int, tag: String, onStep: () -> Unit) {
 private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: (Int) -> Unit) {
     var room by remember { mutableStateOf(IntSize.Zero) }
     val thumb = with(LocalDensity.current) { THUMB.dp.toPx() }
-    val run = Run(if (sliding.upright) room.height.toFloat() else room.width.toFloat(), thumb, sliding.upright)
+    val long = if (sliding.upright) room.height.toFloat() else room.width.toFloat()
+    val run = Run(long, thumb, sliding.upright, sliding.numbers)
+    // The band a finger takes hold of is wider than the thumb, which rides along its middle.
+    val middle = (((if (sliding.upright) room.width else room.height) - thumb) / 2).roundToInt()
+    val inBand = if (sliding.upright) IntOffset(middle, 0) else IntOffset(0, middle)
     val now by rememberUpdatedState(run to slide)
     val name = stringResource(sliding.name)
     val look = panelLook()
@@ -130,12 +148,13 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
             .testTag(sliding.tag)
             .semantics {
                 contentDescription = name
-                progressBarRangeInfo = ProgressBarRangeInfo(slide.shown.toFloat(), FIRST..LAST)
-                setProgress { asked -> true.also { onChange(asked.roundToInt().coerceIn(Nib.SIZES)) } }
+                val numbers = sliding.numbers
+                progressBarRangeInfo = ProgressBarRangeInfo(slide.shown.toFloat(), numbers.first.toFloat()..numbers.last.toFloat())
+                setProgress { asked -> true.also { onChange(asked.roundToInt().coerceIn(numbers)) } }
             },
     ) {
         Canvas(Modifier.matchParentSize()) { drawTrack(TrackLook(look, sliding.tint, sliding.upright)) }
-        Thumb(slide.shown, sliding.tint) { run.placeOf(slide.shown) }
+        Thumb(slide.shown, sliding.tint) { run.placeOf(slide.shown) + inBand }
     }
 }
 
@@ -158,34 +177,43 @@ private fun Thumb(value: Int, tint: Color?, place: () -> IntOffset) {
 
 /**
  * The run of a slider's thumb: a track [length] long with a thumb [thumb] wide on it, both in
- * pixels. The thumb stays whole on the track, so the first number is half a thumb in from one end
- * and the last half a thumb in from the other. An [upright] track has the last number at the top.
+ * pixels. The thumb stays whole on the track, so the first of its [numbers] is half a thumb in
+ * from one end and the last half a thumb in from the other. An [upright] track has the last
+ * number at the top.
  */
-internal class Run(private val length: Float, private val thumb: Float, private val upright: Boolean) {
+internal class Run(
+    private val length: Float,
+    private val thumb: Float,
+    private val upright: Boolean,
+    numbers: IntRange = Nib.SIZES,
+) {
     private val free: Float get() = (length - thumb).coerceAtLeast(1f)
+    private val first = numbers.first.toFloat()
+    private val last = numbers.last.toFloat()
 
     /** The number under a touch at [spot]. */
     fun valueAt(spot: Offset): Int {
         val along = if (upright) length - spot.y else spot.x
         val share = ((along - thumb / 2) / free).coerceIn(0f, 1f)
-        return (FIRST + share * (LAST - FIRST)).roundToInt()
+        return (first + share * (last - first)).roundToInt()
     }
 
     /** Where the thumb's corner is when it shows [value]. */
     fun placeOf(value: Int): IntOffset {
-        val along = ((value - FIRST) / (LAST - FIRST) * free).roundToInt()
+        val along = ((value - first) / (last - first) * free).roundToInt()
         return if (upright) IntOffset(0, free.roundToInt() - along) else IntOffset(along, 0)
     }
 }
 
-/** One step up or down from [value], never past either end. */
-internal fun stepped(value: Int, by: Int): Int = (value + by).coerceIn(Nib.SIZES)
+/** [value] taken [by] so much up or down, never past either end of the numbers it is [within]. */
+internal fun stepped(value: Int, by: Int, within: IntRange = Nib.SIZES): Int = (value + by).coerceIn(within)
 
 internal const val LESS = "-less"
 internal const val MORE = "-more"
 internal const val THUMB = 29
-private const val FIRST = 1f
-private const val LAST = 100f
+
+/** How wide the band is that a finger takes hold of the thumb in. */
+private const val HOLD = 44
 private const val STEP = 36
 private const val SIGN = 22
 private const val SIDE = 14

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
@@ -17,6 +19,7 @@ import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.ViewChoices
 import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.domain.reading.LayoutDefault
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
 import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
@@ -71,8 +74,15 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
 @Composable
 internal fun WithPanelPlaces(kept: PanelPlacesKept, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
-    val now by remember(kept) { kept.places() }.collectAsState(initial = null)
-    val choice = now?.let { places -> PlacesChoice(places) { chosen -> scope.launch { kept.save(chosen) } } }
+    val read by remember(kept) { kept.places() }.collectAsState(initial = null)
+    // What is chosen holds at once, so that a panel follows the slider that sizes it; it is written down behind.
+    var chosen by remember(kept) { mutableStateOf<PanelPlaces?>(null) }
+    val choice = (chosen ?: read)?.let { places ->
+        PlacesChoice(places) {
+            chosen = it
+            scope.launch { kept.save(it) }
+        }
+    }
     CompositionLocalProvider(LocalPlacesChoice provides choice, content = content)
 }
 
