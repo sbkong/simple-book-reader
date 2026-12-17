@@ -33,10 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,17 +51,13 @@ fun BookScaffold(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val side = remember { SidePanel() }
-    var over by rememberSaveable { mutableStateOf(false) }
-    val closePanel: () -> Unit = { over = false }
     // Back closes the panel lying over the book first, then the book.
-    BackHandler(onBack = if (over) closePanel else bar.onClose)
+    BackHandler(onBack = if (side.now().over) side::shut else bar.onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
             // Pinned, the panel stands beside the book and stays: choosing a place in it or
             // touching the book does not put it away, and put away it comes back pinned.
-            BookWithPanel(PanelAsked(side, over, closePanel), panel) {
-                BookUnderItsButtons(bar, options, content) { side.asked { over = true } }
-            }
+            BookWithPanel(side, panel) { BookUnderItsButtons(bar, options, content, side::asked) }
         }
     }
 }
