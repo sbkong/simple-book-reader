@@ -23,6 +23,7 @@ import com.irochi.simplebookreader.domain.reading.EpubLocations
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
 import com.irochi.simplebookreader.domain.reading.ThemeSettings
+import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
 import com.irochi.simplebookreader.domain.reading.TurnEffectSettings
 import com.irochi.simplebookreader.domain.reading.TypographySettings
 import java.io.Closeable
@@ -76,6 +77,7 @@ class LibraryStorage private constructor(
     val theme: ThemeSettings = RoomThemeSettings(database.settings())
     val bars: BarSettings = RoomBarSettings(database.settings())
     val turnEffect: TurnEffectSettings = RoomTurnEffectSettings(database.settings())
+    val quick: QuickSettingsKept = RoomQuickSettings(database.settings())
     val tabs: TabMemory = RoomTabMemory(database.settings())
     val shelf: ShelfMemory = RoomShelfMemory(database.settings())
     val files: BookFiles = AppBookFiles(kept.resolve("books"), context.contentResolver, Dispatchers.IO)

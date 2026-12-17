@@ -3,6 +3,8 @@ package com.irochi.simplebookreader.app.common
 import androidx.annotation.StringRes
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.reading.BarStrengths
+import com.irochi.simplebookreader.domain.reading.QuickItem
+import com.irochi.simplebookreader.domain.reading.QuickSettings
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 
@@ -40,6 +42,9 @@ enum class PenHabit(@StringRes val label: Int) {
     /** The pen's swipe in from the side of the screen does not go back. */
     KEPT_FROM_GOING_BACK(R.string.pen_kept_from_back),
 }
+
+/** What the reader put in the menu of quick settings, and how to put a setting in or take it out. */
+class QuickChoice(val settings: QuickSettings, val onChoose: (QuickItem, Boolean) -> Unit)
 
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

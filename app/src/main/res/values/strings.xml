@@ -26,7 +26,7 @@
     <string name="reader_cannot_draw">This page cannot be shown.</string>
     <string name="reader_page_of" translatable="false">%1$d / %2$d</string>
     <string name="reader_pages_of" translatable="false">%1$d-%2$d / %3$d</string>
-    <string name="reader_view_options">View options</string>
+    <string name="reader_view_options">Quick settings</string>
     <string name="view_single">Single page</string>
     <string name="view_spread">Two pages</string>
     <string name="view_sliding">Two pages, turning one at a time</string>
@@ -190,7 +190,7 @@
     <string name="locked_title">This book has a password</string>
     <string name="locked_message">It was added without removing its password. Type the password to open it.</string>
     <string name="locked_open">Open</string>
-    <string name="annotate_pen_only">Only the pen draws (a finger or hand leaves no mark)</string>
+    <string name="annotate_pen_only">Only the pen draws</string>
     <string name="licenses_title">Open source licenses</string>
     <string name="licenses_back">Back</string>
     <string name="locked_remove">Remove the password: you are not asked again. The copy in your library and copies you export will have no password.</string>
@@ -201,10 +201,10 @@
     <string name="full_screen">Full screen</string>
     <string name="bar_strength_above">Buttons and tool box at the top: %1$d%%</string>
     <string name="bar_strength_below">Bar at the bottom: %1$d%%</string>
-    <string name="turn_flip">Page turn: like a book</string>
-    <string name="turn_slide">Page turn: slide</string>
-    <string name="turn_fade">Page turn: fade</string>
-    <string name="turn_none">Page turn: no effect</string>
+    <string name="turn_flip">Like a book</string>
+    <string name="turn_slide">Slide</string>
+    <string name="turn_fade">Fade</string>
+    <string name="turn_none">No effect</string>
     <string name="eraser_whole">Stroke eraser</string>
     <string name="eraser_part">Area eraser</string>
     <string name="zoom_lock">Keep this zoom and place for the book</string>
@@ -292,13 +292,14 @@
     <string name="habit_kept_for_writing">While reading, swiping with the pen does not turn the page.</string>
     <string name="habit_kept_from_back">Swiping in from the edge with the pen does not go back.</string>
     <!-- The sample pages: the opening of The Nine Cloud Dream (Kim Man-jung, 17th century), retold. -->
-    <string name="sample_heading">The Nine Cloud Dream · %1$d</string>
-    <string name="sample_text_1">There are five famous mountains under heaven: Mount Tai in the east, Mount Hua in the west, Mount Song at the centre, Hengshan in the north and Mount Heng in the south. Of the five, Mount Heng lies farthest from the heart of the land, down where the south ends at the Nine Doubts Mountains. Of its seventy-two peaks, five stand highest — Zhurong, Zigai, Tianzhu, Shilin and Lotus Peak — and they are so often wrapped in cloud that only on a clear day can their whole shape be seen.</string>
-    <string name="sample_text_2">In the days of the Tang, an old monk came from India and built a hermitage beneath Lotus Peak. People called him the Master of the Six Contemplations. When he began to teach, disciples gathered in their hundreds, and among them was a young monk named Seongjin. His face was as fair as snow and his mind as clear as autumn water; at twenty he had already mastered the scriptures. The Master loved him above all the others and meant one day to hand his way down to him.</string>
-    <string name="sample_place">3 / 12</string>
-    <string name="sample_pen_only">Only the pen draws here now. Try a finger.</string>
-    <string name="sample_pen_and_finger">Pen and finger both draw here now.</string>
     <string name="panel_pin">Pin the list</string>
     <string name="panel_unpin">Unpin the list</string>
     <string name="panel_close">Close the list</string>
+    <string name="settings_tab_view">View</string>
+    <string name="view_explained">This is the book you are reading. Each book keeps its own view.</string>
+    <string name="quick_explained">Choose which settings go in the ⋯ menu over a book.</string>
+    <string name="quick_view_mode">Page view</string>
+    <string name="quick_fit">Fit</string>
+    <string name="quick_theme">Theme</string>
+    <string name="quick_turn">Page-turn effect</string>
 </resources>

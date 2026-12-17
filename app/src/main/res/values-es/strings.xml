@@ -24,7 +24,7 @@
     <string name="reader_back">Volver a la biblioteca</string>
     <string name="reader_missing">Este libro ya no está en la biblioteca.</string>
     <string name="reader_cannot_draw">No se puede mostrar esta página.</string>
-    <string name="reader_view_options">Opciones de vista</string>
+    <string name="reader_view_options">Ajustes rápidos</string>
     <string name="view_single">Una página</string>
     <string name="view_spread">Dos páginas</string>
     <string name="view_sliding">Dos páginas, pasando de una en una</string>
@@ -188,7 +188,7 @@
     <string name="locked_title">Este libro tiene contraseña</string>
     <string name="locked_message">Se añadió sin quitar su contraseña. Escribe la contraseña para abrirlo.</string>
     <string name="locked_open">Abrir</string>
-    <string name="annotate_pen_only">Solo dibuja el lápiz óptico (los dedos y la mano no dejan marca)</string>
+    <string name="annotate_pen_only">Solo dibuja el lápiz óptico</string>
     <string name="licenses_title">Licencias de código abierto</string>
     <string name="licenses_back">Atrás</string>
     <string name="locked_remove">Quitar la contraseña: no se volverá a pedir. La copia de tu biblioteca y las que exportes no tendrán contraseña.</string>
@@ -199,10 +199,10 @@
     <string name="full_screen">Pantalla completa</string>
     <string name="bar_strength_above">Botones y caja de herramientas arriba: %1$d%%</string>
     <string name="bar_strength_below">Barra inferior: %1$d%%</string>
-    <string name="turn_flip">Paso de página: como un libro</string>
-    <string name="turn_slide">Paso de página: deslizar</string>
-    <string name="turn_fade">Paso de página: fundido</string>
-    <string name="turn_none">Paso de página: sin efecto</string>
+    <string name="turn_flip">Como un libro</string>
+    <string name="turn_slide">Deslizar</string>
+    <string name="turn_fade">Fundido</string>
+    <string name="turn_none">Sin efecto</string>
     <string name="eraser_whole">Borrador de trazos</string>
     <string name="eraser_part">Borrador de área</string>
     <string name="zoom_lock">Mantener este zoom y posición para el libro</string>
@@ -289,13 +289,14 @@
     <string name="habit_touch_begins">Al leer, tocar una página con el lápiz óptico empieza a anotar enseguida.</string>
     <string name="habit_kept_for_writing">Al leer, deslizar el lápiz óptico no pasa la página.</string>
     <string name="habit_kept_from_back">Deslizar el lápiz óptico desde el borde no vuelve atrás.</string>
-    <string name="sample_heading">El sueño de las nueve nubes · %1$d</string>
-    <string name="sample_text_1">Hay bajo el cielo cinco montañas célebres: el monte Tai al este, el monte Hua al oeste, el monte Song en el centro, el Hengshan al norte y el monte Heng al sur. De las cinco, el monte Heng es la más alejada del corazón de la tierra, allá donde el sur termina en los montes de las Nueve Dudas. De sus setenta y dos picos, cinco se alzan por encima de todos —Zhurong, Zigai, Tianzhu, Shilin y el pico del Loto—, y tan a menudo los envuelven las nubes que solo en un día despejado puede verse su forma entera.</string>
-    <string name="sample_text_2">En tiempos de los Tang, un viejo monje llegó de la India y levantó una ermita al pie del pico del Loto. La gente lo llamaba el Maestro de las Seis Contemplaciones. Cuando empezó a enseñar, los discípulos acudieron por cientos, y entre ellos había un joven monje llamado Seongjin. Tenía el rostro blanco como la nieve y la mente clara como el agua en otoño; a los veinte años ya dominaba las escrituras. El Maestro lo amaba por encima de todos los demás y pensaba transmitirle algún día su camino.</string>
-    <string name="sample_place">3 / 12</string>
-    <string name="sample_pen_only">Ahora aquí solo dibuja el lápiz óptico. Prueba con un dedo.</string>
-    <string name="sample_pen_and_finger">Ahora aquí dibujan el lápiz óptico y el dedo.</string>
     <string name="panel_pin">Fijar la lista</string>
     <string name="panel_unpin">Dejar de fijar la lista</string>
     <string name="panel_close">Cerrar la lista</string>
+    <string name="settings_tab_view">Vista</string>
+    <string name="view_explained">Es la vista del libro que estás leyendo. Cada libro guarda la suya.</string>
+    <string name="quick_explained">Elige qué ajustes van en el menú ⋯ sobre el libro.</string>
+    <string name="quick_view_mode">Vista de páginas</string>
+    <string name="quick_fit">Ajuste de página</string>
+    <string name="quick_theme">Tema</string>
+    <string name="quick_turn">Efecto de paso de página</string>
 </resources>

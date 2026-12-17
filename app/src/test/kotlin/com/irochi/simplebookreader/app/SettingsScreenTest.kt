@@ -8,34 +8,49 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BarsChoice
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.FullScreenChoice
-import com.irochi.simplebookreader.app.common.LocalPenChoice
-import com.irochi.simplebookreader.app.common.PenChoice
-import com.irochi.simplebookreader.app.common.PenHabit
-import com.irochi.simplebookreader.app.common.SettingsScreen
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
-import com.irochi.simplebookreader.app.common.drawsHere
-import com.irochi.simplebookreader.app.common.sampleTextOf
+import com.irochi.simplebookreader.app.reader.LayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
+import com.irochi.simplebookreader.app.reader.ReaderTags
+import com.irochi.simplebookreader.app.reader.ViewChoices
+import com.irochi.simplebookreader.app.settings.SamplePages
+import com.irochi.simplebookreader.app.settings.SettingsScreen
+import com.irochi.simplebookreader.app.settings.sampleWords
+import com.irochi.simplebookreader.domain.reading.PageTurnDirection
+import com.irochi.simplebookreader.domain.reading.QuickItem
+import com.irochi.simplebookreader.domain.reading.QuickSettings
+import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.TurnEffect
+import com.irochi.simplebookreader.domain.reading.ViewMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,10 +60,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The settings on a screen of their own: a tab for each kind of setting, and a sample that shows
- * at once what is chosen. The samples are really drawn and their pixels looked at.
+ * The settings on a screen of their own, as on a tablet held on its side: a tab for each kind of
+ * setting, and beside the choices the app's sample book, open in the reader itself. What is
+ * chosen is seen on that book, and the book is turned and drawn on as any book is.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w1280dp-h800dp-land-mdpi")
 @RunWith(RobolectricTestRunner::class)
 class SettingsScreenTest {
     @get:Rule
@@ -57,17 +74,43 @@ class SettingsScreenTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var theme by mutableStateOf(ReaderTheme.LIGHT)
     private var effect by mutableStateOf(TurnEffect.SLIDE)
-    private var habits by mutableStateOf(emptySet<PenHabit>())
+    private val menu = KeptForNow()
+    private var quick: QuickSettings
+        get() = menu.kept.value
+        set(chosen) {
+            menu.kept.value = chosen
+        }
+    private var layout by mutableStateOf(ReadingLayout(ViewMode.SinglePage, PageTurnDirection.LEFT_TO_RIGHT))
+    private val pens = InMemoryPens()
     private var closed = 0
 
-    /** Everything that can be chosen is offered, as in the app. */
-    private fun showAll() {
+    /** How many pages the sample book has, as it is laid out here. */
+    private val last = context.resources.openRawResource(R.raw.sample_book).bufferedReader().readText()
+        .let { SamplePages(sampleWords(it)).pageCount.value }
+
+    /** The book being read when the settings are opened from one: it keeps what is chosen for it. */
+    private val book = object : ViewChoices {
+        override fun show(mode: ViewMode) {
+            layout = layout.copy(mode = mode)
+        }
+
+        override fun arrange(change: (ReadingLayout) -> ReadingLayout) {
+            layout = change(layout)
+        }
+    }
+
+    /** Everything that can be chosen is offered, as in the app; [fromABook] as when a book is being read. */
+    private fun showAll(fromABook: Boolean = false) {
         compose.setContent {
             val turn = TurnChoice(effect) { effect = it }
             val bars = BarsChoice(shown = true) {}
             AppTheme(ThemeChoice(theme) { theme = it }, turn, bars, FullScreenChoice(false) {}) {
-                val pen = PenChoice(habits) { habit, taken -> habits = if (taken) habits + habit else habits - habit }
-                CompositionLocalProvider(LocalPenChoice provides pen) { SettingsScreen { closed++ } }
+                WithPenChoice(pens) {
+                    WithQuickChoice(menu) {
+                        val read = LayoutChoice(layout, book).takeIf { fromABook }
+                        CompositionLocalProvider(LocalLayoutChoice provides read) { SettingsScreen { closed++ } }
+                    }
+                }
             }
         }
         compose.waitForIdle()
@@ -76,7 +119,8 @@ class SettingsScreenTest {
     private fun text(id: Int) = context.getString(id)
 
     private fun tab(name: String) {
-        compose.onNodeWithTag(BookTags.settingsTab(name)).performClick()
+        // There are more tabs than fit in the row: the row scrolls.
+        compose.onNodeWithTag(BookTags.settingsTab(name)).performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -85,37 +129,45 @@ class SettingsScreenTest {
         compose.waitForIdle()
     }
 
+    private fun page() = compose.onNodeWithTag(ReaderTags.PAGE)
+
+    private fun place() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR)
+
+    private fun tapAt(share: Float) {
+        page().performTouchInput { click(Offset(width * share, height / 2f)) }
+        compose.waitForIdle()
+    }
+
+    private fun openMenu() {
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).performClick()
+        compose.waitForIdle()
+    }
+
     private fun sample(): Bitmap {
         compose.waitForIdle()
         return compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).captureToImage().asAndroidBitmap()
     }
 
-    /** How many of the picture's pixels are nearly black. */
-    private fun dark(picture: Bitmap): Int = (0 until picture.width step 3).sumOf { x ->
-        (0 until picture.height step 3).count { y ->
-            val color = picture.getPixel(x, y)
-            android.graphics.Color.red(color) < DIM && android.graphics.Color.green(color) < DIM
-        }
-    }
-
-    /** How many of the picture's pixels are the blue the sample pen draws with. */
-    private fun blue(picture: Bitmap): Int = (0 until picture.width).sumOf { x ->
-        (0 until picture.height).count { y ->
-            val color = picture.getPixel(x, y)
-            // A thin slanting line is partly its own blue and partly the paper under it.
-            android.graphics.Color.blue(color) > BRIGHT && android.graphics.Color.red(color) < BRIGHT
-        }
+    /** How many of the picture's pixels are nearly white, as paper is. */
+    private fun white(picture: Bitmap): Int = (0 until picture.width step 4).sumOf { x ->
+        (0 until picture.height step 4).count { y -> android.graphics.Color.green(picture.getPixel(x, y)) > BRIGHT }
     }
 
     @Test
-    fun thereIsATabForTheLookForTurningForThePenAndAboutTheApp() {
+    fun thereIsATabForEachKindOfSettingAndTheSampleBookStandsBesideThem() {
         showAll()
 
-        val tabs = listOf("look", "turn", "pen", "about")
-        tabs.forEach { compose.onNodeWithTag(BookTags.settingsTab(it)).assertExists() }
+        listOf("look", "turn", "pen", "quick", "about").forEach {
+            compose.onNodeWithTag(BookTags.settingsTab(it)).assertExists()
+        }
+        compose.onNodeWithTag(BookTags.settingsTab("view")).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.settings_title)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.theme_sepia)).assertExists()
         compose.onNodeWithText(text(R.string.turn_slide)).assertDoesNotExist()
+        compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).assertIsDisplayed()
+        place().assertTextEquals("1 / $last")
+        val gears = compose.onAllNodesWithTag(BookTags.THEME).fetchSemanticsNodes()
+        assertEquals("no settings inside the settings", 0, gears.size)
     }
 
     @Test
@@ -124,171 +176,243 @@ class SettingsScreenTest {
 
         compose.onNodeWithTag(BookTags.settingsTab("look")).assertExists()
         compose.onNodeWithTag(BookTags.settingsTab("about")).assertExists()
-        compose.onNodeWithTag(BookTags.settingsTab("turn")).assertDoesNotExist()
-        compose.onNodeWithTag(BookTags.settingsTab("pen")).assertDoesNotExist()
+        listOf("turn", "pen", "view", "quick").forEach {
+            compose.onNodeWithTag(BookTags.settingsTab(it)).assertDoesNotExist()
+        }
     }
 
     @Test
-    fun theSampleOfTheLookIsShownOnThePaperChosenAtOnce() {
+    fun theSampleBookIsTurnedAsABookIsOnByATapOnItsRightBackByOneOnItsLeftAndByDragging() {
         showAll()
-        val light = dark(sample())
+        tab("turn")
+
+        tapAt(RIGHT)
+        place().assertTextEquals("2-3 / $last")
+        tapAt(LEFT)
+        place().assertTextEquals("1 / $last")
+
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        place().assertTextEquals("2-3 / $last")
+    }
+
+    @Test
+    fun choosingAnEffectTurnsTheSampleBookAPageTheOneInEffectToo() {
+        showAll()
+        tab("turn")
+
+        choose(R.string.turn_fade)
+        assertEquals(TurnEffect.FADE, effect)
+        place().assertTextEquals("2-3 / $last")
+
+        choose(R.string.turn_fade)
+        place().assertTextEquals("4-5 / $last")
+    }
+
+    @Test
+    fun aChoiceOfLookShowsOnTheSampleBookAtOnce() {
+        showAll()
+        compose.waitUntil(WAIT_MILLIS) { white(sample()) > MOSTLY }
+        val onWhite = white(sample())
 
         choose(R.string.theme_dark)
 
         assertEquals(ReaderTheme.DARK, theme)
-        assertTrue("the sample page is dark now: $light, ${dark(sample())}", dark(sample()) > light * 3)
-        compose.onNodeWithTag(BookTags.SETTINGS_SCREEN).assertExists()
+        compose.waitUntil(WAIT_MILLIS) { white(sample()) < onWhite / 4 }
     }
 
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
     @Test
-    fun onAWideScreenTheSampleStandsBesideTheChoices() {
+    fun withOnlyThePenDrawingAFingerTurnsTheSampleBookAndOtherwiseItDraws() {
         showAll()
+        tab("pen")
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
 
-        val choices = compose.onNodeWithTag(BookTags.SETTINGS_CLOSE).fetchSemanticsNode().boundsInRoot
-        val shown = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
-        assertTrue("the sample begins to the right of the choices: $choices, $shown", shown.left > choices.right)
-        assertTrue("and is as tall as the screen", shown.height > TALL)
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        place().assertTextEquals("1 / $last")
+
+        choose(R.string.annotate_pen_only)
+        assertTrue("it is the reader's own setting that is changed", pens.kept.value.penOnly)
+        page().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        place().assertTextEquals("2-3 / $last")
     }
 
     @Test
-    fun theSampleOfTurningTurnsToTheNextPageByTheEffectChosenAndAgainWhenTouched() {
-        showAll()
-        tab("turn")
-
-        choose(R.string.turn_flip)
-        assertEquals(TurnEffect.FLIP, effect)
-        compose.onNodeWithText(context.getString(R.string.sample_heading, 2)).assertExists()
-
-        val turnedOnce = sample()
-        compose.onNodeWithTag(BookTags.SAMPLE_TURN).performClick()
-        choose(R.string.turn_none)
-        choose(R.string.turn_fade)
-
-        assertEquals(TurnEffect.FADE, effect)
-        assertTrue("the page arrived at is shown once the turn is over", turnedOnce.sameAs(sample()))
-    }
-
-    @Test
-    fun choosingTheEffectAlreadyInEffectTurnsTheSampleAgain() {
-        showAll()
-        tab("turn")
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeBy(SETTLED)
-        val atRest = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).captureToImage().asAndroidBitmap()
-
-        compose.onNodeWithText(text(R.string.turn_slide)).performClick()
-        compose.mainClock.advanceTimeBy(MIDWAY)
-
-        val turning = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).captureToImage().asAndroidBitmap()
-        assertEquals("the effect is the one it was", TurnEffect.SLIDE, effect)
-        assertFalse("and the sample is on its way to the next page again", atRest.sameAs(turning))
-    }
-
-    @Test
-    fun theSamplesPageBeginsBelowTheButtonsThatFloatOverIt() {
-        showAll()
-
-        val heading = compose.onNodeWithText(context.getString(R.string.sample_heading, 1)).fetchSemanticsNode()
-        val sample = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
-        // The room round the sample is 16 and the buttons' plate ends 54 down the page.
-        assertTrue("clear of the buttons: ${heading.boundsInRoot}", heading.boundsInRoot.top - sample.top > CLEAR)
-    }
-
-    @Test
-    fun theSamplePagesAreTheOpeningOfTheAppsOwnSampleBook() {
-        showAll()
-        compose.onNodeWithText(text(R.string.sample_text_1)).assertExists()
-
-        tab("turn")
-        choose(R.string.turn_none)
-        compose.onNodeWithText(text(R.string.sample_text_2)).assertExists()
-        assertEquals(R.string.sample_text_1, sampleTextOf(1))
-        assertEquals(R.string.sample_text_2, sampleTextOf(2))
-    }
-
-    @Test
-    fun everyWayOfThePenHasALineThatSaysWhatItDoes() {
+    fun everyWayOfThePenIsOfferedWithALineThatSaysWhatItDoes() {
         showAll()
         tab("pen")
 
         listOf(
-            R.string.habit_pen_only, R.string.habit_touch_begins,
-            R.string.habit_kept_for_writing, R.string.habit_kept_from_back,
-        ).forEach { compose.onNodeWithText(text(it)).assertExists() }
-        choose(PenHabit.KEPT_FOR_WRITING.label)
-        assertEquals(setOf(PenHabit.KEPT_FOR_WRITING), habits)
-    }
-
-    @Test
-    fun onThePensSampleAFingerDrawsUnlessOnlyThePenMay() {
-        showAll()
-        tab("pen")
-        val clean = blue(sample())
-        compose.onNodeWithText(text(R.string.sample_pen_and_finger)).assertExists()
-
-        scribble()
-        val drawn = blue(sample())
-        assertTrue("a finger drew: $clean, $drawn", drawn > clean + LINE)
-
-        choose(PenHabit.ONLY_THE_PEN_DRAWS.label)
-        // The words over the page have changed, so the page is measured anew.
-        val cleanAgain = blue(sample())
-        assertTrue("what was drawn went with the change: $drawn, $cleanAgain", cleanAgain < drawn - LINE)
-        compose.onNodeWithText(text(R.string.sample_pen_only)).assertExists()
-
-        scribble()
-        assertEquals("a finger draws nothing now", cleanAgain, blue(sample()))
-    }
-
-    private fun scribble() {
-        compose.onNodeWithTag(BookTags.SAMPLE_PEN).performTouchInput {
-            swipe(Offset(width * 0.2f, height * 0.4f), Offset(width * 0.8f, height * 0.6f))
+            R.string.annotate_pen_only to R.string.habit_pen_only,
+            R.string.annotate_pen_starts to R.string.habit_touch_begins,
+            R.string.pen_kept to R.string.habit_kept_for_writing,
+            R.string.pen_kept_from_back to R.string.habit_kept_from_back,
+        ).forEach { (way, said) ->
+            compose.onNodeWithText(text(way)).assertExists()
+            compose.onNodeWithText(text(said)).assertExists()
         }
+        choose(R.string.pen_kept)
+        assertFalse(pens.kept.value.penTurns)
+    }
+
+    @Test
+    fun openedFromABookTheSettingsChangeThatBooksLayoutAndTheSampleIsLaidOutAsItIs() {
+        showAll(fromABook = true)
+        tab("view")
+        compose.onNodeWithText(text(R.string.view_explained)).assertExists()
+        tapAt(RIGHT)
+        place().assertTextEquals("2 / $last")
+
+        choose(R.string.view_spread)
+        assertEquals(ViewMode.Spread(coverAlone = true), layout.mode)
+        place().assertTextEquals("2-3 / $last")
+
+        choose(R.string.view_right_to_left)
+        assertEquals(PageTurnDirection.RIGHT_TO_LEFT, layout.direction)
+        tapAt(LEFT)
+        place().assertTextEquals("4-5 / $last")
+    }
+
+    @Test
+    fun aChangeMadeInTheSampleBooksOwnMenuIsTheBooksTooAndTheSampleHasNothingToDoWithItsFile() {
+        showAll(fromABook = true)
+
+        openMenu()
+        compose.onNodeWithText(text(R.string.page_edit)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.export_annotated)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.view_crop_margins)).performClick()
         compose.waitForIdle()
+
+        assertTrue("the book being read is laid out as the sample now is", layout.cropMargins)
+        assertEquals(ViewMode.SinglePage, layout.mode)
     }
 
     @Test
-    fun aPenAlwaysDrawsOnTheSampleAndAFingerOnlyWhileItMay() {
-        assertTrue(drawsHere(PointerType.Stylus, penOnly = true))
-        assertTrue(drawsHere(PointerType.Eraser, penOnly = true))
-        assertFalse(drawsHere(PointerType.Touch, penOnly = true))
-        assertTrue(drawsHere(PointerType.Touch, penOnly = false))
+    fun whatIsPutInTheMenuOfQuickSettingsIsInTheSampleBooksMenuAndWorksThere() {
+        showAll()
+        tab("quick")
+        compose.onNodeWithText(text(R.string.quick_explained)).assertExists()
+        openMenu()
+        compose.onNodeWithText(text(R.string.view_single)).performClick()
+        compose.waitForIdle()
+
+        choose(R.string.quick_view_mode)
+        choose(R.string.quick_theme)
+        choose(R.string.annotate_pen_only)
+        val chosen = QuickSettings.LAYOUT - QuickItem.VIEW_MODE + QuickItem.THEME + QuickItem.PEN_ONLY
+        assertEquals(chosen, quick.chosen)
+
+        openMenu()
+        compose.onNodeWithText(text(R.string.view_single)).assertDoesNotExist()
+        val penOnly = compose.onAllNodesWithText(text(R.string.annotate_pen_only)).fetchSemanticsNodes()
+        assertEquals("in the list and in the menu", 2, penOnly.size)
+        compose.onNodeWithText(text(R.string.theme_dark)).performClick()
+        compose.waitForIdle()
+        assertEquals(ReaderTheme.DARK, theme)
+        compose.onNodeWithText(text(R.string.theme_dark)).assertDoesNotExist()
     }
 
     @Test
-    fun theLastTabTellsTheVersionAndOpensTheLicences() {
+    fun everySettingPutInTheMenuIsChangedFromItAndTheKindsThatNeedANameHaveOne() {
+        quick = QuickSettings(QuickItem.entries.toSet())
+        showAll()
+
+        openMenu()
+        compose.onNodeWithText(text(R.string.view_cover_alone)).performClick()
+        compose.waitForIdle()
+        openMenu()
+        listOf(R.string.quick_theme, R.string.quick_turn).forEach { compose.onNodeWithText(text(it)).assertExists() }
+        compose.onNodeWithText(text(R.string.turn_none)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(TurnEffect.NONE, effect)
+
+        openMenu()
+        val wholeScreen = compose.onAllNodesWithText(text(R.string.full_screen)).fetchSemanticsNodes()
+        assertEquals("among the choices of the look, and in the menu", 2, wholeScreen.size)
+        compose.onNodeWithText(text(R.string.annotate_pen_starts)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse("the pen no longer begins annotating by touching", pens.kept.value.penStarts)
+
+        openMenu()
+        compose.onNodeWithText(text(R.string.view_fit_width)).performScrollTo().performClick()
+        compose.waitForIdle()
+        openMenu()
+        compose.onNodeWithText(text(R.string.view_continuous)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(ReaderTags.VIEW_OPTIONS).assertIsDisplayed()
+    }
+
+    @Test
+    fun atTheEndOfTheSampleBookAnEffectChosenTurnsItBackAPage() {
+        showAll()
+        tab("turn")
+        var turned = 0
+        while (!at(place(), "$last / $last") && turned++ < MOST_TURNS) tapAt(RIGHT)
+        assertTrue("the last page is on screen", at(place(), "$last / $last"))
+
+        choose(R.string.turn_fade)
+
+        assertFalse("it could not go on, so it went back", at(place(), "$last / $last"))
+    }
+
+    /** Whether the label says the reader is at [where], alone or as the last of the pages on screen. */
+    private fun at(label: SemanticsNodeInteraction, where: String): Boolean {
+        val said = label.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Text) { emptyList() }
+            .joinToString("") { it.text }
+        return said == where || said.endsWith("-$where")
+    }
+
+    @Test
+    fun theLicencesAreReadWhereTheSampleBookStandsAndGoingBackBringsTheBookAgain() {
         showAll()
         tab("about")
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        compose.onNodeWithText(context.getString(R.string.settings_version, version)).assertExists()
 
-        compose.onNodeWithText(context.getString(R.string.settings_version, VERSION), substring = true).assertExists()
         choose(R.string.licenses_title)
+        compose.onNodeWithTag(BookTags.LICENSES_LIST).assertIsDisplayed()
+        compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).assertDoesNotExist()
+        assertEquals(0, closed)
 
-        compose.onNodeWithTag(BookTags.LICENSES_LIST).assertExists()
+        compose.onNodeWithTag(BookTags.LICENSES_BACK).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(BookTags.LICENSES_LIST).assertDoesNotExist()
+        compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).assertIsDisplayed()
+
+        choose(R.string.licenses_title)
+        tab("look")
+        compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).assertIsDisplayed()
     }
 
     @Test
-    fun theArrowGoesBackAndTheChoiceMadeIsKept() {
+    fun theArrowAndTheSampleBooksOwnWayBackBothLeaveTheSettings() {
         showAll()
-        choose(R.string.theme_sepia)
 
         compose.onNodeWithTag(BookTags.SETTINGS_CLOSE).performClick()
-
         assertEquals(1, closed)
-        assertEquals(ReaderTheme.SEPIA, theme)
-        assertNotEquals(ReaderTheme.LIGHT, theme)
+        compose.onNodeWithContentDescription(text(R.string.reader_back)).performClick()
+        assertEquals(2, closed)
+    }
+
+    /** A menu of quick settings kept for as long as the test runs. */
+    private class KeptForNow : QuickSettingsKept {
+        val kept = MutableStateFlow(QuickSettings())
+
+        override fun quick(): Flow<QuickSettings> = kept
+
+        override suspend fun save(settings: QuickSettings) {
+            kept.value = settings
+        }
     }
 
     private companion object {
-        const val DIM = 70
-        const val BRIGHT = 200
-        const val TALL = 600f
-        const val SETTLED = 2_000L
-        const val MIDWAY = 300L
-        const val CLEAR = 60f
-
-        /** A line drawn across the sample page is at least so many pixels of blue. */
-        const val LINE = 40
-        const val VERSION = ""
+        const val RIGHT = 0.9f
+        const val LEFT = 0.1f
+        const val BRIGHT = 235
+        const val MOSTLY = 4000
+        const val WAIT_MILLIS = 5_000L
+        const val MOST_TURNS = 20
     }
 }

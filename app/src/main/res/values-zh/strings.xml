@@ -22,7 +22,7 @@
     <string name="reader_back">返回书架</string>
     <string name="reader_missing">这本书已不在书架中。</string>
     <string name="reader_cannot_draw">无法显示此页。</string>
-    <string name="reader_view_options">显示选项</string>
+    <string name="reader_view_options">快捷设置</string>
     <string name="view_single">单页</string>
     <string name="view_spread">双页</string>
     <string name="view_sliding">双页（逐页翻动）</string>
@@ -180,7 +180,7 @@
     <string name="locked_title">这本书受密码保护</string>
     <string name="locked_message">添加时未移除密码。请输入密码打开。</string>
     <string name="locked_open">打开</string>
-    <string name="annotate_pen_only">仅用笔绘制（手指和手掌不会留下笔迹）</string>
+    <string name="annotate_pen_only">仅用笔绘制</string>
     <string name="licenses_title">开源许可</string>
     <string name="licenses_back">返回</string>
     <string name="locked_remove">移除密码：以后不再询问。书架中的副本和导出的文件将没有密码。</string>
@@ -191,10 +191,10 @@
     <string name="full_screen">全屏</string>
     <string name="bar_strength_above">顶部按钮和工具箱不透明度：%1$d%%</string>
     <string name="bar_strength_below">底部栏不透明度：%1$d%%</string>
-    <string name="turn_flip">翻页效果：仿真翻书</string>
-    <string name="turn_slide">翻页效果：滑动</string>
-    <string name="turn_fade">翻页效果：淡入淡出</string>
-    <string name="turn_none">翻页效果：无</string>
+    <string name="turn_flip">仿真翻书</string>
+    <string name="turn_slide">滑动</string>
+    <string name="turn_fade">淡入淡出</string>
+    <string name="turn_none">无</string>
     <string name="eraser_whole">整笔橡皮擦</string>
     <string name="eraser_part">区域橡皮擦</string>
     <string name="zoom_lock">固定此书的缩放比例和位置</string>
@@ -281,13 +281,14 @@
     <string name="habit_touch_begins">阅读时用笔触碰页面，会立即开始批注。</string>
     <string name="habit_kept_for_writing">阅读时用笔滑动不会翻页。</string>
     <string name="habit_kept_from_back">用笔从屏幕边缘向内滑动不会返回。</string>
-    <string name="sample_heading">九云梦 · %1$d</string>
-    <string name="sample_text_1">天下名山有五：东岳泰山、西岳华山、中岳嵩山、北岳恒山、南岳衡山。五岳之中，衡山离中原最远，南边一直延伸到九疑山。衡山有七十二峰，其中祝融、紫盖、天柱、石廪、莲花五峰最高，终年云雾缭绕，若非晴日，难见其全貌。</string>
-    <string name="sample_text_2">唐朝时，有一位老僧自天竺而来，在莲花峰下结庵而居，人们称他为六观大师。大师开讲佛法，弟子数百人纷纷聚来，其中有一位年轻弟子，名叫性真。他面白如雪，心清如秋水，年方二十便已通晓经典。大师爱他胜过众人，有意日后将道法传给他。</string>
-    <string name="sample_place">3 / 12</string>
-    <string name="sample_pen_only">现在只有笔能在这里书写。用手指试试。</string>
-    <string name="sample_pen_and_finger">现在笔和手指都能在这里书写。</string>
     <string name="panel_pin">固定列表</string>
     <string name="panel_unpin">取消固定列表</string>
     <string name="panel_close">关闭列表</string>
+    <string name="settings_tab_view">视图</string>
+    <string name="view_explained">这是正在阅读的这本书的视图。每本书各自保存。</string>
+    <string name="quick_explained">选择要放进书页上方 ⋯ 菜单的设置。</string>
+    <string name="quick_view_mode">页面视图</string>
+    <string name="quick_fit">适合方式</string>
+    <string name="quick_theme">主题</string>
+    <string name="quick_turn">翻页效果</string>
 </resources>

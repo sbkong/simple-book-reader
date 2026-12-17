@@ -1,5 +1,8 @@
 package com.irochi.simplebookreader.app.reader
 
+import com.irochi.simplebookreader.app.annotate.ExportRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +31,16 @@ import com.irochi.simplebookreader.domain.library.PageCount
 
 /** What the menu offers to do with the book itself: change its pages, or hand out a copy with the annotations in it. */
 class BookDeeds(val onEditPages: () -> Unit, val onExport: () -> Unit)
+
+/**
+ * What can be done with the book itself: its pages changed, or a copy of it handed out, which is
+ * [asked] for when the reader wants one. Nothing for a book that is no file of the reader's.
+ */
+internal fun CoroutineScope.deedsWith(
+    onExport: ((ExportRequest) -> Unit)?,
+    onEditPages: () -> Unit,
+    asked: suspend () -> ExportRequest,
+): BookDeeds? = onExport?.let { export -> BookDeeds(onEditPages) { launch { export(asked()) } } }
 
 /** Where changing the book's pages stands: not asked for, being chosen, being done, or just failed. */
 internal enum class PageEditStep { AWAY, CHOOSING, WORKING, FAILED }

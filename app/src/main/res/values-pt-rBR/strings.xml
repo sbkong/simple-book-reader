@@ -24,7 +24,7 @@
     <string name="reader_back">Voltar à biblioteca</string>
     <string name="reader_missing">Este livro não está mais na biblioteca.</string>
     <string name="reader_cannot_draw">Não é possível mostrar esta página.</string>
-    <string name="reader_view_options">Opções de exibição</string>
+    <string name="reader_view_options">Configurações rápidas</string>
     <string name="view_single">Uma página</string>
     <string name="view_spread">Duas páginas</string>
     <string name="view_sliding">Duas páginas, virando uma por vez</string>
@@ -188,7 +188,7 @@
     <string name="locked_title">Este livro tem senha</string>
     <string name="locked_message">Ele foi adicionado sem remover a senha. Digite a senha para abri-lo.</string>
     <string name="locked_open">Abrir</string>
-    <string name="annotate_pen_only">Só a caneta desenha (dedo ou mão não deixam marca)</string>
+    <string name="annotate_pen_only">Só a caneta desenha</string>
     <string name="licenses_title">Licenças de código aberto</string>
     <string name="licenses_back">Voltar</string>
     <string name="locked_remove">Remover a senha: ela não será pedida de novo. A cópia na sua biblioteca e as cópias que você exportar ficarão sem senha.</string>
@@ -199,10 +199,10 @@
     <string name="full_screen">Tela cheia</string>
     <string name="bar_strength_above">Botões e caixa de ferramentas no topo: %1$d%%</string>
     <string name="bar_strength_below">Barra inferior: %1$d%%</string>
-    <string name="turn_flip">Virar página: como um livro</string>
-    <string name="turn_slide">Virar página: deslizar</string>
-    <string name="turn_fade">Virar página: esmaecer</string>
-    <string name="turn_none">Virar página: sem efeito</string>
+    <string name="turn_flip">Como um livro</string>
+    <string name="turn_slide">Deslizar</string>
+    <string name="turn_fade">Esmaecer</string>
+    <string name="turn_none">Sem efeito</string>
     <string name="eraser_whole">Borracha de traço</string>
     <string name="eraser_part">Borracha de área</string>
     <string name="zoom_lock">Manter este zoom e esta posição no livro</string>
@@ -289,13 +289,14 @@
     <string name="habit_touch_begins">Tocar com a caneta uma página que você está lendo inicia a anotação na hora.</string>
     <string name="habit_kept_for_writing">Durante a leitura, deslizar a caneta não vira a página.</string>
     <string name="habit_kept_from_back">Deslizar a caneta a partir da borda não volta.</string>
-    <string name="sample_heading">O sonho das nove nuvens · %1$d</string>
-    <string name="sample_text_1">Há sob o céu cinco montes famosos: o monte Tai a leste, o monte Hua a oeste, o monte Song ao centro, o Hengshan ao norte e o monte Heng ao sul. Dos cinco, o monte Heng é o que fica mais longe do coração da terra, lá embaixo, onde o sul termina nos montes das Nove Dúvidas. De seus setenta e dois picos, cinco são os mais altos — Zhurong, Zigai, Tianzhu, Shilin e o pico do Lótus —, e vivem tão envoltos em nuvens que só num dia claro se pode ver sua forma inteira.</string>
-    <string name="sample_text_2">Nos tempos da dinastia Tang, um velho monge veio da Índia e construiu um eremitério ao pé do pico do Lótus. O povo o chamava de Mestre das Seis Contemplações. Quando ele começou a ensinar, os discípulos acorreram às centenas, e entre eles havia um jovem monge chamado Seongjin. Seu rosto era alvo como a neve e sua mente, límpida como a água do outono; aos vinte anos, já dominava as escrituras. O Mestre o amava acima de todos os outros e pretendia um dia transmitir-lhe o seu caminho.</string>
-    <string name="sample_place">3 / 12</string>
-    <string name="sample_pen_only">Agora só a caneta desenha aqui. Experimente com o dedo.</string>
-    <string name="sample_pen_and_finger">Agora a caneta e o dedo desenham aqui.</string>
     <string name="panel_pin">Fixar a lista</string>
     <string name="panel_unpin">Desafixar a lista</string>
     <string name="panel_close">Fechar a lista</string>
+    <string name="settings_tab_view">Exibição</string>
+    <string name="view_explained">É a exibição do livro que você está lendo. Cada livro guarda a sua.</string>
+    <string name="quick_explained">Escolha quais configurações vão no menu ⋯ sobre o livro.</string>
+    <string name="quick_view_mode">Exibição das páginas</string>
+    <string name="quick_fit">Ajuste da página</string>
+    <string name="quick_theme">Tema</string>
+    <string name="quick_turn">Efeito de virar página</string>
 </resources>

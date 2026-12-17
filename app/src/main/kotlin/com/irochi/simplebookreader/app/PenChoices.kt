@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenChoice
 import com.irochi.simplebookreader.app.common.PenHabit
+import com.irochi.simplebookreader.app.settings.LocalPenSettings
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import kotlinx.coroutines.launch
@@ -24,7 +25,7 @@ internal fun WithPenChoice(pens: PenSettings, content: @Composable () -> Unit) {
     val choice = kept?.let { now ->
         PenChoice(now.habits()) { habit, taken -> scope.launch { pens.save(now.with(habit, taken)) } }
     }
-    CompositionLocalProvider(LocalPenChoice provides choice, content = content)
+    CompositionLocalProvider(LocalPenChoice provides choice, LocalPenSettings provides pens, content = content)
 }
 
 /** The ways of the pen that are chosen in these settings. */

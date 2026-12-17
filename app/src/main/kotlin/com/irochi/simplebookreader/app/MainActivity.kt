@@ -59,6 +59,7 @@ import com.irochi.simplebookreader.app.epub.message
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.reader.ReaderScreen
+import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -95,7 +96,12 @@ class MainActivity : FragmentActivity() {
                 WithPenChoice(container.storage.pens) {
                     val ways = LocalPenChoice.current?.chosen.orEmpty()
                     PenKeptFromGoingBack(PenHabit.KEPT_FROM_GOING_BACK in ways) {
-                        ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
+                        WithQuickChoice(container.storage.quick) {
+                            // The sample book in the settings tells a resting hand as the books do.
+                            CompositionLocalProvider(LocalRestingHand provides container.restingHand) {
+                                ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
+                            }
+                        }
                     }
                 }
             }

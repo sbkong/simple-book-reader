@@ -237,7 +237,8 @@ class AppThemeTest {
 
         listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_sepia).forEach {
             compose.onNodeWithTag(BookTags.THEME).performClick()
-            compose.onNodeWithText(context.getString(it)).performClick()
+            // The choices scroll under the sample book where the screen is small.
+            compose.onNodeWithText(context.getString(it)).performScrollTo().performClick()
             compose.waitForIdle()
         }
 
@@ -254,7 +255,8 @@ class AppThemeTest {
             compose.onNodeWithTag(BookTags.THEME).performClick()
             // The settings are a screen with a tab for each kind of setting.
             compose.onNodeWithTag(BookTags.settingsTab("turn")).performClick()
-            compose.onNodeWithText(context.getString(it)).performClick()
+            // The choices scroll under the sample book where the screen is small.
+            compose.onNodeWithText(context.getString(it)).performScrollTo().performClick()
             compose.waitForIdle()
         }
 
@@ -322,7 +324,7 @@ class AppThemeTest {
 
         compose.onNodeWithTag(BookTags.THEME).performClick()
 
-        compose.onNodeWithText(context.getString(R.string.theme_sepia)).assertIsDisplayed()
+        shown(context.getString(R.string.theme_sepia))
         compose.onNodeWithText(context.getString(R.string.turn_slide)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.full_screen)).assertDoesNotExist()
     }
