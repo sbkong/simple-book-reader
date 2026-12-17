@@ -59,7 +59,6 @@ import com.irochi.simplebookreader.app.epub.message
 import com.irochi.simplebookreader.app.library.LibraryScreen
 import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.reader.ReaderScreen
-import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -96,11 +95,8 @@ class MainActivity : FragmentActivity() {
                 WithPenChoice(container.storage.pens) {
                     val ways = LocalPenChoice.current?.chosen.orEmpty()
                     PenKeptFromGoingBack(PenHabit.KEPT_FROM_GOING_BACK in ways) {
-                        WithQuickChoice(container.storage.quick) {
-                            // The sample book in the settings tells a resting hand as the books do.
-                            CompositionLocalProvider(LocalRestingHand provides container.restingHand) {
-                                ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
-                            }
+                        WithKeptChoices(container) {
+                            ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
                         }
                     }
                 }
@@ -246,10 +242,7 @@ private fun shareThroughPickers(container: AppContainer): (NotesRequest) -> Unit
 
 @Composable
 private fun PdfReader(book: BookId, container: AppContainer, close: () -> Unit) {
-    val window = LocalWindowInfo.current.containerSize
-    val screen = with(LocalDensity.current) {
-        ScreenShape(window.width.toDp().value.toInt(), window.height.toDp().value.toInt())
-    }
+    val screen = screenShape()
     val reader = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(key = book.value) {
         it.create(book.value, ReadingLayout.startingOn(screen))
     }

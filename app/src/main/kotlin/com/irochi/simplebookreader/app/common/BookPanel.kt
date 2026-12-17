@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +34,15 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 fun BookPanel(tabs: List<PanelTab>) {
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val shown = chosen.coerceIn(tabs.indices)
-    PrimaryScrollableTabRow(selectedTabIndex = shown, edgePadding = 8.dp) {
+    val scroll = rememberScrollState()
+    // No tab is wider than its name needs; where they still do not all fit, the row shows there are more.
+    PrimaryScrollableTabRow(
+        selectedTabIndex = shown,
+        modifier = Modifier.showingMoreToScroll(scroll).testTag(BookTags.PANEL_TABS),
+        scrollState = scroll,
+        edgePadding = 4.dp,
+        minTabWidth = 0.dp,
+    ) {
         tabs.forEachIndexed { position, tab ->
             Tab(
                 selected = position == shown,

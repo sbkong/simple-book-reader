@@ -278,7 +278,6 @@
     <string name="annotate_pen_starts">Tocar a página com a caneta inicia a anotação</string>
     <string name="pen_kept">A caneta não vira páginas</string>
     <string name="pen_kept_from_back">A caneta não volta ao deslizar da borda</string>
-    <string name="settings_title">Configurações</string>
     <string name="settings_back">Fechar configurações</string>
     <string name="settings_tab_look">Aparência</string>
     <string name="settings_tab_turn">Virar página</string>
@@ -293,10 +292,22 @@
     <string name="panel_unpin">Desafixar a lista</string>
     <string name="panel_close">Fechar a lista</string>
     <string name="settings_tab_view">Exibição</string>
-    <string name="view_explained">É a exibição do livro que você está lendo. Cada livro guarda a sua.</string>
     <string name="quick_explained">Escolha quais configurações vão no menu ⋯ sobre o livro.</string>
     <string name="quick_view_mode">Exibição das páginas</string>
     <string name="quick_fit">Ajuste da página</string>
     <string name="quick_theme">Tema</string>
     <string name="quick_turn">Efeito de virar página</string>
+    <string name="settings_title_default">Configurações (padrão)</string>
+    <string name="settings_title_book">Configurações (%1$s)</string>
+    <string name="view_for_book">Vale só para este livro.</string>
+    <string name="view_for_default">O padrão para os livros que você abrir. Um livro cuja exibição você mudou lembra a sua.</string>
+    <string name="settings_tab_places">Disposição</string>
+    <string name="places_tool_box">Caixa de ferramentas</string>
+    <string name="places_list">Painel de lista</string>
+    <string name="places_settings">Painel de configurações</string>
+    <string name="places_size">Tamanho: %1$d</string>
+    <string name="side_top">Em cima</string>
+    <string name="side_bottom">Embaixo</string>
+    <string name="side_left">Esquerda</string>
+    <string name="side_right">Direita</string>
 </resources>

@@ -23,6 +23,7 @@ import com.irochi.simplebookreader.domain.library.ProbeByFormat
 import com.irochi.simplebookreader.domain.library.RestoreCovers
 import com.irochi.simplebookreader.domain.library.TabMemory
 import com.irochi.simplebookreader.domain.library.UnlockForGood
+import com.irochi.simplebookreader.domain.reading.LayoutDefault
 import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.Bookmarks
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
@@ -78,6 +79,9 @@ object KeptModule {
 
     @Provides
     fun tabs(storage: LibraryStorage): TabMemory = storage.tabs
+
+    @Provides
+    fun layoutDefault(storage: LibraryStorage): LayoutDefault = storage.layoutDefault
 
     @Provides
     fun theme(storage: LibraryStorage): ThemeSettings = storage.theme

@@ -270,7 +270,6 @@
     <string name="annotate_pen_starts">펜이 닿으면 필기 시작</string>
     <string name="pen_kept">펜으로는 쪽을 넘기지 않기</string>
     <string name="pen_kept_from_back">펜의 뒤로 가기 제스처 막기</string>
-    <string name="settings_title">설정</string>
     <string name="settings_back">설정 닫기</string>
     <string name="settings_tab_look">화면</string>
     <string name="settings_tab_turn">쪽 넘김</string>
@@ -285,10 +284,22 @@
     <string name="panel_unpin">고정 풀기</string>
     <string name="panel_close">목록 닫기</string>
     <string name="settings_tab_view">보기</string>
-    <string name="view_explained">지금 읽는 책의 보기입니다. 책마다 따로 간직합니다.</string>
     <string name="quick_explained">책 위의 ⋯ 메뉴에 넣을 설정을 고릅니다.</string>
     <string name="quick_view_mode">보기 방식</string>
     <string name="quick_fit">쪽 맞춤 · 폭 맞춤</string>
     <string name="quick_theme">테마</string>
     <string name="quick_turn">쪽 넘김 효과</string>
+    <string name="settings_title_default">설정 (기본값)</string>
+    <string name="settings_title_book">설정 (%1$s)</string>
+    <string name="view_for_book">이 책에만 적용됩니다.</string>
+    <string name="view_for_default">새로 여는 책의 기본값입니다. 보기를 따로 바꾼 책은 그 책의 것을 기억합니다.</string>
+    <string name="settings_tab_places">배치</string>
+    <string name="places_tool_box">도구 상자 자리</string>
+    <string name="places_list">목록 자리</string>
+    <string name="places_settings">설정 자리</string>
+    <string name="places_size">크기: %1$d</string>
+    <string name="side_top">위</string>
+    <string name="side_bottom">아래</string>
+    <string name="side_left">왼쪽</string>
+    <string name="side_right">오른쪽</string>
 </resources>

@@ -2,7 +2,9 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.annotation.StringRes
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.domain.annotation.BoxSide
 import com.irochi.simplebookreader.domain.reading.BarStrengths
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.QuickItem
 import com.irochi.simplebookreader.domain.reading.QuickSettings
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
@@ -45,6 +47,12 @@ enum class PenHabit(@StringRes val label: Int) {
 
 /** What the reader put in the menu of quick settings, and how to put a setting in or take it out. */
 class QuickChoice(val settings: QuickSettings, val onChoose: (QuickItem, Boolean) -> Unit)
+
+/** Where the panels stand and how large they are, and how to arrange them otherwise. */
+class PlacesChoice(val places: PanelPlaces, val onChoose: (PanelPlaces) -> Unit)
+
+/** The side the tool box is kept at, and how to keep it at another. */
+class BoxSideChoice(val side: BoxSide, val onChoose: (BoxSide) -> Unit)
 
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

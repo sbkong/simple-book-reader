@@ -249,7 +249,7 @@ class PenKeptForWritingTest {
     }
 
     private fun choose(habit: PenHabit) {
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
         // The settings are a screen with a tab for each kind of setting.
         compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
         compose.onNodeWithText(context.getString(habit.label)).performScrollTo().performClick()

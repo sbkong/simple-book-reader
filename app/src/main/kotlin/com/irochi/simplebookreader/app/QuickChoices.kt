@@ -6,10 +6,49 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
+import com.irochi.simplebookreader.app.common.PlacesChoice
 import com.irochi.simplebookreader.app.common.QuickChoice
+import com.irochi.simplebookreader.app.reader.LayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
+import com.irochi.simplebookreader.app.reader.ViewChoices
+import com.irochi.simplebookreader.app.settings.LocalRestingHand
+import com.irochi.simplebookreader.domain.reading.LayoutDefault
+import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
 import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
+import com.irochi.simplebookreader.domain.reading.ReadingLayout
+import com.irochi.simplebookreader.domain.reading.ScreenShape
+import com.irochi.simplebookreader.domain.reading.ViewMode
 import kotlinx.coroutines.launch
+
+/**
+ * Everything the settings choose that is kept with the library, offered to all of [content]: the
+ * menu of quick settings, where the panels stand, and the layout for books that have none of
+ * their own. The book the settings show tells a resting hand as the app's books do.
+ */
+@Composable
+internal fun WithKeptChoices(container: AppContainer, content: @Composable () -> Unit) {
+    val storage = container.storage
+    WithQuickChoice(storage.quick) {
+        WithPanelPlaces(storage.panelPlaces) {
+            WithLayoutDefault(storage.layoutDefault, ReadingLayout.startingOn(screenShape())) {
+                CompositionLocalProvider(LocalRestingHand provides container.restingHand, content = content)
+            }
+        }
+    }
+}
+
+/** The size of the app's window, as the layout of a book is chosen by it. */
+@Composable
+internal fun screenShape(): ScreenShape {
+    val window = LocalWindowInfo.current.containerSize
+    return with(LocalDensity.current) {
+        ScreenShape(window.width.toDp().value.toInt(), window.height.toDp().value.toInt())
+    }
+}
 
 /**
  * Lets everything in [content] show the menu of quick settings as the reader made it, and change
@@ -23,4 +62,40 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
         QuickChoice(menu) { item, taken -> scope.launch { kept.save(menu.with(item, taken)) } }
     }
     CompositionLocalProvider(LocalQuickChoice provides choice, content = content)
+}
+
+/**
+ * Lets everything in [content] stand its panels where the reader put them, and put them elsewhere
+ * as the app's settings do. They stand as they come for the moment it takes to read the choice.
+ */
+@Composable
+internal fun WithPanelPlaces(kept: PanelPlacesKept, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now by remember(kept) { kept.places() }.collectAsState(initial = null)
+    val choice = now?.let { places -> PlacesChoice(places) { chosen -> scope.launch { kept.save(chosen) } } }
+    CompositionLocalProvider(LocalPlacesChoice provides choice, content = content)
+}
+
+/**
+ * Lets the settings, wherever no paged book is on screen, show and change the layout for books
+ * that have none of their own: until the reader chooses one it is [starting], what this screen
+ * would lay a book out as. A book on screen offers its own layout instead.
+ */
+@Composable
+internal fun WithLayoutDefault(kept: LayoutDefault, starting: ReadingLayout, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val chosen by remember(kept) { kept.layout() }.collectAsState(initial = null)
+    val now = chosen ?: starting
+    val choices = remember(kept, now) { ForAllBooks(now) { scope.launch { kept.save(it) } } }
+    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices), content = content)
+}
+
+/** Changing the layout for all books: each change is kept at once. */
+private class ForAllBooks(private val now: ReadingLayout, private val keep: (ReadingLayout) -> Unit) : ViewChoices {
+    override fun show(mode: ViewMode) = arrange { it.copy(mode = mode) }
+
+    override fun arrange(change: (ReadingLayout) -> ReadingLayout) {
+        val changed = change(now)
+        if (changed != now) keep(changed)
+    }
 }

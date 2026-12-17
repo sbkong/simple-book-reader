@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BarStrengths
 import com.irochi.simplebookreader.app.common.FullScreenRow
+import com.irochi.simplebookreader.app.common.LocalBoxSideChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
+import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.MenuChoice
@@ -24,28 +26,36 @@ import com.irochi.simplebookreader.app.common.QuickChoice
 import com.irochi.simplebookreader.app.common.ThemeRows
 import com.irochi.simplebookreader.app.common.TurnRows
 import com.irochi.simplebookreader.app.common.habitOf
+import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.QuickRows
 import com.irochi.simplebookreader.domain.reading.QuickItem
 import com.irochi.simplebookreader.domain.reading.QuickSettings
 
 /**
- * The tabs of the settings: how the app looks, how pages are turned, the ways of the pen, how the
- * book being read is laid out, what is in the menu of quick settings, and about the app. A tab is
- * there only where its choice is offered: the book's layout only where a book is being read.
+ * The tabs of the settings: how the app looks, how pages are turned, the ways of the pen, how a
+ * book is laid out, what is in the menu of quick settings, where the panels stand, and about the
+ * app. A tab is there only where its choice is offered.
  */
 @Composable
-internal fun settingsTabs(beside: Beside): List<SettingsTab> = listOfNotNull(
-    SettingsTab(R.string.settings_tab_look, "look") { LookChoices() },
-    LocalTurnChoice.current?.let {
-        // The sample book turns a page each time an effect is chosen, the one in effect too.
-        SettingsTab(R.string.settings_tab_turn, "turn") { TurnRows { beside.turns++ } }
-    },
-    LocalPenChoice.current?.let { SettingsTab(R.string.settings_tab_pen, "pen") { PenChoices() } },
-    LocalLayoutChoice.current?.let { SettingsTab(R.string.settings_tab_view, "view") { LayoutChoices() } },
-    LocalQuickChoice.current?.let { SettingsTab(R.string.reader_view_options, "quick") { QuickChoices(it) } },
-    SettingsTab(R.string.settings_tab_about, "about") { About(beside) },
-)
+internal fun settingsTabs(beside: Beside): List<SettingsTab> {
+    val places = LocalPlacesChoice.current
+    val box = LocalBoxSideChoice.current
+    return listOfNotNull(
+        SettingsTab(R.string.settings_tab_look, "look") { LookChoices() },
+        LocalTurnChoice.current?.let {
+            // The book shown turns a page each time an effect is chosen, the one in effect too.
+            SettingsTab(R.string.settings_tab_turn, "turn") { TurnRows { beside.turns++ } }
+        },
+        LocalPenChoice.current?.let { SettingsTab(R.string.settings_tab_pen, "pen") { PenChoices() } },
+        LocalLayoutChoice.current?.let { SettingsTab(R.string.settings_tab_view, "view") { LayoutChoices() } },
+        LocalQuickChoice.current?.let { SettingsTab(R.string.reader_view_options, "quick") { QuickChoices(it) } },
+        Placing(box, places).takeIf { it.any }?.let { placing ->
+            SettingsTab(R.string.settings_tab_places, "places") { PlaceChoices(placing) }
+        },
+        SettingsTab(R.string.settings_tab_about, "about") { About(beside) },
+    )
+}
 
 /** The look of the app, whether it has the whole screen, and how strongly what floats over a book shows. */
 @Composable
@@ -65,10 +75,13 @@ private fun PenChoices() {
     }
 }
 
-/** How the book being read is laid out. It is that book's own: each book keeps its layout. */
+/**
+ * How a book is laid out: the book being read, whose own it is, where the settings were opened
+ * from one; and otherwise every book that has no layout of its own.
+ */
 @Composable
 private fun LayoutChoices() {
-    Explained(R.string.view_explained)
+    Explained(if (LocalBookBeingRead.current != null) R.string.view_for_book else R.string.view_for_default)
     QuickSettings(QuickSettings.LAYOUT).menu.forEachIndexed { position, kind ->
         if (position > 0) HorizontalDivider()
         kind.forEach { QuickRows(it) }

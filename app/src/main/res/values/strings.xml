@@ -280,7 +280,6 @@
     <string name="annotate_pen_starts">Touching the page with the pen starts annotating</string>
     <string name="pen_kept">The pen does not turn pages</string>
     <string name="pen_kept_from_back">The pen does not swipe back from the edge</string>
-    <string name="settings_title">Settings</string>
     <string name="settings_back">Close settings</string>
     <string name="settings_tab_look">Look</string>
     <string name="settings_tab_turn">Page turn</string>
@@ -296,10 +295,22 @@
     <string name="panel_unpin">Unpin the list</string>
     <string name="panel_close">Close the list</string>
     <string name="settings_tab_view">View</string>
-    <string name="view_explained">This is the book you are reading. Each book keeps its own view.</string>
     <string name="quick_explained">Choose which settings go in the ⋯ menu over a book.</string>
     <string name="quick_view_mode">Page view</string>
     <string name="quick_fit">Fit</string>
     <string name="quick_theme">Theme</string>
     <string name="quick_turn">Page-turn effect</string>
+    <string name="settings_title_default">Settings (defaults)</string>
+    <string name="settings_title_book">Settings (%1$s)</string>
+    <string name="view_for_book">Applies to this book only.</string>
+    <string name="view_for_default">The default for the books you open. A book whose view you changed remembers its own.</string>
+    <string name="settings_tab_places">Layout</string>
+    <string name="places_tool_box">Tool box</string>
+    <string name="places_list">List panel</string>
+    <string name="places_settings">Settings pane</string>
+    <string name="places_size">Size: %1$d</string>
+    <string name="side_top">Top</string>
+    <string name="side_bottom">Bottom</string>
+    <string name="side_left">Left</string>
+    <string name="side_right">Right</string>
 </resources>

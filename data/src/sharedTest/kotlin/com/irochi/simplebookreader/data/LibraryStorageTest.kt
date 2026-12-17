@@ -32,7 +32,10 @@ import com.irochi.simplebookreader.domain.library.RememberedTabs
 import com.irochi.simplebookreader.domain.library.Shelf
 import com.irochi.simplebookreader.domain.library.ShelfLook
 import com.irochi.simplebookreader.domain.library.StoredBookFile
+import com.irochi.simplebookreader.domain.annotation.BoxSide
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.Bookmark
+import com.irochi.simplebookreader.domain.reading.PanelPlace
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubLocation
@@ -672,6 +675,26 @@ class LibraryStorageTest {
 
         storage.quick.save(QuickSettings(emptySet()))
         assertEquals("a menu emptied stays empty", emptySet<QuickItem>(), storage.quick.quick().first().chosen)
+    }
+
+    @Test
+    fun whereThePanelsStandIsKeptAndIsAsItComesAtFirst() = runTest {
+        assertEquals(PanelPlaces(), storage.panelPlaces.places().first())
+
+        val arranged = PanelPlaces(PanelPlace(BoxSide.RIGHT, 300), PanelPlace(BoxSide.BOTTOM, 520))
+        storage.panelPlaces.save(arranged)
+
+        assertEquals(arranged, storage.panelPlaces.places().first())
+    }
+
+    @Test
+    fun theLayoutForBooksWithNoneOfTheirOwnIsKeptAndThereIsNoneAtFirst() = runTest {
+        assertNull(storage.layoutDefault.layout().first())
+
+        val facing = ReadingLayout(ViewMode.Spread(coverAlone = true), PageTurnDirection.RIGHT_TO_LEFT, true, PageFit.WIDTH)
+        storage.layoutDefault.save(facing)
+
+        assertEquals(facing, storage.layoutDefault.layout().first())
     }
 
     @Test

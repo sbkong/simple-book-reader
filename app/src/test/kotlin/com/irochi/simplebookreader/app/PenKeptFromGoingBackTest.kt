@@ -189,7 +189,7 @@ class PenKeptFromGoingBackTest {
         val label = compose.activity.getString(R.string.pen_kept_from_back)
         assertEquals(false, kept)
 
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
         compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
         compose.onNodeWithText(label).performScrollTo().performClick()
         compose.waitForIdle()
@@ -197,7 +197,7 @@ class PenKeptFromGoingBackTest {
         assertEquals(true, kept)
         assertTrue("turning pages is another choice", pens.kept.value.penTurns)
 
-        compose.onNodeWithTag(BookTags.THEME).performClick()
+        compose.openSettings()
         compose.onNodeWithTag(BookTags.settingsTab("pen")).performClick()
         compose.onNodeWithText(label).performScrollTo().performClick()
         compose.waitForIdle()

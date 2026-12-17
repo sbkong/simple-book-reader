@@ -8,6 +8,8 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Library
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.Bookmarks
+import com.irochi.simplebookreader.domain.reading.LayoutDefault
+import com.irochi.simplebookreader.domain.reading.NoLayoutDefault
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ReadingLayouts
 import com.irochi.simplebookreader.domain.reading.ReadingPositions
@@ -28,6 +30,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 sealed interface ReaderState {
@@ -57,12 +60,17 @@ class ReaderStorage(
     val positions: ReadingPositions,
     val layouts: ReadingLayouts,
     val bookmarks: Bookmarks,
-    /** What a book never opened before is laid out as; it depends on the screen. */
+    /** What a book is laid out as when neither it nor the reader says; it depends on the screen. */
     val startingLayout: ReadingLayout = ReadingLayout.DEFAULT,
+    /** The layout the reader chose for books that have none of their own. */
+    val defaults: LayoutDefault = NoLayoutDefault,
 ) {
-    /** The book as it was left: its layout and the page it was on, shown in that layout. */
+    /**
+     * The book as it was left: its layout and the page it was on, shown in that layout. A book
+     * whose layout was never changed has none of its own, and takes the one chosen for all books.
+     */
     suspend fun open(book: Book): ReaderState.Reading {
-        val layout = layouts.layoutOf(book.id) ?: startingLayout
+        val layout = layouts.layoutOf(book.id) ?: defaults.layout().first() ?: startingLayout
         val page = anchorOf(startingPage(positions.pageOf(book.id), book.pageCount), book.pageCount, layout.mode)
         return ReaderState.Reading(book, page, layout, bookmarks = emptyList())
     }
@@ -74,10 +82,11 @@ class ReaderKept @Inject constructor(
     private val positions: ReadingPositions,
     private val layouts: ReadingLayouts,
     private val bookmarks: Bookmarks,
+    private val defaults: LayoutDefault,
 ) {
-    /** [startingLayout] is what a book never opened before is laid out as; it depends on the screen. */
+    /** [startingLayout] is what a book is laid out as when nothing was chosen; it depends on the screen. */
     fun storageStartingWith(startingLayout: ReadingLayout) =
-        ReaderStorage(library, positions, layouts, bookmarks, startingLayout)
+        ReaderStorage(library, positions, layouts, bookmarks, startingLayout, defaults)
 }
 
 @HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)

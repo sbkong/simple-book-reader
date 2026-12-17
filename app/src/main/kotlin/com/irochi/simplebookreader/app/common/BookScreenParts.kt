@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,27 +18,25 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,10 +45,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
-import kotlinx.coroutines.launch
 
 /** The frame every open book shares: a way back to the library, and the book's own options. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookScaffold(
     bar: BookBar,
@@ -59,32 +54,17 @@ fun BookScaffold(
     options: @Composable RowScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     val side = remember { SidePanel() }
-    val closePanel: () -> Unit = { scope.launch { drawer.close() } }
-    // Back closes the side panel first, then the book.
-    BackHandler(onBack = if (drawer.isOpen) closePanel else bar.onClose)
-    ModalNavigationDrawer(
-        drawerState = drawer,
-        // Only an open panel answers swipes, so swiping from the edge still turns pages.
-        gesturesEnabled = drawer.isOpen,
-        // The panel begins under whatever floats along the top, the row of open books for one: its
-        // own tabs must not lie behind it.
-        drawerContent = {
-            ModalDrawerSheet(Modifier.padding(top = LocalFloatTop.current)) {
-                val pinning = Pinning(false, onPin = { side.pin(closePanel) }, onClose = closePanel)
-                // While the panel is pinned beside the book, this one, out of sight, holds nothing.
-                if (!side.pinned) PanelWithPin(pinning) { panel(closePanel) }
-            }
-        },
-    ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-                // Pinned, the panel stands beside the book and stays: choosing a place in it or
-                // touching the book does not put it away, and put away it comes back pinned.
-                if (side.beside) PinnedPanel(Pinning(true, onPin = side::unpin, onClose = side::shut)) { panel {} }
-                BookUnderItsButtons(bar, options, content) { side.asked { scope.launch { drawer.open() } } }
+    var over by rememberSaveable { mutableStateOf(false) }
+    val closePanel: () -> Unit = { over = false }
+    // Back closes the panel lying over the book first, then the book.
+    BackHandler(onBack = if (over) closePanel else bar.onClose)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+            // Pinned, the panel stands beside the book and stays: choosing a place in it or
+            // touching the book does not put it away, and put away it comes back pinned.
+            BookWithPanel(PanelAsked(side, over, closePanel), panel) {
+                BookUnderItsButtons(bar, options, content) { side.asked { over = true } }
             }
         }
     }
@@ -95,13 +75,13 @@ fun BookScaffold(
  * read, whether they are shown or put away; only a panel pinned beside it takes room from it.
  */
 @Composable
-private fun RowScope.BookUnderItsButtons(
+private fun BookUnderItsButtons(
     bar: BookBar,
     options: @Composable RowScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
     onPanel: () -> Unit,
 ) {
-    Box(Modifier.weight(1f).fillMaxHeight()) {
+    Box(Modifier.fillMaxSize()) {
         val clear = LocalFloatTop.current + if (bar.shown) FLOATING_ROW.dp else 0.dp
         val gap = remember { TopGap() }
         CompositionLocalProvider(LocalClearTop provides clear, LocalTopGap provides gap) {

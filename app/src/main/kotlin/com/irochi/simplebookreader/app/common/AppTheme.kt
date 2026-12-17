@@ -70,8 +70,17 @@ val LocalPenChoice = staticCompositionLocalOf<PenChoice?> { null }
 /** Null where the menu of quick settings is as it comes and cannot be changed, as on a screen shown alone in a test. */
 val LocalQuickChoice = staticCompositionLocalOf<QuickChoice?> { null }
 
-/** True inside the settings themselves, where there is no button that opens the settings. */
-val LocalWithinSettings = staticCompositionLocalOf { false }
+/**
+ * Inside the settings themselves, what leaves them: the button that opens the settings is there
+ * too, on the book they show, and touched there it closes them. Null anywhere else.
+ */
+val LocalLeavingSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Null where the panels stand as they come and cannot be arranged, as on a screen shown alone in a test. */
+val LocalPlacesChoice = staticCompositionLocalOf<PlacesChoice?> { null }
+
+/** Null where the tool box's side cannot be chosen, as on a screen shown alone in a test. */
+val LocalBoxSideChoice = staticCompositionLocalOf<BoxSideChoice?> { null }
 
 /** The look in effect, for the parts that draw pages themselves. */
 val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
@@ -131,13 +140,15 @@ fun Modifier.paper(paper: Paper): Modifier = when (paper) {
 
 /**
  * The top-bar button that opens the settings: a screen of their own, since there are too many of
- * them for a menu and a menu hides what they change. It is absent where no choice is offered.
+ * them for a menu and a menu hides what they change. On the book the settings themselves show,
+ * the same button closes them. It is absent where no choice is offered.
  */
 @Composable
 fun ThemeMenu() {
-    if (LocalThemeChoice.current == null || LocalWithinSettings.current) return
+    if (LocalThemeChoice.current == null) return
     var open by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
+    val leave = LocalLeavingSettings.current
+    IconButton(onClick = leave ?: { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
         Icon(LineIcons.Settings, stringResource(R.string.theme_menu))
     }
     if (open) SettingsScreen { open = false }

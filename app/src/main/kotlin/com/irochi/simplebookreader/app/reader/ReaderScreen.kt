@@ -109,9 +109,13 @@ private fun OpenBook(
     val lock = remember(pages) { BookLock(pages) }
     LaunchedEffect(lock) { lock.check() }
     if (lock.state == LockState.OPEN) {
-        // The settings, opened from this book, show how it is laid out and change it.
-        CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel)) {
-            UnlockedBook(reading, pages, ReaderParts(viewModel, tools), onClose)
+        val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
+        // The settings, opened from this book, show the book itself, as it is laid out, and change that.
+        CompositionLocalProvider(
+            LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel),
+            LocalBookBeingRead provides BookBeingRead(reading, pages) { desk.state.value.drafts.pending },
+        ) {
+            UnlockedBook(reading, pages, ReaderParts(viewModel, tools, desk), onClose)
         }
     } else {
         LockedBook(reading.book.title, lock, onClose)
@@ -119,13 +123,13 @@ private fun OpenBook(
 }
 
 /** What an open book is turned and drawn on with. */
-private class ReaderParts(val viewModel: ReaderViewModel, val tools: ReaderTools)
+private class ReaderParts(val viewModel: ReaderViewModel, val tools: ReaderTools, val desk: AnnotationDesk)
 
 @Composable
 private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts: ReaderParts, onClose: () -> Unit) {
     val viewModel = parts.viewModel
     val tools = parts.tools
-    val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
+    val desk = parts.desk
     val deskState by desk.state.collectAsStateWithLifecycle()
     // The search match the reader chose to look at; it stays marked on its page until the reader is done with it.
     val finding = remember(viewModel) { Finding<PageIndex>({ viewModel.goTo(it.target) }) }
