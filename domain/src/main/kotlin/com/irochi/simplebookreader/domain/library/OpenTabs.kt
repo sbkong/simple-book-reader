@@ -27,4 +27,19 @@ data class OpenTabs(val tabs: List<OpenTab> = emptyList(), val current: BookId? 
         val next = if (current == book) (left.getOrNull(at) ?: left.lastOrNull())?.book else current
         return OpenTabs(left, next)
     }
+
+    /**
+     * How the app starts with these books of last time: the library on screen, and the book that
+     * was on screen offered to go on with.
+     */
+    fun atHome(): Start = Start(library(), shown)
+}
+
+/**
+ * How the app starts: its [tabs] with the library on screen, and the book that was being read
+ * [offered] to go on with; none where the library was on screen then.
+ */
+data class Start(val tabs: OpenTabs, val offered: OpenTab?) {
+    /** The tabs once the reader goes on with the book offered: it is on screen again. */
+    fun goneOn(): OpenTabs = offered?.let { tabs.selected(it.book) } ?: tabs
 }

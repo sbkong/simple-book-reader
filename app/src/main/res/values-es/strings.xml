@@ -197,8 +197,8 @@
     <string name="search_cut_short">Solo se muestran las primeras %1$d coincidencias. Prueba con palabras más largas.</string>
     <string name="note_edit">Cambiar la nota</string>
     <string name="full_screen">Pantalla completa</string>
-    <string name="bar_strength_above">Botones y caja de herramientas arriba: %1$d%%</string>
-    <string name="bar_strength_below">Barra inferior: %1$d%%</string>
+    <string name="bar_strength_above">Opacidad de los botones y la caja de herramientas de arriba</string>
+    <string name="bar_strength_below">Opacidad de la barra inferior</string>
     <string name="turn_flip">Como un libro</string>
     <string name="turn_slide">Deslizar</string>
     <string name="turn_fade">Fundido</string>
@@ -298,11 +298,16 @@
     <string name="places_tool_box">Caja de herramientas</string>
     <string name="places_list">Panel de lista</string>
     <string name="places_settings">Panel de ajustes</string>
-    <string name="places_size">Tamaño: %1$d</string>
+    <string name="places_width">Ancho</string>
+    <string name="places_height">Alto</string>
     <string name="side_top">Arriba</string>
     <string name="side_bottom">Abajo</string>
     <string name="side_left">Izquierda</string>
     <string name="side_right">Derecha</string>
     <string name="settings_reset">Restablecer valores</string>
+    <string name="settings_reset_tab">Restablecer esta pestaña</string>
     <string name="settings_changed">Cambiado</string>
+    <string name="continue_title">¿Seguir leyendo?</string>
+    <string name="continue_yes">Seguir leyendo</string>
+    <string name="continue_no">No</string>
 </resources>

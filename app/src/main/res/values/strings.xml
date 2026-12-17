@@ -199,8 +199,8 @@
     <string name="search_cut_short">Only the first %1$d matches are shown. Try longer words.</string>
     <string name="note_edit">Change the note</string>
     <string name="full_screen">Full screen</string>
-    <string name="bar_strength_above">Buttons and tool box at the top: %1$d%%</string>
-    <string name="bar_strength_below">Bar at the bottom: %1$d%%</string>
+    <string name="bar_strength_above">Opacity of the buttons and tool box at the top</string>
+    <string name="bar_strength_below">Opacity of the bar at the bottom</string>
     <string name="turn_flip">Like a book</string>
     <string name="turn_slide">Slide</string>
     <string name="turn_fade">Fade</string>
@@ -301,11 +301,16 @@
     <string name="places_tool_box">Tool box</string>
     <string name="places_list">List panel</string>
     <string name="places_settings">Settings pane</string>
-    <string name="places_size">Size: %1$d</string>
+    <string name="places_width">Width</string>
+    <string name="places_height">Height</string>
     <string name="side_top">Top</string>
     <string name="side_bottom">Bottom</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
     <string name="settings_reset">Reset to defaults</string>
+    <string name="settings_reset_tab">Reset this tab</string>
     <string name="settings_changed">Changed</string>
+    <string name="continue_title">Continue reading?</string>
+    <string name="continue_yes">Continue</string>
+    <string name="continue_no">No</string>
 </resources>

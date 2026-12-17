@@ -60,14 +60,73 @@ class TabsViewModelTest {
     }
 
     @Test
-    fun `the books that were open come back with the one that was on screen`() = runTest {
+    fun `the books that were open come back under the library, the one that was on screen offered`() = runTest {
         library.add(pdf)
         library.add(epub)
         val memory = Memory(RememberedTabs(listOf(pdf.id, epub.id), current = pdf.id))
 
-        val tabs = TabsViewModel(memory, library).tabs
+        val open = TabsViewModel(memory, library)
 
-        assertEquals(OpenTabs(listOf(tabOf(pdf), tabOf(epub)), pdf.id), tabs)
+        assertEquals(OpenTabs(listOf(tabOf(pdf), tabOf(epub)), current = null), open.tabs)
+        assertEquals(tabOf(pdf), open.offered)
+    }
+
+    @Test
+    fun `going on with the book offered shows it and nothing is offered any more`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val open = TabsViewModel(Memory(RememberedTabs(listOf(pdf.id, epub.id), current = epub.id)), library)
+
+        open.goOn()
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf), tabOf(epub)), epub.id), open.tabs)
+        assertNull(open.offered)
+    }
+
+    @Test
+    fun `staying at the library keeps the tabs, and the book is not offered the next time`() = runTest {
+        library.add(pdf)
+        val memory = Memory(RememberedTabs(listOf(pdf.id), current = pdf.id))
+        val open = TabsViewModel(memory, library)
+
+        open.stay()
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf)), current = null), open.tabs)
+        assertNull(open.offered)
+        assertNull(TabsViewModel(memory, library).offered, "the next time the app starts")
+    }
+
+    @Test
+    fun `a book offered and not answered is offered again the next time`() = runTest {
+        library.add(pdf)
+        val memory = Memory(RememberedTabs(listOf(pdf.id), current = pdf.id))
+
+        assertEquals(tabOf(pdf), TabsViewModel(memory, library).offered)
+
+        assertEquals(RememberedTabs(listOf(pdf.id), current = pdf.id), memory.kept)
+        assertEquals(tabOf(pdf), TabsViewModel(memory, library).offered)
+    }
+
+    @Test
+    fun `opening another book instead answers what was offered`() = runTest {
+        library.add(pdf)
+        library.add(epub)
+        val open = TabsViewModel(Memory(RememberedTabs(listOf(pdf.id), current = pdf.id)), library)
+
+        shelfActions(open::alter, OpenKeys(), onAdd = {}).onOpen(epub)
+
+        assertNull(open.offered)
+        assertEquals(epub.id, open.tabs?.current)
+    }
+
+    @Test
+    fun `where the library was on screen nothing is offered`() = runTest {
+        library.add(pdf)
+
+        val open = TabsViewModel(Memory(RememberedTabs(listOf(pdf.id), current = null)), library)
+
+        assertEquals(OpenTabs(listOf(tabOf(pdf))), open.tabs)
+        assertNull(open.offered)
     }
 
     @Test
@@ -75,9 +134,10 @@ class TabsViewModelTest {
         library.add(epub)
         val memory = Memory(RememberedTabs(listOf(pdf.id, epub.id), current = pdf.id))
 
-        val tabs = TabsViewModel(memory, library).tabs
+        val open = TabsViewModel(memory, library)
 
-        assertEquals(OpenTabs(listOf(tabOf(epub)), null), tabs)
+        assertEquals(OpenTabs(listOf(tabOf(epub)), null), open.tabs)
+        assertNull(open.offered, "the book that was being read is gone")
         assertEquals(RememberedTabs(listOf(epub.id)), memory.kept, "what is remembered loses the book too")
     }
 
@@ -93,7 +153,9 @@ class TabsViewModelTest {
         viewModel.change(OpenTabs().opened(tabOf(pdf)).opened(tabOf(epub)).closed(pdf.id))
 
         assertEquals(RememberedTabs(listOf(epub.id), current = epub.id), memory.kept)
-        assertEquals(memory.kept.among(listOf(pdf, epub)), TabsViewModel(memory, library).tabs)
+        val again = TabsViewModel(memory, library)
+        assertEquals(memory.kept.among(listOf(pdf, epub)).library(), again.tabs)
+        assertEquals(tabOf(epub), again.offered)
     }
 
     @Test
@@ -115,7 +177,8 @@ class TabsViewModelTest {
 
         held.complete(Unit)
 
-        assertEquals(OpenTabs(listOf(tabOf(pdf)), pdf.id), viewModel.tabs)
+        assertEquals(OpenTabs(listOf(tabOf(pdf)), current = null), viewModel.tabs)
+        assertEquals(tabOf(pdf), viewModel.offered)
     }
 
     @Test

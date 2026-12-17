@@ -300,7 +300,8 @@ class AppThemeTest {
         }
 
         compose.openSettings()
-        shown(context.getString(R.string.bar_strength_above, 100))
+        // The name says what is set; how strongly, the number on the slider's thumb says.
+        shown(context.getString(R.string.bar_strength_above))
         val above = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
         // The slider is told the percent itself, as the number on its thumb says it.
         above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(50f)) }
@@ -311,8 +312,7 @@ class AppThemeTest {
 
         val half = BarStrengths(above = BarStrength(50))
         assertEquals(listOf(half, half.copy(below = BarStrength(80))), chosen)
-        shown(context.getString(R.string.bar_strength_above, 50))
-        shown(context.getString(R.string.bar_strength_below, 80))
+        shown(context.getString(R.string.bar_strength_below))
         compose.onNodeWithTag("plate").assertIsDisplayed()
     }
 

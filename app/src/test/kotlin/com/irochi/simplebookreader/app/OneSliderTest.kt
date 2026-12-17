@@ -1,7 +1,11 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.irochi.simplebookreader.app.annotate.COMES
 import com.irochi.simplebookreader.app.annotate.LESS
 import com.irochi.simplebookreader.app.annotate.MORE
 import com.irochi.simplebookreader.app.annotate.Numbers
@@ -44,11 +49,11 @@ class OneSliderTest {
     private var size by mutableStateOf(360)
     private val told = mutableListOf<Int>()
 
-    private fun show(live: Boolean) {
+    private fun show(live: Boolean, comes: Int? = null) {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.width(300.dp)) {
-                    val through = Numbers(240..640, step = 20, live = live)
+                    val through = Numbers(240..640, step = 20, live = live, comes = comes)
                     val sliding = Sliding(R.string.slider_size, TRACK, through = through)
                     SizeSlider(size, sliding) {
                         told += it
@@ -153,6 +158,85 @@ class OneSliderTest {
         assertEquals(IntOffset(0, 0), lying.placeOf(240))
         assertEquals(IntOffset(200, 0), lying.placeOf(440))
         assertEquals(IntOffset(400, 0), lying.placeOf(640))
+    }
+
+    @Test
+    fun slidingTheThumbDoesNotScrollWhatTheSliderLiesIn() {
+        val scroll = ScrollState(0)
+        compose.setContent {
+            MaterialTheme {
+                Column(Modifier.width(300.dp).height(200.dp).verticalScroll(scroll)) {
+                    Box(Modifier.height(60.dp))
+                    val sliding = Sliding(R.string.slider_size, TRACK, through = Numbers(240..640, 20, live = true))
+                    SizeSlider(size, sliding) { size = it }
+                    Box(Modifier.height(600.dp))
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        // A finger on the thumb seldom goes straight along the track: this one also climbs.
+        track().performTouchInput {
+            down(Offset(width * 0.3f, height / 2f))
+            moveBy(Offset(30f, -40f))
+            moveBy(Offset(30f, -40f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals("what the slider lies in stayed where it was", 0, scroll.value)
+        assertTrue("and the thumb went along: $size", size > 440)
+    }
+
+    @Test
+    fun whereTheSliderComesIsMarkedOnItsTrackUntilTheThumbIsThere() {
+        size = 500
+        show(live = true, comes = 360)
+
+        val mark = compose.onNodeWithTag(TRACK + COMES).fetchSemanticsNode()
+        val band = track().fetchSemanticsNode()
+        val there = Run(band.size.width.toFloat(), 29f, upright = false, numbers = 240..640).placeOf(360)
+        assertEquals("where the thumb stands at 360", band.boundsInRoot.left + there.x, mark.boundsInRoot.left, 0.5f)
+        assertEquals("as large as the thumb", 29, mark.size.width)
+
+        size = 360
+        compose.waitForIdle()
+        compose.onNodeWithTag(TRACK + COMES).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSliderThatComesAtNoNumberOfItsOwnHasNoMark() {
+        show(live = true)
+
+        compose.onNodeWithTag(TRACK + COMES).assertDoesNotExist()
+    }
+
+    @Test
+    fun aThumbSlidCloseToWhereTheSliderComesSettlesThere() {
+        // A track on which a pixel is one number, and a thumb 29 wide: close is within a quarter of it.
+        val run = Run(length = 429f, thumb = 29f, upright = false, numbers = 240..640)
+
+        assertEquals(360, run.settled(365, on = 360))
+        assertEquals(360, run.settled(353, on = 360))
+        assertEquals("further off it is left where it is", 370, run.settled(370, on = 360))
+        assertEquals(350, run.settled(350, on = 360))
+        assertEquals("with nowhere to settle it is left too", 365, run.settled(365, on = null))
+    }
+
+    @Test
+    fun aFingerLetGoBesideTheMarkSetsTheSliderAsItComes() {
+        size = 500
+        show(live = true, comes = 360)
+        val mark = compose.onNodeWithTag(TRACK + COMES).fetchSemanticsNode().boundsInRoot
+        val band = track().fetchSemanticsNode().boundsInRoot
+
+        track().performTouchInput {
+            down(Offset(mark.center.x - band.left + 2f, height / 2f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals("$told", 360, size)
     }
 
     private companion object {

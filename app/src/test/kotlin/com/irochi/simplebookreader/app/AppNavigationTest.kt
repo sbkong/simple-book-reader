@@ -178,19 +178,60 @@ class AppNavigationTest {
     }
 
     @Test
-    fun theBooksThatWereOpenComeBackWhenTheAppIsStartedAgainWithTheSameOneOnScreen() {
+    fun startedAgainTheAppIsAtTheLibraryWithTheBooksOpenAndGoesOnWithTheOneThatWasReadWhenToldTo() {
+        readBothBooksAndLeaveTheNovelOnScreen()
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary().assertIsDisplayed()
+            awaitTag(BookTags.CONTINUE_ASKED)
+            compose.onNodeWithText(context.getString(R.string.continue_title)).assertIsDisplayed()
+            compose.onNodeWithTag(EpubTags.PROGRESS).assertDoesNotExist()
+            compose.onNodeWithTag(BookTags.TAB + "b1").assertExists()
+            compose.onNodeWithTag(BookTags.TAB + "e1").assertExists()
+
+            compose.onNodeWithText(context.getString(R.string.continue_yes)).performClick()
+
+            awaitTag(EpubTags.PROGRESS)
+            compose.onNodeWithTag(BookTags.CONTINUE_ASKED).assertDoesNotExist()
+            compose.onNodeWithTag(BookTags.TAB + "b1").assertIsDisplayed()
+            compose.onNodeWithTag(BookTags.TAB + "e1").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun aBookNotGoneOnWithKeepsItsTabAndIsNotOfferedTheNextTimeAndOneNotAnsweredIsOfferedAgain() {
+        readBothBooksAndLeaveTheNovelOnScreen()
+
+        // The app is closed before the question is answered: it is asked again.
+        ActivityScenario.launch(MainActivity::class.java).use { awaitTag(BookTags.CONTINUE_ASKED) }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitTag(BookTags.CONTINUE_ASKED)
+            compose.onNodeWithText(context.getString(R.string.continue_no)).performClick()
+            compose.waitForIdle()
+
+            compose.onNodeWithTag(BookTags.CONTINUE_ASKED).assertDoesNotExist()
+            awaitLibrary().assertIsDisplayed()
+            compose.onNodeWithTag(BookTags.TAB + "e1").assertExists()
+            compose.waitUntil(TIMEOUT_MILLIS) { runBlocking { storage.tabs.remembered() }.current == null }
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLibrary().assertIsDisplayed()
+            awaitTag(BookTags.TAB + "e1")
+            compose.onNodeWithTag(BookTags.CONTINUE_ASKED).assertDoesNotExist()
+        }
+    }
+
+    /** Opens the two books one after the other and leaves the app with the second, a novel, on screen. */
+    private fun readBothBooksAndLeaveTheNovelOnScreen() {
         ActivityScenario.launch(MainActivity::class.java).use {
             openFromLibrary("Deep Learning")
             awaitTag(ReaderTags.PAGE_INDICATOR)
             compose.onNodeWithContentDescription(context.getString(R.string.tab_library)).performClick()
             openFromLibrary("A Novel")
             awaitTag(EpubTags.PROGRESS)
-        }
-
-        ActivityScenario.launch(MainActivity::class.java).use {
-            awaitTag(EpubTags.PROGRESS)
-            compose.onNodeWithTag(BookTags.TAB + "b1").assertIsDisplayed()
-            compose.onNodeWithTag(BookTags.TAB + "e1").assertIsSelected()
+            compose.waitUntil(TIMEOUT_MILLIS) { runBlocking { storage.tabs.remembered() }.current == BookId("e1") }
         }
     }
 

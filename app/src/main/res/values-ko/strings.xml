@@ -189,8 +189,8 @@
     <string name="search_cut_short">결과가 많아 처음 %1$d개만 보여요. 낱말을 더 길게 넣어 보세요.</string>
     <string name="note_edit">메모 고치기</string>
     <string name="full_screen">전체 화면</string>
-    <string name="bar_strength_above">위쪽 판과 도구 상자 불투명도: %1$d%%</string>
-    <string name="bar_strength_below">아래쪽 막대 불투명도: %1$d%%</string>
+    <string name="bar_strength_above">위쪽 판과 도구 상자 불투명도</string>
+    <string name="bar_strength_below">아래쪽 막대 불투명도</string>
     <string name="turn_flip">책장 넘기기</string>
     <string name="turn_slide">밀기</string>
     <string name="turn_fade">흐려짐</string>
@@ -287,14 +287,19 @@
     <string name="view_for_book">이 책에만 적용됩니다.</string>
     <string name="view_for_default">새로 여는 책의 기본값입니다. 보기를 따로 바꾼 책은 그 책의 것을 기억합니다.</string>
     <string name="settings_tab_places">배치</string>
-    <string name="places_tool_box">도구 상자 자리</string>
-    <string name="places_list">목록 자리</string>
-    <string name="places_settings">설정 자리</string>
-    <string name="places_size">크기: %1$d</string>
+    <string name="places_tool_box">도구 상자</string>
+    <string name="places_list">목록</string>
+    <string name="places_settings">설정</string>
+    <string name="places_width">너비 조절</string>
+    <string name="places_height">높이 조절</string>
     <string name="side_top">위</string>
     <string name="side_bottom">아래</string>
     <string name="side_left">왼쪽</string>
     <string name="side_right">오른쪽</string>
     <string name="settings_reset">기본값으로 돌리기</string>
+    <string name="settings_reset_tab">이 탭 초기화</string>
     <string name="settings_changed">바꿈</string>
+    <string name="continue_title">계속 읽으시겠습니까?</string>
+    <string name="continue_yes">계속 읽기</string>
+    <string name="continue_no">아니요</string>
 </resources>
