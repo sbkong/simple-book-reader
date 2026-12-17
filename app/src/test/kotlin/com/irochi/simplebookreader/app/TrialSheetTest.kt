@@ -1,5 +1,8 @@
 package com.irochi.simplebookreader.app
 
+import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.assertTextEquals
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -115,12 +118,15 @@ class TrialSheetTest {
     }
 
     @Test
-    fun theCrossClearsTheSheet() {
+    fun theWordAtTheSheetsCornerClearsItAndSaysThatItDoes() {
         show()
         openPanelOf(Tool.PEN)
         compose.onNodeWithTag(AnnotateTags.TRIAL_CLEAR).assertDoesNotExist()
         val clean = inked()
         scribble()
+        // A word, where there was a cross: a cross beside the panel's own was taken for shutting it.
+        val word = ApplicationProvider.getApplicationContext<Context>().getString(R.string.trial_clear)
+        compose.onNodeWithTag(AnnotateTags.TRIAL_CLEAR).assertTextEquals(word)
 
         tap(AnnotateTags.TRIAL_CLEAR)
 

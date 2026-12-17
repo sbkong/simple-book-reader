@@ -23,7 +23,6 @@ import com.irochi.simplebookreader.app.annotate.Run
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.annotate.dotsAround
 import com.irochi.simplebookreader.app.annotate.fades
-import com.irochi.simplebookreader.app.annotate.sizeSpot
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderStorage
 import com.irochi.simplebookreader.app.reader.ReaderTags
@@ -236,115 +235,6 @@ class PenMenusTest {
     }
 
     @Test
-    fun thePanelOfThePensIsMadeSmallAndFromItsBarThePenTheColourAndTheSizeAreStillSet() {
-        show()
-        take(Tool.PEN)
-
-        tap(AnnotateTags.SETTINGS_SMALL)
-        shows(AnnotateTags.SETTINGS_BAR)
-        lacks(AnnotateTags.STRAIGHT)
-        lacks(AnnotateTags.kind(PenKind.BRUSH))
-
-        tap(AnnotateTags.SMALL_PEN)
-        compose.onNodeWithTag(AnnotateTags.kind(PenKind.PEN)).assertIsSelected()
-        tap(AnnotateTags.kind(PenKind.PENCIL))
-        assertEquals(PenKind.PENCIL, kept.penType)
-        tap(AnnotateTags.SMALL_FOLD)
-        lacks(AnnotateTags.kind(PenKind.BRUSH))
-
-        tap(AnnotateTags.SMALL_COLOR)
-        tap(AnnotateTags.color("FF3B30"))
-        assertEquals(InkColor(0xFFFF3B30.toInt()), kept.nibOf(PenKind.PENCIL).color)
-        lacks(AnnotateTags.palettePage(4))
-        tap(AnnotateTags.palettePage(2))
-        tap(AnnotateTags.color("E91E63"))
-        assertEquals(InkColor(0xFFE91E63.toInt()), kept.nibOf(PenKind.PENCIL).color)
-        tap(AnnotateTags.SMALL_FOLD)
-
-        tap(AnnotateTags.SMALL_SIZE)
-        tap(AnnotateTags.SIZE + MORE)
-        assertEquals(13, kept.nibOf(PenKind.PENCIL).size)
-        compose.onNodeWithTag(AnnotateTags.SMALL_OF_SIZE).assertIsSelected()
-        tap(AnnotateTags.SMALL_OF_STRENGTH)
-        lacks(AnnotateTags.SIZE)
-        tap(AnnotateTags.STRENGTH + MORE)
-        assertEquals(76, kept.nibOf(PenKind.PENCIL).strength)
-        tap(AnnotateTags.SMALL_OF_SIZE)
-        shows(AnnotateTags.SIZE)
-        tap(AnnotateTags.SMALL_FOLD)
-
-        tap(AnnotateTags.SETTINGS_CLOSE)
-        lacks(AnnotateTags.SETTINGS)
-        take(Tool.PEN)
-        shows(AnnotateTags.STRAIGHT)
-        lacks(AnnotateTags.SETTINGS_BAR)
-    }
-
-    @Test
-    fun aPenThatCannotBeMadeFaintOffersOnlyItsSizeOnTheSmallBar() {
-        show()
-        take(Tool.PEN)
-        tap(AnnotateTags.SETTINGS_SMALL)
-
-        tap(AnnotateTags.SMALL_SIZE)
-
-        shows(AnnotateTags.SMALL_OF_SIZE)
-        lacks(AnnotateTags.SMALL_OF_STRENGTH)
-    }
-
-    @Test
-    fun theSmallBarsFavouritesButtonBringsBackTheWholePanelShowingTheFavouritePens() {
-        val brush = FavoritePen(PenKind.BRUSH, Pens().nibOf(PenKind.BRUSH))
-        pens.kept.value = Pens().let { it.copy(more = it.more.keeping(brush)) }
-        show()
-        take(Tool.PEN)
-        tap(AnnotateTags.SETTINGS_SMALL)
-
-        tap(AnnotateTags.FAVORITES)
-
-        lacks(AnnotateTags.SETTINGS_BAR)
-        tap(AnnotateTags.kind(PenKind.BRUSH))
-        assertEquals(PenKind.BRUSH, kept.penType)
-    }
-
-    @Test
-    fun theHighlightersPanelIsMadeSmallTooAndChoosesBetweenTheTwoHighlighters() {
-        show()
-        take(Tool.HIGHLIGHTER)
-
-        tap(AnnotateTags.SETTINGS_SMALL)
-        tap(AnnotateTags.SMALL_PEN)
-        lacks(AnnotateTags.kind(PenKind.BRUSH))
-        tap(AnnotateTags.kind(PenKind.MARKER))
-
-        assertEquals(PenKind.MARKER, kept.markerType)
-        assertEquals("the pen in use is as it was", PenKind.PEN, kept.penType)
-    }
-
-    @Test
-    fun aHighlighterIsKeptAsAFavouriteAndTakingItUpTakesTheHighlighterInHand() {
-        show()
-        take(Tool.HIGHLIGHTER)
-        tap(AnnotateTags.kind(PenKind.MARKER))
-        tap(AnnotateTags.FAVORITE_ADD)
-        val marker = FavoritePen(PenKind.MARKER, Pens().nibOf(PenKind.MARKER))
-        assertEquals(listOf(marker), kept.more.favorites)
-
-        tap(AnnotateTags.kind(PenKind.HIGHLIGHTER))
-        take(Tool.PEN)
-        tap(AnnotateTags.FAVORITES)
-        tap(AnnotateTags.kind(PenKind.MARKER))
-
-        assertEquals(PenKind.MARKER, kept.markerType)
-        assertEquals(Tool.HIGHLIGHTER, checkNotNull(desk).state.value.tool)
-        assertEquals("the pen in use is as it was", PenKind.PEN, kept.penType)
-
-        take(Tool.HIGHLIGHTER)
-        tap(AnnotateTags.favoriteDrop(marker))
-        assertEquals(emptyList<FavoritePen>(), kept.more.favorites)
-    }
-
-    @Test
     fun aPanelIsShutByATouchOutsideItAndThatTouchDrawsNothingWhileTheNextDrawsItsLine() {
         show()
         take(Tool.PEN)
@@ -386,18 +276,6 @@ class PenMenusTest {
     }
 
     @Test
-    fun thePanelMadeSmallStaysBesideThePageWhileItIsDrawnOn() {
-        show()
-        take(Tool.PEN)
-        tap(AnnotateTags.SETTINGS_SMALL)
-
-        draw()
-
-        shows(AnnotateTags.SETTINGS_BAR)
-        assertEquals(PenKind.PEN, lastStroke().kind)
-    }
-
-    @Test
     fun theSliderOfTheQuickSizeIsShutByATouchOutsideToo() {
         pens.kept.value = Pens().let { it.with(PenKind.PEN, it.nibOf(PenKind.PEN).copy(size = it.more.quickSize)) }
         show()
@@ -411,14 +289,6 @@ class PenMenusTest {
         shows(AnnotateTags.SETTINGS)
         draw()
         lacks(AnnotateTags.SETTINGS)
-    }
-
-    @Test
-    fun theSpotThatStandsForASizeGrowsWithTheSizeAndStaysInsideItsRing() {
-        assertTrue(sizeSpot(1, 60f) < sizeSpot(50, 60f))
-        assertTrue(sizeSpot(50, 60f) < sizeSpot(100, 60f))
-        assertTrue("a radius under half the ring", sizeSpot(100, 60f) < 30f)
-        assertTrue("even the smallest can be seen", sizeSpot(1, 60f) > 3f)
     }
 
     @Test

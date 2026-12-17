@@ -14,7 +14,8 @@ import com.irochi.simplebookreader.domain.reading.TurnEffect
 fun ThemeRows(onPicked: () -> Unit = {}) {
     val choice = LocalThemeChoice.current ?: return
     THEMES.forEach { (theme, label) ->
-        MenuChoice(label, checked = choice.theme == theme) {
+        val mine = choice.theme == theme
+        MenuChoice(label, Chosen(mine, changed = mine && theme != ReaderTheme.SYSTEM)) {
             choice.onChoose(theme)
             onPicked()
         }
@@ -26,7 +27,8 @@ fun ThemeRows(onPicked: () -> Unit = {}) {
 fun TurnRows(onPicked: () -> Unit = {}) {
     val choice = LocalTurnChoice.current ?: return
     TURNS.forEach { (effect, label) ->
-        MenuChoice(label, checked = choice.effect == effect) {
+        val mine = choice.effect == effect
+        MenuChoice(label, Chosen(mine, changed = mine && effect != TurnEffect.DEFAULT)) {
             choice.onChoose(effect)
             onPicked()
         }
@@ -37,7 +39,7 @@ fun TurnRows(onPicked: () -> Unit = {}) {
 @Composable
 fun FullScreenRow(onPicked: () -> Unit = {}) {
     val screen = LocalFullScreenChoice.current ?: return
-    MenuChoice(R.string.full_screen, checked = screen.on) {
+    MenuChoice(R.string.full_screen, Chosen(screen.on, changed = screen.on)) {
         screen.onChoose(!screen.on)
         onPicked()
     }
@@ -47,7 +49,8 @@ fun FullScreenRow(onPicked: () -> Unit = {}) {
 @Composable
 fun PenHabitRow(habit: PenHabit, onPicked: () -> Unit = {}) {
     val choice = LocalPenChoice.current ?: return
-    MenuChoice(habit.label, checked = habit in choice.chosen) {
+    val taken = habit in choice.chosen
+    MenuChoice(habit.label, Chosen(taken, changed = taken != (habit in choice.comes))) {
         choice.onChoose(habit, habit !in choice.chosen)
         onPicked()
     }

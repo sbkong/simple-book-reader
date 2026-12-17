@@ -27,8 +27,16 @@ class BarsChoice(
 /** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
 class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)
 
-/** The ways of the pen the reader has chosen, and how to take one up or drop it. */
-class PenChoice(val chosen: Set<PenHabit>, val onChoose: (PenHabit, Boolean) -> Unit)
+/**
+ * The ways of the pen the reader has chosen, how to take one up or drop it, the ways the pen has
+ * as it [comes], and how to have those again.
+ */
+class PenChoice(
+    val chosen: Set<PenHabit>,
+    val comes: Set<PenHabit> = chosen,
+    val onReset: () -> Unit = {},
+    val onChoose: (PenHabit, Boolean) -> Unit,
+)
 
 /** A way of the pen that the reader may choose, named in the settings by [label]. */
 enum class PenHabit(@StringRes val label: Int) {
@@ -45,14 +53,21 @@ enum class PenHabit(@StringRes val label: Int) {
     KEPT_FROM_GOING_BACK(R.string.pen_kept_from_back),
 }
 
-/** What the reader put in the menu of quick settings, and how to put a setting in or take it out. */
-class QuickChoice(val settings: QuickSettings, val onChoose: (QuickItem, Boolean) -> Unit)
+/**
+ * What the reader put in the menu of quick settings, how to put a setting in or take it out, and
+ * how to have the menu as it comes again.
+ */
+class QuickChoice(
+    val settings: QuickSettings,
+    val onReset: () -> Unit = {},
+    val onChoose: (QuickItem, Boolean) -> Unit,
+)
 
 /** Where the panels stand and how large they are, and how to arrange them otherwise. */
 class PlacesChoice(val places: PanelPlaces, val onChoose: (PanelPlaces) -> Unit)
 
-/** The side the tool box is kept at, and how to keep it at another. */
-class BoxSideChoice(val side: BoxSide, val onChoose: (BoxSide) -> Unit)
+/** The side the tool box is kept at, the side it is at as it [comes], and how to keep it at another. */
+class BoxSideChoice(val side: BoxSide, val comes: BoxSide = side, val onChoose: (BoxSide) -> Unit)
 
 /** The page-turn effect the reader chose for every book, and how to choose another. */
 class TurnChoice(val effect: TurnEffect, val onChoose: (TurnEffect) -> Unit)

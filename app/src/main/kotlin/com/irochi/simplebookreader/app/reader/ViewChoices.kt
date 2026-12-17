@@ -34,8 +34,14 @@ interface ViewChoices {
     }
 }
 
-/** How the book on screen is laid out, and what changes that: what the settings show and change for it. */
-class LayoutChoice(val layout: ReadingLayout, val choices: ViewChoices)
+/**
+ * A layout the settings show and change: how it is, what changes it, and how it [comes], which is
+ * what it is taken back to and what a choice is measured against to say that it was changed.
+ */
+class LayoutChoice(val layout: ReadingLayout, val choices: ViewChoices, val comes: ReadingLayout = layout) {
+    /** Whether it is laid out otherwise than it comes; a zoom locked is no part of that. */
+    val changed: Boolean get() = layout.copy(lockedZoom = null) != comes.copy(lockedZoom = null)
+}
 
 /**
  * The layout the settings show and change: that of the book on screen, or where no paged book is

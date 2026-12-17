@@ -110,9 +110,11 @@ private fun OpenBook(
     LaunchedEffect(lock) { lock.check() }
     if (lock.state == LockState.OPEN) {
         val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
+        // The book comes laid out as books are that have no layout of their own, where that is known.
+        val comes = LocalLayoutChoice.current?.layout ?: reading.layout
         // The settings, opened from this book, show the book itself, as it is laid out, and change that.
         CompositionLocalProvider(
-            LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel),
+            LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel, comes),
             LocalBookBeingRead provides BookBeingRead(reading, pages) { desk.state.value.drafts.pending },
         ) {
             UnlockedBook(reading, pages, ReaderParts(viewModel, tools, desk), onClose)
@@ -171,7 +173,7 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
         val boxActions = ToolbarActions(steps.first, steps.second, steps.third, { onScreen.first() }) { onScreen }
         // What floats along the bottom comes and goes with the buttons at the top, and stays while it is held.
         val placeShown = bars || sliding
-        PagesWithTools(Tooled(desk, deskState, annotating.on, boxActions, Clear(placeShown))) {
+        PagesWithTools(Tooled(desk, deskState, annotating, boxActions, Clear(placeShown))) {
             val actions = inkActions(desk, pages, scope) { page, at -> noteAt = page to at }
             // What fingers do while annotating is the reader's one choice: with only the pen drawing
             // they read on, turning and enlarging the page; otherwise they draw as the pen does.
@@ -230,10 +232,12 @@ private class PageEditing(
 private class Tooled(
     val desk: AnnotationDesk,
     val state: DeskState,
-    val out: Boolean,
+    val annotating: Annotating,
     val actions: ToolbarActions,
     val clear: Clear,
-)
+) {
+    val out: Boolean get() = annotating.on
+}
 
 /** What floats over the pages just now, apart from the book's buttons, and must be kept clear of: the bar below. */
 private class Clear(val bottom: Boolean)
@@ -249,6 +253,7 @@ private fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Uni
     val outside = remember { TouchesOutside() }
     val spot = remember { SelectionSpot() }
     val onScreen = remember { PagesOnScreen() }
+    ToolBoxOnShow(tooled.out, tooled.annotating::start, tooled.annotating::finish)
     CompositionLocalProvider(
         LocalSelectionSpot provides spot,
         LocalTouchesOutside provides outside,

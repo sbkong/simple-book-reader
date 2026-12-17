@@ -146,13 +146,10 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     CLOSE("L .22 .22 .78 .78 .09;L .78 .22 .22 .78 .09"),
     MINUS("L .12 .5 .88 .5 .07"),
     PLUS("L .12 .5 .88 .5 .07;L .5 .12 .5 .88 .07"),
-    STAR(STAR_OUTLINE),
 
     /** A pen's nib with a small star beside it: the pens the reader kept. */
-    KEPT_PENS("P .1 .78 .16 .5 .52 .14 .78 .4 .42 .76 z;P .1 .78 .3 .58;" + SMALL_STAR),
 
     /** Two arrows that meet: making a panel small. */
-    SHRINK("P .6 .12 .6 .4 .88 .4;L .6 .4 .9 .1 .07;P .4 .88 .4 .6 .12 .6;L .4 .6 .1 .9 .07"),
 
     /** An arrowhead pointing up: folding a list away. */
     FOLD("P .22 .62 .5 .36 .78 .62"),
@@ -164,10 +161,6 @@ internal enum class Glyph(val strokes: String, val mirrored: Boolean = false) {
     BOX("P .15 .25 .85 .25 .85 .75 .15 .75 z"),
 }
 
-private const val STAR_OUTLINE =
-    "P .5 .08 .62 .36 .93 .39 .7 .6 .77 .9 .5 .74 .23 .9 .3 .6 .07 .39 .38 .36 z"
-private const val SMALL_STAR =
-    "P .74 .56 .79 .68 .92 .69 .82 .78 .85 .91 .74 .84 .63 .91 .66 .78 .56 .69 .69 .68 z"
 
 /** A small square with round corners, low on the right. */
 private const val ROUND_SQUARE = "V M14.9 13.6h4.2a1.3 1.3 0 0 1 1.3 1.3v4.2a1.3 1.3 0 0 1-1.3 1.3" +

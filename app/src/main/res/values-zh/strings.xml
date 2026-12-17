@@ -224,7 +224,7 @@
     <string name="selection_paste">粘贴</string>
     <string name="selection_paste_away">关闭粘贴</string>
     <string name="trial_sheet">在这里试写</string>
-    <string name="trial_clear">清空试写区</string>
+    <string name="trial_clear">清空</string>
     <string name="quick_color">快捷颜色</string>
     <string name="settings_close">关闭设置</string>
     <string name="palette_no_recent">还没有选过颜色</string>
@@ -239,10 +239,6 @@
     <string name="picker_recent">最近使用的颜色</string>
     <string name="picker_cancel">取消</string>
     <string name="picker_done">完成</string>
-    <string name="pen_favorites">收藏的笔</string>
-    <string name="pen_favorite_add">收藏此笔</string>
-    <string name="pen_favorite_drop">取消收藏此笔</string>
-    <string name="pen_no_favorites">还没有收藏的笔。点按星标可收藏当前的笔。</string>
     <string name="slider_size">大小</string>
     <string name="slider_strength">不透明度</string>
     <string name="tool_fit_text">根据文字大小调整粗细</string>
@@ -264,9 +260,6 @@
     <string name="line_variable">可变粗细</string>
     <string name="line_dashed">虚线</string>
     <string name="line_dotted">点线</string>
-    <string name="settings_small">缩小笔设置</string>
-    <string name="small_color">笔的颜色</string>
-    <string name="small_fold">收起</string>
     <string name="annotate_pen_starts">用笔触碰页面即开始批注</string>
     <string name="pen_kept">不用笔翻页</string>
     <string name="pen_kept_from_back">禁止用笔从边缘滑动返回</string>
@@ -302,4 +295,6 @@
     <string name="side_bottom">下</string>
     <string name="side_left">左</string>
     <string name="side_right">右</string>
+    <string name="settings_reset">恢复默认</string>
+    <string name="settings_changed">已更改</string>
 </resources>

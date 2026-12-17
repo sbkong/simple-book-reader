@@ -38,13 +38,15 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 import kotlin.math.roundToInt
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 
 /**
  * A sheet in the panel of the pens to try the pen on before writing in the book: a piece of the
  * page's paper, on which a line comes out as thick, as dark and in the colour it would in the
  * book, by the pen as it is set just now. Changing the pen shows what was tried anew with the
- * pen as changed. Nothing tried here is kept; the cross clears the sheet, and so does shutting
- * the panel.
+ * pen as changed. Nothing tried here is kept; the word at its corner clears the sheet, and so does
+ * shutting the panel.
  */
 @Composable
 internal fun TrialSheet(family: LineFamily, setting: Setting) {
@@ -82,9 +84,16 @@ private fun TrialHint(modifier: Modifier) {
 
 @Composable
 private fun TrialClear(modifier: Modifier, onClear: () -> Unit) {
-    Box(modifier.padding(2.dp)) {
-        RoundButton(Glyph.CLOSE, R.string.trial_clear, AnnotateTags.TRIAL_CLEAR, onClick = onClear)
-    }
+    // A word that says what it does: a cross here was taken for shutting the panel.
+    val look = panelLook()
+    val plate = modifier.padding(6.dp).clip(RoundedCornerShape(PLATE_ROUND.dp)).background(look.track)
+    Text(
+        stringResource(R.string.trial_clear),
+        plate.clickable(role = Role.Button, onClick = onClear).padding(horizontal = 12.dp, vertical = 5.dp)
+            .testTag(AnnotateTags.TRIAL_CLEAR),
+        color = look.ink,
+        fontSize = 13.sp,
+    )
 }
 
 /** Follows one finger or pen over the sheet until it lifts, telling [onGrown] of the line as it grows. */
@@ -130,3 +139,4 @@ private const val SHEETS_ACROSS = 3f
 private const val TALLER = 1.4f
 private const val HINT_ARGB = 0xFF9A9A9A
 private val HINT = Color(HINT_ARGB)
+private const val PLATE_ROUND = 50

@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -33,16 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 
@@ -55,17 +53,13 @@ fun BookScaffold(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val side = remember { SidePanel() }
-    var over by rememberSaveable { mutableStateOf(false) }
-    val closePanel: () -> Unit = { over = false }
     // Back closes the panel lying over the book first, then the book.
-    BackHandler(onBack = if (over) closePanel else bar.onClose)
+    BackHandler(onBack = if (side.now().over) side::shut else bar.onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
             // Pinned, the panel stands beside the book and stays: choosing a place in it or
             // touching the book does not put it away, and put away it comes back pinned.
-            BookWithPanel(PanelAsked(side, over, closePanel), panel) {
-                BookUnderItsButtons(bar, options, content) { side.asked { over = true } }
-            }
+            BookWithPanel(side, panel) { BookUnderItsButtons(bar, options, content, side::asked) }
         }
     }
 }
@@ -153,22 +147,6 @@ private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
             tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
     }
-}
-
-/** A menu choice that shows a check mark while it is the one in effect. */
-@Composable
-fun MenuChoice(@StringRes label: Int, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
-    MenuChoice(stringResource(label), checked, enabled, onClick)
-
-/** A choice in a menu, ticked when it is the one chosen. */
-@Composable
-fun MenuChoice(label: String, checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        onClick = onClick,
-        enabled = enabled,
-        leadingIcon = { if (checked) Icon(LineIcons.Check, contentDescription = null) },
-    )
 }
 
 /**

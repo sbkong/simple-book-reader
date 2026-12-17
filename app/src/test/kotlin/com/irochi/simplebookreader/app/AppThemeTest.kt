@@ -302,10 +302,11 @@ class AppThemeTest {
         compose.openSettings()
         shown(context.getString(R.string.bar_strength_above, 100))
         val above = compose.onNodeWithTag(BookTags.BAR_STRENGTH)
-        above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
+        // The slider is told the percent itself, as the number on its thumb says it.
+        above.performSemanticsAction(SemanticsActions.SetProgress) { check(it(50f)) }
         compose.waitForIdle()
         val below = compose.onNodeWithTag(BookTags.BAR_STRENGTH_BELOW)
-        below.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.8f)) }
+        below.performSemanticsAction(SemanticsActions.SetProgress) { check(it(80f)) }
         compose.waitForIdle()
 
         val half = BarStrengths(above = BarStrength(50))

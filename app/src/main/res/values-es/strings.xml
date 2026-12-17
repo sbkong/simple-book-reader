@@ -232,7 +232,7 @@
     <string name="selection_paste">Pegar</string>
     <string name="selection_paste_away">Descartar pegado</string>
     <string name="trial_sheet">Prueba el bolígrafo aquí</string>
-    <string name="trial_clear">Limpiar la hoja de prueba</string>
+    <string name="trial_clear">Limpiar</string>
     <string name="quick_color">Color rápido</string>
     <string name="settings_close">Cerrar ajustes</string>
     <string name="palette_no_recent">Aún no has elegido colores</string>
@@ -247,10 +247,6 @@
     <string name="picker_recent">Colores usados recientemente</string>
     <string name="picker_cancel">Cancelar</string>
     <string name="picker_done">Listo</string>
-    <string name="pen_favorites">Bolígrafos favoritos</string>
-    <string name="pen_favorite_add">Añadir a bolígrafos favoritos</string>
-    <string name="pen_favorite_drop">Quitar de bolígrafos favoritos</string>
-    <string name="pen_no_favorites">Aún no hay bolígrafos favoritos. La estrella añade el que estás usando.</string>
     <string name="slider_size">Tamaño</string>
     <string name="slider_strength">Opacidad</string>
     <string name="tool_fit_text">Ajustar grosor al tamaño del texto</string>
@@ -272,9 +268,6 @@
     <string name="line_variable">Grosor variable</string>
     <string name="line_dashed">Línea discontinua</string>
     <string name="line_dotted">Línea punteada</string>
-    <string name="settings_small">Reducir los ajustes del bolígrafo</string>
-    <string name="small_color">Color del bolígrafo</string>
-    <string name="small_fold">Plegar</string>
     <string name="annotate_pen_starts">Tocar la página con el lápiz óptico empieza a anotar</string>
     <string name="pen_kept">El lápiz óptico no pasa páginas</string>
     <string name="pen_kept_from_back">El lápiz óptico no vuelve atrás desde el borde</string>
@@ -310,4 +303,6 @@
     <string name="side_bottom">Abajo</string>
     <string name="side_left">Izquierda</string>
     <string name="side_right">Derecha</string>
+    <string name="settings_reset">Restablecer valores</string>
+    <string name="settings_changed">Cambiado</string>
 </resources>

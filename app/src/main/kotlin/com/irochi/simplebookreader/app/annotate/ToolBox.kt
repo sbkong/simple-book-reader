@@ -38,16 +38,12 @@ import com.irochi.simplebookreader.domain.annotation.LineFamily
 fun ToolBox(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions) {
     var opened by remember { mutableStateOf<Opened?>(null) }
     var asked by remember { mutableStateOf<ColorAsked?>(null) }
-    val shown = remember { PensShown() }
-    val close = {
-        opened = null
-        shown.small.value = null
-    }
-    val setting = Setting(state, desk, actions, close, { asked = it }, shown)
+    val close = { opened = null }
+    val setting = Setting(state, desk, actions, close, { asked = it })
     val outside = LocalTouchesOutside.current
     val box = BoxAtWork(setting, opened, outside) { opened = it }
-    // A panel at its full size is shut by a touch anywhere else; the small bar stays beside the page.
-    ShutFromOutside(outside, shuts = opened != null && shown.small.value == null, close)
+    // A panel is shut by a touch anywhere else.
+    ShutFromOutside(outside, shuts = opened != null, close)
     val upright = state.pens.more.side.upright
     Island(upright) {
         Tools(box)
@@ -86,18 +82,8 @@ private fun Tools(box: BoxAtWork) {
 /** The panel of [tool], beside the tool box on the side that faces the page. */
 @Composable
 private fun ToolPanel(tool: Tool, box: BoxAtWork) {
-    val family = SMALL_FOR[tool].takeIf { box.setting.small.value != null }
-    ToolPopup(box.pens.more.side, box.setting.onClose, narrow = family != null) {
-        if (family != null) {
-            SmallPanel(family, box.setting)
-        } else {
-            PANELS[tool].orEmpty().forEach { row -> row(box.setting) }
-        }
-    }
+    ToolPopup(box.pens.more.side, box.setting.onClose) { PANELS[tool].orEmpty().forEach { row -> row(box.setting) } }
 }
-
-/** The tools whose panel can be made small, and whether it is then of the pens or of the highlighters. */
-private val SMALL_FOR = mapOf(Tool.PEN to LineFamily.PEN, Tool.HIGHLIGHTER to LineFamily.MARKER)
 
 /** The quick colours and the quick size. */
 @Composable

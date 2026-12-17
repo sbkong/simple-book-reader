@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.annotate.DRAW
 import com.irochi.simplebookreader.app.annotate.DeskState
-import com.irochi.simplebookreader.app.annotate.LyingPen
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.Palette
 import com.irochi.simplebookreader.app.annotate.PalettePages
@@ -285,24 +284,6 @@ class NotesLookDrawingTest {
         val apart = count(picture(AnnotateTags.ANY_COLOR), wanted = ::isOrange)
 
         assertTrue("the button is filled with the colour that is on no page: $among < $apart", apart > among + 50)
-    }
-
-    @Test
-    fun aPenLyingOnTheSmallBarPointsToTheRightAndThePenInUseLiesFurtherOut() {
-        compose.setContent {
-            Column(Modifier.background(Color.White)) {
-                LyingPen(PenShown(PenKind.PENCIL, orange, inUse = false), "resting") {}
-                LyingPen(PenShown(PenKind.PENCIL, orange, inUse = true), "in-use") {}
-            }
-        }
-        fun furthest(tag: String): Int {
-            val drawn = picture(tag)
-            fun orangeAt(x: Int) = (0 until drawn.height).any { y -> isOrange(drawn.getPixel(x, y)) }
-            return (0 until drawn.width).last(::orangeAt)
-        }
-
-        assertTrue("the lead of a pencil is in its colour, at the right", furthest("resting") > 20)
-        assertTrue("${furthest("resting")} < ${furthest("in-use")}", furthest("resting") + 8 < furthest("in-use"))
     }
 
     @Test

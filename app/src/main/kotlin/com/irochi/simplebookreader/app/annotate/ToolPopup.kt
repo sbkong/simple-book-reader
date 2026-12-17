@@ -27,7 +27,7 @@ import com.irochi.simplebookreader.domain.annotation.BoxSide
  * and goes when its own close button is touched or another tool is taken.
  */
 @Composable
-internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, narrow: Boolean = false, rows: @Composable () -> Unit) {
+internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () -> Unit) {
     val gap = with(LocalDensity.current) { GAP.dp.roundToPx() }
     Popup(
         popupPositionProvider = remember(side, gap) { BesideTheBox(side, gap) },
@@ -40,7 +40,7 @@ internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, narrow: Boolean = fal
             shadowElevation = 6.dp,
             modifier = Modifier
                 .padding(SHADOW.dp)
-                .width((if (narrow) BAR else PANEL).dp)
+                .width(PANEL.dp)
                 .testTag(AnnotateTags.SETTINGS),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) { rows() }

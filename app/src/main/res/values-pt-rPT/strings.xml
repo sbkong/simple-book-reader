@@ -232,7 +232,7 @@
     <string name="selection_paste">Colar</string>
     <string name="selection_paste_away">Fechar colar</string>
     <string name="trial_sheet">Experimente a caneta aqui</string>
-    <string name="trial_clear">Limpar a folha de teste</string>
+    <string name="trial_clear">Limpar</string>
     <string name="quick_color">Cor rápida</string>
     <string name="settings_close">Fechar definições</string>
     <string name="palette_no_recent">Ainda não escolheu cores</string>
@@ -247,10 +247,6 @@
     <string name="picker_recent">Cores usadas recentemente</string>
     <string name="picker_cancel">Cancelar</string>
     <string name="picker_done">Concluído</string>
-    <string name="pen_favorites">Canetas favoritas</string>
-    <string name="pen_favorite_add">Adicionar às canetas favoritas</string>
-    <string name="pen_favorite_drop">Remover das canetas favoritas</string>
-    <string name="pen_no_favorites">Ainda não há canetas favoritas. A estrela adiciona a caneta em uso.</string>
     <string name="slider_size">Tamanho</string>
     <string name="slider_strength">Opacidade</string>
     <string name="tool_fit_text">Ajustar a espessura ao tamanho do texto</string>
@@ -272,9 +268,6 @@
     <string name="line_variable">Espessura variável</string>
     <string name="line_dashed">Linha tracejada</string>
     <string name="line_dotted">Linha pontilhada</string>
-    <string name="settings_small">Reduzir as definições da caneta</string>
-    <string name="small_color">Cor da caneta</string>
-    <string name="small_fold">Recolher</string>
     <string name="annotate_pen_starts">Tocar na página com a caneta inicia a anotação</string>
     <string name="pen_kept">A caneta não vira páginas</string>
     <string name="pen_kept_from_back">A caneta não volta atrás ao deslizar da margem</string>
@@ -310,4 +303,6 @@
     <string name="side_bottom">Em baixo</string>
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
+    <string name="settings_reset">Repor predefinições</string>
+    <string name="settings_changed">Alterado</string>
 </resources>

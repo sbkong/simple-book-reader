@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
@@ -17,7 +19,9 @@ import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.ViewChoices
 import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.domain.reading.LayoutDefault
+import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
+import com.irochi.simplebookreader.domain.reading.QuickSettings
 import com.irochi.simplebookreader.domain.reading.QuickSettingsKept
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.ScreenShape
@@ -58,10 +62,13 @@ internal fun screenShape(): ScreenShape {
 internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val now by remember(kept) { kept.quick() }.collectAsState(initial = null)
-    val choice = now?.let { menu ->
-        QuickChoice(menu) { item, taken -> scope.launch { kept.save(menu.with(item, taken)) } }
-    }
+    val choice = quickChoiceOf(now) { scope.launch { kept.save(it) } }
     CompositionLocalProvider(LocalQuickChoice provides choice, content = content)
+}
+
+/** The menu as it stands [now], with what changes it: each change is the whole menu, which [keep] keeps. */
+private fun quickChoiceOf(now: QuickSettings?, keep: (QuickSettings) -> Unit): QuickChoice? = now?.let { menu ->
+    QuickChoice(menu, onReset = { keep(QuickSettings()) }) { item, taken -> keep(menu.with(item, taken)) }
 }
 
 /**
@@ -71,9 +78,25 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
 @Composable
 internal fun WithPanelPlaces(kept: PanelPlacesKept, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
-    val now by remember(kept) { kept.places() }.collectAsState(initial = null)
-    val choice = now?.let { places -> PlacesChoice(places) { chosen -> scope.launch { kept.save(chosen) } } }
-    CompositionLocalProvider(LocalPlacesChoice provides choice, content = content)
+    val read by remember(kept) { kept.places() }.collectAsState(initial = null)
+    val held = remember(kept) { PlacesHeld { scope.launch { kept.save(it) } } }
+    CompositionLocalProvider(LocalPlacesChoice provides held.choice(read), content = content)
+}
+
+/**
+ * Where the panels stand as the reader last put them here: what is chosen holds at once, so that
+ * a panel follows the slider that sizes it, and [keep] writes it down behind.
+ */
+private class PlacesHeld(private val keep: (PanelPlaces) -> Unit) {
+    private var chosen by mutableStateOf<PanelPlaces?>(null)
+
+    /** The places as they stand, with what places the panels otherwise; none until what was [read] is known. */
+    fun choice(read: PanelPlaces?): PlacesChoice? = (chosen ?: read)?.let { places ->
+        PlacesChoice(places) {
+            chosen = it
+            keep(it)
+        }
+    }
 }
 
 /**
@@ -87,7 +110,8 @@ internal fun WithLayoutDefault(kept: LayoutDefault, starting: ReadingLayout, con
     val chosen by remember(kept) { kept.layout() }.collectAsState(initial = null)
     val now = chosen ?: starting
     val choices = remember(kept, now) { ForAllBooks(now) { scope.launch { kept.save(it) } } }
-    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices), content = content)
+    // The layout for all books comes as this screen would lay a book out.
+    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices, starting), content = content)
 }
 
 /** Changing the layout for all books: each change is kept at once. */
@@ -97,5 +121,10 @@ private class ForAllBooks(private val now: ReadingLayout, private val keep: (Rea
     override fun arrange(change: (ReadingLayout) -> ReadingLayout) {
         val changed = change(now)
         if (changed != now) keep(changed)
+    }
+
+    /** In one change, where the two that a book makes of it would each start from the layout as it was. */
+    override fun lookLike(other: ReadingLayout) = arrange {
+        it.copy(mode = other.mode, direction = other.direction, cropMargins = other.cropMargins, fit = other.fit)
     }
 }

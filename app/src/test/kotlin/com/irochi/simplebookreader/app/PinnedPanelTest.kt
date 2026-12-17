@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app
 
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,16 +89,24 @@ class PinnedPanelTest {
     }
 
     @Test
-    fun thePinOfAPinnedPanelUnpinsItAndTheBookHasTheWholeScreenAgain() {
+    fun thePinOfAPinnedPanelUnpinsItAndItLiesOverTheBookAgainWhichHasTheWholeScreen() {
         show()
         val whole = page().fetchSemanticsNode().boundsInRoot
         tap(BookTags.CONTENTS)
+        val lying = compose.onNodeWithTag(BookTags.PANEL_OVER).fetchSemanticsNode().boundsInRoot
         tap(BookTags.PANEL_PIN)
+        val standing = compose.onNodeWithTag(BookTags.PANEL_PINNED).fetchSemanticsNode().boundsInRoot
+        assertEquals("pinned, the panel is where it lay: only the book moved", lying, standing)
 
         tap(BookTags.PANEL_PIN)
 
         assertFalse(pinned())
         assertEquals(whole, page().fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag(BookTags.PANEL_OVER).assertIsDisplayed()
+        val over = compose.onNodeWithTag(BookTags.PANEL_OVER).fetchSemanticsNode().boundsInRoot
+        assertEquals("unpinned it has not gone: it lies over the book", lying, over)
+        val dimmed = compose.onAllNodesWithTag(BookTags.PANEL_SCRIM).fetchSemanticsNodes()
+        assertTrue("and the book is dimmed behind it again", dimmed.isNotEmpty())
     }
 
     @Test
@@ -120,32 +129,41 @@ class PinnedPanelTest {
     }
 
     @Test
-    fun aPanelIsPinnedOrNotAndTheButtonOpensItOnlyWhileItIsNot() {
+    fun aPanelIsOutOrAwayAndPinnedOrNotAndPinningLeavesItOut() {
         val side = SidePanel()
-        var shut = 0
-        var opened = 0
+        assertFalse(side.now().out || side.now().pinned)
 
-        side.asked { opened++ }
-        assertEquals(1, opened)
-        assertFalse(side.pinned)
+        side.asked()
+        assertTrue("the button brings it out over the book", side.now().over)
+        side.asked()
+        assertTrue("and brings out nothing more while it lies there", side.now().over)
 
-        side.pin { shut++ }
-        assertTrue(side.pinned)
-        assertEquals("the panel that lay over the book is put away", 1, shut)
+        side.togglePin()
+        assertTrue("pinned it is still out, beside the book", side.now().beside)
+        side.passed()
+        assertTrue("a place chosen in it does not put a pinned panel away", side.now().beside)
 
-        side.asked { opened++ }
+        side.asked()
         assertTrue("the button puts a pinned panel away but leaves it pinned", side.pinned)
-        assertFalse(side.beside)
-        side.asked { opened++ }
-        assertTrue("and brings it back beside the book", side.beside)
-        assertEquals("the panel over the book was never opened while pinned", 1, opened)
+        assertFalse(side.now().beside)
+        side.asked()
+        assertTrue("and brings it back beside the book", side.now().beside)
 
         side.shut()
-        assertTrue(side.pinned)
-        assertFalse(side.beside)
-
-        side.unpin()
-        assertFalse(side.pinned)
-        assertFalse(side.beside)
+        assertTrue("its cross puts it away, still pinned", side.pinned && !side.out)
+        side.asked()
+        side.togglePin()
+        assertTrue("unpinned it stays out, over the book", side.now().over)
+        side.passed()
+        assertFalse("where a place chosen in it puts it away", side.out)
     }
+
+    @Test
+    fun onShowForTheSettingsThePanelStandsOutBesideTheBookWhateverItWasLeftAs() {
+        val side = SidePanel()
+
+        assertTrue(side.now(onShow = true).beside)
+        assertFalse("and is as it was once it is no longer on show", side.now().out)
+    }
+
 }

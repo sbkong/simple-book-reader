@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,39 +35,54 @@ import com.irochi.simplebookreader.domain.annotation.BoxSide
 import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import kotlin.math.roundToInt
 
-/** The panel of an open book as it is asked for just now: pinned or not, and lying over the book or not. */
-internal class PanelAsked(val side: SidePanel, val over: Boolean, val onAway: () -> Unit)
+/**
+ * Which of what stands around a book is brought out for the settings to show: where the reader
+ * chooses the place of the list or of the tool box, they see the thing they are placing.
+ */
+class OnShow(val list: Boolean = false, val toolBox: Boolean = false)
+
+/** Nothing is on show anywhere but on the book the settings show, and there only while places are chosen. */
+val LocalOnShow = staticCompositionLocalOf { OnShow() }
 
 /**
  * An open book with its panel, which stands at the side of the screen the reader chose for it and
- * is as large as they chose. Pinned, it stands beside the book, which has the rest of the room.
- * Brought out unpinned, it lies over the book at that side, and a touch on what is left of the
- * book puts it away. The book is always the same piece of screen, so pinning never opens it anew.
+ * is as large as they chose. Brought out, it lies over the book at that side, the book dimmed
+ * behind it, and a touch there puts it away. Pinned, it stands where it lay and the book moves
+ * aside to the rest of the room; unpinned, the book takes the room back under it. Only the book
+ * moves then: the panel is one panel throughout, the tab chosen in it and what was looked for
+ * as they were, out of sight too.
  */
 @Composable
 internal fun BookWithPanel(
-    asked: PanelAsked,
+    side: SidePanel,
     panel: @Composable (close: () -> Unit) -> Unit,
     book: @Composable BoxScope.() -> Unit,
 ) {
     val place = LocalPlacesChoice.current?.places?.list ?: PanelPlaces.LIST
-    val side = asked.side
+    val now = side.now(LocalOnShow.current.list)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val room = if (place.side.upright) maxWidth else maxHeight
-        val standing = Standing(place.side, minOf(place.size.dp, room))
         // Beside the book the panel leaves the book some of the room, however large it was made.
-        val beside = Standing(place.side, minOf(standing.across, room * MOST))
-        Box(Modifier.fillMaxSize().padding(beside.roomTaken(side.beside)), content = book)
-        if (side.beside) {
-            PanelAt(beside, BookTags.PANEL_PINNED) {
-                PanelWithPin(Pinning(true, onPin = side::unpin, onClose = side::shut)) { panel {} }
-            }
+        val across by animateDpAsState(minOf(place.size.dp, if (now.pinned) room * MOST else room), label = "across")
+        val taken by animateDpAsState(if (now.beside) across else 0.dp, label = "taken")
+        val standing = Standing(place.side, across)
+        Box(Modifier.fillMaxSize().padding(standing.roomTaken(taken)), content = book)
+        Dimmed(now.over, side::shut)
+        val out by animateFloatAsState(if (now.out) 1f else 0f, label = "out")
+        val moved = Modifier.offset { standing.awayBy(across.roundToPx(), 1f - out) }
+        PanelAt(standing, if (now.beside) BookTags.PANEL_PINNED else BookTags.PANEL_OVER, moved) {
+            PanelWithPin(Pinning(now.pinned, onPin = side::togglePin, onClose = side::shut)) { panel(side::passed) }
         }
-        PanelOver(standing, shown = asked.over && !side.pinned, asked.onAway) {
-            val pinning = Pinning(false, onPin = { side.pin(asked.onAway) }, onClose = asked.onAway)
-            // While the panel is pinned beside the book, this one, out of sight, holds nothing.
-            if (!side.pinned) PanelWithPin(pinning) { panel(asked.onAway) }
-        }
+    }
+}
+
+/** The book dims behind a panel lying [over] it, and a touch on it there puts the panel away. */
+@Composable
+private fun BoxScope.Dimmed(over: Boolean, onAway: () -> Unit) {
+    val dim by animateFloatAsState(if (over) 1f else 0f, label = "dim")
+    if (dim > 0f) {
+        val dark = Modifier.matchParentSize().background(Color.Black.copy(alpha = DIM * dim))
+        Box(dark.pointerInput(onAway) { detectTapGestures { onAway() } }.testTag(BookTags.PANEL_SCRIM))
     }
 }
 
@@ -79,9 +96,8 @@ internal class Standing(val side: BoxSide, val across: Dp) {
             BoxSide.BOTTOM -> Alignment.BottomCenter
         }
 
-    /** The room the panel takes from the book while it stands [beside] it; none while it does not. */
-    fun roomTaken(beside: Boolean): PaddingValues {
-        val taken = if (beside) across else 0.dp
+    /** The room at the panel's side that the book leaves it: so much is [taken] from the book there. */
+    fun roomTaken(taken: Dp): PaddingValues {
         return when (side) {
             BoxSide.LEFT -> PaddingValues.Absolute(left = taken)
             BoxSide.RIGHT -> PaddingValues.Absolute(right = taken)
@@ -117,27 +133,6 @@ private fun BoxScope.PanelAt(
     val under = if (standing.side == BoxSide.BOTTOM) 0.dp else LocalFloatTop.current
     val room = Modifier.align(standing.alignment).then(shape).then(modifier).padding(top = under).testTag(tag)
     Surface(room, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column { content() } }
-}
-
-/**
- * The panel lying over the book: it slides in from its side, the book behind it dims, and a touch
- * there puts the panel away. Out of sight it stays as it was left, the tab chosen and what was
- * looked for, to come back the same.
- */
-@Composable
-private fun BoxScope.PanelOver(
-    standing: Standing,
-    shown: Boolean,
-    onAway: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val out by animateFloatAsState(if (shown) 1f else 0f, label = "panel")
-    if (out > 0f) {
-        val dim = Modifier.matchParentSize().background(Color.Black.copy(alpha = DIM * out))
-        Box(dim.pointerInput(onAway) { detectTapGestures { onAway() } }.testTag(BookTags.PANEL_SCRIM))
-    }
-    val moved = Modifier.offset { standing.awayBy(standing.across.roundToPx(), 1f - out) }
-    PanelAt(standing, BookTags.PANEL_OVER, moved, content)
 }
 
 /** A panel standing beside the book never takes more than this share of the room. */
