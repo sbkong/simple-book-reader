@@ -40,6 +40,8 @@ import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.LineSpacing
 import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
+import com.irochi.simplebookreader.domain.reading.QuickItem
+import com.irochi.simplebookreader.domain.reading.QuickSettings
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
 import com.irochi.simplebookreader.domain.reading.TurnEffect
@@ -658,6 +660,18 @@ class LibraryStorageTest {
         storage.turnEffect.save(TurnEffect.NONE)
 
         assertEquals(TurnEffect.NONE, storage.turnEffect.effect().first())
+    }
+
+    @Test
+    fun theMenuOfQuickSettingsIsKeptAndHoldsTheBooksLayoutAtFirst() = runTest {
+        assertEquals(QuickSettings.LAYOUT, storage.quick.quick().first().chosen)
+
+        val chosen = QuickSettings(setOf(QuickItem.THEME, QuickItem.PEN_ONLY))
+        storage.quick.save(chosen)
+        assertEquals(chosen, storage.quick.quick().first())
+
+        storage.quick.save(QuickSettings(emptySet()))
+        assertEquals("a menu emptied stays empty", emptySet<QuickItem>(), storage.quick.quick().first().chosen)
     }
 
     @Test

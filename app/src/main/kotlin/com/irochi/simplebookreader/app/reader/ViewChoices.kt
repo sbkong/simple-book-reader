@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.irochi.simplebookreader.domain.reading.PageFit
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
@@ -21,4 +22,19 @@ interface ViewChoices {
 
     /** Locks [zoom] for the book, so every page is shown that way; null takes the lock off. */
     fun lock(zoom: Zoom?) = arrange { it.copy(lockedZoom = zoom) }
+
+    /**
+     * Lays the book out as [other] is laid out: as many pages on screen, turned the same way, with
+     * or without margins, fitted alike. What is locked for this book stays its own.
+     */
+    fun lookLike(other: ReadingLayout) {
+        show(other.mode)
+        arrange { it.copy(direction = other.direction, cropMargins = other.cropMargins, fit = other.fit) }
+    }
 }
+
+/** How the book on screen is laid out, and what changes that: what the settings show and change for it. */
+class LayoutChoice(val layout: ReadingLayout, val choices: ViewChoices)
+
+/** Null where no paged book is on screen: there is then no layout to choose. */
+val LocalLayoutChoice = staticCompositionLocalOf<LayoutChoice?> { null }

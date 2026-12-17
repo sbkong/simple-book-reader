@@ -12,8 +12,12 @@ import com.irochi.simplebookreader.domain.library.Book
 class ReaderTools(
     val openPages: (Book) -> PageSource,
     val deskFor: (Book, AnnotationFile) -> AnnotationDesk,
-    /** The reader asked for a copy of the book with their annotations in it. */
-    val onExport: (ExportRequest) -> Unit,
+    /**
+     * The reader asked for a copy of the book with their annotations in it. Null for a book that
+     * is no file of the reader's, as the app's own sample book is not: of such a book no copy is
+     * made, and its pages are not changed either.
+     */
+    val onExport: ((ExportRequest) -> Unit)?,
     /** Draws pen lines with little delay; null draws them the ordinary way. */
     val wetInk: WetInk? = null,
     /** Whether a touch that lands is the hand resting beside a pen in use; see [PenHand.restsAsHand]. */

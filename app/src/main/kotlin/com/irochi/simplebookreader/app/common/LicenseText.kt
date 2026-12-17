@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.irochi.simplebookreader.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,31 +58,34 @@ private val OTHER_TEXTS = listOf(
     ),
 )
 
-/** Shows the licences of the work by others that the app is built on, each with its full text. */
+/**
+ * The licences of the work by others that the app is built on, each with its full text, in
+ * whatever room they are given: the settings show them where the sample book stands. Going back
+ * from a text returns to the list, and from the list it is [onClose].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LicensesDialog(onClose: () -> Unit) {
+fun Licenses(onClose: () -> Unit) {
     val files = LocalContext.current.assets
     val texts = remember { licenseTexts { folder -> files.list(folder).orEmpty().toList() } }
     var reading by remember { mutableStateOf<LicenseText?>(null) }
     val back = { if (reading == null) onClose() else reading = null }
-    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(reading?.covers ?: stringResource(R.string.licenses_title), maxLines = 1) },
-                    navigationIcon = {
-                        IconButton(back, Modifier.testTag(BookTags.LICENSES_BACK)) {
-                            Icon(LineIcons.Back, stringResource(R.string.licenses_back))
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            val shown = reading
-            val room = Modifier.padding(padding)
-            if (shown == null) LicenseList(texts, room) { reading = it } else FullText(shown, room)
-        }
+    BackHandler(onBack = back)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(reading?.covers ?: stringResource(R.string.licenses_title), maxLines = 1) },
+                navigationIcon = {
+                    IconButton(back, Modifier.testTag(BookTags.LICENSES_BACK)) {
+                        Icon(LineIcons.Back, stringResource(R.string.licenses_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val shown = reading
+        val room = Modifier.padding(padding)
+        if (shown == null) LicenseList(texts, room) { reading = it } else FullText(shown, room)
     }
 }
 

@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LicenseText
-import com.irochi.simplebookreader.app.common.LicensesDialog
+import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.licenseTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,7 +56,7 @@ class LicensesTest {
 
     @Test
     fun aLicenceIsReadInFullAndBackReturnsToTheListAndThenCloses() {
-        compose.setContent { LicensesDialog { closed++ } }
+        compose.setContent { Licenses { closed++ } }
 
         compose.onNodeWithText(context.getString(R.string.licenses_title)).assertIsDisplayed()
         // PDFium's many texts come first, so the others may lie below the screen.

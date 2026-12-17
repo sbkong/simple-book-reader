@@ -109,7 +109,10 @@ private fun OpenBook(
     val lock = remember(pages) { BookLock(pages) }
     LaunchedEffect(lock) { lock.check() }
     if (lock.state == LockState.OPEN) {
-        UnlockedBook(reading, pages, ReaderParts(viewModel, tools), onClose)
+        // The settings, opened from this book, show how it is laid out and change it.
+        CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel)) {
+            UnlockedBook(reading, pages, ReaderParts(viewModel, tools), onClose)
+        }
     } else {
         LockedBook(reading.book.title, lock, onClose)
     }
@@ -151,10 +154,10 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
                 ModeIcon(annotating.on)
             }
             ZoomLockButton(reading.layout, zoomSeen, viewModel)
-            val export: () -> Unit = {
-                scope.launch { tools.onExport(ExportRequest(reading.book, pages.signed(), desk::settled)) }
+            val deeds = scope.deedsWith(tools.onExport, pageEditing::ask) {
+                ExportRequest(reading.book, pages.signed(), desk::settled)
             }
-            ViewOptionsMenu(reading.layout, viewModel, BookDeeds(pageEditing::ask, export))
+            ViewOptionsMenu(deeds)
         },
     ) {
         val onScreen = reading.visible

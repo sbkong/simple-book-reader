@@ -1,9 +1,11 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,62 +15,65 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.irochi.simplebookreader.app.common.LineIcons
+import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.LineIcons
+import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.MenuChoice
-import com.irochi.simplebookreader.domain.reading.PageFit
-import com.irochi.simplebookreader.domain.reading.PageTurnDirection
-import com.irochi.simplebookreader.domain.reading.ReadingLayout
-import com.irochi.simplebookreader.domain.reading.ViewMode
+import com.irochi.simplebookreader.domain.reading.QuickItem
+import com.irochi.simplebookreader.domain.reading.QuickSettings
 
-/** The top-bar button and menu where the reader picks how the book is laid out. */
+/**
+ * The top-bar button and its menu of quick settings: the settings the reader chose to have at
+ * hand over the book, each kind apart from the next, and under them what can be done with the
+ * book itself. Until the reader chooses, the settings are those of how the book is laid out.
+ * Without [deeds] the book is not a file of the reader's, and there is nothing to do with it.
+ */
 @Composable
-fun ViewOptionsMenu(layout: ReadingLayout, choices: ViewChoices, deeds: BookDeeds) {
+fun ViewOptionsMenu(deeds: BookDeeds?) {
     var open by remember { mutableStateOf(false) }
-    val pick: (() -> Unit) -> Unit = { action ->
-        action()
-        open = false
-    }
-    val mode = layout.mode
-    val coverAlone = (mode as? ViewMode.Spread)?.coverAlone
+    val close = { open = false }
+    val menu = (LocalQuickChoice.current?.settings ?: QuickSettings()).menu
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(ReaderTags.VIEW_OPTIONS)) {
         Icon(LineIcons.More, stringResource(R.string.reader_view_options))
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        MenuChoice(R.string.view_single, checked = mode == ViewMode.SinglePage) {
-            pick { choices.show(ViewMode.SinglePage) }
+    DropdownMenu(expanded = open, onDismissRequest = close) {
+        menu.forEachIndexed { position, kind ->
+            if (position > 0) HorizontalDivider()
+            Named(kind.first().kind)
+            kind.forEach { QuickRows(it, close) }
         }
-        MenuChoice(R.string.view_spread, checked = mode is ViewMode.Spread) {
-            pick { choices.show(ViewMode.Spread(coverAlone ?: true)) }
-        }
-        MenuChoice(R.string.view_sliding, checked = mode == ViewMode.SlidingSpread) {
-            pick { choices.show(ViewMode.SlidingSpread) }
-        }
-        MenuChoice(R.string.view_continuous, checked = mode == ViewMode.Continuous) {
-            pick { choices.show(ViewMode.Continuous) }
-        }
-        HorizontalDivider()
-        MenuChoice(R.string.view_cover_alone, checked = coverAlone == true, enabled = coverAlone != null) {
-            pick { choices.show(ViewMode.Spread(coverAlone = coverAlone == false)) }
-        }
-        MenuChoice(R.string.view_right_to_left, checked = layout.direction == PageTurnDirection.RIGHT_TO_LEFT) {
-            pick { choices.read(layout.direction.opposite()) }
-        }
-        MenuChoice(R.string.view_crop_margins, checked = layout.cropMargins) {
-            pick { choices.cropMargins(!layout.cropMargins) }
-        }
-        HorizontalDivider()
-        MenuChoice(R.string.view_fit_page, checked = layout.fit == PageFit.WHOLE_PAGE) {
-            pick { choices.fit(PageFit.WHOLE_PAGE) }
-        }
-        MenuChoice(R.string.view_fit_width, checked = layout.fit == PageFit.WIDTH) {
-            pick { choices.fit(PageFit.WIDTH) }
-        }
-        HorizontalDivider()
-        MenuChoice(R.string.page_edit) { pick(deeds.onEditPages) }
-        MenuChoice(R.string.export_annotated) { pick(deeds.onExport) }
+        if (deeds != null) DeedRows(deeds, parted = menu.isNotEmpty(), close)
     }
 }
 
-private fun PageTurnDirection.opposite(): PageTurnDirection =
-    if (this == PageTurnDirection.LEFT_TO_RIGHT) PageTurnDirection.RIGHT_TO_LEFT else PageTurnDirection.LEFT_TO_RIGHT
+/** What can be done with the book itself, [parted] from the settings above when there are any. */
+@Composable
+private fun DeedRows(deeds: BookDeeds, parted: Boolean, close: () -> Unit) {
+    if (parted) HorizontalDivider()
+    val rows = listOf(R.string.page_edit to deeds.onEditPages, R.string.export_annotated to deeds.onExport)
+    rows.forEach { (name, deed) ->
+        MenuChoice(name) {
+            close()
+            deed()
+        }
+    }
+}
+
+/**
+ * What a kind of setting is called, over its rows in the menu, where the rows do not say it
+ * themselves: "dark" and "fade" are a look and a way of turning pages. In the settings each of
+ * these has a tab that says so.
+ */
+@Composable
+private fun Named(kind: QuickItem.Kind) {
+    val name = NAMES[kind] ?: return
+    Text(
+        stringResource(name),
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private val NAMES = mapOf(QuickItem.Kind.LOOK to R.string.quick_theme, QuickItem.Kind.TURN to R.string.quick_turn)

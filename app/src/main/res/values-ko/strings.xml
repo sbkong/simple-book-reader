@@ -22,7 +22,7 @@
     <string name="reader_back">서재로 돌아가기</string>
     <string name="reader_missing">이 책은 서재에 없어요.</string>
     <string name="reader_cannot_draw">이 쪽을 표시할 수 없어요.</string>
-    <string name="reader_view_options">보기 설정</string>
+    <string name="reader_view_options">빠른 설정</string>
     <string name="view_single">한 쪽 보기</string>
     <string name="view_spread">두 쪽 보기</string>
     <string name="view_sliding">두 쪽 보기 (한 쪽씩 넘기기)</string>
@@ -180,7 +180,7 @@
     <string name="locked_title">암호가 걸린 책이에요</string>
     <string name="locked_message">암호를 해제하지 않고 추가한 책이에요. 열려면 암호를 입력해 주세요.</string>
     <string name="locked_open">열기</string>
-    <string name="annotate_pen_only">펜으로만 그리기 (손가락과 손바닥은 그려지지 않아요)</string>
+    <string name="annotate_pen_only">펜으로만 그리기</string>
     <string name="licenses_title">오픈소스 라이선스</string>
     <string name="licenses_back">뒤로</string>
     <string name="locked_remove">암호 해제하기: 다음부터 묻지 않아요. 서재 사본과 내보낸 파일에 암호가 없어져요.</string>
@@ -191,10 +191,10 @@
     <string name="full_screen">전체 화면</string>
     <string name="bar_strength_above">위쪽 판과 도구 상자 불투명도: %1$d%%</string>
     <string name="bar_strength_below">아래쪽 막대 불투명도: %1$d%%</string>
-    <string name="turn_flip">쪽 넘김: 책장 넘기기</string>
-    <string name="turn_slide">쪽 넘김: 밀기</string>
-    <string name="turn_fade">쪽 넘김: 흐려짐</string>
-    <string name="turn_none">쪽 넘김: 효과 없음</string>
+    <string name="turn_flip">책장 넘기기</string>
+    <string name="turn_slide">밀기</string>
+    <string name="turn_fade">흐려짐</string>
+    <string name="turn_none">효과 없음</string>
     <string name="eraser_whole">획 지우개</string>
     <string name="eraser_part">영역 지우개</string>
     <string name="zoom_lock">이 배율과 위치로 고정</string>
@@ -281,13 +281,14 @@
     <string name="habit_touch_begins">읽는 중에 펜을 쪽에 대면 바로 필기가 시작됩니다.</string>
     <string name="habit_kept_for_writing">읽는 중에 펜으로 쓸어도 쪽이 넘어가지 않습니다.</string>
     <string name="habit_kept_from_back">펜으로 화면 가장자리에서 쓸어도 뒤로 가지 않습니다.</string>
-    <string name="sample_heading">구운몽 · %1$d</string>
-    <string name="sample_text_1">천하에 이름난 산이 다섯 있으니, 동쪽의 태산, 서쪽의 화산, 가운데의 숭산, 북쪽의 항산, 남쪽의 형산이다. 다섯 산 가운데 형산이 중원에서 가장 멀리 떨어져, 남쪽 끝 구의산에 닿아 있다. 형산의 일흔두 봉우리 가운데 축융, 자개, 천주, 석름, 연화 다섯 봉우리가 가장 높은데, 늘 구름에 싸여 있어 맑은 날이 아니면 그 모습을 다 볼 수 없다.</string>
-    <string name="sample_text_2">당나라 때 천축에서 한 노승이 와서 연화봉 아래에 암자를 지었다. 사람들은 그를 육관대사라 불렀다. 대사가 불법을 펴자 제자 수백 명이 모여들었는데, 그 가운데 성진이라는 젊은 제자가 있었다. 얼굴은 눈처럼 희고 정신은 가을 물처럼 맑아, 스무 살에 이미 경전을 다 꿰었다. 대사는 성진을 누구보다 아껴, 언젠가 자신의 도를 그에게 물려주려 하였다.</string>
-    <string name="sample_place">3 / 12</string>
-    <string name="sample_pen_only">지금은 펜으로만 그어집니다. 손가락으로 그어 보세요.</string>
-    <string name="sample_pen_and_finger">지금은 펜과 손가락 모두 그어집니다.</string>
     <string name="panel_pin">목록 고정</string>
     <string name="panel_unpin">고정 풀기</string>
     <string name="panel_close">목록 닫기</string>
+    <string name="settings_tab_view">보기</string>
+    <string name="view_explained">지금 읽는 책의 보기입니다. 책마다 따로 간직합니다.</string>
+    <string name="quick_explained">책 위의 ⋯ 메뉴에 넣을 설정을 고릅니다.</string>
+    <string name="quick_view_mode">보기 방식</string>
+    <string name="quick_fit">쪽 맞춤 · 폭 맞춤</string>
+    <string name="quick_theme">테마</string>
+    <string name="quick_turn">쪽 넘김 효과</string>
 </resources>

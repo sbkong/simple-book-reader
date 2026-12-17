@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.settings.SettingsScreen
 import com.irochi.simplebookreader.domain.reading.BarStrength
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
@@ -65,6 +66,12 @@ val LocalFullScreenChoice = staticCompositionLocalOf<FullScreenChoice?> { null }
 
 /** Null where what the pen is kept for cannot be chosen, such as a screen shown on its own in a test. */
 val LocalPenChoice = staticCompositionLocalOf<PenChoice?> { null }
+
+/** Null where the menu of quick settings is as it comes and cannot be changed, as on a screen shown alone in a test. */
+val LocalQuickChoice = staticCompositionLocalOf<QuickChoice?> { null }
+
+/** True inside the settings themselves, where there is no button that opens the settings. */
+val LocalWithinSettings = staticCompositionLocalOf { false }
 
 /** The look in effect, for the parts that draw pages themselves. */
 val LocalPaper = staticCompositionLocalOf { Paper.LIGHT }
@@ -128,7 +135,7 @@ fun Modifier.paper(paper: Paper): Modifier = when (paper) {
  */
 @Composable
 fun ThemeMenu() {
-    if (LocalThemeChoice.current == null) return
+    if (LocalThemeChoice.current == null || LocalWithinSettings.current) return
     var open by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(BookTags.THEME)) {
         Icon(LineIcons.Settings, stringResource(R.string.theme_menu))
