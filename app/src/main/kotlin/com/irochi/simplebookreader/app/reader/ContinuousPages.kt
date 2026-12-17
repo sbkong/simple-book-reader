@@ -44,8 +44,9 @@ import com.irochi.simplebookreader.domain.reading.SearchHit
 /**
  * The whole book as one column the reader scrolls through. Fitted to the width each page is as
  * wide as the screen; fitted whole, each is as large as still shows all of it at once. The page at
- * the top of the screen is the one being read. While a tool is in hand the finger draws, so the
- * column holds still and pages are changed from the toolbar.
+ * the top of the screen is the one being read. While a tool is in hand and a finger draws, the
+ * column holds still under one finger and is moved with two; where only the pen draws, a finger
+ * scrolls it as when reading, with a tool in hand or not.
  */
 @Composable
 internal fun ContinuousPages(
@@ -72,15 +73,17 @@ internal fun ContinuousPages(
             value = zoom.scale
         }
         val percent = stringResource(R.string.reader_zoom_percent, (zoom.scale * PERCENT).roundToInt())
+        // What fingers do is the reader's one choice, as in every other view: they read on unless they draw.
+        val fingersRead = ink.state.tool == Tool.NONE || ink.pen.writesAlone
         LazyColumn(
             state = list,
             modifier = Modifier
                 .fillMaxSize()
                 .keepingOff(penOn(ink) == PenOnPage.RESTS)
-                // Two fingers enlarge and move the column. While a tool is in hand one finger draws,
-                // so then they are also the only way to scroll it.
+                // Two fingers enlarge and move the column. While one finger draws, they are also
+                // the only way to scroll it.
                 .twoFingerColumn(list, enlarged)
-                .then(if (ink.state.tool == Tool.NONE) Modifier.oneFinger(enlarged, turning.onMiddleTap) else Modifier)
+                .then(if (fingersRead) Modifier.oneFinger(enlarged, turning.onMiddleTap) else Modifier)
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(HALF, 0f)
                     scaleX = zoom.scale
@@ -89,7 +92,7 @@ internal fun ContinuousPages(
                 }
                 .semantics { stateDescription = percent }
                 .testTag(ReaderTags.PAGE),
-            userScrollEnabled = ink.state.tool == Tool.NONE,
+            userScrollEnabled = fingersRead,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(GAP.dp),
         ) {

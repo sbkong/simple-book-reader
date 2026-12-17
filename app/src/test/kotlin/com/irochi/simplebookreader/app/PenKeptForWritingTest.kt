@@ -210,6 +210,37 @@ class PenKeptForWritingTest {
         assertEquals(0, pageRead())
     }
 
+    @Test
+    fun inOneLongColumnWhileOnlyThePenDrawsAFingerScrollsEvenWithAToolInHand() {
+        layouts.layouts[book.id] = ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT)
+        pens.kept.value = Pens(penOnly = true, penStarts = false)
+        show()
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
+
+        touch(onPages(0.5f, 0.9f), onPages(0.5f, 0.1f), MotionEvent.TOOL_TYPE_FINGER)
+        touch(onPages(0.5f, 0.9f), onPages(0.5f, 0.1f), MotionEvent.TOOL_TYPE_FINGER)
+        assertTrue("a finger scrolls the column while annotating: ${pageRead()}", pageRead() > 0)
+        assertEquals("and draws nothing", 0, checkNotNull(desk).state.value.drafts.pending.size)
+
+        touch(onPages(0.3f, 0.5f), onPages(0.6f, 0.5f), MotionEvent.TOOL_TYPE_STYLUS)
+        assertEquals("the pen draws", 1, checkNotNull(desk).state.value.drafts.pending.size)
+    }
+
+    @Test
+    fun inOneLongColumnAFingerThatDrawsScrollsNothing() {
+        layouts.layouts[book.id] = ReadingLayout(ViewMode.Continuous, PageTurnDirection.LEFT_TO_RIGHT)
+        pens.kept.value = Pens(penOnly = false, penStarts = false)
+        show()
+        compose.onNodeWithTag(AnnotateTags.TOGGLE).performClick()
+        compose.waitForIdle()
+
+        touch(onPages(0.5f, 0.7f), onPages(0.5f, 0.3f), MotionEvent.TOOL_TYPE_FINGER)
+
+        assertEquals("the finger drew a line", 1, checkNotNull(desk).state.value.drafts.pending.size)
+        assertEquals("and the column stayed where it was", 0, pageRead())
+    }
+
     /** The settings menu on its own, with the ways of the pen in it. */
     private fun showSettings() {
         compose.setContent {
