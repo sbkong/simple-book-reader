@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.annotate.Numbers
 import com.irochi.simplebookreader.app.annotate.SizeSlider
 import com.irochi.simplebookreader.app.annotate.Sliding
 import com.irochi.simplebookreader.domain.reading.BarStrength
@@ -39,7 +40,8 @@ internal fun BarStrengths() {
 @Composable
 private fun StrengthSlider(@StringRes label: Int, tag: String, strength: BarStrength, onSet: (BarStrength) -> Unit) {
     Text(stringResource(label, strength.percent), Modifier.fillMaxWidth().markedIf(strength != BarStrength.FULL))
-    val sliding = Sliding(R.string.slider_strength, tag, numbers = BarStrength.FAINTEST..FULL, live = true, step = STEP)
+    val strengths = Numbers(BarStrength.FAINTEST..FULL, STEP, live = true)
+    val sliding = Sliding(R.string.slider_strength, tag, through = strengths)
     SizeSlider(strength.percent, sliding) { onSet(BarStrength(it)) }
 }
 

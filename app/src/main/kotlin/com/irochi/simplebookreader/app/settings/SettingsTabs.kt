@@ -61,7 +61,8 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
             SettingsTab(R.string.settings_tab_turn, "turn", asItComes(turn)) { TurnRows { beside.turns++ } }
         },
         LocalPenChoice.current?.let { pen ->
-            SettingsTab(R.string.settings_tab_pen, "pen", AsItComes(pen.chosen != pen.comes, pen.onReset)) { PenChoices() }
+            val comes = AsItComes(pen.chosen != pen.comes, pen.onReset)
+            SettingsTab(R.string.settings_tab_pen, "pen", comes) { PenChoices() }
         },
         LocalLayoutChoice.current?.let { layout ->
             val comes = AsItComes(layout.changed) { layout.choices.lookLike(layout.comes) }
@@ -97,7 +98,8 @@ private class LookOffered(val theme: ThemeChoice?, val screen: FullScreenChoice?
         }
 }
 
-private fun asItComes(turn: TurnChoice) = AsItComes(turn.effect != TurnEffect.DEFAULT) { turn.onChoose(TurnEffect.DEFAULT) }
+private fun asItComes(turn: TurnChoice) =
+    AsItComes(turn.effect != TurnEffect.DEFAULT) { turn.onChoose(TurnEffect.DEFAULT) }
 
 /** The look of the app, whether it has the whole screen, and how strongly what floats over a book shows. */
 @Composable

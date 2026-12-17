@@ -62,12 +62,13 @@ internal fun screenShape(): ScreenShape {
 internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val now by remember(kept) { kept.quick() }.collectAsState(initial = null)
-    val choice = now?.let { menu ->
-        QuickChoice(menu, onReset = { scope.launch { kept.save(QuickSettings()) } }) { item, taken ->
-            scope.launch { kept.save(menu.with(item, taken)) }
-        }
-    }
+    val choice = quickChoiceOf(now) { scope.launch { kept.save(it) } }
     CompositionLocalProvider(LocalQuickChoice provides choice, content = content)
+}
+
+/** The menu as it stands [now], with what changes it: each change is the whole menu, which [keep] keeps. */
+private fun quickChoiceOf(now: QuickSettings?, keep: (QuickSettings) -> Unit): QuickChoice? = now?.let { menu ->
+    QuickChoice(menu, onReset = { keep(QuickSettings()) }) { item, taken -> keep(menu.with(item, taken)) }
 }
 
 /**
@@ -78,15 +79,24 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
 internal fun WithPanelPlaces(kept: PanelPlacesKept, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val read by remember(kept) { kept.places() }.collectAsState(initial = null)
-    // What is chosen holds at once, so that a panel follows the slider that sizes it; it is written down behind.
-    var chosen by remember(kept) { mutableStateOf<PanelPlaces?>(null) }
-    val choice = (chosen ?: read)?.let { places ->
+    val held = remember(kept) { PlacesHeld { scope.launch { kept.save(it) } } }
+    CompositionLocalProvider(LocalPlacesChoice provides held.choice(read), content = content)
+}
+
+/**
+ * Where the panels stand as the reader last put them here: what is chosen holds at once, so that
+ * a panel follows the slider that sizes it, and [keep] writes it down behind.
+ */
+private class PlacesHeld(private val keep: (PanelPlaces) -> Unit) {
+    private var chosen by mutableStateOf<PanelPlaces?>(null)
+
+    /** The places as they stand, with what places the panels otherwise; none until what was [read] is known. */
+    fun choice(read: PanelPlaces?): PlacesChoice? = (chosen ?: read)?.let { places ->
         PlacesChoice(places) {
             chosen = it
-            scope.launch { kept.save(it) }
+            keep(it)
         }
     }
-    CompositionLocalProvider(LocalPlacesChoice provides choice, content = content)
 }
 
 /**
@@ -114,6 +124,7 @@ private class ForAllBooks(private val now: ReadingLayout, private val keep: (Rea
     }
 
     /** In one change, where the two that a book makes of it would each start from the layout as it was. */
-    override fun lookLike(other: ReadingLayout) =
-        arrange { it.copy(mode = other.mode, direction = other.direction, cropMargins = other.cropMargins, fit = other.fit) }
+    override fun lookLike(other: ReadingLayout) = arrange {
+        it.copy(mode = other.mode, direction = other.direction, cropMargins = other.cropMargins, fit = other.fit)
+    }
 }

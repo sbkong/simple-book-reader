@@ -112,7 +112,8 @@ private fun coverRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {
 private fun directionRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {
     val leftward = layout.direction == PageTurnDirection.RIGHT_TO_LEFT
     val other = if (leftward) PageTurnDirection.LEFT_TO_RIGHT else PageTurnDirection.RIGHT_TO_LEFT
-    return LayoutRow(R.string.view_right_to_left, leftward, changed = layout.direction != comes.direction) { read(other) }
+    val changed = layout.direction != comes.direction
+    return LayoutRow(R.string.view_right_to_left, leftward, changed) { read(other) }
 }
 
 private fun marginsRow(layout: ReadingLayout, comes: ReadingLayout): LayoutRow {

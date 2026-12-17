@@ -53,18 +53,25 @@ import kotlin.math.roundToInt
 /**
  * What a slider is for and how it is found: its name for screen readers and its tag for tests.
  * With a [tint] it sets how strongly that colour marks, and shows the colour growing along its
- * track. [upright] it stands on end, with more at the top. It runs through [numbers], a sign at
- * either end taking it one [step]; a [live] one tells every move of its thumb at once.
+ * track. [upright] it stands on end, with more at the top. It runs [through] numbers of its own
+ * where they are not a pen's sizes.
  */
 internal class Sliding(
     val name: Int,
     val tag: String,
     val tint: Color? = null,
     val upright: Boolean = false,
-    val numbers: IntRange = Nib.SIZES,
-    val live: Boolean = false,
-    val step: Int = 1,
-)
+    val through: Numbers = Numbers(),
+) {
+    val numbers: IntRange get() = through.range
+    val live: Boolean get() = through.live
+}
+
+/**
+ * The numbers a slider runs through: from the least of [range] to the most, a sign at either end
+ * taking it one [step]. A [live] one tells every move of its thumb at once.
+ */
+internal class Numbers(val range: IntRange = Nib.SIZES, val step: Int = 1, val live: Boolean = false)
 
 /**
  * The app's one slider: a number set by sliding, or a step at a time with the signs at its ends.
@@ -76,7 +83,8 @@ internal class Sliding(
 @Composable
 internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
     var held by remember(value) { mutableStateOf<Int?>(null) }
-    val slide = if (sliding.live) Slide(value, onChange) {} else Slide(held ?: value, { held = it }) { held?.let(onChange) }
+    val whenLetGo = Slide(held ?: value, { held = it }) { held?.let(onChange) }
+    val slide = if (sliding.live) Slide(value, onChange) {} else whenLetGo
     val less = @Composable {
         StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(sliding.stepped(value, -1)) }
     }
@@ -102,7 +110,7 @@ internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
 }
 
 /** One step of this slider up or down from [value], never past either end. */
-private fun Sliding.stepped(value: Int, steps: Int): Int = stepped(value, steps * step, numbers)
+private fun Sliding.stepped(value: Int, steps: Int): Int = stepped(value, steps * through.step, numbers)
 
 /** A slide under way: the number its thumb shows, and what moving the thumb and letting it go do. */
 private class Slide(val shown: Int, val onMove: (Int) -> Unit, val onLetGo: () -> Unit)
@@ -149,7 +157,8 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
             .semantics {
                 contentDescription = name
                 val numbers = sliding.numbers
-                progressBarRangeInfo = ProgressBarRangeInfo(slide.shown.toFloat(), numbers.first.toFloat()..numbers.last.toFloat())
+                val all = numbers.first.toFloat()..numbers.last.toFloat()
+                progressBarRangeInfo = ProgressBarRangeInfo(slide.shown.toFloat(), all)
                 setProgress { asked -> true.also { onChange(asked.roundToInt().coerceIn(numbers)) } }
             },
     ) {

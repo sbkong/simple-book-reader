@@ -28,37 +28,11 @@ internal val PANELS: Map<Tool, List<@Composable (Setting) -> Unit>> = mapOf(
     Tool.STYLE to listOf({ StyleTop(it) }, { StyleColors(it) }),
 )
 
-/**
- * The top of the panel of the pens or of the highlighters: the favourite pens, keeping this one
- * as a favourite, making the panel small, and closing it; and under those the pens to choose
- * from, or the favourite pens when those are asked for.
- */
+/** The top of the panel of the pens or of the highlighters: the button that closes it, and the pens to choose from. */
 @Composable
 internal fun PensTop(family: LineFamily, setting: Setting) {
-    val shown = setting.favorites
-    PanelTitle(
-        name = null,
-        onClose = setting.onClose,
-        beside = {
-            val back = panelLook().chosen.takeIf { shown.value }
-            RoundButton(Glyph.KEPT_PENS, R.string.pen_favorites, AnnotateTags.FAVORITES, back) {
-                shown.value = !shown.value
-            }
-            Box(Modifier.width(BETWEEN.dp))
-            RoundButton(Glyph.STAR, R.string.pen_favorite_add, AnnotateTags.FAVORITE_ADD) { setting.keepPen(family) }
-        },
-        far = {
-            RoundButton(Glyph.SHRINK, R.string.settings_small, AnnotateTags.SETTINGS_SMALL) {
-                setting.small.value = Small.BAR
-            }
-            Box(Modifier.width(BETWEEN.dp))
-        },
-    )
-    if (shown.value) {
-        FavoritePens(setting)
-    } else {
-        KindRow(Kinds(PenKind.of(family), setting.kindOf(family), setting)) { setting.use(it) }
-    }
+    PanelTitle(name = null, onClose = setting.onClose)
+    KindRow(Kinds(PenKind.of(family), setting.kindOf(family), setting)) { setting.use(it) }
 }
 
 @Composable
@@ -72,9 +46,9 @@ private fun PenSize(setting: Setting) {
 
 /** How strongly a pen that can mark faintly marks, on a track that shows its colour growing. */
 @Composable
-internal fun StrengthSlider(kind: PenKind, setting: Setting, upright: Boolean = false) {
+internal fun StrengthSlider(kind: PenKind, setting: Setting) {
     val nib = setting.pens.nibOf(kind)
-    val sliding = Sliding(R.string.slider_strength, AnnotateTags.STRENGTH, Color(nib.color.argb), upright)
+    val sliding = Sliding(R.string.slider_strength, AnnotateTags.STRENGTH, Color(nib.color.argb))
     SizeSlider(nib.strength, sliding) { setting.strengthen(kind, it) }
 }
 
@@ -97,4 +71,3 @@ private fun PenColors(setting: Setting) {
     PalettePages(setting.paletteOf(kind)) { setting.recolor(kind, it) }
 }
 
-private const val BETWEEN = 14

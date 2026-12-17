@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.annotate.LESS
 import com.irochi.simplebookreader.app.annotate.MORE
+import com.irochi.simplebookreader.app.annotate.Numbers
 import com.irochi.simplebookreader.app.annotate.Run
 import com.irochi.simplebookreader.app.annotate.SizeSlider
 import com.irochi.simplebookreader.app.annotate.Sliding
@@ -47,7 +48,8 @@ class OneSliderTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.width(300.dp)) {
-                    val sliding = Sliding(R.string.slider_size, TRACK, numbers = 240..640, live = live, step = 20)
+                    val through = Numbers(240..640, step = 20, live = live)
+                    val sliding = Sliding(R.string.slider_size, TRACK, through = through)
                     SizeSlider(size, sliding) {
                         told += it
                         size = it

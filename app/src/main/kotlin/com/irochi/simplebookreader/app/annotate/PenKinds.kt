@@ -98,27 +98,6 @@ private fun sampleDrawn(inUse: Boolean): Float {
     return drawn.value
 }
 
-/** The pens the reader kept. Touching one takes it up; the small cross under it lets it go. */
-@Composable
-internal fun FavoritePens(setting: Setting) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PANEL_EDGE.dp)) {
-        if (setting.pens.more.favorites.isEmpty()) {
-            Text(stringResource(R.string.pen_no_favorites), Modifier.padding(vertical = 24.dp), panelLook().ink)
-        }
-        setting.pens.more.favorites.forEach { pen -> FavoritePenItem(pen, setting) }
-    }
-}
-
-@Composable
-private fun FavoritePenItem(pen: FavoritePen, setting: Setting) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        PenPicture(PenShown(pen.kind, Color(pen.nib.color.argb), inUse = true)) { setting.takeUp(pen) }
-        RoundButton(Glyph.CLOSE, R.string.pen_favorite_drop, AnnotateTags.favoriteDrop(pen), panelLook().track) {
-            setting.set(setting.pens.more.dropping(pen))
-        }
-    }
-}
-
 internal val KIND_NAMES = mapOf(
     PenKind.PEN to R.string.kind_fountain,
     PenKind.CALLIGRAPHY to R.string.kind_calligraphy,

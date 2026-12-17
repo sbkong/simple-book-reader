@@ -24,18 +24,6 @@ internal fun Setting.recolor(kind: PenKind, color: InkColor) =
 internal fun Setting.paletteOf(kind: PenKind, pages: List<List<InkColor>> = Palettes.INK): Palette =
     palette(pens.nibOf(kind).color, pages) { set, color -> set.with(kind, set.nibOf(kind).copy(color = color)) }
 
-/** Keeps the pen or the highlighter in use, as it is set now, among the favourite pens. */
-internal fun Setting.keepPen(family: LineFamily = LineFamily.PEN) =
-    set(pens.more.keeping(FavoritePen(kindOf(family), pens.nibOf(kindOf(family)))))
-
-/** Takes up a favourite pen: its kind comes into use, set as it was kept, and its tool comes into hand. */
-internal fun Setting.takeUp(pen: FavoritePen) {
-    val marker = pen.kind.family == LineFamily.MARKER
-    val set = pens.with(pen.kind, pen.nib)
-    desk.set(if (marker) set.copy(markerType = pen.kind) else set.copy(penType = pen.kind))
-    desk.pick(if (marker) Tool.HIGHLIGHTER else Tool.PEN)
-}
-
 /** The eraser takes whole lines, or with [cuts] only the part under it. */
 internal fun Setting.cut(cuts: Boolean) = desk.set(pens.copy(eraserCuts = cuts))
 

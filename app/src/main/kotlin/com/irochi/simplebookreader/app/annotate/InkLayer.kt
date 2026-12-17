@@ -186,14 +186,6 @@ object AnnotateTags {
 
     const val SETTINGS = "annotate-settings"
     const val SETTINGS_CLOSE = "annotate-settings-close"
-    const val SETTINGS_SMALL = "annotate-settings-small"
-    const val SETTINGS_BAR = "annotate-settings-bar"
-    const val SMALL_PEN = "annotate-small-pen"
-    const val SMALL_COLOR = "annotate-small-color"
-    const val SMALL_SIZE = "annotate-small-size"
-    const val SMALL_OF_SIZE = "annotate-small-of-size"
-    const val SMALL_OF_STRENGTH = "annotate-small-of-strength"
-    const val SMALL_FOLD = "annotate-small-fold"
     const val PALETTE = "annotate-palette"
     const val ANY_COLOR = "annotate-any-color"
     const val PICKER = "annotate-picker"
@@ -204,8 +196,6 @@ object AnnotateTags {
     const val PICKER_NEW = "annotate-picker-new"
     const val PICKER_CODE = "annotate-picker-code"
     const val PICKER_DONE = "annotate-picker-done"
-    const val FAVORITES = "annotate-favorites"
-    const val FAVORITE_ADD = "annotate-favorite-add"
     const val SIZE = "annotate-size"
     const val STRENGTH = "annotate-strength"
     const val FIT_TEXT = "annotate-fit-text"
@@ -220,9 +210,6 @@ object AnnotateTags {
     fun palettePage(page: Int) = "annotate-palette-page-$page"
 
     fun line(line: PenLine) = "annotate-line-${line.name}"
-
-    fun favoriteDrop(pen: FavoritePen) =
-        "annotate-favorite-drop-${pen.kind.name}-${pen.nib.color.hex()}-${pen.nib.size}"
 
     fun kind(kind: PenKind) = "annotate-kind-${kind.name}"
 

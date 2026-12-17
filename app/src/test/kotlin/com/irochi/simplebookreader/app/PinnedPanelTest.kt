@@ -103,8 +103,10 @@ class PinnedPanelTest {
         assertFalse(pinned())
         assertEquals(whole, page().fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithTag(BookTags.PANEL_OVER).assertIsDisplayed()
-        assertEquals("unpinned it has not gone: it lies over the book", lying, compose.onNodeWithTag(BookTags.PANEL_OVER).fetchSemanticsNode().boundsInRoot)
-        assertTrue("and the book is dimmed behind it again", compose.onAllNodesWithTag(BookTags.PANEL_SCRIM).fetchSemanticsNodes().isNotEmpty())
+        val over = compose.onNodeWithTag(BookTags.PANEL_OVER).fetchSemanticsNode().boundsInRoot
+        assertEquals("unpinned it has not gone: it lies over the book", lying, over)
+        val dimmed = compose.onAllNodesWithTag(BookTags.PANEL_SCRIM).fetchSemanticsNodes()
+        assertTrue("and the book is dimmed behind it again", dimmed.isNotEmpty())
     }
 
     @Test

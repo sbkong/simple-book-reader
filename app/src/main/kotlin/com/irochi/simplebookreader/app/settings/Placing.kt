@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.annotate.Numbers
 import com.irochi.simplebookreader.app.annotate.SizeSlider
 import com.irochi.simplebookreader.app.annotate.Sliding
 import com.irochi.simplebookreader.app.common.BookTags
@@ -29,7 +30,7 @@ internal class Placing(val box: BoxSideChoice?, val panels: PlacesChoice?) {
     private val changed: Boolean
         get() = (box != null && box.side != box.comes) || (panels != null && panels.places != PanelPlaces())
 
-    /** Everything placed here stands as it comes again: the tool box at its side, the panels at theirs and so large. */
+    /** Everything placed here stands as it comes again: the tool box at its side, the panels at theirs. */
     val asItComes: AsItComes
         get() = AsItComes(changed) {
             box?.let { it.onChoose(it.comes) }
@@ -50,7 +51,8 @@ internal fun PlaceChoices(placing: Placing) {
     placing.panels?.let { choice ->
         val now = choice.places
         if (placing.box != null) HorizontalDivider()
-        PanelChoices(Placed(R.string.places_list, "list", now.list, PanelPlaces.LIST)) { choice.onChoose(now.copy(list = it)) }
+        val list = Placed(R.string.places_list, "list", now.list, PanelPlaces.LIST)
+        PanelChoices(list) { choice.onChoose(now.copy(list = it)) }
         HorizontalDivider()
         val settings = Placed(R.string.places_settings, "settings", now.settings, PanelPlaces.SETTINGS)
         PanelChoices(settings) { choice.onChoose(now.copy(settings = it)) }
@@ -68,8 +70,8 @@ private fun PanelChoices(placed: Placed, onPlace: (PanelPlace) -> Unit) {
     Heading(placed.name)
     SideRows(place.side, placed.comes.side) { onPlace(place.at(it)) }
     // The panel is seen growing and shrinking while the thumb is slid.
-    val sizes = PanelPlace.SMALLEST..PanelPlace.LARGEST
-    val sliding = Sliding(R.string.slider_size, BookTags.PLACE_SIZE + tag, numbers = sizes, live = true, step = SIZE_STEP)
+    val sizes = Numbers(PanelPlace.SMALLEST..PanelPlace.LARGEST, SIZE_STEP, live = true)
+    val sliding = Sliding(R.string.slider_size, BookTags.PLACE_SIZE + tag, through = sizes)
     val sized = Modifier.fillMaxWidth().markedIf(place.size != placed.comes.size)
     Text(stringResource(R.string.places_size, place.size), sized.padding(start = 16.dp, end = 16.dp, top = 4.dp))
     SizeSlider(place.size, sliding) { onPlace(place.sized(it)) }

@@ -234,7 +234,7 @@
     <string name="selection_paste">Paste</string>
     <string name="selection_paste_away">Dismiss paste</string>
     <string name="trial_sheet">Try the pen here</string>
-    <string name="trial_clear">Clear the trial sheet</string>
+    <string name="trial_clear">Clear</string>
     <string name="quick_color">Quick colour</string>
     <string name="settings_close">Close settings</string>
     <string name="palette_no_recent">No colours picked yet</string>
@@ -249,10 +249,6 @@
     <string name="picker_recent">Recently used colours</string>
     <string name="picker_cancel">Cancel</string>
     <string name="picker_done">Done</string>
-    <string name="pen_favorites">Favourite pens</string>
-    <string name="pen_favorite_add">Add to favourite pens</string>
-    <string name="pen_favorite_drop">Remove from favourite pens</string>
-    <string name="pen_no_favorites">No favourite pens yet. The star adds the pen in use.</string>
     <string name="slider_size">Size</string>
     <string name="slider_strength">Opacity</string>
     <string name="tool_fit_text">Fit thickness to text size</string>
@@ -274,9 +270,6 @@
     <string name="line_variable">Variable thickness</string>
     <string name="line_dashed">Dashed line</string>
     <string name="line_dotted">Dotted line</string>
-    <string name="settings_small">Make pen settings small</string>
-    <string name="small_color">Pen colour</string>
-    <string name="small_fold">Fold</string>
     <string name="annotate_pen_starts">Touching the page with the pen starts annotating</string>
     <string name="pen_kept">The pen does not turn pages</string>
     <string name="pen_kept_from_back">The pen does not swipe back from the edge</string>

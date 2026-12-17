@@ -385,7 +385,8 @@ class SettingsScreenTest {
 
     /** The choices marked as not being as they come, by what they are called. */
     private fun marked(): List<String> {
-        val changed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.settings_changed))
+        val said = text(R.string.settings_changed)
+        val changed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, said)
         return compose.onAllNodes(changed, useUnmergedTree = false).fetchSemanticsNodes().map { node ->
             node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text }
         }
@@ -396,7 +397,7 @@ class SettingsScreenTest {
     @Test
     fun whatIsNotAsItComesIsMarkedAndTheTabIsHadAsItComesAgainAllAtOnce() {
         showAll()
-        assertEquals("the test begins with a look that is not the device's own", listOf(text(R.string.theme_light)), marked())
+        assertEquals("the test begins with a look of its own", listOf(text(R.string.theme_light)), marked())
         reset().assertIsEnabled()
 
         choose(R.string.theme_dark)
@@ -416,7 +417,7 @@ class SettingsScreenTest {
     fun theWaysOfThePenAndThePageTurnAreHadAsTheyComeAgainEachUnderItsOwnTab() {
         showAll()
         tab("turn")
-        assertEquals("the test begins with a turn that is not the one pages come with", listOf(text(R.string.turn_slide)), marked())
+        assertEquals("the test begins with a turn of its own", listOf(text(R.string.turn_slide)), marked())
         reset().performClick()
         compose.waitForIdle()
         assertEquals(TurnEffect.DEFAULT, effect)
@@ -453,7 +454,8 @@ class SettingsScreenTest {
         tab("quick")
         choose(R.string.quick_theme)
         choose(R.string.quick_fit)
-        assertEquals("one put in, one taken out", listOf(text(R.string.quick_fit), text(R.string.quick_theme)), marked())
+        val inAndOut = listOf(text(R.string.quick_fit), text(R.string.quick_theme))
+        assertEquals("one taken out, one put in", inAndOut, marked())
         reset().performClick()
         compose.waitForIdle()
         assertEquals(QuickSettings(), quick)

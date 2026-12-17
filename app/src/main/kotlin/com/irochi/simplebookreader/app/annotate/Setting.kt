@@ -11,12 +11,6 @@ import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.with
 
-/** How the panel of the pens is shown: with the favourite pens or the kinds of pen, and at its full size or small. */
-internal class PensShown(
-    val favorites: MutableState<Boolean> = mutableStateOf(false),
-    val small: MutableState<Small?> = mutableStateOf(null),
-)
-
 /**
  * What a panel of settings works with: the desk, the page-wide actions, [onClose] that puts the
  * panel away, and [ask] that opens the picker for any colour and tells the answer.
@@ -27,15 +21,8 @@ internal class Setting(
     val actions: ToolbarActions,
     val onClose: () -> Unit,
     val ask: (ColorAsked) -> Unit = {},
-    private val shown: PensShown = PensShown(),
 ) {
     val pens: Pens get() = state.pens
-
-    /** Whether the pen panel shows the favourite pens in place of the kinds of pen. */
-    val favorites: MutableState<Boolean> get() = shown.favorites
-
-    /** What the panel of the pens shows when it has been made small; null while it is its full size. */
-    val small: MutableState<Small?> get() = shown.small
 
     /** The pen in use, or the highlighter in use. */
     fun kindOf(family: LineFamily): PenKind = if (family == LineFamily.MARKER) pens.markerType else pens.penType

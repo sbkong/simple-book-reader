@@ -224,7 +224,7 @@
     <string name="selection_paste">붙여넣기</string>
     <string name="selection_paste_away">붙여넣기 닫기</string>
     <string name="trial_sheet">여기에 써 보세요</string>
-    <string name="trial_clear">연습 종이 지우기</string>
+    <string name="trial_clear">지우기</string>
     <string name="quick_color">빠른 색상</string>
     <string name="settings_close">설정 닫기</string>
     <string name="palette_no_recent">최근에 사용한 색상이 없어요</string>
@@ -239,10 +239,6 @@
     <string name="picker_recent">최근에 사용한 색상</string>
     <string name="picker_cancel">취소</string>
     <string name="picker_done">완료</string>
-    <string name="pen_favorites">즐겨찾는 펜</string>
-    <string name="pen_favorite_add">즐겨찾는 펜 추가</string>
-    <string name="pen_favorite_drop">즐겨찾는 펜에서 빼기</string>
-    <string name="pen_no_favorites">즐겨찾는 펜이 없어요. 별을 누르면 지금 펜이 추가돼요.</string>
     <string name="slider_size">크기</string>
     <string name="slider_strength">불투명</string>
     <string name="tool_fit_text">글자 크기에 맞춰 두께 조절</string>
@@ -264,9 +260,6 @@
     <string name="line_variable">가변 굵기</string>
     <string name="line_dashed">파선</string>
     <string name="line_dotted">점선</string>
-    <string name="settings_small">펜 설정 작게</string>
-    <string name="small_color">펜 색상</string>
-    <string name="small_fold">접기</string>
     <string name="annotate_pen_starts">펜이 닿으면 필기 시작</string>
     <string name="pen_kept">펜으로는 쪽을 넘기지 않기</string>
     <string name="pen_kept_from_back">펜의 뒤로 가기 제스처 막기</string>

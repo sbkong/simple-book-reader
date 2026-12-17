@@ -209,22 +209,6 @@ class PenChoiceTest {
     }
 
     @Test
-    fun aPenIsKeptAsAFavouriteTakenUpAgainAndLetGo() {
-        show()
-        take(Tool.PEN)
-        tap(AnnotateTags.kind(PenKind.PENCIL))
-
-        tap(AnnotateTags.FAVORITE_ADD)
-        assertEquals(listOf(FavoritePen(PenKind.PENCIL, Pens().nibOf(PenKind.PENCIL))), kept.more.favorites)
-
-        tap(AnnotateTags.kind(PenKind.PEN))
-        tap(AnnotateTags.FAVORITES)
-        compose.onNodeWithTag(AnnotateTags.kind(PenKind.PEN)).assertDoesNotExist()
-        tap(AnnotateTags.kind(PenKind.PENCIL))
-        assertEquals("the favourite is in use again", PenKind.PENCIL, kept.penType)
-    }
-
-    @Test
     fun aHighlighterHasItsKindSizeStrengthAndColourApartFromThePens() {
         show()
         take(Tool.HIGHLIGHTER)
