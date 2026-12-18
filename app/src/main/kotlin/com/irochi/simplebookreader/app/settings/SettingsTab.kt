@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.settings
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.OnShow
 
 /**
@@ -19,5 +20,9 @@ internal class SettingsTab(
     val choices: @Composable ColumnScope.() -> Unit,
 )
 
-/** Whether the choices of a tab were [changed] from how they come, and what has them as they come again. */
-internal class AsItComes(val changed: Boolean, val onReset: () -> Unit)
+/**
+ * Whether the choices of a tab were [changed] from how they come, and what has them as they come
+ * again. That is called by what they go back to: as the app first had them, said as resetting the
+ * tab, unless the [label] says otherwise, as a book's layout goes back to the one for all books.
+ */
+internal class AsItComes(val changed: Boolean, val label: Int = R.string.settings_reset_tab, val onReset: () -> Unit)

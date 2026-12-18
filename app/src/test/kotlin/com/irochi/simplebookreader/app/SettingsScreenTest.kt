@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
+import com.irochi.simplebookreader.app.annotate.COMES
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.BarsChoice
 import com.irochi.simplebookreader.app.common.BookTags
@@ -380,7 +381,51 @@ class SettingsScreenTest {
         size.performSemanticsAction(SemanticsActions.SetProgress) { check(it(500f)) }
         compose.waitForIdle()
         assertEquals(PanelPlace(BoxSide.BOTTOM, 500), places.kept.value.list)
-        compose.onNodeWithText(context.getString(R.string.places_size, 500)).assertExists()
+    }
+
+    @Test
+    fun theSliderOfAPanelIsCalledByWhatItChangesOfThePanelWhereItStandsAndNoNumberIsWrittenOverIt() {
+        showAll()
+        tab("places")
+        fun named(label: Int) = compose.onAllNodesWithText(text(label)).fetchSemanticsNodes().size
+
+        assertEquals("the list and the settings stand at the left: each is made wider", 2, named(R.string.places_width))
+        assertEquals(0, named(R.string.places_height))
+
+        compose.onAllNodesWithText(text(R.string.side_bottom))[1].performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals("the list lies along the bottom now, and is made taller", 1, named(R.string.places_height))
+        assertEquals(1, named(R.string.places_width))
+        // What each slider comes at is marked on it, once it is set otherwise.
+        val list = BookTags.PLACE_SIZE + "list"
+        compose.onNodeWithTag(list + COMES).assertDoesNotExist()
+        val slider = compose.onNodeWithTag(list).performScrollTo()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { check(it(500f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(list + COMES).assertExists()
+    }
+
+    @Test
+    fun takingATabBackIsCalledByWhatItGoesBackTo() {
+        showAll(forAllBooks = true)
+        fun says(label: Int) = reset().assertTextEquals(text(label))
+
+        // Where no book is read the settings are what books come with: a tab goes back to how the app had it.
+        says(R.string.settings_reset_tab)
+        tab("view")
+        says(R.string.settings_reset_tab)
+    }
+
+    @Test
+    fun aBooksOwnLayoutGoesBackToTheOneForAllBooksAndIsCalledSo() {
+        showAll(fromABook = true)
+
+        reset().assertTextEquals(text(R.string.settings_reset_tab))
+        tab("view")
+        reset().assertTextEquals(text(R.string.settings_reset))
+        tab("pen")
+        reset().assertTextEquals(text(R.string.settings_reset_tab))
     }
 
     /** The choices marked as not being as they come, by what they are called. */

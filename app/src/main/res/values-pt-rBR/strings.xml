@@ -197,8 +197,8 @@
     <string name="search_cut_short">Só as primeiras %1$d ocorrências são mostradas. Tente palavras mais longas.</string>
     <string name="note_edit">Alterar a nota</string>
     <string name="full_screen">Tela cheia</string>
-    <string name="bar_strength_above">Botões e caixa de ferramentas no topo: %1$d%%</string>
-    <string name="bar_strength_below">Barra inferior: %1$d%%</string>
+    <string name="bar_strength_above">Opacidade dos botões e da caixa de ferramentas no topo</string>
+    <string name="bar_strength_below">Opacidade da barra inferior</string>
     <string name="turn_flip">Como um livro</string>
     <string name="turn_slide">Deslizar</string>
     <string name="turn_fade">Esmaecer</string>
@@ -298,11 +298,16 @@
     <string name="places_tool_box">Caixa de ferramentas</string>
     <string name="places_list">Painel de lista</string>
     <string name="places_settings">Painel de configurações</string>
-    <string name="places_size">Tamanho: %1$d</string>
+    <string name="places_width">Largura</string>
+    <string name="places_height">Altura</string>
     <string name="side_top">Em cima</string>
     <string name="side_bottom">Embaixo</string>
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
     <string name="settings_reset">Restaurar padrões</string>
+    <string name="settings_reset_tab">Redefinir esta aba</string>
     <string name="settings_changed">Alterado</string>
+    <string name="continue_title">Continuar lendo?</string>
+    <string name="continue_yes">Continuar</string>
+    <string name="continue_no">Não</string>
 </resources>

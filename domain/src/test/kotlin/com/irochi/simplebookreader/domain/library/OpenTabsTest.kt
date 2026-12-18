@@ -72,4 +72,28 @@ class OpenTabsTest {
         assertNull(tabs.library().closed(a.book).shown)
         assertEquals(tabs, tabs.closed(BookId("missing")))
     }
+
+    @Test
+    fun `the app starts at the library with the books open and the one being read offered`() {
+        val last = OpenTabs().opened(a).opened(b).opened(c).selected(b.book)
+
+        val start = last.atHome()
+
+        assertNull(start.tabs.shown, "the library is on screen")
+        assertEquals(listOf(a, b, c), start.tabs.tabs)
+        assertEquals(b, start.offered)
+        assertEquals(last, start.goneOn(), "going on with it shows the book as it was")
+    }
+
+    @Test
+    fun `where the library was on screen nothing is offered`() {
+        val last = OpenTabs().opened(a).opened(b).library()
+
+        val start = last.atHome()
+
+        assertEquals(last, start.tabs)
+        assertNull(start.offered)
+        assertEquals(last, start.goneOn())
+        assertNull(OpenTabs().atHome().offered)
+    }
 }

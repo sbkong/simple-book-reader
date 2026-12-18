@@ -207,7 +207,7 @@ private fun Choices(shown: Shown, modifier: Modifier) {
 private fun AsItComesRow(comes: AsItComes) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
         TextButton(comes.onReset, Modifier.testTag(BookTags.SETTINGS_RESET), enabled = comes.changed) {
-            Text(stringResource(R.string.settings_reset))
+            Text(stringResource(comes.label))
         }
     }
     HorizontalDivider()

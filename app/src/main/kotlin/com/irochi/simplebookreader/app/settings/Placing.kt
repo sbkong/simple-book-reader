@@ -70,10 +70,12 @@ private fun PanelChoices(placed: Placed, onPlace: (PanelPlace) -> Unit) {
     Heading(placed.name)
     SideRows(place.side, placed.comes.side) { onPlace(place.at(it)) }
     // The panel is seen growing and shrinking while the thumb is slid.
-    val sizes = Numbers(PanelPlace.SMALLEST..PanelPlace.LARGEST, SIZE_STEP, live = true)
+    val sizes = Numbers(PanelPlace.SMALLEST..PanelPlace.LARGEST, SIZE_STEP, live = true, comes = placed.comes.size)
     val sliding = Sliding(R.string.slider_size, BookTags.PLACE_SIZE + tag, through = sizes)
     val sized = Modifier.fillMaxWidth().markedIf(place.size != placed.comes.size)
-    Text(stringResource(R.string.places_size, place.size), sized.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+    // A panel standing at the left or the right is made wider or narrower; one along the top or the bottom, taller.
+    val named = if (place.side.upright) R.string.places_width else R.string.places_height
+    Text(stringResource(named), sized.padding(start = 16.dp, end = 16.dp, top = 4.dp))
     SizeSlider(place.size, sliding) { onPlace(place.sized(it)) }
 }
 

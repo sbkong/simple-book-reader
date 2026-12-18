@@ -35,6 +35,7 @@ import com.irochi.simplebookreader.app.common.ThemeRows
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.common.TurnRows
 import com.irochi.simplebookreader.app.common.habitOf
+import com.irochi.simplebookreader.app.reader.LayoutChoice
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.QuickRows
@@ -61,15 +62,15 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
             SettingsTab(R.string.settings_tab_turn, "turn", asItComes(turn)) { TurnRows { beside.turns++ } }
         },
         LocalPenChoice.current?.let { pen ->
-            val comes = AsItComes(pen.chosen != pen.comes, pen.onReset)
+            val comes = AsItComes(pen.chosen != pen.comes, onReset = pen.onReset)
             SettingsTab(R.string.settings_tab_pen, "pen", comes) { PenChoices() }
         },
         LocalLayoutChoice.current?.let { layout ->
-            val comes = AsItComes(layout.changed) { layout.choices.lookLike(layout.comes) }
+            val comes = asItComes(layout, ofABook = LocalBookBeingRead.current != null)
             SettingsTab(R.string.settings_tab_view, "view", comes) { LayoutChoices() }
         },
         LocalQuickChoice.current?.let { quick ->
-            val comes = AsItComes(quick.settings != QuickSettings(), quick.onReset)
+            val comes = AsItComes(quick.settings != QuickSettings(), onReset = quick.onReset)
             SettingsTab(R.string.reader_view_options, "quick", comes) { QuickChoices(quick) }
         },
         placing.takeIf { it.any }?.let {
@@ -96,6 +97,15 @@ private class LookOffered(val theme: ThemeChoice?, val screen: FullScreenChoice?
             screen?.onChoose?.invoke(false)
             bars?.onStrengths?.invoke(Strengths())
         }
+}
+
+/**
+ * A layout taken back to how it comes. That [ofABook] goes back to the one for all books, and is
+ * said to; the one for all books goes back to how the app had it, as the other tabs do.
+ */
+private fun asItComes(layout: LayoutChoice, ofABook: Boolean): AsItComes {
+    val named = if (ofABook) R.string.settings_reset else R.string.settings_reset_tab
+    return AsItComes(layout.changed, named) { layout.choices.lookLike(layout.comes) }
 }
 
 private fun asItComes(turn: TurnChoice) =

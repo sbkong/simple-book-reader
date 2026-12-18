@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.barStrength
+import com.irochi.simplebookreader.app.common.showingMoreToScroll
 
 /**
  * The tool box itself: a round-ended plate floating over the page, as the book's own buttons do,
@@ -54,15 +55,18 @@ internal fun Island(upright: Boolean, tools: @Composable () -> Unit) {
 /** The tools in a row, or in a column when the box stands [upright]. */
 @Composable
 private fun Strip(upright: Boolean, tools: @Composable () -> Unit) {
+    val scroll = rememberScrollState()
+    // Where the screen cuts the tools off, the cut end says that there are more.
+    val marked = Modifier.showingMoreToScroll(scroll, upright, MaterialTheme.colorScheme.surfaceContainerHigh)
     if (upright) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            marked.verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { tools() }
     } else {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            marked.horizontalScroll(scroll).padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { tools() }

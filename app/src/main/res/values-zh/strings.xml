@@ -189,8 +189,8 @@
     <string name="search_cut_short">仅显示前 %1$d 个结果。请尝试输入更长的词语。</string>
     <string name="note_edit">修改笔记</string>
     <string name="full_screen">全屏</string>
-    <string name="bar_strength_above">顶部按钮和工具箱不透明度：%1$d%%</string>
-    <string name="bar_strength_below">底部栏不透明度：%1$d%%</string>
+    <string name="bar_strength_above">顶部按钮和工具箱不透明度</string>
+    <string name="bar_strength_below">底部栏不透明度</string>
     <string name="turn_flip">仿真翻书</string>
     <string name="turn_slide">滑动</string>
     <string name="turn_fade">淡入淡出</string>
@@ -287,14 +287,19 @@
     <string name="view_for_book">仅应用于这本书。</string>
     <string name="view_for_default">新打开的书的默认设置。单独改过视图的书会记住自己的视图。</string>
     <string name="settings_tab_places">布局</string>
-    <string name="places_tool_box">工具箱位置</string>
-    <string name="places_list">列表位置</string>
-    <string name="places_settings">设置栏位置</string>
-    <string name="places_size">大小：%1$d</string>
+    <string name="places_tool_box">工具箱</string>
+    <string name="places_list">列表</string>
+    <string name="places_settings">设置栏</string>
+    <string name="places_width">宽度</string>
+    <string name="places_height">高度</string>
     <string name="side_top">上</string>
     <string name="side_bottom">下</string>
     <string name="side_left">左</string>
     <string name="side_right">右</string>
     <string name="settings_reset">恢复默认</string>
+    <string name="settings_reset_tab">重置此页</string>
     <string name="settings_changed">已更改</string>
+    <string name="continue_title">继续阅读吗？</string>
+    <string name="continue_yes">继续阅读</string>
+    <string name="continue_no">取消</string>
 </resources>

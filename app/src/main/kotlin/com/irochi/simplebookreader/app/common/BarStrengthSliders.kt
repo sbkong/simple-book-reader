@@ -36,11 +36,14 @@ internal fun BarStrengths() {
     }
 }
 
-/** One strength with its name and percent over a slider that sets it, and is seen setting it while it is slid. */
+/**
+ * One strength with its name over a slider that sets it, and is seen setting it while it is slid.
+ * The percent is on the slider's thumb, and the full strength it comes at is marked on its track.
+ */
 @Composable
 private fun StrengthSlider(@StringRes label: Int, tag: String, strength: BarStrength, onSet: (BarStrength) -> Unit) {
-    Text(stringResource(label, strength.percent), Modifier.fillMaxWidth().markedIf(strength != BarStrength.FULL))
-    val strengths = Numbers(BarStrength.FAINTEST..FULL, STEP, live = true)
+    Text(stringResource(label), Modifier.fillMaxWidth().markedIf(strength != BarStrength.FULL))
+    val strengths = Numbers(BarStrength.FAINTEST..FULL, STEP, live = true, comes = FULL)
     val sliding = Sliding(R.string.slider_strength, tag, through = strengths)
     SizeSlider(strength.percent, sliding) { onSet(BarStrength(it)) }
 }

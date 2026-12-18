@@ -174,6 +174,8 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
         }
         // Where the row comes and goes with the bars it floats over the book, which keeps its place.
         if (floating) row()
+        // The app starts at the library; the book that was being read is one answer away.
+        ContinueAsked(open.offered, open::goOn, open::stay)
     }
 }
 

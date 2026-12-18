@@ -36,6 +36,7 @@ import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PlacesChoice
 import com.irochi.simplebookreader.app.common.Standing
+import com.irochi.simplebookreader.app.common.MoreLook
 import com.irochi.simplebookreader.app.common.moreAt
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
 import com.irochi.simplebookreader.app.reader.ReaderScreen
@@ -198,13 +199,31 @@ class PanelPlacedTest {
         assertEquals("at the beginning", true to false, darkAtTheEnds(markedAt(end = false)))
     }
 
-    /** A white row 200 by 48 with the mark of more drawn at one end of it. */
-    private fun markedAt(end: Boolean): Bitmap {
-        val picture = Bitmap.createBitmap(ROW_WIDE, ROW_TALL, Bitmap.Config.ARGB_8888)
+    @Test
+    fun aColumnIsMarkedAtItsTopAndItsBottomInTheSameWay() {
+        fun upright(end: Boolean) = markedAt(end, upright = true)
+
+        assertEquals("at the bottom", false to true, darkAtTheEnds(turned(upright(end = true))))
+        assertEquals("at the top", true to false, darkAtTheEnds(turned(upright(end = false))))
+        assertEquals("48 across and 200 down", ROW_TALL to ROW_WIDE, upright(true).width to upright(true).height)
+    }
+
+    /** A picture laid on its side, so that what ran down it runs along it. */
+    private fun turned(picture: Bitmap): Bitmap {
+        val lying = Bitmap.createBitmap(picture.height, picture.width, Bitmap.Config.ARGB_8888)
+        for (x in 0 until picture.width) for (y in 0 until picture.height) lying.setPixel(y, x, picture.getPixel(x, y))
+        return lying
+    }
+
+    /** A white row 200 by 48, or a column 48 by 200, with the mark of more drawn at one end of it. */
+    private fun markedAt(end: Boolean, upright: Boolean = false): Bitmap {
+        val wide = if (upright) ROW_TALL else ROW_WIDE
+        val tall = if (upright) ROW_WIDE else ROW_TALL
+        val picture = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888)
         picture.eraseColor(android.graphics.Color.WHITE)
-        val size = Size(ROW_WIDE.toFloat(), ROW_TALL.toFloat())
+        val size = Size(wide.toFloat(), tall.toFloat())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture.asImageBitmap()), size) {
-            moreAt(end, ground = Color.White, mark = Color.Black)
+            moreAt(end, MoreLook(ground = Color.White, mark = Color.Black, upright = upright))
         }
         return picture
     }

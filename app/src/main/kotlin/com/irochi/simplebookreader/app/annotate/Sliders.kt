@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.Nib
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -69,16 +70,23 @@ internal class Sliding(
 
 /**
  * The numbers a slider runs through: from the least of [range] to the most, a sign at either end
- * taking it one [step]. A [live] one tells every move of its thumb at once.
+ * taking it one [step]. A [live] one tells every move of its thumb at once. Where the slider
+ * [comes] at one of them, that place is marked on its track, and a thumb slid close settles there.
  */
-internal class Numbers(val range: IntRange = Nib.SIZES, val step: Int = 1, val live: Boolean = false)
+internal class Numbers(
+    val range: IntRange = Nib.SIZES,
+    val step: Int = 1,
+    val live: Boolean = false,
+    val comes: Int? = null,
+)
 
 /**
  * The app's one slider: a number set by sliding, or a step at a time with the signs at its ends.
  * The number rides on the thumb, and the thumb is taken hold of anywhere along a band well wider
  * than it looks. A pen's size or strength is told to [onChange] once the finger lets go, or at
  * each step, so that one change of setting is made of one slide; a [Sliding.live] slider, as the
- * settings have, tells every move, so that what it sets is seen following the finger.
+ * settings have, tells every move, so that what it sets is seen following the finger. The finger
+ * on it is the slider's alone: nothing the slider lies in scrolls with it.
  */
 @Composable
 internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
@@ -139,7 +147,8 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
     // The band a finger takes hold of is wider than the thumb, which rides along its middle.
     val middle = (((if (sliding.upright) room.width else room.height) - thumb) / 2).roundToInt()
     val inBand = if (sliding.upright) IntOffset(middle, 0) else IntOffset(0, middle)
-    val now by rememberUpdatedState(run to slide)
+    val comes = sliding.through.comes
+    val now by rememberUpdatedState(Slid(run, slide, comes))
     val name = stringResource(sliding.name)
     val look = panelLook()
     Box(
@@ -148,9 +157,13 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    now.second.onMove(now.first.valueAt(down.position))
-                    drag(down.id) { now.second.onMove(now.first.valueAt(it.position)) }
-                    now.second.onLetGo()
+                    down.consume()
+                    now.moveTo(down.position)
+                    drag(down.id) {
+                        it.consume()
+                        now.moveTo(it.position)
+                    }
+                    now.slide.onLetGo()
                 }
             }
             .testTag(sliding.tag)
@@ -163,6 +176,7 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
             },
     ) {
         Canvas(Modifier.matchParentSize()) { drawTrack(TrackLook(look, sliding.tint, sliding.upright)) }
+        if (comes != null && comes != slide.shown) WhereItComes(comes, sliding.tag) { run.placeOf(comes) + inBand }
         Thumb(slide.shown, sliding.tint) { run.placeOf(slide.shown) + inBand }
     }
 }
@@ -182,6 +196,30 @@ private fun Thumb(value: Int, tint: Color?, place: () -> IntOffset) {
             .border(0.5.dp, look.faint, CircleShape),
         contentAlignment = Alignment.Center,
     ) { Text(value.toString(), color = written, fontSize = 12.sp) }
+}
+
+/** The thumb being slid: its run, what the slide does, and the number the slider comes at, if any. */
+private class Slid(val run: Run, val slide: Slide, val comes: Int?) {
+    /** The thumb goes to [spot], or settles where the slider comes when that is close by. */
+    fun moveTo(spot: Offset) = slide.onMove(run.settled(run.valueAt(spot), comes))
+}
+
+/**
+ * The mark of where the slider comes: a faint round the size of the thumb with that number in
+ * it, lying on the track where the thumb would stand. The thumb hides it when it is there.
+ */
+@Composable
+private fun WhereItComes(value: Int, tag: String, place: () -> IntOffset) {
+    val look = panelLook()
+    Box(
+        Modifier
+            .offset { place() }
+            .size(THUMB.dp)
+            .background(look.knob.copy(alpha = GHOST), CircleShape)
+            .border(1.dp, look.ink.copy(alpha = GHOST), CircleShape)
+            .testTag(tag + COMES),
+        contentAlignment = Alignment.Center,
+    ) { Text(value.toString(), color = look.ink.copy(alpha = GHOST_INK), fontSize = 12.sp) }
 }
 
 /**
@@ -207,6 +245,15 @@ internal class Run(
         return (first + share * (last - first)).roundToInt()
     }
 
+    /**
+     * [value], or the number the slider comes [on] when the thumb would stand within a quarter
+     * of itself from there: a finger cannot be asked to find one number among hundreds.
+     */
+    fun settled(value: Int, on: Int?): Int {
+        val apart = on?.let { abs(value - it) / (last - first) * free } ?: return value
+        return if (apart <= thumb / NEAR) on else value
+    }
+
     /** Where the thumb's corner is when it shows [value]. */
     fun placeOf(value: Int): IntOffset {
         val along = ((value - first) / (last - first) * free).roundToInt()
@@ -219,6 +266,7 @@ internal fun stepped(value: Int, by: Int, within: IntRange = Nib.SIZES): Int = (
 
 internal const val LESS = "-less"
 internal const val MORE = "-more"
+internal const val COMES = "-comes"
 internal const val THUMB = 29
 
 /** How wide the band is that a finger takes hold of the thumb in. */
@@ -229,4 +277,7 @@ private const val SIDE = 14
 private const val LYING_ROW = 52
 private const val UPRIGHT = 130
 private const val BRIGHT = 0.6f
+private const val GHOST = 0.35f
+private const val GHOST_INK = 0.55f
+private const val NEAR = 4
 private const val DARK_INK = 0xFF252525
