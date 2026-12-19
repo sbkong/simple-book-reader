@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.irochi.simplebookreader.app.PenKeptFromGoingBack
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.annotate.LocalPanelsOfTheTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.LineIcons
@@ -200,6 +201,12 @@ private class Parts(
  */
 @Composable
 private fun Choices(shown: Shown, modifier: Modifier) {
+    // What is slid here is of the theme's colours, as the rest of the choices are.
+    CompositionLocalProvider(LocalPanelsOfTheTheme provides true) { ChoicesOf(shown, modifier) }
+}
+
+@Composable
+private fun ChoicesOf(shown: Shown, modifier: Modifier) {
     val scoped = shown.chosen.scoped
     Column(modifier.testTag(BookTags.SETTINGS_CHOICES)) {
         Row(Modifier.height(TITLE.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

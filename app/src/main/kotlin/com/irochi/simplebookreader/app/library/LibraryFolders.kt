@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.ThemeMenu
+import com.irochi.simplebookreader.app.sample.SampleButton
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.Folder
@@ -167,6 +168,7 @@ private fun LibraryBar(arrange: Arrange) {
     TopAppBar(
         title = { Text(stringResource(R.string.library_title)) },
         actions = {
+            SampleButton()
             ArrangeButtons(arrange)
             ThemeMenu()
         },
