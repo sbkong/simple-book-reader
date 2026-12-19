@@ -4,15 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -35,17 +26,18 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.irochi.simplebookreader.app.common.LineIcons
-import com.irochi.simplebookreader.app.common.LocalFloatTop
-import com.irochi.simplebookreader.app.common.floatShadow
-import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.ModeIcon
+import com.irochi.simplebookreader.app.reader.HandBesideThePen
+import com.irochi.simplebookreader.app.reader.Lifted
+import com.irochi.simplebookreader.app.reader.PenOnPage
+import com.irochi.simplebookreader.app.reader.ReaderGestureHandler
+import com.irochi.simplebookreader.app.reader.Touch
+import com.irochi.simplebookreader.app.reader.taken
 import com.irochi.simplebookreader.domain.annotation.DrawnOnScreen
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.delay
 
@@ -57,40 +49,10 @@ internal class InkHand(
 )
 
 /**
- * The tools for drawing on an EPUB's pages, along the top of them: pen, highlighter and eraser,
- * taking back the last line, turning the page, and being done.
- */
-@Composable
-internal fun BoxScope.InkBar(state: InkState, ink: EpubInkViewModel, hand: InkHand) {
-    val round = MaterialTheme.shapes.large
-    // Beside the book's own buttons, which begin under the row of open books where that floats over the book.
-    val place = Modifier.align(Alignment.TopCenter).padding(top = LocalFloatTop.current + 8.dp)
-    Surface(place.floatShadow(round).testTag(EpubTags.INK_BAR), round, tonalElevation = 3.dp) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TOOLS.forEach { (tool, label) ->
-                val chip = Modifier.padding(horizontal = 4.dp).testTag(EpubTags.inkTool(tool))
-                FilterChip(state.tool == tool, { ink.pick(tool) }, { Text(stringResource(label)) }, chip)
-            }
-            TextButton(ink::undo, Modifier.testTag(EpubTags.INK_UNDO), enabled = state.undoable > 0) {
-                Text(stringResource(R.string.epub_ink_undo))
-            }
-            IconButton({ hand.onTurn(Side.LEFT) }) {
-                Icon(LineIcons.Back, stringResource(R.string.epub_ink_turn_left))
-            }
-            IconButton({ hand.onTurn(Side.RIGHT) }) {
-                Icon(LineIcons.Forward, stringResource(R.string.epub_ink_turn_right))
-            }
-            IconButton(ink::finish, Modifier.testTag(EpubTags.INK_DONE)) {
-                Icon(LineIcons.Check, stringResource(R.string.annotate_done))
-            }
-        }
-    }
-}
-
-/**
  * Lies over the pages while the reader draws on them and takes every touch: a pen or finger draws
  * a line with the pen or highlighter, or rubs lines out with the eraser. With "pen only" chosen a
- * finger does nothing. The line is shown under the pen until the page has drawn it itself.
+ * finger draws nothing and reads on instead, turning the pages as it does while reading. The line
+ * is shown under the pen until the page has drawn it itself.
  */
 @Composable
 internal fun BoxScope.InkOverlay(state: InkState, hand: InkHand) {
@@ -107,27 +69,32 @@ internal fun BoxScope.InkOverlay(state: InkState, hand: InkHand) {
         .matchParentSize()
         .testTag(EpubTags.INK_AREA)
         .onSizeChanged { size = it }
-        .pointerInput(Unit) { awaitEachGesture { live = follow({ drawing }) { live = it } } }
+        .pointerInput(Unit) {
+            val hands = Hands({ drawing }, HandBesideThePen())
+            awaitEachGesture { live = follow(hands) { live = it } }
+        }
     Canvas(area) { if (look != null) drawLine(live, look) }
 }
+
+/** What a touch on the overlay does just now, and what tells the hand resting by the pen from a finger that reads. */
+private class Hands(val drawing: () -> Drawing, val beside: HandBesideThePen)
 
 /**
  * Follows one touch from the moment it lands until every finger is up, telling [onLine] the line
  * so far as it grows, and gives back the line as it ended.
  */
-private suspend fun AwaitPointerEventScope.follow(
-    drawing: () -> Drawing,
-    onLine: (List<Offset>) -> Unit,
-): List<Offset> {
+private suspend fun AwaitPointerEventScope.follow(hands: Hands, onLine: (List<Offset>) -> Unit): List<Offset> {
+    val drawing = hands.drawing
     val down = awaitFirstDown()
     val spots = mutableListOf(down.position)
-    if (!drawing().takes(down)) return swallowed()
+    if (!drawing().takes(down)) return readOn(down, hands)
     // The pen has only touched so far: that is already a dot, or a spot rubbed.
     onLine(drawing().along(spots.toList()))
     do {
         val event = awaitPointerEvent()
         val moved = event.changes.first()
         moved.consume()
+        hands.beside.seen(moved.type)
         if (moved.pressed) spots += moved.position
         onLine(drawing().along(spots.toList()))
     } while (event.changes.any { it.pressed })
@@ -135,13 +102,34 @@ private suspend fun AwaitPointerEventScope.follow(
     return drawing().along(spots.toList())
 }
 
-/** A touch that draws nothing is still taken, so that it does not reach the pages under the area. */
-private suspend fun AwaitPointerEventScope.swallowed(): List<Offset> {
+/**
+ * A finger that draws nothing, because only the pen does, reads on as it does on a page being
+ * read while the pen writes: a quick swipe or a quick tap at a side turns the pages. The hand
+ * resting beside the pen turns nothing: that is a finger come down while the pen was just here,
+ * or one that stays. Every such touch is taken, so that none reaches the pages under the area.
+ */
+private suspend fun AwaitPointerEventScope.readOn(down: PointerInputChange, hands: Hands): List<Offset> {
+    val rests = hands.beside.keepsOff(down.type, PenOnPage.WRITES)
+    val touch = Touch(viewConfiguration.touchSlop)
     do {
         val event = awaitPointerEvent()
+        hands.beside.seen(event.changes.first().type)
+        val _ = touch.follow(event)
         event.changes.forEach { it.consume() }
     } while (event.changes.any { it.pressed })
+    val lasted = currentEvent.changes.first().uptimeMillis - down.uptimeMillis
+    val taken = rests || taken(down, lasted, PenOnPage.WRITES)
+    touch.report(Lifted(down.position, size, swipesTurnPages = true, taken), Turns { hands.drawing().turn(it) })
     return emptyList()
+}
+
+/** Of everything a finger can ask of pages, an EPUB being drawn on answers one thing: a turn. */
+private class Turns(private val onTurn: (Side) -> Unit) : ReaderGestureHandler {
+    override fun transform(pinch: Pinch) = Unit
+
+    override fun turnToward(side: Side) = onTurn(side)
+
+    override fun pageIsWiderThanScreen() = false
 }
 
 /** The line under the pen: through its spots, or a dot where there is only one. */
@@ -162,6 +150,9 @@ private class Drawing(private val look: LineLook?, private val penOnly: Boolean,
     /** A finger draws only when a pen is not asked for. */
     fun takes(down: PointerInputChange): Boolean = !penOnly || down.type == PointerType.Stylus
 
+    /** A finger that reads turned the pages toward [side]. */
+    fun turn(side: Side) = hand.onTurn(side)
+
     /** The line to show under the pen so far; the eraser shows none and rubs where it is. */
     fun along(spots: List<Offset>): List<Offset> {
         if (look != null) return spots
@@ -178,12 +169,6 @@ private class Drawing(private val look: LineLook?, private val penOnly: Boolean,
 /** A page is as wide as the pages' area, or half of it where two columns stand side by side. */
 internal fun pageWidthOf(area: IntSize): Float =
     if (area.width > area.height) area.width / 2f else area.width.toFloat()
-
-private val TOOLS = listOf(
-    InkTool.PEN to R.string.tool_pen,
-    InkTool.MARKER to R.string.tool_highlighter,
-    InkTool.ERASER to R.string.tool_eraser,
-)
 
 private const val LINGER_MILLIS = 700L
 private const val DOT = 0.5f

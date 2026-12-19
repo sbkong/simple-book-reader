@@ -5,14 +5,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.AnnotateTags
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalFloatTop
 import com.irochi.simplebookreader.app.epub.EpubInkViewModel
@@ -83,9 +89,10 @@ class EpubInkScreenTest {
         val bar = compose.onNodeWithTag(EpubTags.INK_BAR).fetchSemanticsNode().boundsInRoot
         val under = with(compose.density) { ROW_OF_OPEN_BOOKS.dp.toPx() }
         assertTrue("the tools begin at ${bar.top}, the row ends at $under", bar.top >= under)
-        // Beside the book's own buttons, as they are where no row floats.
+        // In a row with the plates of the book's own buttons, and as tall as they are.
         val buttons = compose.onNodeWithTag(BookTags.TOP_BAR).fetchSemanticsNode().boundsInRoot
-        assertTrue(bar.top >= buttons.top && bar.top < buttons.bottom)
+        val plate = compose.onNodeWithTag(AnnotateTags.TOOL_BOX).fetchSemanticsNode().boundsInRoot
+        assertEquals(buttons.top to buttons.bottom, plate.top to plate.bottom)
     }
 
     private fun area() = compose.onNodeWithTag(EpubTags.INK_AREA)
@@ -151,15 +158,83 @@ class EpubInkScreenTest {
         assertTrue(session.ink.shown.isEmpty())
     }
 
-    @Test
-    fun withOnlyThePenAskedForAFingerDrawsNothing() {
+    private fun drawingWithOnlyThePen() {
         runBlocking { pens.save(pens.kept.value.copy(penOnly = true)) }
         show()
         compose.onNodeWithTag(EpubTags.INK).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun withOnlyThePenAskedForAFingerDrawsNothing() {
+        drawingWithOnlyThePen()
 
         drawAcross()
 
         assertTrue(inks.kept(book.id).isEmpty())
+    }
+
+    @Test
+    fun withOnlyThePenAskedForAFingerReadsOnAndASwipeTurnsThePages() {
+        drawingWithOnlyThePen()
+
+        area().performTouchInput { swipe(Offset(600f, 400f), Offset(300f, 410f), durationMillis = 150) }
+        area().performTouchInput { swipe(Offset(300f, 400f), Offset(600f, 390f), durationMillis = 150) }
+        compose.waitForIdle()
+
+        assertEquals("pulling the pages to the left brings in what lies to the right", Side.RIGHT, session.turned[0])
+        assertEquals(listOf(Side.RIGHT, Side.LEFT), session.turned)
+        assertTrue("and nothing is drawn", inks.kept(book.id).isEmpty())
+    }
+
+    @Test
+    fun withOnlyThePenAskedForAQuickTapAtASideTurnsThePagesAndOneInTheMiddleDoesNot() {
+        drawingWithOnlyThePen()
+
+        area().performTouchInput { click(Offset(width - 20f, 400f)) }
+        area().performTouchInput { click(Offset(20f, 400f)) }
+        area().performTouchInput { click(center) }
+        compose.waitForIdle()
+
+        assertEquals(listOf(Side.RIGHT, Side.LEFT), session.turned)
+    }
+
+    @Test
+    fun aHandThatRestsOnThePagesTurnsNothing() {
+        drawingWithOnlyThePen()
+
+        area().performTouchInput { longClick(Offset(width - 20f, 400f), durationMillis = 900) }
+        area().performTouchInput { swipe(Offset(600f, 400f), Offset(300f, 410f), durationMillis = 900) }
+        compose.waitForIdle()
+
+        assertTrue(session.turned.isEmpty())
+    }
+
+    @Test
+    fun whereAFingerDrawsItsSwipeIsALineAndTurnsNothing() {
+        show()
+        compose.onNodeWithTag(EpubTags.INK).performClick()
+        compose.waitForIdle()
+
+        area().performTouchInput { swipe(Offset(600f, 400f), Offset(300f, 410f), durationMillis = 150) }
+        compose.waitForIdle()
+
+        assertTrue(session.turned.isEmpty())
+        assertEquals(1, inks.kept(book.id).size)
+    }
+
+    @Test
+    fun theToolsAreThePlateAndThePicturesABookWithPagesHasAndTheOneInHandIsMarked() {
+        show()
+        compose.onNodeWithTag(EpubTags.INK).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertIsDisplayed()
+        compose.onNodeWithTag(EpubTags.inkTool(InkTool.PEN)).assertIsSelected()
+        compose.onNodeWithTag(EpubTags.inkTool(InkTool.MARKER)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(EpubTags.inkTool(InkTool.MARKER)).assertIsSelected()
+        compose.onNodeWithTag(EpubTags.inkTool(InkTool.PEN)).assertIsNotSelected()
     }
 
     @Test
