@@ -429,7 +429,8 @@ private fun Panel(
                 AnnotationList(AnnotationListing(inFile, drawn, desk::erase, desk::discard)) { picked ->
                     goTo(picked.page)
                     // A stroke is one thing: where it runs on over the next page, it is shown there too.
-                    pointed?.at(picked.pointedOutAmong(inFile.map { it.annotation } + drawn))
+                    val ofFile = inFile.map { it.annotation }
+                    pointed?.at(picked.pointedOutAmong(ofFile + drawn), ofFile = picked in ofFile)
                 }
             },
         ),
