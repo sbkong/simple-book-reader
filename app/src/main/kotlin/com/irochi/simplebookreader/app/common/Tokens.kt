@@ -18,7 +18,7 @@ object Tokens {
     const val LINE_GAP = 4
 
     /** How wide and how tall the switch at the end of a row is: small beside the words it goes with. */
-    const val SWITCH_WIDE = 39
+    const val SWITCH_WIDE = 40
     const val SWITCH_TALL = 24
 
     /** The rounding of a row's ground, and of other small things. */
