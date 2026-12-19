@@ -1,7 +1,9 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -31,9 +33,36 @@ internal class PanelLook(
     val knob: Color get() = if (panel.luminance() > HALF) Color.White else ink
 }
 
-/** The look for the theme in use: dark when the page around the tools is dark. */
+/**
+ * Whether the panels take their colours from the app's theme, as everything else does, instead
+ * of having the two looks of their own: tried in the sample of the app's look, before it is so
+ * everywhere.
+ */
+val LocalPanelsOfTheTheme = staticCompositionLocalOf { false }
+
+/**
+ * The look for the theme in use: dark when the page around the tools is dark, or made of the
+ * theme's own colours where the panels are of the theme.
+ */
 @Composable
-internal fun panelLook(): PanelLook = if (MaterialTheme.colorScheme.background.luminance() < HALF) NIGHT else DAY
+internal fun panelLook(): PanelLook {
+    val colours = MaterialTheme.colorScheme
+    return when {
+        LocalPanelsOfTheTheme.current -> ofTheTheme(colours)
+        colours.background.luminance() < HALF -> NIGHT
+        else -> DAY
+    }
+}
+
+/** A panel made of the theme's colours: its ground, its ink, and its one colour for what is on. */
+private fun ofTheTheme(colours: ColorScheme) = PanelLook(
+    panel = colours.surfaceContainerHigh,
+    ink = colours.onSurface,
+    track = colours.surfaceVariant,
+    faint = colours.outlineVariant,
+    on = colours.primary,
+    off = colours.outline,
+)
 
 private val DAY = PanelLook(
     panel = Color(DAY_PANEL),

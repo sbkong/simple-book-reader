@@ -311,4 +311,12 @@
     <string name="continue_title">Continuar lendo?</string>
     <string name="continue_yes">Continuar</string>
     <string name="continue_no">Não</string>
+    <string name="row_default">Padrão</string>
+    <string name="row_default_on">Padrão: ligado</string>
+    <string name="row_default_off">Padrão: desligado</string>
+    <string name="sample_open">Amostra de aparência</string>
+    <string name="sample_as_is">Como está</string>
+    <string name="sample_to_be">Proposta</string>
+    <string name="sample_rows">Linhas das configurações</string>
+    <string name="sample_window">Janela de ferramenta</string>
 </resources>
