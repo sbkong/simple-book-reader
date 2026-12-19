@@ -30,9 +30,7 @@ internal fun WithPenChoice(pens: PenSettings, content: @Composable () -> Unit) {
 
 /** What the settings choose of the pens as they stand [now], each choice kept at once. */
 private class ChosenOfPens(now: Pens, keep: (Pens) -> Unit) {
-    val ways = PenChoice(now.habits(), AS_THEY_COME.habits(), { keep(now.asItComes()) }) { habit, taken ->
-        keep(now.with(habit, taken))
-    }
+    val ways = PenChoice(now.habits(), AS_THEY_COME.habits()) { habit, taken -> keep(now.with(habit, taken)) }
     val box = BoxSideChoice(now.more.side, AS_THEY_COME.more.side) { side ->
         keep(now.copy(more = now.more.copy(side = side)))
     }
@@ -56,11 +54,6 @@ private fun Offered(offer: Offer, content: @Composable () -> Unit) {
 
 /** The pens before the reader has set anything. */
 private val AS_THEY_COME = Pens()
-
-/** These pens with the ways of the pen as they come; whatever else was set stays. */
-private fun Pens.asItComes(): Pens = PenHabit.entries.fold(this) { pens, habit ->
-    pens.with(habit, habit in AS_THEY_COME.habits())
-}
 
 /** The ways of the pen that are chosen in these settings. */
 internal fun Pens.habits(): Set<PenHabit> = PenHabit.entries.filter { has(it) }.toSet()

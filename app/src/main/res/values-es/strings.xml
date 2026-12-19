@@ -304,8 +304,7 @@
     <string name="side_bottom">Abajo</string>
     <string name="side_left">Izquierda</string>
     <string name="side_right">Derecha</string>
-    <string name="settings_reset">Restablecer valores</string>
-    <string name="settings_reset_tab">Restablecer esta pestaña</string>
+    <string name="settings_reset">Restablecer</string>
     <string name="settings_changed">Cambiado</string>
     <string name="continue_title">¿Seguir leyendo?</string>
     <string name="continue_yes">Seguir leyendo</string>

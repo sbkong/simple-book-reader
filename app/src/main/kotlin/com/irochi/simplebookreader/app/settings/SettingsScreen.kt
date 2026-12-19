@@ -194,20 +194,23 @@ private fun Choices(shown: Shown, modifier: Modifier) {
         }
         tabbed.shown.asItComes?.let { AsItComesRow(it) }
         val scrolled = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
-        // What is not as it comes is marked here, so that the reader sees what they changed.
-        CompositionLocalProvider(LocalMarkingChanged provides true) { Column(scrolled, content = tabbed.shown.choices) }
+        // Where the choices are a book's own, what is not as books come is marked, so that the reader sees it.
+        val marking = tabbed.shown.asItComes != null
+        CompositionLocalProvider(LocalMarkingChanged provides marking) {
+            Column(scrolled, content = tabbed.shown.choices)
+        }
     }
 }
 
 /**
- * Under the tabs and apart from the choices: what has everything under the tab as it comes
- * again. It can be touched only while something there was changed.
+ * Under the tabs and apart from the choices, where those are a book's own: what has everything
+ * under the tab as books come again. It can be touched only while something there was changed.
  */
 @Composable
 private fun AsItComesRow(comes: AsItComes) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
         TextButton(comes.onReset, Modifier.testTag(BookTags.SETTINGS_RESET), enabled = comes.changed) {
-            Text(stringResource(comes.label))
+            Text(stringResource(R.string.settings_reset))
         }
     }
     HorizontalDivider()

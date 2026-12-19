@@ -64,7 +64,6 @@ import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -406,28 +405,6 @@ class SettingsScreenTest {
         compose.onNodeWithTag(list + COMES).assertExists()
     }
 
-    @Test
-    fun takingATabBackIsCalledByWhatItGoesBackTo() {
-        showAll(forAllBooks = true)
-        fun says(label: Int) = reset().assertTextEquals(text(label))
-
-        // Where no book is read the settings are what books come with: a tab goes back to how the app had it.
-        says(R.string.settings_reset_tab)
-        tab("view")
-        says(R.string.settings_reset_tab)
-    }
-
-    @Test
-    fun aBooksOwnLayoutGoesBackToTheOneForAllBooksAndIsCalledSo() {
-        showAll(fromABook = true)
-
-        reset().assertTextEquals(text(R.string.settings_reset_tab))
-        tab("view")
-        reset().assertTextEquals(text(R.string.settings_reset))
-        tab("pen")
-        reset().assertTextEquals(text(R.string.settings_reset_tab))
-    }
-
     /** The choices marked as not being as they come, by what they are called. */
     private fun marked(): List<String> {
         val said = text(R.string.settings_changed)
@@ -440,70 +417,59 @@ class SettingsScreenTest {
     private fun reset() = compose.onNodeWithTag(BookTags.SETTINGS_RESET)
 
     @Test
-    fun whatIsNotAsItComesIsMarkedAndTheTabIsHadAsItComesAgainAllAtOnce() {
-        showAll()
-        assertEquals("the test begins with a look of its own", listOf(text(R.string.theme_light)), marked())
-        reset().assertIsEnabled()
+    fun whereNoBookIsReadWhatIsChosenIsWhatBooksComeWithSoNothingIsTakenBackAndNothingIsMarked() {
+        showAll(forAllBooks = true)
 
+        // The test begins with a look and a turn that the app does not come with, and chooses more.
         choose(R.string.theme_dark)
         choose(R.string.full_screen)
-        assertEquals(listOf(text(R.string.theme_dark), text(R.string.full_screen)), marked())
-        reset().assertIsEnabled()
-
-        reset().performClick()
-        compose.waitForIdle()
-        assertEquals(ReaderTheme.SYSTEM, theme)
-        assertEquals(false, fullScreen)
-        assertEquals(emptyList<String>(), marked())
-        reset().assertIsNotEnabled()
-    }
-
-    @Test
-    fun theWaysOfThePenAndThePageTurnAreHadAsTheyComeAgainEachUnderItsOwnTab() {
-        showAll()
-        tab("turn")
-        assertEquals("the test begins with a turn of its own", listOf(text(R.string.turn_slide)), marked())
-        reset().performClick()
-        compose.waitForIdle()
-        assertEquals(TurnEffect.DEFAULT, effect)
-        assertEquals(emptyList<String>(), marked())
-
+        ALL_BUT_ABOUT.forEach { name ->
+            tab(name)
+            reset().assertDoesNotExist()
+            assertEquals("under $name", emptyList<String>(), marked())
+        }
+        tab("view")
+        choose(R.string.view_continuous)
         tab("pen")
-        reset().assertIsNotEnabled()
-        choose(R.string.annotate_pen_only)
-        choose(R.string.annotate_pen_starts)
         choose(R.string.pen_kept)
-        assertEquals(3, marked().size)
-        reset().performClick()
-        compose.waitForIdle()
-        assertEquals("all four ways as the pen comes, in one change", Pens(), pens.kept.value)
         assertEquals(emptyList<String>(), marked())
+        reset().assertDoesNotExist()
     }
 
     @Test
-    fun aBooksLayoutIsHadAsBooksComeAgainAndTheMenuOfQuickSettingsAsItComes() {
+    fun aBooksOwnLayoutIsMarkedWhereItIsNotAsBooksComeAndIsHadSoAgainAllAtOnce() {
         showAll(fromABook = true)
         tab("view")
+        reset().assertTextEquals(text(R.string.settings_reset))
         reset().assertIsNotEnabled()
         choose(R.string.view_continuous)
         choose(R.string.view_crop_margins)
         choose(R.string.view_fit_width)
         val changed = listOf(R.string.view_continuous, R.string.view_crop_margins, R.string.view_fit_width).map(::text)
         assertEquals(changed, marked())
+        reset().assertIsEnabled()
 
         reset().performClick()
         compose.waitForIdle()
-        assertEquals("as the book came", CAME, layout)
+        assertEquals("as books come", CAME, layout)
         assertEquals(emptyList<String>(), marked())
+        reset().assertIsNotEnabled()
+    }
 
+    @Test
+    fun openedFromABookWhatIsNotTheBooksOwnIsNeitherTakenBackNorMarked() {
+        showAll(fromABook = true)
+
+        ALL_BUT_ABOUT.filter { it != "view" }.forEach { name ->
+            tab(name)
+            reset().assertDoesNotExist()
+            assertEquals("under $name", emptyList<String>(), marked())
+        }
         tab("quick")
         choose(R.string.quick_theme)
-        choose(R.string.quick_fit)
-        val inAndOut = listOf(text(R.string.quick_fit), text(R.string.quick_theme))
-        assertEquals("one taken out, one put in", inAndOut, marked())
-        reset().performClick()
-        compose.waitForIdle()
-        assertEquals(QuickSettings(), quick)
+        tab("pen")
+        choose(R.string.pen_kept)
+        assertEquals("these are every book's, and changing them here changes what books come with", 0, marked().size)
     }
 
     @Test
@@ -521,12 +487,7 @@ class SettingsScreenTest {
         val list = compose.onNodeWithTag(BookTags.PANEL_PINNED).fetchSemanticsNode().boundsInRoot
         val book = compose.onNodeWithTag(BookTags.SETTINGS_SAMPLE).fetchSemanticsNode().boundsInRoot
         assertEquals("the list is seen going to the side chosen", book.right, list.right)
-        assertEquals(listOf(text(R.string.side_right)), marked())
-
-        reset().performClick()
-        compose.waitForIdle()
-        assertEquals(PanelPlaces(), places.kept.value)
-        assertEquals(emptyList<String>(), marked())
+        assertEquals(PanelPlace(BoxSide.RIGHT, 360), places.kept.value.list)
 
         tab("look")
         assertFalse("put away again as they were", out(BookTags.PANEL_PINNED) || out(AnnotateTags.TOOL_BOX))
@@ -692,5 +653,8 @@ class SettingsScreenTest {
         const val MOSTLY = 4000
         const val WAIT_MILLIS = 5_000L
         const val MOST_TURNS = 20
+
+        /** Every tab with something to choose under it. */
+        val ALL_BUT_ABOUT = listOf("look", "turn", "pen", "view", "quick", "places")
     }
 }

@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.Nib
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -70,15 +69,26 @@ internal class Sliding(
 
 /**
  * The numbers a slider runs through: from the least of [range] to the most, a sign at either end
- * taking it one [step]. A [live] one tells every move of its thumb at once. Where the slider
- * [comes] at one of them, that place is marked on its track, and a thumb slid close settles there.
+ * taking it to the next [step]. A [live] one tells every move of its thumb at once. Where the
+ * slider [comes] at one of them, that place is marked on its track.
  */
 internal class Numbers(
     val range: IntRange = Nib.SIZES,
     val step: Int = 1,
     val live: Boolean = false,
     val comes: Int? = null,
-)
+) {
+    /**
+     * The number a sign takes [value] to: the next step [up] or down. The steps are counted from
+     * the least number, so a number slid to between two of them goes to the nearer one that way,
+     * and where the slider comes, which is a step, can always be reached.
+     */
+    fun next(value: Int, up: Boolean): Int {
+        val along = value - range.first
+        val steps = if (up) along / step + 1 else (along + step - 1) / step - 1
+        return (range.first + steps * step).coerceIn(range)
+    }
+}
 
 /**
  * The app's one slider: a number set by sliding, or a step at a time with the signs at its ends.
@@ -93,11 +103,12 @@ internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
     var held by remember(value) { mutableStateOf<Int?>(null) }
     val whenLetGo = Slide(held ?: value, { held = it }) { held?.let(onChange) }
     val slide = if (sliding.live) Slide(value, onChange) {} else whenLetGo
+    val steps = sliding.through
     val less = @Composable {
-        StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(sliding.stepped(value, -1)) }
+        StepSign(Glyph.MINUS, R.string.slider_less, sliding.tag + LESS) { onChange(steps.next(value, up = false)) }
     }
     val more = @Composable {
-        StepSign(Glyph.PLUS, R.string.slider_more, sliding.tag + MORE) { onChange(sliding.stepped(value, 1)) }
+        StepSign(Glyph.PLUS, R.string.slider_more, sliding.tag + MORE) { onChange(steps.next(value, up = true)) }
     }
     if (sliding.upright) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -116,9 +127,6 @@ internal fun SizeSlider(value: Int, sliding: Sliding, onChange: (Int) -> Unit) {
         }
     }
 }
-
-/** One step of this slider up or down from [value], never past either end. */
-private fun Sliding.stepped(value: Int, steps: Int): Int = stepped(value, steps * through.step, numbers)
 
 /** A slide under way: the number its thumb shows, and what moving the thumb and letting it go do. */
 private class Slide(val shown: Int, val onMove: (Int) -> Unit, val onLetGo: () -> Unit)
@@ -148,7 +156,7 @@ private fun Track(slide: Slide, sliding: Sliding, modifier: Modifier, onChange: 
     val middle = (((if (sliding.upright) room.width else room.height) - thumb) / 2).roundToInt()
     val inBand = if (sliding.upright) IntOffset(middle, 0) else IntOffset(0, middle)
     val comes = sliding.through.comes
-    val now by rememberUpdatedState(Slid(run, slide, comes))
+    val now by rememberUpdatedState(Slid(run, slide))
     val name = stringResource(sliding.name)
     val look = panelLook()
     Box(
@@ -198,10 +206,10 @@ private fun Thumb(value: Int, tint: Color?, place: () -> IntOffset) {
     ) { Text(value.toString(), color = written, fontSize = 12.sp) }
 }
 
-/** The thumb being slid: its run, what the slide does, and the number the slider comes at, if any. */
-private class Slid(val run: Run, val slide: Slide, val comes: Int?) {
-    /** The thumb goes to [spot], or settles where the slider comes when that is close by. */
-    fun moveTo(spot: Offset) = slide.onMove(run.settled(run.valueAt(spot), comes))
+/** The thumb being slid: its run, and what the slide does. */
+private class Slid(val run: Run, val slide: Slide) {
+    /** The thumb goes to [spot]: the number under the finger is the one set, wherever the slider comes. */
+    fun moveTo(spot: Offset) = slide.onMove(run.valueAt(spot))
 }
 
 /**
@@ -245,15 +253,6 @@ internal class Run(
         return (first + share * (last - first)).roundToInt()
     }
 
-    /**
-     * [value], or the number the slider comes [on] when the thumb would stand within a quarter
-     * of itself from there: a finger cannot be asked to find one number among hundreds.
-     */
-    fun settled(value: Int, on: Int?): Int {
-        val apart = on?.let { abs(value - it) / (last - first) * free } ?: return value
-        return if (apart <= thumb / NEAR) on else value
-    }
-
     /** Where the thumb's corner is when it shows [value]. */
     fun placeOf(value: Int): IntOffset {
         val along = ((value - first) / (last - first) * free).roundToInt()
@@ -279,5 +278,4 @@ private const val UPRIGHT = 130
 private const val BRIGHT = 0.6f
 private const val GHOST = 0.35f
 private const val GHOST_INK = 0.55f
-private const val NEAR = 4
 private const val DARK_INK = 0xFF252525

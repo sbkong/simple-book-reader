@@ -304,8 +304,7 @@
     <string name="side_bottom">Embaixo</string>
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
-    <string name="settings_reset">Restaurar padrões</string>
-    <string name="settings_reset_tab">Redefinir esta aba</string>
+    <string name="settings_reset">Redefinir</string>
     <string name="settings_changed">Alterado</string>
     <string name="continue_title">Continuar lendo?</string>
     <string name="continue_yes">Continuar</string>

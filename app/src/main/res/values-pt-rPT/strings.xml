@@ -304,8 +304,7 @@
     <string name="side_bottom">Em baixo</string>
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
-    <string name="settings_reset">Repor predefinições</string>
-    <string name="settings_reset_tab">Repor este separador</string>
+    <string name="settings_reset">Repor</string>
     <string name="settings_changed">Alterado</string>
     <string name="continue_title">Continuar a ler?</string>
     <string name="continue_yes">Continuar</string>
