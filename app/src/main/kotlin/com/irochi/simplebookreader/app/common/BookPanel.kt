@@ -95,13 +95,14 @@ fun BookmarkList(
     chapterOf: (Bookmark) -> String? = { null },
 ) {
     if (bookmarks.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.bookmarks_empty)) }
+        Box(Modifier.fillMaxWidth().padding(listEdge())) { Text(stringResource(R.string.bookmarks_empty)) }
         return
     }
+    val edge = listEdge()
     LazyColumn {
         items(bookmarks) { bookmark ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onPick(bookmark) }.padding(start = 28.dp, end = 12.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onPick(bookmark) }.padding(start = edge, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

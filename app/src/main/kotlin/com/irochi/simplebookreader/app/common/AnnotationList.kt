@@ -73,16 +73,17 @@ fun AnnotationList(listing: AnnotationListing, onPick: (PageAnnotation) -> Unit)
     var rewriting by remember { mutableStateOf<ListedAnnotation?>(null) }
     NoteRewriting(rewriting) { rewriting = null }
     if (lines.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.annotations_empty)) }
+        Box(Modifier.fillMaxWidth().padding(listEdge())) { Text(stringResource(R.string.annotations_empty)) }
         return
     }
+    val edge = listEdge()
     LazyColumn {
         items(lines) { line ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onPick(line.annotation) }
-                    .padding(start = 28.dp, end = 12.dp),
+                    .padding(start = edge, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(describe(line), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)

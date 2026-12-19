@@ -32,6 +32,12 @@ class Chosen(val ticked: Boolean, val changed: Boolean = false)
 /** A choice in a menu, ticked when it is the one chosen. */
 @Composable
 fun MenuChoice(label: String, chosen: Chosen, enabled: Boolean = true, onClick: () -> Unit) {
+    // As proposed a menu's choice is the row of the settings: the chosen one on a filled ground.
+    if (LocalProposedLook.current) {
+        return ChoiceGround(chosen.ticked, enabled = enabled, onClick = onClick) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,

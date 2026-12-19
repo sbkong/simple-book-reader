@@ -319,4 +319,6 @@
     <string name="sample_to_be">Proposta</string>
     <string name="sample_rows">Linhas das definições</string>
     <string name="sample_window">Janela de ferramenta</string>
+    <string name="sample_menu">Menu</string>
+    <string name="sample_whole_app">O aspeto escolhido aqui vale para toda a app, para experimentar cada ecrã.</string>
 </resources>

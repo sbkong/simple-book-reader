@@ -7,12 +7,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.irochi.simplebookreader.app.common.LocalProposedLook
 
 /**
  * The colours of the tool box and its panels: plain and nearly white by day, dark grey by night,
  * with one blue for whatever is switched on or chosen.
  */
-internal class PanelLook(
+internal open class PanelLook(
     /** What a panel is made of. */
     val panel: Color,
     /** What is written and drawn on it. */
@@ -27,7 +28,7 @@ internal class PanelLook(
     val off: Color,
 ) {
     /** The back of the tool in hand, and of a chosen button: a little stronger than a track. */
-    val chosen: Color get() = lerp(track, ink, STRONGER)
+    open val chosen: Color get() = lerp(track, ink, STRONGER)
 
     /** A thumb: white by day, and by night as light as what is written. */
     val knob: Color get() = if (panel.luminance() > HALF) Color.White else ink
@@ -48,21 +49,26 @@ val LocalPanelsOfTheTheme = staticCompositionLocalOf { false }
 internal fun panelLook(): PanelLook {
     val colours = MaterialTheme.colorScheme
     return when {
-        LocalPanelsOfTheTheme.current -> ofTheTheme(colours)
+        LocalPanelsOfTheTheme.current || LocalProposedLook.current -> ofTheTheme(colours)
         colours.background.luminance() < HALF -> NIGHT
         else -> DAY
     }
 }
 
-/** A panel made of the theme's colours: its ground, its ink, and its one colour for what is on. */
-private fun ofTheTheme(colours: ColorScheme) = PanelLook(
+/**
+ * A panel made of the theme's colours: its ground, its ink, and its one colour for what is on.
+ * What is chosen on it lies on the ground a chosen row lies on anywhere in the app.
+ */
+private fun ofTheTheme(colours: ColorScheme): PanelLook = object : PanelLook(
     panel = colours.surfaceContainerHigh,
     ink = colours.onSurface,
     track = colours.surfaceVariant,
     faint = colours.outlineVariant,
     on = colours.primary,
     off = colours.outline,
-)
+) {
+    override val chosen: Color get() = colours.secondaryContainer
+}
 
 private val DAY = PanelLook(
     panel = Color(DAY_PANEL),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,11 +23,16 @@ import com.irochi.simplebookreader.domain.reading.TocEntry
 @Composable
 fun <T : Any> ContentsList(entries: List<TocEntry<T>>, beingRead: Int?, onPick: (T) -> Unit) {
     if (entries.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.contents_empty)) }
+        Box(Modifier.fillMaxWidth().padding(listEdge())) { Text(stringResource(R.string.contents_empty)) }
         return
     }
+    val proposed = LocalProposedLook.current
     LazyColumn {
         itemsIndexed(entries) { position, entry ->
+            if (proposed) {
+                Chapter(entry, position == beingRead, onPick)
+                return@itemsIndexed
+            }
             NavigationDrawerItem(
                 label = {
                     Text(
@@ -40,6 +46,16 @@ fun <T : Any> ContentsList(entries: List<TocEntry<T>>, beingRead: Int?, onPick: 
                 modifier = Modifier.padding(start = (12 + INDENT_DP * entry.depth).dp, end = 12.dp),
             )
         }
+    }
+}
+
+/** A chapter as proposed: a row like any other that is chosen, the one being read on a filled ground. */
+@Composable
+private fun <T : Any> Chapter(entry: TocEntry<T>, beingRead: Boolean, onPick: (T) -> Unit) {
+    val indented = Modifier.padding(start = (INDENT_DP * entry.depth).dp)
+    ChoiceGround(beingRead, indented, onClick = { entry.target?.let(onPick) }) {
+        val named = entry.title.ifBlank { stringResource(R.string.contents_untitled) }
+        Text(named, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

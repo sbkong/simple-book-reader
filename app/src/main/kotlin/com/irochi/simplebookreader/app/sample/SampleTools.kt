@@ -1,31 +1,21 @@
 package com.irochi.simplebookreader.app.sample
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import com.irochi.simplebookreader.app.common.ContentsList
+import com.irochi.simplebookreader.app.common.MenuChoice
+import com.irochi.simplebookreader.domain.reading.TocEntry
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.BoxButton
@@ -36,84 +26,45 @@ import com.irochi.simplebookreader.app.annotate.Look
 import com.irochi.simplebookreader.app.annotate.PanelTitle
 import com.irochi.simplebookreader.app.annotate.SizeSlider
 import com.irochi.simplebookreader.app.annotate.Sliding
-import com.irochi.simplebookreader.app.annotate.ToolGlyph
 import com.irochi.simplebookreader.app.annotate.Way
 import com.irochi.simplebookreader.app.annotate.Ways
 import com.irochi.simplebookreader.app.annotate.panelLook
-import com.irochi.simplebookreader.app.common.ChoiceRow
-import com.irochi.simplebookreader.app.common.LineIcons
-import com.irochi.simplebookreader.app.common.SwitchRow
 import com.irochi.simplebookreader.app.common.Tokens
 
-/** The window of a tool, the eraser's: as it is, or as [proposed], made of the same rows as the settings. */
+/**
+ * The window of a tool, the eraser's, made of the parts every tool's window is made of: they
+ * draw themselves as they are, or as proposed, by the look the sample is shown in.
+ */
 @Composable
-internal fun ToolWindow(proposed: Boolean, tried: Tried) {
+internal fun ToolWindow(tried: Tried) {
     Column {
         Named(R.string.sample_window)
-        val ground = if (proposed) MaterialTheme.colorScheme.surfaceContainerHigh else panelLook().panel
         Surface(
             Modifier.width(WINDOW_WIDE.dp),
             shape = RoundedCornerShape(Tokens.WINDOW_ROUND.dp),
-            color = ground,
+            color = panelLook().panel,
             shadowElevation = 6.dp,
-        ) { Column(Modifier.padding(bottom = 12.dp)) { if (proposed) WindowProposed(tried) else WindowAsItIs(tried) } }
+        ) {
+            Column(Modifier.padding(bottom = 12.dp)) {
+                PanelTitle(R.string.eraser_title, onClose = {})
+                Ways(waysOf(tried))
+                Choice(R.string.erases_highlighter, "sample-only", tried.highlighterOnly) { tried.highlighterOnly = it }
+                SizeSlider(tried.size, Sliding(R.string.slider_size, "sample-size")) { tried.size = it }
+                Deed(R.string.erase_page, "sample-all") {}
+            }
+        }
     }
 }
 
-/** The window's own colours, round buttons, switch and letters. */
-@Composable
-private fun WindowAsItIs(tried: Tried) {
-    PanelTitle(R.string.eraser_title, onClose = {})
-    Ways(waysOf(tried))
-    Choice(R.string.erases_highlighter, "sample-only", tried.highlighterOnly) { tried.highlighterOnly = it }
-    Sized(tried)
-    Deed(R.string.erase_page, "sample-all") {}
-}
-
-/** The two ways of the eraser, as the window has them now. */
+/** The two ways of the eraser. */
 private fun waysOf(tried: Tried) = listOf(
     Way(R.string.eraser_whole, "sample-whole", tried.wholeStrokes) { tried.wholeStrokes = true },
     Way(R.string.eraser_part, "sample-part", !tried.wholeStrokes) { tried.wholeStrokes = false },
 )
 
-/** How large the eraser is: the slider both looks have, in the colours of whichever is shown. */
+/** The tool box with a tool in hand, its buttons the tool box's own. */
 @Composable
-private fun Sized(tried: Tried) {
-    SizeSlider(tried.size, Sliding(R.string.slider_size, "sample-size")) { tried.size = it }
-}
-
-/** The rows, the switch, the letters and the way out that the settings have, in the theme's colours. */
-@Composable
-private fun WindowProposed(tried: Tried) {
-    WindowHead()
-    WaysProposed(tried)
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    SwitchRow(stringResource(R.string.erases_highlighter), tried.highlighterOnly) { tried.highlighterOnly = it }
-    Sized(tried)
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    TextButton({}, Modifier.fillMaxWidth()) { Text(stringResource(R.string.erase_page)) }
-}
-
-/** What the window is for, and the way out that every window is to have. */
-@Composable
-private fun WindowHead() {
-    val head = Modifier.padding(start = Tokens.EDGE.dp, end = 4.dp, top = 8.dp)
-    Row(head, verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.eraser_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        IconButton({}) { Icon(LineIcons.Close, stringResource(R.string.settings_close)) }
-    }
-}
-
-/** The two ways of the eraser, as rows to choose among. */
-@Composable
-private fun WaysProposed(tried: Tried) {
-    ChoiceRow(stringResource(R.string.eraser_whole), tried.wholeStrokes) { tried.wholeStrokes = true }
-    ChoiceRow(stringResource(R.string.eraser_part), !tried.wholeStrokes) { tried.wholeStrokes = false }
-}
-
-/** The tool box with a tool in hand: as it is, or as [proposed], the tool in hand on the ground a chosen row has. */
-@Composable
-internal fun ToolPlate(proposed: Boolean, tried: Tried) {
+internal fun ToolPlate(tried: Tried) {
     Column {
         Named(R.string.places_tool_box)
         Surface(
@@ -123,35 +74,49 @@ internal fun ToolPlate(proposed: Boolean, tried: Tried) {
         ) {
             Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 TOOLS.forEachIndexed { at, (glyph, name) ->
-                    val inHand = at == tried.tool
-                    if (proposed) {
-                        PlateTool(glyph, inHand) { tried.tool = at }
-                    } else {
-                        BoxButton(Look(glyph, name, "sample-tool-$at", inHand)) { tried.tool = at }
-                    }
+                    BoxButton(Look(glyph, name, "sample-tool-$at", at == tried.tool)) { tried.tool = at }
                 }
             }
         }
     }
 }
 
-/** A tool on the plate as proposed: in hand, it lies on the filled ground a chosen row lies on. */
+/** A list of a book's panel: its chapters, the one being read plain to see, drawn by the panel's own list. */
 @Composable
-private fun PlateTool(glyph: Glyph, inHand: Boolean, onTake: () -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(TOOL.dp)
-            .clip(CircleShape)
-            .background(if (inHand) colours.secondaryContainer else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onTake),
-        contentAlignment = Alignment.Center,
-    ) {
-        val ink = if (inHand) colours.onSecondaryContainer else colours.onSurfaceVariant
-        ToolGlyph(glyph, modifier = Modifier.size(GLYPH.dp), tint = ink)
+internal fun PanelList(tried: Tried) {
+    Column(Modifier.width(LIST_WIDE.dp)) {
+        Named(R.string.places_list)
+        val edge = MaterialTheme.colorScheme.outlineVariant
+        val framed = Modifier.border(1.dp, edge, MaterialTheme.shapes.small).height(LIST_TALL.dp)
+        Surface(framed, MaterialTheme.shapes.small) {
+            ContentsList(CHAPTERS, beingRead = tried.chapter) { tried.chapter = it }
+        }
     }
 }
 
+/** A menu's choices, as the library's menu of arranging has them: one ticked, or as proposed filled in. */
+@Composable
+internal fun MenuRows(tried: Tried) {
+    Column(Modifier.width(LIST_WIDE.dp)) {
+        Named(R.string.sample_menu)
+        val ground = MaterialTheme.colorScheme.surfaceContainer
+        Surface(shape = MaterialTheme.shapes.extraSmall, color = ground, shadowElevation = 3.dp) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                ORDERS.forEachIndexed { at, name -> MenuChoice(name, checked = at == tried.order) { tried.order = at } }
+            }
+        }
+    }
+}
+
+/** A book's chapters, two of them within the first. */
+private val CHAPTERS = listOf(
+    TocEntry("1", depth = 0, target = 0),
+    TocEntry("1.1", depth = 1, target = 1),
+    TocEntry("1.2", depth = 1, target = 2),
+    TocEntry("2", depth = 0, target = 3),
+)
+
+private val ORDERS = listOf(R.string.theme_light, R.string.theme_dark, R.string.theme_sepia)
 private val TOOLS = listOf(
     Glyph.PEN to R.string.tool_pen,
     Glyph.HIGHLIGHTER to R.string.tool_highlighter,
@@ -159,5 +124,5 @@ private val TOOLS = listOf(
     Glyph.SELECT to R.string.tool_select,
 )
 private const val WINDOW_WIDE = 300
-private const val TOOL = 40
-private const val GLYPH = 26
+private const val LIST_WIDE = 280
+private const val LIST_TALL = 220

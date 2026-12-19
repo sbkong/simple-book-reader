@@ -3,6 +3,7 @@ package com.irochi.simplebookreader.app.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -10,10 +11,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,21 +33,40 @@ import com.irochi.simplebookreader.app.R
  */
 @Composable
 fun ChoiceRow(label: String, chosen: Boolean, comes: Boolean = false, onClick: () -> Unit) {
+    ChoiceGround(chosen, onClick = onClick) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        if (comes) ComesSo(R.string.row_default)
+    }
+}
+
+/**
+ * The ground of a row that is chosen by touching it: filled in where it is the one [chosen], and
+ * what is written on it in the colour that goes with that. The row holds whatever [content] is
+ * put on it: a name, and before or after it a picture or a button.
+ */
+@Composable
+fun ChoiceGround(
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
     val colours = MaterialTheme.colorScheme
+    val ink = if (chosen) colours.onSecondaryContainer else colours.onSurface
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = Tokens.GROUND_EDGE.dp)
             .clip(RoundedCornerShape(Tokens.ROW_ROUND.dp))
             .background(if (chosen) colours.secondaryContainer else Color.Transparent)
-            .selectable(chosen, role = Role.RadioButton, onClick = onClick)
+            .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = Tokens.ROW.dp)
             .padding(horizontal = (Tokens.EDGE - Tokens.GROUND_EDGE).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (chosen) colours.onSecondaryContainer else colours.onSurface
-        Text(label, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge)
-        if (comes) ComesSo(R.string.row_default)
+        val written = if (enabled) ink else ink.copy(alpha = FAINT)
+        CompositionLocalProvider(LocalContentColor provides written) { content() }
     }
 }
 
@@ -79,17 +101,18 @@ class Switched(val on: Boolean, val comes: Boolean? = null, val enabled: Boolean
 
 /** Something that is on or off, as plain as that. */
 @Composable
-fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) = SwitchRow(label, Switched(on), onChange)
+fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) =
+    SwitchRow(label, Switched(on), onChange = onChange)
 
 /**
  * Something that is on or off, with a switch at its end. Where it is not as it comes, the words
  * before the switch say how it comes. One that cannot be changed is faint and is not touched.
  */
 @Composable
-fun SwitchRow(label: String, switched: Switched, onChange: (Boolean) -> Unit) {
+fun SwitchRow(label: String, switched: Switched, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val colours = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .toggleable(switched.on, enabled = switched.enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = Tokens.ROW.dp)

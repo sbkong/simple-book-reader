@@ -319,4 +319,6 @@
     <string name="sample_to_be">Propuesta</string>
     <string name="sample_rows">Filas de los ajustes</string>
     <string name="sample_window">Ventana de herramienta</string>
+    <string name="sample_menu">Menú</string>
+    <string name="sample_whole_app">El aspecto elegido aquí se aplica a toda la app para probar cada pantalla.</string>
 </resources>

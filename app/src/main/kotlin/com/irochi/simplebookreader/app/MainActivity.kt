@@ -62,7 +62,6 @@ import com.irochi.simplebookreader.app.library.LibraryViewModel
 import com.irochi.simplebookreader.app.reader.ReaderScreen
 import com.irochi.simplebookreader.app.reader.ReaderTools
 import com.irochi.simplebookreader.app.reader.ReaderViewModel
-import com.irochi.simplebookreader.app.sample.LocalSampleOffered
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.ImportCandidate
@@ -98,8 +97,9 @@ class MainActivity : FragmentActivity() {
                     val ways = LocalPenChoice.current?.chosen.orEmpty()
                     PenKeptFromGoingBack(PenHabit.KEPT_FROM_GOING_BACK in ways) {
                         WithKeptChoices(container) {
-                            // The sample of the app's look is for a build still being shaped, not a released one.
-                            CompositionLocalProvider(LocalSampleOffered provides beingShaped()) {
+                            // The sample of the app's look, and the look tried in it, are for a build
+                            // still being shaped, not a released one.
+                            WithLookToTry(beingShaped()) {
                                 ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
                             }
                         }

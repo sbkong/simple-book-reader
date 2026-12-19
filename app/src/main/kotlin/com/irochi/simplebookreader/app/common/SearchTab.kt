@@ -106,11 +106,12 @@ private fun <T : Any> Matches(
     place: @Composable (T) -> String,
     onPick: (FoundAmong<T>) -> Unit,
 ) {
+    val edge = listEdge()
     LazyColumn {
         if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
         itemsIndexed(found.hits) { at, hit ->
             val row = Modifier.fillMaxWidth().clickable { onPick(FoundAmong(found.hits, at)) }
-            Column(row.padding(horizontal = 28.dp, vertical = 10.dp)) {
+            Column(row.padding(horizontal = edge, vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
             }
@@ -120,7 +121,7 @@ private fun <T : Any> Matches(
 
 @Composable
 private fun Note(text: String) {
-    Text(text, Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
+    Text(text, Modifier.padding(horizontal = listEdge(), vertical = 12.dp))
 }
 
 private fun withMatchInBold(snippet: Snippet) = buildAnnotatedString {

@@ -322,4 +322,6 @@
     <string name="sample_to_be">Proposed</string>
     <string name="sample_rows">Rows of the settings</string>
     <string name="sample_window">A tool\'s window</string>
+    <string name="sample_menu">Menu</string>
+    <string name="sample_whole_app">The look chosen here is the one the whole app is shown in, so every screen can be tried.</string>
 </resources>

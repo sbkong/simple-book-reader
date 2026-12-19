@@ -1,5 +1,17 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import com.irochi.simplebookreader.app.common.ChoiceGround
+import com.irochi.simplebookreader.app.common.LineIcons
+import com.irochi.simplebookreader.app.common.LocalProposedLook
+import com.irochi.simplebookreader.app.common.SwitchRow
+import com.irochi.simplebookreader.app.common.Switched
+import com.irochi.simplebookreader.app.common.Tokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
@@ -48,6 +60,7 @@ internal fun PanelTitle(
     beside: @Composable RowScope.() -> Unit = {},
     far: @Composable RowScope.() -> Unit = {},
 ) {
+    if (LocalProposedLook.current) return TitleProposed(name, onClose, beside, far)
     val look = panelLook()
     Row(
         Modifier.fillMaxWidth().padding(start = PANEL_EDGE.dp, end = PANEL_EDGE.dp, top = 12.dp).height(TITLE.dp),
@@ -58,6 +71,26 @@ internal fun PanelTitle(
         Box(Modifier.weight(1f))
         far()
         RoundButton(Glyph.CLOSE, R.string.settings_close, AnnotateTags.SETTINGS_CLOSE, look.track, onClose)
+    }
+}
+
+/** The top of a panel as proposed: the letters of a title anywhere in the app, and the way out every window has. */
+@Composable
+private fun TitleProposed(
+    name: Int?,
+    onClose: () -> Unit,
+    beside: @Composable RowScope.() -> Unit,
+    far: @Composable RowScope.() -> Unit,
+) {
+    val edges = Modifier.fillMaxWidth().padding(start = Tokens.EDGE.dp, end = 4.dp, top = 6.dp)
+    Row(edges.height(Tokens.ROW.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (name != null) Text(stringResource(name), style = MaterialTheme.typography.titleMedium)
+        beside()
+        Box(Modifier.weight(1f))
+        far()
+        IconButton(onClose, Modifier.testTag(AnnotateTags.SETTINGS_CLOSE)) {
+            Icon(LineIcons.Close, stringResource(R.string.settings_close))
+        }
     }
 }
 
@@ -86,6 +119,9 @@ internal fun RoundButton(
 /** Something that is on or off. */
 @Composable
 internal fun Choice(name: Int, tag: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    // As proposed it is the switch of the settings.
+    val proposed = LocalProposedLook.current
+    if (proposed) return SwitchRow(stringResource(name), Switched(on), Modifier.testTag(tag), onChange)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -123,6 +159,7 @@ internal class Way(
 
 @Composable
 internal fun Ways(ways: List<Way>) {
+    if (LocalProposedLook.current) return ways.forEach { WayProposed(it) }
     val look = panelLook()
     ways.forEach { way ->
         Row(
@@ -141,6 +178,16 @@ internal fun Ways(ways: List<Way>) {
     }
 }
 
+/** A way as proposed: a row to choose, as in the settings, the chosen one filled in; its picture before its name. */
+@Composable
+private fun WayProposed(way: Way) {
+    ChoiceGround(way.chosen, Modifier.testTag(way.tag), onClick = way.onChoose) {
+        val pictured = Modifier.padding(end = 12.dp).size(GLYPH.dp)
+        way.glyph?.let { ToolGlyph(it, tint = LocalContentColor.current, modifier = pictured) }
+        Text(stringResource(way.name), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 /** A radio button: a ring, blue with a blue dot in it when it is the one chosen. */
 @Composable
 private fun Round(chosen: Boolean) {
@@ -155,6 +202,7 @@ private fun Round(chosen: Boolean) {
 /** Something done at once and for the whole page, set off from the choices above it by a dotted line. */
 @Composable
 internal fun Deed(name: Int, tag: String, onDo: () -> Unit) {
+    if (LocalProposedLook.current) return DeedProposed(name, tag, onDo)
     val look = panelLook()
     Canvas(Modifier.fillMaxWidth().padding(horizontal = PANEL_EDGE.dp, vertical = 8.dp).height(1.dp)) {
         val dots = PathEffect.dashPathEffect(floatArrayOf(DOTTED.dp.toPx(), DOTTED.dp.toPx()))
@@ -164,6 +212,13 @@ internal fun Deed(name: Int, tag: String, onDo: () -> Unit) {
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onDo).heightIn(min = PANEL_ROW.dp).testTag(tag),
         contentAlignment = Alignment.Center,
     ) { Text(stringResource(name), color = look.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** A deed as proposed: under the line that parts groups anywhere, a button of words across the panel. */
+@Composable
+private fun DeedProposed(name: Int, tag: String, onDo: () -> Unit) {
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    TextButton(onDo, Modifier.fillMaxWidth().heightIn(min = Tokens.ROW.dp).testTag(tag)) { Text(stringResource(name)) }
 }
 
 /** How far a panel's rows keep from its sides. */

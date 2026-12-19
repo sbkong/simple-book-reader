@@ -35,10 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.irochi.simplebookreader.app.R
-import com.irochi.simplebookreader.app.annotate.LocalPanelsOfTheTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LineIcons
+import com.irochi.simplebookreader.app.common.LocalLookChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.LocalProposedLook
 import com.irochi.simplebookreader.app.common.colorsFor
 import com.irochi.simplebookreader.domain.reading.Paper
 
@@ -59,23 +60,28 @@ fun SampleButton() {
 
 /**
  * The same few parts of the app, as they are and as they are proposed to be, one or the other
- * at the reader's choice, on any of the three papers: the rows of the settings, a tool's window
- * and the tool box. Nothing chosen on them is kept or changes anything.
+ * at the reader's choice, on any of the three papers: the rows of the settings, a tool's window,
+ * the tool box, a list of a book's panel and a menu. Nothing chosen on the parts is kept. The
+ * look chosen here is the one the whole app is then shown in, where the app lets it be chosen,
+ * so that every screen can be tried in it; the paper is tried here alone.
  */
 @Composable
 internal fun LookSample(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        var proposed by rememberSaveable { mutableStateOf(true) }
+        val whole = LocalLookChoice.current
+        var here by rememberSaveable { mutableStateOf(true) }
+        val proposed = whole?.proposed ?: here
+        val onLook: (Boolean) -> Unit = { whole?.onChoose?.invoke(it) ?: run { here = it } }
         // It opens on the paper the app has, and tries the others without changing that.
         val the = LocalPaper.current
         var paper by rememberSaveable { mutableStateOf(the) }
         val tried = remember { Tried() }
         MaterialTheme(colorScheme = colorsFor(paper)) {
-            // As proposed, the tools' windows take the theme's colours, as everything else does.
-            CompositionLocalProvider(LocalPaper provides paper, LocalPanelsOfTheTheme provides proposed) {
+            // Every part here is drawn by the app's own code, in the look that is chosen.
+            CompositionLocalProvider(LocalPaper provides paper, LocalProposedLook provides proposed) {
                 Surface(Modifier.fillMaxSize().testTag(BookTags.LOOK_SAMPLE_SCREEN)) {
                     Column {
-                        SampleTop(Which(proposed, paper, { proposed = it }, { paper = it }), onClose)
+                        SampleTop(Which(proposed, paper, onLook, { paper = it }), onClose)
                         HorizontalDivider()
                         Pieces(proposed, tried)
                     }
@@ -104,6 +110,9 @@ private fun SampleTop(which: Which, onClose: () -> Unit) {
         Picked(R.string.sample_as_is, BookTags.LOOK_AS_IS, !which.proposed) { which.onLook(false) }
         Picked(R.string.sample_to_be, BookTags.LOOK_TO_BE, which.proposed) { which.onLook(true) }
     }
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant
+    val told = Modifier.padding(horizontal = 16.dp)
+    Text(stringResource(R.string.sample_whole_app), told, color = faint, style = MaterialTheme.typography.bodySmall)
     Row(Modifier.padding(horizontal = 8.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
         PAPERS.forEach { (paper, name) -> Picked(name, null, which.paper == paper) { which.onPaper(paper) } }
     }
@@ -131,15 +140,21 @@ private fun Pieces(proposed: Boolean, tried: Tried) {
             Row(Modifier.padding(20.dp), horizontalArrangement = apart) {
                 SettingsRows(proposed, tried)
                 Column(verticalArrangement = apart) {
-                    ToolWindow(proposed, tried)
-                    ToolPlate(proposed, tried)
+                    ToolWindow(tried)
+                    ToolPlate(tried)
+                }
+                Column(verticalArrangement = apart) {
+                    PanelList(tried)
+                    MenuRows(tried)
                 }
             }
         } else {
             Column(Modifier.padding(20.dp), verticalArrangement = apart) {
                 SettingsRows(proposed, tried)
-                ToolWindow(proposed, tried)
-                ToolPlate(proposed, tried)
+                ToolWindow(tried)
+                ToolPlate(tried)
+                PanelList(tried)
+                MenuRows(tried)
             }
         }
     }
@@ -159,4 +174,4 @@ private val PAPERS = listOf(
     Paper.SEPIA to R.string.theme_sepia,
 )
 
-private const val WIDE = 800
+private const val WIDE = 1000

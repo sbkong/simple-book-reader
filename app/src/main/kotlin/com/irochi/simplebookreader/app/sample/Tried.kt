@@ -27,6 +27,10 @@ internal class Tried {
     /** Which tool of the tool box is in hand. */
     var tool by mutableIntStateOf(0)
 
+    /** Which chapter of the list is being read, and which choice of the menu is in effect. */
+    var chapter by mutableIntStateOf(1)
+    var order by mutableIntStateOf(0)
+
     private companion object {
         const val STRENGTH = 70
         const val SIZE = 20

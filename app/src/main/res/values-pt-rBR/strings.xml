@@ -319,4 +319,6 @@
     <string name="sample_to_be">Proposta</string>
     <string name="sample_rows">Linhas das configurações</string>
     <string name="sample_window">Janela de ferramenta</string>
+    <string name="sample_menu">Menu</string>
+    <string name="sample_whole_app">A aparência escolhida aqui vale para o app inteiro, para testar cada tela.</string>
 </resources>

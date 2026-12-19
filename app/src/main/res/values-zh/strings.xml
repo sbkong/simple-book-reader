@@ -311,4 +311,6 @@
     <string name="sample_to_be">方案</string>
     <string name="sample_rows">设置行</string>
     <string name="sample_window">工具窗口</string>
+    <string name="sample_menu">菜单</string>
+    <string name="sample_whole_app">此处选择的外观会用于整个应用，可在各个界面试用。</string>
 </resources>
