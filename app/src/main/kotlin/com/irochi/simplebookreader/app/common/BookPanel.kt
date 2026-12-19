@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app.common
 
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,13 +94,13 @@ fun BookmarkList(
     chapterOf: (Bookmark) -> String? = { null },
 ) {
     if (bookmarks.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.bookmarks_empty)) }
+        Box(Modifier.fillMaxWidth().padding(Tokens.EDGE.dp)) { Text(stringResource(R.string.bookmarks_empty)) }
         return
     }
     LazyColumn {
         items(bookmarks) { bookmark ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onPick(bookmark) }.padding(start = 28.dp, end = 12.dp),
+                modifier = Modifier.listRow { onPick(bookmark) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

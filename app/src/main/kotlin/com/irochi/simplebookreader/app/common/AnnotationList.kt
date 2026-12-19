@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.common
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,16 +72,13 @@ fun AnnotationList(listing: AnnotationListing, onPick: (PageAnnotation) -> Unit)
     var rewriting by remember { mutableStateOf<ListedAnnotation?>(null) }
     NoteRewriting(rewriting) { rewriting = null }
     if (lines.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.annotations_empty)) }
+        Box(Modifier.fillMaxWidth().padding(Tokens.EDGE.dp)) { Text(stringResource(R.string.annotations_empty)) }
         return
     }
     LazyColumn {
         items(lines) { line ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(line.annotation) }
-                    .padding(start = 28.dp, end = 12.dp),
+                modifier = Modifier.listRow { onPick(line.annotation) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(describe(line), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)

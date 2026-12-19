@@ -299,16 +299,10 @@
     <string name="side_left">왼쪽</string>
     <string name="side_right">오른쪽</string>
     <string name="settings_reset">초기화</string>
-    <string name="settings_changed">바꿈</string>
     <string name="continue_title">계속 읽으시겠습니까?</string>
     <string name="continue_yes">계속 읽기</string>
     <string name="continue_no">아니요</string>
     <string name="row_default">기본값</string>
     <string name="row_default_on">기본값: 켬</string>
     <string name="row_default_off">기본값: 끔</string>
-    <string name="sample_open">화면 견본</string>
-    <string name="sample_as_is">지금 (AS-IS)</string>
-    <string name="sample_to_be">변경안</string>
-    <string name="sample_rows">설정의 줄</string>
-    <string name="sample_window">도구 창</string>
 </resources>

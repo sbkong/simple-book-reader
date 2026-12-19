@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.common
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -109,8 +108,8 @@ private fun <T : Any> Matches(
     LazyColumn {
         if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
         itemsIndexed(found.hits) { at, hit ->
-            val row = Modifier.fillMaxWidth().clickable { onPick(FoundAmong(found.hits, at)) }
-            Column(row.padding(horizontal = 28.dp, vertical = 10.dp)) {
+            val row = Modifier.listRow { onPick(FoundAmong(found.hits, at)) }
+            Column(row.padding(vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
             }
@@ -120,7 +119,7 @@ private fun <T : Any> Matches(
 
 @Composable
 private fun Note(text: String) {
-    Text(text, Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
+    Text(text, Modifier.padding(horizontal = Tokens.EDGE.dp, vertical = 12.dp))
 }
 
 private fun withMatchInBold(snippet: Snippet) = buildAnnotatedString {

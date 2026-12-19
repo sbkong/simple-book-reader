@@ -1,7 +1,6 @@
 package com.irochi.simplebookreader.app.settings
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +11,7 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.Numbers
 import com.irochi.simplebookreader.app.annotate.SizeSlider
 import com.irochi.simplebookreader.app.annotate.Sliding
+import com.irochi.simplebookreader.app.common.RowsDivider
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.BoxSideChoice
 import com.irochi.simplebookreader.app.common.ChoiceRow
@@ -40,14 +40,14 @@ internal fun PlaceChoices(placing: Placing) {
     }
     placing.panels?.let { choice ->
         val now = choice.places
-        if (placing.box != null) HorizontalDivider()
+        if (placing.box != null) RowsDivider()
         val list = Placed(R.string.places_list, "list", now.list, PanelPlaces.LIST)
         PanelChoices(list) { choice.onChoose(now.copy(list = it)) }
         // The list is out on the book beside while this is chosen: its tabs are seen changing.
         SwitchRow(stringResource(R.string.places_list_icons), on = now.tabsAsIcons) {
             choice.onChoose(now.copy(tabsAsIcons = it))
         }
-        HorizontalDivider()
+        RowsDivider()
         val settings = Placed(R.string.places_settings, "settings", now.settings, PanelPlaces.SETTINGS)
         PanelChoices(settings) { choice.onChoose(now.copy(settings = it)) }
     }

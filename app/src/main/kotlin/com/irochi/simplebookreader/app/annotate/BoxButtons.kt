@@ -94,7 +94,8 @@ internal class Look(
 internal fun BoxButton(look: Look, onClick: () -> Unit) {
     val name = stringResource(look.name)
     val ink = LocalContentColor.current
-    val back = if (look.chosen) ink.copy(alpha = CHOSEN) else Color.Transparent
+    // The tool in hand lies on the ground a chosen row lies on anywhere in the app.
+    val back = if (look.chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
@@ -153,5 +154,4 @@ private const val LINE_LONG = 22
 private const val GROUP_GAP = 4
 
 /** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
-private const val CHOSEN = 0.14f
 private const val FADED = 0.38f

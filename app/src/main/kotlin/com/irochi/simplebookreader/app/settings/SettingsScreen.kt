@@ -40,7 +40,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.irochi.simplebookreader.app.PenKeptFromGoingBack
 import com.irochi.simplebookreader.app.R
-import com.irochi.simplebookreader.app.annotate.LocalPanelsOfTheTheme
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.LineIcons
@@ -49,6 +48,7 @@ import com.irochi.simplebookreader.app.common.OnShow
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PenHabit
+import com.irochi.simplebookreader.app.common.Tokens
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
@@ -201,12 +201,6 @@ private class Parts(
  */
 @Composable
 private fun Choices(shown: Shown, modifier: Modifier) {
-    // What is slid here is of the theme's colours, as the rest of the choices are.
-    CompositionLocalProvider(LocalPanelsOfTheTheme provides true) { ChoicesOf(shown, modifier) }
-}
-
-@Composable
-private fun ChoicesOf(shown: Shown, modifier: Modifier) {
     val scoped = shown.chosen.scoped
     Column(modifier.testTag(BookTags.SETTINGS_CHOICES)) {
         Row(Modifier.height(TITLE.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +243,9 @@ private fun TabbedChoices(tabbed: Tabbed) {
             )
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = tabbed.shown.choices)
+    // The line under the tabs keeps from the first row as any line keeps from a row.
+    val rows = Modifier.verticalScroll(rememberScrollState()).padding(top = Tokens.LINE_GAP.dp, bottom = 8.dp)
+    Column(rows, content = tabbed.shown.choices)
 }
 
 /**
