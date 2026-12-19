@@ -1,6 +1,8 @@
 package com.irochi.simplebookreader.app.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +24,15 @@ fun Modifier.rowGround(colour: Color = Color.Transparent): Modifier =
 /** The room what is on a row has within its ground: as tall as any row, and written from the same edge. */
 fun Modifier.rowWithin(): Modifier =
     heightIn(min = Tokens.ROW.dp).padding(horizontal = (Tokens.EDGE - Tokens.GROUND_EDGE).dp)
+
+/**
+ * A row of a list that is gone to by touching it: on the ground every row has, the mark of a
+ * touch spreading over that and no further, and written from the edge every row is written from.
+ */
+fun Modifier.listRow(onPick: () -> Unit): Modifier {
+    val within = (Tokens.EDGE - Tokens.GROUND_EDGE).dp
+    return fillMaxWidth().rowGround().clickable(onClick = onPick).padding(start = within, end = within / 2)
+}
 
 /**
  * The line that parts one group of rows from the next, keeping the same way from the row above

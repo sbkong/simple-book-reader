@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.common.LineIcons
-import com.irochi.simplebookreader.app.common.LocalProposedLook
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.barStrength
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
@@ -95,10 +94,8 @@ internal class Look(
 internal fun BoxButton(look: Look, onClick: () -> Unit) {
     val name = stringResource(look.name)
     val ink = LocalContentColor.current
-    // As proposed the tool in hand lies on the ground a chosen row lies on.
-    val filled = MaterialTheme.colorScheme.secondaryContainer
-    val chosenOn = if (LocalProposedLook.current) filled else ink.copy(alpha = CHOSEN)
-    val back = if (look.chosen) chosenOn else Color.Transparent
+    // The tool in hand lies on the ground a chosen row lies on anywhere in the app.
+    val back = if (look.chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     Box(
         modifier = Modifier
             .size(BUTTON.dp)
@@ -157,5 +154,4 @@ private const val LINE_LONG = 22
 private const val GROUP_GAP = 4
 
 /** How strongly the tool in hand is marked: a disc of the ink's colour, this much of it. */
-private const val CHOSEN = 0.14f
 private const val FADED = 0.38f

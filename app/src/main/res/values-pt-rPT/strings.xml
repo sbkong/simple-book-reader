@@ -307,18 +307,10 @@
     <string name="side_left">Esquerda</string>
     <string name="side_right">Direita</string>
     <string name="settings_reset">Repor</string>
-    <string name="settings_changed">Alterado</string>
     <string name="continue_title">Continuar a ler?</string>
     <string name="continue_yes">Continuar</string>
     <string name="continue_no">Não</string>
     <string name="row_default">Predefinição</string>
     <string name="row_default_on">Predefinição: ligado</string>
     <string name="row_default_off">Predefinição: desligado</string>
-    <string name="sample_open">Amostra de aspeto</string>
-    <string name="sample_as_is">Como está</string>
-    <string name="sample_to_be">Proposta</string>
-    <string name="sample_rows">Linhas das definições</string>
-    <string name="sample_window">Janela de ferramenta</string>
-    <string name="sample_menu">Menu</string>
-    <string name="sample_whole_app">O aspeto escolhido aqui vale para toda a app, para experimentar cada ecrã.</string>
 </resources>

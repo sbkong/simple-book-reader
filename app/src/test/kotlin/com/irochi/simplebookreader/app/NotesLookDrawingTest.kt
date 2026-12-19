@@ -287,7 +287,7 @@ class NotesLookDrawingTest {
     }
 
     @Test
-    fun theWayChosenHasABlueDotInItsRingAndTheOtherAnEmptyRing() {
+    fun theWayChosenLiesOnAFilledGroundAsAChosenRowDoesAnywhereAndTheOtherOnNone() {
         compose.setContent {
             Column(Modifier.width(300.dp).background(Color.White)) {
                 Ways(
@@ -298,10 +298,13 @@ class NotesLookDrawingTest {
                 )
             }
         }
-        fun isBlue(color: Int) = blue(color) > 200 && red(color) < 120
+        // The ground of a chosen row in the theme the app comes with: a pale violet, which the white behind is not.
+        fun isFilled(color: Int) = blue(color) > 235 && green(color) in 205..235 && red(color) in 220..240
 
-        assertTrue(count(picture("chosen"), wanted = ::isBlue) > 40)
-        assertEquals(0, count(picture("other"), wanted = ::isBlue))
+        val chosen = picture("chosen")
+        val filled = count(chosen, wanted = ::isFilled)
+        assertTrue("most of the row is its ground: $filled", filled > chosen.width * chosen.height / 2)
+        assertEquals(0, count(picture("other"), wanted = ::isFilled))
     }
 
     @Test

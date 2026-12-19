@@ -299,18 +299,10 @@
     <string name="side_left">左</string>
     <string name="side_right">右</string>
     <string name="settings_reset">重置</string>
-    <string name="settings_changed">已更改</string>
     <string name="continue_title">继续阅读吗？</string>
     <string name="continue_yes">继续阅读</string>
     <string name="continue_no">取消</string>
     <string name="row_default">默认</string>
     <string name="row_default_on">默认：开</string>
     <string name="row_default_off">默认：关</string>
-    <string name="sample_open">界面样例</string>
-    <string name="sample_as_is">现状</string>
-    <string name="sample_to_be">方案</string>
-    <string name="sample_rows">设置行</string>
-    <string name="sample_window">工具窗口</string>
-    <string name="sample_menu">菜单</string>
-    <string name="sample_whole_app">此处选择的外观会用于整个应用，可在各个界面试用。</string>
 </resources>

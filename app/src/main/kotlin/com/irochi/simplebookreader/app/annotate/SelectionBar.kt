@@ -1,8 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.RectangleShape
-import com.irochi.simplebookreader.app.common.LocalProposedLook
 import com.irochi.simplebookreader.app.common.Tokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,8 +42,8 @@ fun SelectionBar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions
     var styling by remember(state.selection == null) { mutableStateOf(false) }
     var asked by remember { mutableStateOf<ColorAsked?>(null) }
     val bar = BarAtWork(state, desk, actions) { asked = it }
-    // As proposed it is rounded as every plate that floats over a page is.
-    val round = if (LocalProposedLook.current) RoundedCornerShape(Tokens.PLATE_ROUND.dp) else RectangleShape
+    // Rounded as every plate that floats over a page is.
+    val round = RoundedCornerShape(Tokens.PLATE_ROUND.dp)
     Surface(modifier.testTag(AnnotateTags.SELECTION_BAR), round, tonalElevation = 4.dp, shadowElevation = 4.dp) {
         Column {
             BarDeeds(bar, canPaste) { styling = !styling }

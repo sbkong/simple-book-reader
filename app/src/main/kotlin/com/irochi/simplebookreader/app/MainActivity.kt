@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app
 
-import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -97,20 +96,13 @@ class MainActivity : FragmentActivity() {
                     val ways = LocalPenChoice.current?.chosen.orEmpty()
                     PenKeptFromGoingBack(PenHabit.KEPT_FROM_GOING_BACK in ways) {
                         WithKeptChoices(container) {
-                            // The sample of the app's look, and the look tried in it, are for a build
-                            // still being shaped, not a released one.
-                            WithLookToTry(beingShaped()) {
-                                ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
-                            }
+                            ReaderApp(container) { uri -> candidateFor(contentResolver, uri) }
                         }
                     }
                 }
             }
         }
     }
-
-    /** Whether this is a build that can be looked into as it runs, as the ones put on a tablet by hand are. */
-    private fun beingShaped(): Boolean = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     /**
      * In full screen the device's own bars are put away, the clock and notices at the top and the

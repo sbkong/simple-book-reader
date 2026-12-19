@@ -108,7 +108,7 @@ private fun <T : Any> Matches(
     LazyColumn {
         if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
         itemsIndexed(found.hits) { at, hit ->
-            val row = Modifier.listRow(end = SIDE.dp) { onPick(FoundAmong(found.hits, at)) }
+            val row = Modifier.listRow { onPick(FoundAmong(found.hits, at)) }
             Column(row.padding(vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
@@ -119,7 +119,7 @@ private fun <T : Any> Matches(
 
 @Composable
 private fun Note(text: String) {
-    Text(text, Modifier.padding(horizontal = listEdge(), vertical = 12.dp))
+    Text(text, Modifier.padding(horizontal = Tokens.EDGE.dp, vertical = 12.dp))
 }
 
 private fun withMatchInBold(snippet: Snippet) = buildAnnotatedString {
@@ -129,6 +129,3 @@ private fun withMatchInBold(snippet: Snippet) = buildAnnotatedString {
     }
     append(snippet.text.substring(snippet.match.end))
 }
-
-/** How far a match keeps from either side of the list. */
-private const val SIDE = 28

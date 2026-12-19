@@ -310,18 +310,10 @@
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
     <string name="settings_reset">Reset</string>
-    <string name="settings_changed">Changed</string>
     <string name="continue_title">Continue reading?</string>
     <string name="continue_yes">Continue</string>
     <string name="continue_no">No</string>
     <string name="row_default">Default</string>
     <string name="row_default_on">Default: on</string>
     <string name="row_default_off">Default: off</string>
-    <string name="sample_open">Look sample</string>
-    <string name="sample_as_is">As it is</string>
-    <string name="sample_to_be">Proposed</string>
-    <string name="sample_rows">Rows of the settings</string>
-    <string name="sample_window">A tool\'s window</string>
-    <string name="sample_menu">Menu</string>
-    <string name="sample_whole_app">The look chosen here is the one the whole app is shown in, so every screen can be tried.</string>
 </resources>

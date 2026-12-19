@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.domain.annotation.LineFamily
@@ -71,7 +72,7 @@ fun AnnotationList(listing: AnnotationListing, onPick: (PageAnnotation) -> Unit)
     var rewriting by remember { mutableStateOf<ListedAnnotation?>(null) }
     NoteRewriting(rewriting) { rewriting = null }
     if (lines.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(listEdge())) { Text(stringResource(R.string.annotations_empty)) }
+        Box(Modifier.fillMaxWidth().padding(Tokens.EDGE.dp)) { Text(stringResource(R.string.annotations_empty)) }
         return
     }
     LazyColumn {

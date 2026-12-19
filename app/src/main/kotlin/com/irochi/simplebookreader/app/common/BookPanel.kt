@@ -94,7 +94,7 @@ fun BookmarkList(
     chapterOf: (Bookmark) -> String? = { null },
 ) {
     if (bookmarks.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(listEdge())) { Text(stringResource(R.string.bookmarks_empty)) }
+        Box(Modifier.fillMaxWidth().padding(Tokens.EDGE.dp)) { Text(stringResource(R.string.bookmarks_empty)) }
         return
     }
     LazyColumn {
