@@ -38,6 +38,7 @@ import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
@@ -164,14 +165,14 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
     val entries = remember(session) { session.tableOfContents() }
     BookPanel(
         listOf(
-            PanelTab(R.string.book_contents) {
+            PanelTab(R.string.book_contents, LineIcons.Contents) {
                 val beingRead = open.reading.place?.let { chapterBeingRead(entries, it.locator) }
                 ContentsList(entries, beingRead) { target ->
                     session.goTo(target)
                     close()
                 }
             },
-            PanelTab(R.string.book_bookmarks) {
+            PanelTab(R.string.book_bookmarks, LineIcons.Star) {
                 BookmarkList(
                     bookmarks = open.reading.bookmarks,
                     onPick = { bookmark ->
@@ -182,7 +183,7 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
                     chapterOf = { bookmark -> chapterOf(bookmark, entries) },
                 )
             },
-            PanelTab(R.string.book_annotations) {
+            PanelTab(R.string.book_annotations, LineIcons.Edit) {
                 HighlightList(
                     highlights = open.marks.highlights,
                     onPick = { highlight ->
@@ -192,7 +193,7 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
                     onRemove = actions.onRemoveHighlight,
                 )
             },
-            PanelTab(R.string.book_search) {
+            PanelTab(R.string.book_search, LineIcons.Search) {
                 SearchTab(
                     find = session.finding::search,
                     place = { stringResource(R.string.epub_progress, it.percent) },

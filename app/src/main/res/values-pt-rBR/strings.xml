@@ -301,6 +301,7 @@
     <string name="places_settings">Painel de configurações</string>
     <string name="places_width">Largura</string>
     <string name="places_height">Altura</string>
+    <string name="places_list_icons">Mostrar as abas como ícones</string>
     <string name="side_top">Em cima</string>
     <string name="side_bottom">Embaixo</string>
     <string name="side_left">Esquerda</string>

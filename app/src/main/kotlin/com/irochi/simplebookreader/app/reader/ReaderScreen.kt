@@ -69,6 +69,7 @@ import com.irochi.simplebookreader.app.common.Finding
 import com.irochi.simplebookreader.app.common.FoundBar
 import com.irochi.simplebookreader.app.common.LocalClearTop
 import com.irochi.simplebookreader.app.common.LocalTopGap
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.PanelTab
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
@@ -383,18 +384,18 @@ private fun Panel(
     val pages = sources.pages
     BookPanel(
         listOf(
-            PanelTab(R.string.book_contents) {
+            PanelTab(R.string.book_contents, LineIcons.Contents) {
                 val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
                 ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it) }
             },
-            PanelTab(R.string.book_bookmarks) {
+            PanelTab(R.string.book_bookmarks, LineIcons.Star) {
                 BookmarkList(
                     bookmarks = reading.bookmarks,
                     onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page) } },
                     onRemove = viewModel::remove,
                 )
             },
-            PanelTab(R.string.book_search) {
+            PanelTab(R.string.book_search, LineIcons.Search) {
                 SearchTab(
                     find = pages::search,
                     place = { page -> stringResource(R.string.book_page, page.pageNumber) },
@@ -404,13 +405,13 @@ private fun Panel(
                     },
                 )
             },
-            PanelTab(R.string.book_pages_tab) {
+            PanelTab(R.string.book_pages_tab, LineIcons.Pages) {
                 val look = PreviewLook(reading.visible, reading.layout.cropMargins) { page ->
                     shownOn(page, sources.deskState.copy(selection = null))
                 }
                 PagePreviews(pages, reading.book.pageCount, look) { goTo(it) }
             },
-            PanelTab(R.string.book_annotations) {
+            PanelTab(R.string.book_annotations, LineIcons.Edit) {
                 val inFile by produceState(emptyList<SavedAnnotation>(), pages, sources.deskState.fileRevision) {
                     value = pages.annotations.throughout(reading.book.pageCount)
                 }

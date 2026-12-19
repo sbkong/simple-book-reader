@@ -301,6 +301,7 @@
     <string name="places_settings">Painel de definições</string>
     <string name="places_width">Largura</string>
     <string name="places_height">Altura</string>
+    <string name="places_list_icons">Mostrar os separadores como ícones</string>
     <string name="side_top">Em cima</string>
     <string name="side_bottom">Em baixo</string>
     <string name="side_left">Esquerda</string>

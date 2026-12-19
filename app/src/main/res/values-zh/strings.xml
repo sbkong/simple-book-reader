@@ -293,6 +293,7 @@
     <string name="places_settings">设置栏</string>
     <string name="places_width">宽度</string>
     <string name="places_height">高度</string>
+    <string name="places_list_icons">标签显示为图标</string>
     <string name="side_top">上</string>
     <string name="side_bottom">下</string>
     <string name="side_left">左</string>

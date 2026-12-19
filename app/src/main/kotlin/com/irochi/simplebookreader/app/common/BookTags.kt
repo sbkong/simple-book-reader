@@ -38,6 +38,9 @@ object BookTags {
 
     fun settingsTab(name: String) = "settings-tab-$name"
 
+    /** A tab of a book's list, by where it is in the row. */
+    fun panelTab(position: Int) = "panel-tab-$position"
+
     /** The half of the switch that shows the settings of one scope: "book" or "all". */
     fun settingsScope(name: String) = "settings-scope-$name"
     const val BAR_STRENGTH = "book-bar-strength"

@@ -304,6 +304,7 @@
     <string name="places_settings">Settings pane</string>
     <string name="places_width">Width</string>
     <string name="places_height">Height</string>
+    <string name="places_list_icons">Show its tabs as icons</string>
     <string name="side_top">Top</string>
     <string name="side_bottom">Bottom</string>
     <string name="side_left">Left</string>
