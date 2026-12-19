@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -45,6 +46,9 @@ internal class Dry(
     val linesOf: LinesOf = { _, _, _ -> emptyList() },
 ) {
     val place: PagePlacement get() = PagePlacement(part)
+
+    /** Where things lie on the page, with what marks laid on it as [marks] says. */
+    fun placeWith(marks: BlendMode): PagePlacement = PagePlacement(part, marks)
 }
 
 /** [marking] is the text the text highlighter would mark if it lifted now, drawn as it will be kept. */
@@ -52,13 +56,15 @@ internal class Dry(
 internal fun BoxScope.DryInk(dry: Dry, marking: PageAnnotation? = null) {
     var room by remember { mutableStateOf(IntSize.Zero) }
     val paper = LocalPaper.current
-    val shown = remember(dry.waiting, paper) { asMarkedOn(paper, dry.waiting) }
+    val laid = LocalInkLaid.current
+    val shown = remember(dry.waiting, paper, laid) { laid.asDrawnOn(paper, dry.waiting) }
+    val place = dry.placeWith(laid.marks(paper))
     // An enlarged page is drawn line by line, which stays sharp; pictures are for the page at its own size.
-    val wanted = InkWanted(shown, dry.place, if (dry.enlarged) IntSize.Zero else room)
+    val wanted = InkWanted(shown, place, if (dry.enlarged) IntSize.Zero else room)
     val kept by inkPictureOf(wanted, dry.part)
     Canvas(Modifier.matchParentSize().onSizeChanged { room = it }) {
         drawKept(kept, wanted)
-        asMarkedOn(paper, listOfNotNull(marking)).forEach { draw(it, dry.place) }
+        laid.asDrawnOn(paper, listOfNotNull(marking)).forEach { draw(it, place) }
         drawLive(dry.live?.let { LiveLine(it.spots, it.tool, paper) }, dry.linesOf, dry.place)
     }
 }

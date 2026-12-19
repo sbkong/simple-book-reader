@@ -8,6 +8,7 @@ object EpubTags {
     const val INK = "epub-ink"
     const val INK_BAR = "epub-ink-bar"
     const val INK_AREA = "epub-ink-area"
+    const val KEPT_INK = "epub-kept-ink"
     const val INK_UNDO = "epub-ink-undo"
     const val INK_DONE = "epub-ink-done"
 

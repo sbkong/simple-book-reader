@@ -1,0 +1,262 @@
+package com.irochi.simplebookreader.app
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.annotate.InkLaid
+import com.irochi.simplebookreader.app.common.onDarkPaper
+import com.irochi.simplebookreader.app.epub.EpubInkViewModel
+import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
+import com.irochi.simplebookreader.app.epub.EpubReaderScreen
+import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
+import com.irochi.simplebookreader.app.epub.EpubStorage
+import com.irochi.simplebookreader.app.epub.EpubTags
+import com.irochi.simplebookreader.app.epub.EpubTools
+import com.irochi.simplebookreader.app.epub.InkLook
+import com.irochi.simplebookreader.app.epub.MarkStamp
+import com.irochi.simplebookreader.app.epub.StrokesOnScreen
+import com.irochi.simplebookreader.domain.annotation.EpubInk
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.InkScreen
+import com.irochi.simplebookreader.domain.annotation.InkSpot
+import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.LettersNow
+import com.irochi.simplebookreader.domain.annotation.PageAnnotation
+import com.irochi.simplebookreader.domain.annotation.PageLying
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenKind
+import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.asTiedStroke
+import com.irochi.simplebookreader.domain.library.Book
+import com.irochi.simplebookreader.domain.library.BookFormat
+import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.EpubLocation
+import com.irochi.simplebookreader.domain.reading.Paper
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * What was drawn on an EPUB's pages is kept tied to letters, and drawn by a layer of the app's own
+ * over the pages, where those letters stand just now.
+ */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
+@RunWith(RobolectricTestRunner::class)
+class KeptStrokesOverAnEpubTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val place = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f)
+    private val red = InkColor(0xFFD32F2F.toInt())
+
+    /** A level line from 40 pixels right of its letter to 140, 10 above it, when the text is 20 pixels. */
+    private fun line(id: String) = EpubInk(id, place, listOf(InkSpot(2f, -0.5f), InkSpot(7f, -0.5f)), red, 0.3f, false, 1)
+
+    private val pages = FakeInkPages()
+
+    /** The letter of every stroke stands at [left], [top]; the page is scrolled [scrolled] pixels. */
+    private fun standingAt(left: Float, top: Float, scrolled: Float = 0f, textSize: Float = 20f) {
+        pages.standing = { places ->
+            val lying = PageLying(scrolled, SCREEN.width.toFloat(), SCREEN.height.toFloat(), textSize, 5000f)
+            LettersNow(places.map { LetterOnScreen(it, left, top, textSize) }, lying)
+        }
+    }
+
+    private fun onScreen(vararg lines: EpubInk) = StrokesOnScreen(pages, betweenAsks = 0).apply {
+        kept = lines.map { it.asTiedStroke() }
+        size = SCREEN
+    }
+
+    /** Where the first stroke shown begins and ends, in pixels of the screen. */
+    private fun StrokesOnScreen.firstLine(): List<Pair<Float, Float>> =
+        shown.first().shown.stroke.points.map(checkNotNull(screen)::pixelOf)
+
+    @Test
+    fun strokesArePutWhereTheirLettersStandOnceThePagesGiveTheSameAnswerTwice() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"))
+
+        inked.settle()
+
+        assertEquals(InkScreen(1000f, 600f), inked.screen)
+        assertEquals(listOf("a"), inked.shown.map { it.kept.id })
+        val (from, to) = inked.firstLine()
+        assertEquals(140f, from.first, 0.1f)
+        assertEquals(190f, from.second, 0.1f)
+        assertEquals(240f, to.first, 0.1f)
+        assertEquals("asked, and asked again to be sure", 2, pages.asksForLetters)
+    }
+
+    @Test
+    fun whileThePagesAreStillComingToRestTheyAreAskedUntilTheyStandStill() = runTest {
+        var asked = 0
+        // The letter is on its way from 400 to 100 and is there at the third asking.
+        pages.standing = { places ->
+            val left = if (++asked < 3) 400f - asked * 100f else 100f
+            LettersNow(places.map { LetterOnScreen(it, left, 200f, 20f) }, PageLying(0f, 1000f, 600f, 20f, 5000f))
+        }
+        val inked = onScreen(line("a"))
+
+        inked.settle()
+
+        assertEquals(140f, inked.firstLine().first().first, 0.1f)
+        assertEquals(4, pages.asksForLetters)
+    }
+
+    @Test
+    fun afterATurnTheCallerIsSureThePagesHaveComeToRestAndOneAnswerIsEnough() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"))
+        inked.settle()
+        pages.asksForLetters = 0
+
+        inked.unsettle()
+        assertTrue("turned, nothing stays where it no longer belongs", inked.shown.isEmpty())
+        standingAt(100f - SCREEN.width, 200f, scrolled = SCREEN.width.toFloat())
+        inked.settle(sure = true)
+
+        assertEquals(1, pages.asksForLetters)
+        assertEquals("the stroke has gone a screen across with its letter", 140f - SCREEN.width, inked.firstLine().first().first, 0.1f)
+    }
+
+    @Test
+    fun aStrokeWhoseLetterHasNoPlaceOrThatLiesOffThePageIsNotShownAndPagesThatCannotTellShowNothing() = runTest {
+        val inked = onScreen(line("here"), line("elsewhere"))
+        pages.standing = { places ->
+            val letters = listOf(LetterOnScreen(places[0], 100f, 200f, 20f), null)
+            LettersNow(letters, PageLying(0f, 1000f, 600f, 20f, 5000f))
+        }
+        inked.settle()
+        assertEquals(listOf("here"), inked.shown.map { it.kept.id })
+
+        standingAt(left = 9000f, top = 200f)
+        inked.settle()
+        assertTrue("three screens away is off the page", inked.shown.isEmpty())
+
+        pages.standing = { null }
+        inked.settle()
+        assertTrue(inked.shown.isEmpty())
+    }
+
+    @Test
+    fun untilThePagesHaveASizeNothingIsAskedOfThem() = runTest {
+        standingAt(100f, 200f)
+        val inked = StrokesOnScreen(pages, betweenAsks = 0).apply { kept = listOf(line("a").asTiedStroke()) }
+
+        inked.settle()
+
+        assertEquals(0, pages.asksForLetters)
+        assertNull(inked.screen)
+    }
+
+    @Test
+    fun aPictureOfTheStrokesIsPaintedTheSizeOfThePagesForATurnToCarry() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"), line("m").copy(seeThrough = true, color = InkColor(0x59FFEB3B)))
+        assertNull("nothing shown, nothing to carry", inked.inkOver())
+        inked.settle()
+        assertNull("and no picture without the look it is painted in", inked.inkOver())
+
+        inked.look = InkLook(Paper.LIGHT, Density(1f))
+        val light = checkNotNull(inked.inkOver())
+        inked.look = InkLook(Paper.DARK, Density(1f))
+        val dark = checkNotNull(inked.inkOver())
+
+        assertEquals(BlendMode.Multiply, light.marks)
+        assertEquals(BlendMode.Screen, dark.marks)
+        val solid = checkNotNull(light.picture.solid).asAndroidBitmap()
+        assertEquals(SCREEN.width to SCREEN.height, solid.width to solid.height)
+        assertTrue("the pen's line is in it where it lies on screen", isRed(solid.getPixel(190, 190)))
+        assertEquals(0, android.graphics.Color.alpha(solid.getPixel(190, 300)))
+        assertNotNull("what marks is painted apart, to be laid on the pages its own way", light.picture.marking)
+    }
+
+    @Test
+    fun overPagesAlreadyInTheirLookALineThatCoversTakesItsColourOnDarkPaperAndWhatMarksIsScreened() {
+        val pen = PageAnnotation.Ink(InkScreen.PAGE, Stroke(listOf(PagePoint(0.4f, 0.5f)), InkColor(BLACK), 0.01f, PenKind.PEN))
+        val marker = pen.copy(stroke = pen.stroke.copy(color = InkColor(0x59FFEB3B), kind = PenKind.MARKER))
+        val over = InkLaid.OVER_A_PAGE_IN_ITS_LOOK
+
+        val onDark = over.asDrawnOn(Paper.DARK, listOf(pen, marker))
+
+        assertEquals(onDarkPaper(BLACK), (onDark[0] as PageAnnotation.Ink).stroke.color.argb)
+        assertEquals("what marks keeps its colour", marker, onDark[1])
+        assertEquals(listOf(pen, marker), over.asDrawnOn(Paper.LIGHT, listOf(pen, marker)))
+        assertEquals(listOf(pen, marker), over.asDrawnOn(Paper.SEPIA, listOf(pen, marker)))
+        assertEquals(BlendMode.Screen, over.marks(Paper.DARK))
+        assertEquals(BlendMode.Multiply, over.marks(Paper.SEPIA))
+        // With its page, a book with pages, nothing is different from before.
+        assertEquals(BlendMode.Multiply, InkLaid.WITH_ITS_PAGE.marks(Paper.DARK))
+        assertEquals(pen, InkLaid.WITH_ITS_PAGE.asDrawnOn(Paper.DARK, listOf(pen)).single())
+    }
+
+    private val library = InMemoryLibrary()
+    private val inks = InMemoryEpubInks()
+    private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
+    private val session = FakeEpubSession()
+
+    private fun showBook() {
+        runBlocking { library.add(book) }
+        val storage = EpubStorage(library, InMemoryEpubLocations(), InMemoryTypography(), InMemoryBookmarks())
+        val marks = EpubMarksViewModel(book.id, InMemoryEpubHighlights())
+        val ink = EpubInkViewModel(book.id, inks, InMemoryPens(), MarkStamp(newId = { "i" }, now = { 9L }))
+        val reader = EpubReaderViewModel(book.id, storage)
+        compose.setContent { EpubReaderScreen(reader, EpubTools({ _, _ -> session }, marks, ink) { }, onClose = {}) }
+        compose.waitForIdle()
+    }
+
+    private fun keptInk(): Bitmap {
+        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
+        compose.waitForIdle()
+        return compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+    }
+
+    private fun isRed(colour: Int) = android.graphics.Color.red(colour) > 180 && android.graphics.Color.green(colour) < 90
+
+    private fun reds(picture: Bitmap): Int =
+        (0 until picture.height).sumOf { y -> (0 until picture.width).count { x -> isRed(picture.getPixel(x, y)) } }
+
+    @Test
+    fun aLineKeptInTheBookIsDrawnOverThePagesWhereItsLetterStandsAndGoesWithItWhenThePagesMove() {
+        runBlocking { inks.add(book.id, line("a")) }
+        session.ink.standing = { places ->
+            LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
+        }
+        showBook()
+        assertTrue(session.moves.tryEmit(place))
+
+        val drawn = keptInk()
+        assertTrue("the line is drawn: ${reds(drawn)}", reds(drawn) > LINE_AT_LEAST)
+        assertTrue("forty pixels right of its letter and ten above", isRed(drawn.getPixel(190, 190)))
+
+        // The pages turn: the letter is a screen away, and so is the line.
+        session.ink.standing = { places ->
+            LettersNow(places.map { LetterOnScreen(it, 100f - 1280f, 200f, 20f) }, PageLying(1280f, 1280f, 700f, 20f, 5000f))
+        }
+        assertTrue(session.moves.tryEmit(place.copy(progress = 0.2f)))
+        assertEquals("nothing of it is left on this screen", 0, reds(keptInk()))
+    }
+
+    private companion object {
+        val SCREEN = IntSize(1000, 600)
+        const val BLACK = 0xFF000000.toInt()
+        const val LINE_AT_LEAST = 100
+        const val SETTLES_MILLIS = 200L
+    }
+}

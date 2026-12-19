@@ -28,6 +28,16 @@ class EpubInkLayer internal constructor() {
     private var lines: List<EpubInk> = emptyList()
     private var pages: EpubNavigatorFragment? = null
 
+    /**
+     * False where the lines are drawn by a layer over the pages instead: they are still put into
+     * the page, to be found under a finger there, but are not to be seen.
+     */
+    var seen: Boolean = true
+        set(now) {
+            field = now
+            draw()
+        }
+
     /** On dark pages a line is shown as on dark paper: light and dark change places, a colour stays as it was. */
     internal var dark: Boolean = false
         set(now) {
@@ -101,7 +111,7 @@ class EpubInkLayer internal constructor() {
     private fun draw() {
         val shown = pages?.takeIf { it.isAdded } ?: return
         val drawn = lines.mapNotNull { line ->
-            line.location.toLocator()?.let { Decoration(line.id, it, InkStyle(line.html(dark))) }
+            line.location.toLocator()?.let { Decoration(line.id, it, InkStyle(line.html(dark, seen))) }
         }
         shown.lifecycleScope.launch { shown.applyDecorations(drawn, group = INK) }
     }
@@ -139,7 +149,7 @@ internal data class InkStyle(val html: String) : Decoration.Style {
  * The line as a drawing one text size to the unit, with its corner on the corner of its letter:
  * the page lays it out where the letter is and as large as its text is.
  */
-internal fun EpubInk.html(dark: Boolean): String {
+internal fun EpubInk.html(dark: Boolean, seen: Boolean = true): String {
     val first = spots.first()
     val rest = spots.drop(1).joinToString("") { " L${it.x.plain()} ${it.y.plain()}" }
     // A single spot still makes a dot: a line to itself with round ends.
@@ -147,7 +157,8 @@ internal fun EpubInk.html(dark: Boolean): String {
     val rgb = String.format(Locale.ROOT, "#%06X", color.argb and RGB)
     val strength = ((color.argb ushr ALPHA_SHIFT) / OPAQUE).plain()
     return "<div><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\" " +
-        "style=\"position:absolute;left:0;top:0;width:1rem;height:1rem;overflow:visible;${look(seeThrough, dark)}\">" +
+        "style=\"position:absolute;left:0;top:0;width:1rem;height:1rem;overflow:visible;" +
+        "${look(seeThrough, dark)}${if (seen) "" else UNSEEN}\">" +
         "<path data-ink=\"$id\" d=\"$path\" fill=\"none\" stroke=\"$rgb\" stroke-opacity=\"$strength\" " +
         "stroke-width=\"${width.plain()}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>"
 }
@@ -170,6 +181,8 @@ private fun answerOf(raw: String): Any? = try {
     null
 }
 
+/** Kept in the page and laid out as ever, so that it is found where it lies, but not drawn. */
+private const val UNSEEN = "visibility:hidden;"
 private const val RGB = 0xFFFFFF
 private const val ALPHA_SHIFT = 24
 private const val OPAQUE = 255f

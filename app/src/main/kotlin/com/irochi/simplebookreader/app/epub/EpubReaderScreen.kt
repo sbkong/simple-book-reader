@@ -50,6 +50,7 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.PageAsk
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
@@ -234,12 +235,17 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             var width by remember { mutableIntStateOf(0) }
             // The pages say where the reader is once their text is on screen; until then they are still coming.
             var arrived by remember(open.session) { mutableStateOf(false) }
+            var moves by remember(open.session) { mutableIntStateOf(0) }
             val onMoved: (EpubLocation) -> Unit = {
                 arrived = true
+                moves++
                 shown.onMoved(it)
             }
             val penTurns = shown.inking.state.pens.penTurns
-            Pages(open.session, reading.typography, PagesShown(onMoved, turn, penTurns) { width = it })
+            // What was drawn on the pages is kept tied to their letters, and drawn over them where those stand now.
+            val inked = strokesOn(open.session, shown.inking.state.lines, lies = reading.typography to moves)
+            Pages(open.session, reading.typography, PagesShown(onMoved, Turned(turn, inked), penTurns) { width = it })
+            KeptInk(inked)
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
             FoundBar(open.finding)
@@ -260,10 +266,13 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
  */
 private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val inking: Inking)
 
+/** The turn the pages are part of, and what is drawn over them, which turns with them. */
+private class Turned(val turn: EpubTurn, val inked: StrokesOnScreen)
+
 /** Who hears where the reader is, the turn the pages are part of, and who hears how wide they are. */
 private class PagesShown(
     val onMoved: (EpubLocation) -> Unit,
-    val turn: EpubTurn,
+    val turned: Turned,
     /** Whether a pen turns the pages as a finger does. */
     val penTurns: Boolean,
     val onWidth: (Int) -> Unit,
@@ -277,7 +286,8 @@ private class PagesShown(
 @Composable
 private fun Pages(session: EpubSession, typography: EpubTypography, shown: PagesShown) {
     val onMoved = shown.onMoved
-    val turn = shown.turn
+    val turn = shown.turned.turn
+    val inked = shown.turned.inked
     val effect by rememberUpdatedState(LocalTurnChoice.current?.effect ?: TurnEffect.NONE)
     var width by remember { mutableIntStateOf(0) }
     val latestTypography by rememberUpdatedState(typography)
@@ -308,6 +318,7 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
             .fillMaxSize()
             .onSizeChanged {
                 width = it.width
+                inked.size = it
                 shown.onWidth(it.width)
             }
             .testTag(EpubTags.PAGES),
@@ -315,7 +326,17 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
     )
     container?.let { view ->
         LaunchedEffect(session, view) {
-            val stage = TurnStage({ effect }, { width }, { pictureOf(view) }, session::turn) { session.openPages }
+            // Once the pages have turned, what was drawn over the ones left is no longer where it belongs.
+            val go = { side: Side -> session.turn(side).also { went -> if (went) inked.unsettle() } }
+            val stage = TurnStage(
+                effect = { effect },
+                width = { width },
+                picture = { pictureOf(view) },
+                go = go,
+                open = { session.openPages },
+                ink = inked::inkOver,
+                settle = { inked.settle(sure = true) },
+            )
             // Taps at the sides come from the pages themselves, drags from the frame that holds them.
             turn.follow(merge(session.asks, drags), stage)
         }

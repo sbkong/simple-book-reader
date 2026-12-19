@@ -16,6 +16,7 @@ import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.LettersNow
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
@@ -563,4 +564,13 @@ class FakeInkPages : InkPages {
     var under: Set<String> = emptySet()
 
     override suspend fun inkAt(x: Float, y: Float, reach: Float): Set<String> = under
+
+    /** What the pages answer when asked where letters stand; nothing, until a test says otherwise. */
+    var standing: (List<EpubLocation>) -> LettersNow? = { null }
+    var asksForLetters = 0
+
+    override suspend fun lettersNow(places: List<EpubLocation>): LettersNow? {
+        asksForLetters++
+        return standing(places)
+    }
 }

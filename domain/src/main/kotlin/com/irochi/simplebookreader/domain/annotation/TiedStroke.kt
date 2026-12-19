@@ -115,6 +115,16 @@ fun EpubInk.asTiedStroke(): TiedStroke {
 data class ShownStroke(val kept: TiedStroke, val shown: PageAnnotation.Ink)
 
 /**
+ * The [strokes] as they lie on [screen] with their letters standing where [now] says, each letter
+ * in the place its stroke has among the strokes. A stroke whose letter has no place just now, or
+ * that does not all lie on the screen's page, is not among them.
+ */
+fun strokesShownOn(screen: InkScreen, strokes: List<TiedStroke>, now: LettersNow): List<ShownStroke> =
+    strokes.zip(now.letters).mapNotNull { (stroke, letter) ->
+        letter?.let { stroke.shownOn(screen, it) }?.let { ShownStroke(stroke, it) }
+    }
+
+/**
  * What differs between the strokes put on the screen and what the reader has made of them: the
  * kept strokes that are [gone], by their ids, and the lines that are [fresh], new or changed,
  * which are to be tied to letters and kept.
