@@ -35,6 +35,7 @@ object BookTags {
     const val SETTINGS_BOOK = "settings-book"
     const val CONTINUE_ASKED = "continue-asked"
     const val PLACE_SIZE = "place-size-"
+    const val ROW_SWITCH = "row-switch"
 
     fun settingsTab(name: String) = "settings-tab-$name"
 

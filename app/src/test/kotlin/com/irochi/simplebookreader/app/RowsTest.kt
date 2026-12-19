@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.ChoiceGround
 import com.irochi.simplebookreader.app.common.ChoiceRow
 import com.irochi.simplebookreader.app.common.DeedRow
@@ -91,6 +92,17 @@ class RowsTest {
         }
         assertEquals(48f, ground("switch").height)
         assertEquals(48f, ground("deed").height)
+    }
+
+    @Test
+    fun theSwitchAtTheEndOfARowIsSmallBesideItsWordsAndStandsInTheMiddleOfTheRow() {
+        show()
+        val knob = compose.onNodeWithTag(BookTags.ROW_SWITCH, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val row = ground("switch")
+
+        assertEquals(39f to 24f, knob.width to knob.height)
+        assertEquals("as far from the top of its row as from the bottom", knob.top - row.top, row.bottom - knob.bottom)
+        assertEquals("and written from the same edge as everything else", row.right - 8f, knob.right)
     }
 
     @Test

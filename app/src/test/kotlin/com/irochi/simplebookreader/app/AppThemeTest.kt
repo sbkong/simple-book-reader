@@ -201,6 +201,29 @@ class AppThemeTest {
     }
 
     @Test
+    fun onOldPaperWhatIsChosenSwitchedOnOrTouchedIsWarmLikeThePaperAndNotTheThemesViolet() {
+        val sepia = colorsFor(Paper.SEPIA)
+        val warm = mapOf(
+            "what is switched on" to sepia.primary,
+            "its ground" to sepia.primaryContainer,
+            "a chosen row" to sepia.secondaryContainer,
+            "a track" to sepia.surfaceVariant,
+            "a line" to sepia.outline,
+            "a faint line" to sepia.outlineVariant,
+            "the deepest shade" to sepia.surfaceContainerHighest,
+            "the second colour" to sepia.secondary,
+            "the tint of what is lifted" to sepia.surfaceTint,
+        )
+        warm.forEach { (what, colour) -> assertTrue("$what is warm", colour.red > colour.blue + WARMER) }
+        val panel = sepia.surfaceContainerHigh.luminance()
+        val chosen = sepia.secondaryContainer.luminance()
+        assertTrue("a chosen row is told from the panel it lies on: $panel, $chosen", panel - chosen > 0.1f)
+        val read = (sepia.surface.luminance() + 0.05f) / (sepia.primary.luminance() + 0.05f)
+        assertTrue("words in the colour of what can be touched are read on the paper: $read", read >= 4.5f)
+        assertTrue(sepia.onSecondaryContainer.luminance() < 0.1f)
+    }
+
+    @Test
     fun theChosenLookReachesEverythingInsideAndFollowingTheDeviceMeansLightOnALightDevice() {
         var theme by mutableStateOf(ReaderTheme.SYSTEM)
         var paper: Paper? = null
@@ -343,5 +366,6 @@ class AppThemeTest {
         const val DIM = 150
         const val BRIGHT = 600
         const val WARMTH = 15
+        const val WARMER = 0.05f
     }
 }
