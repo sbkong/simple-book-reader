@@ -26,16 +26,6 @@ import com.irochi.simplebookreader.domain.reading.PanelPlaces
 /** What can be placed: the tool box, where its side can be chosen, and the panels, where those can. */
 internal class Placing(val box: BoxSideChoice?, val panels: PlacesChoice?) {
     val any: Boolean get() = box != null || panels != null
-
-    private val changed: Boolean
-        get() = (box != null && box.side != box.comes) || (panels != null && panels.places != PanelPlaces())
-
-    /** Everything placed here stands as it comes again: the tool box at its side, the panels at theirs. */
-    val asItComes: AsItComes
-        get() = AsItComes(changed) {
-            box?.let { it.onChoose(it.comes) }
-            panels?.onChoose?.invoke(PanelPlaces())
-        }
 }
 
 /**

@@ -212,31 +212,59 @@ class OneSliderTest {
     }
 
     @Test
-    fun aThumbSlidCloseToWhereTheSliderComesSettlesThere() {
-        // A track on which a pixel is one number, and a thumb 29 wide: close is within a quarter of it.
-        val run = Run(length = 429f, thumb = 29f, upright = false, numbers = 240..640)
-
-        assertEquals(360, run.settled(365, on = 360))
-        assertEquals(360, run.settled(353, on = 360))
-        assertEquals("further off it is left where it is", 370, run.settled(370, on = 360))
-        assertEquals(350, run.settled(350, on = 360))
-        assertEquals("with nowhere to settle it is left too", 365, run.settled(365, on = null))
-    }
-
-    @Test
-    fun aFingerLetGoBesideTheMarkSetsTheSliderAsItComes() {
+    fun aThumbLetGoBesideTheMarkStaysUnderTheFingerAndIsNotDrawnToWhereTheSliderComes() {
         size = 500
         show(live = true, comes = 360)
         val mark = compose.onNodeWithTag(TRACK + COMES).fetchSemanticsNode().boundsInRoot
-        val band = track().fetchSemanticsNode().boundsInRoot
+        val band = track().fetchSemanticsNode()
+        val beside = mark.center.x - band.boundsInRoot.left + 2f
 
         track().performTouchInput {
-            down(Offset(mark.center.x - band.left + 2f, height / 2f))
+            down(Offset(beside, height / 2f))
             up()
         }
         compose.waitForIdle()
 
-        assertEquals("$told", 360, size)
+        val under = Run(band.size.width.toFloat(), 29f, upright = false, numbers = 240..640).valueAt(Offset(beside, 0f))
+        assertTrue("two pixels on from the mark is some numbers on from 360: $under", under in 361..370)
+        assertEquals("$told", under, size)
+        compose.onNodeWithTag(TRACK + COMES).assertExists()
+    }
+
+    @Test
+    fun theSignsTakeANumberBetweenTwoStepsToTheNextStepSoThatWhereTheSliderComesIsReached() {
+        size = 367
+        show(live = true, comes = 360)
+
+        compose.onNodeWithTag(TRACK + LESS).performClick()
+        compose.waitForIdle()
+        assertEquals("down to the step below, not a whole step down to 347", 360, size)
+        compose.onNodeWithTag(TRACK + COMES).assertDoesNotExist()
+
+        size = 367
+        compose.waitForIdle()
+        compose.onNodeWithTag(TRACK + MORE).performClick()
+        compose.waitForIdle()
+        assertEquals(380, size)
+    }
+
+    @Test
+    fun theStepsOfASliderAreCountedFromItsLeastNumber() {
+        val sizes = Numbers(240..640, step = 20)
+        assertEquals(380, sizes.next(360, up = true))
+        assertEquals(340, sizes.next(360, up = false))
+        assertEquals(380, sizes.next(361, up = true))
+        assertEquals(360, sizes.next(379, up = false))
+        assertEquals("never past the most", 640, sizes.next(635, up = true))
+        assertEquals(640, sizes.next(640, up = true))
+        assertEquals("nor below the least", 240, sizes.next(240, up = false))
+
+        val strengths = Numbers(20..100, step = 5)
+        assertEquals(65, strengths.next(63, up = true))
+        assertEquals(60, strengths.next(63, up = false))
+
+        val pen = Numbers(1..100)
+        assertEquals("a step of one is one more or one less", 8 to 6, pen.next(7, up = true) to pen.next(7, up = false))
     }
 
     private companion object {

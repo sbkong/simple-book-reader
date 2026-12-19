@@ -68,7 +68,7 @@ internal fun WithQuickChoice(kept: QuickSettingsKept, content: @Composable () ->
 
 /** The menu as it stands [now], with what changes it: each change is the whole menu, which [keep] keeps. */
 private fun quickChoiceOf(now: QuickSettings?, keep: (QuickSettings) -> Unit): QuickChoice? = now?.let { menu ->
-    QuickChoice(menu, onReset = { keep(QuickSettings()) }) { item, taken -> keep(menu.with(item, taken)) }
+    QuickChoice(menu) { item, taken -> keep(menu.with(item, taken)) }
 }
 
 /**
