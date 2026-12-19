@@ -1,7 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.MenuChoice
+import com.irochi.simplebookreader.app.common.RowsDivider
 import com.irochi.simplebookreader.domain.reading.QuickItem
 import com.irochi.simplebookreader.domain.reading.QuickSettings
 
@@ -36,7 +36,7 @@ fun ViewOptionsMenu(deeds: BookDeeds?) {
     }
     DropdownMenu(expanded = open, onDismissRequest = close) {
         menu.forEachIndexed { position, kind ->
-            if (position > 0) HorizontalDivider()
+            if (position > 0) RowsDivider()
             Named(kind.first().kind)
             kind.forEach { QuickRows(it, close) }
         }
@@ -47,7 +47,7 @@ fun ViewOptionsMenu(deeds: BookDeeds?) {
 /** What can be done with the book itself, [parted] from the settings above when there are any. */
 @Composable
 private fun DeedRows(deeds: BookDeeds, parted: Boolean, close: () -> Unit) {
-    if (parted) HorizontalDivider()
+    if (parted) RowsDivider()
     val rows = listOf(R.string.page_edit to deeds.onEditPages, R.string.export_annotated to deeds.onExport)
     rows.forEach { (name, deed) ->
         MenuChoice(name) {

@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,8 +25,8 @@ import com.irochi.simplebookreader.domain.reading.BarStrength
 internal fun BarStrengths() {
     val choice = LocalBarsChoice.current ?: return
     val now = choice.strengths
-    HorizontalDivider()
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    RowsDivider()
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         StrengthSlider(R.string.bar_strength_above, BookTags.BAR_STRENGTH, now.above) {
             choice.onStrengths(now.copy(above = it))
         }

@@ -49,6 +49,7 @@ import com.irochi.simplebookreader.app.common.OnShow
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PenHabit
+import com.irochi.simplebookreader.app.common.Tokens
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
@@ -249,7 +250,9 @@ private fun TabbedChoices(tabbed: Tabbed) {
             )
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = tabbed.shown.choices)
+    // The line under the tabs keeps from the first row as any line keeps from a row.
+    val rows = Modifier.verticalScroll(rememberScrollState()).padding(top = Tokens.LINE_GAP.dp, bottom = 8.dp)
+    Column(rows, content = tabbed.shown.choices)
 }
 
 /**

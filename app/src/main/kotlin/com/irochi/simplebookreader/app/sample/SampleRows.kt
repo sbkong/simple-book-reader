@@ -24,6 +24,7 @@ import com.irochi.simplebookreader.app.common.GroupHeading
 import com.irochi.simplebookreader.app.common.LocalMarkingChanged
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.app.common.RowNote
+import com.irochi.simplebookreader.app.common.RowsDivider
 import com.irochi.simplebookreader.app.common.SwitchRow
 import com.irochi.simplebookreader.app.common.Switched
 import com.irochi.simplebookreader.app.common.Tokens
@@ -66,9 +67,9 @@ private fun RowsAsTheyAre(tried: Tried) {
 private fun RowsProposed(tried: Tried) {
     GroupHeading(stringResource(R.string.settings_tab_view))
     ViewsProposed(tried)
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    RowsDivider()
     SwitchesProposed(tried)
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    RowsDivider()
     GroupHeading(stringResource(R.string.settings_tab_look))
     val named = Modifier.padding(horizontal = Tokens.EDGE.dp, vertical = 8.dp)
     Text(stringResource(R.string.bar_strength_above), named, style = MaterialTheme.typography.bodyLarge)

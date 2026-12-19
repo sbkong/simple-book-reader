@@ -1,16 +1,15 @@
 package com.irochi.simplebookreader.app.common
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -19,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,12 +55,9 @@ fun ChoiceGround(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = Tokens.GROUND_EDGE.dp)
-            .clip(RoundedCornerShape(Tokens.ROW_ROUND.dp))
-            .background(if (chosen) colours.secondaryContainer else Color.Transparent)
+            .rowGround(if (chosen) colours.secondaryContainer else Color.Transparent)
             .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = Tokens.ROW.dp)
-            .padding(horizontal = (Tokens.EDGE - Tokens.GROUND_EDGE).dp),
+            .rowWithin(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val written = if (enabled) ink else ink.copy(alpha = FAINT)
@@ -114,9 +109,9 @@ fun SwitchRow(label: String, switched: Switched, modifier: Modifier = Modifier, 
     Row(
         modifier
             .fillMaxWidth()
+            .rowGround()
             .toggleable(switched.on, enabled = switched.enabled, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Tokens.ROW.dp)
-            .padding(horizontal = Tokens.EDGE.dp),
+            .rowWithin(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (switched.enabled) colours.onSurface else colours.onSurface.copy(alpha = FAINT)
@@ -125,6 +120,19 @@ fun SwitchRow(label: String, switched: Switched, modifier: Modifier = Modifier, 
         val knob = Modifier.padding(start = 12.dp)
         Switch(checked = switched.on, onCheckedChange = null, modifier = knob, enabled = switched.enabled)
     }
+}
+
+/**
+ * Something done at once by touching the row: its name across the middle of the same ground
+ * every row has, in the colour of what can be done.
+ */
+@Composable
+fun DeedRow(label: String, modifier: Modifier = Modifier, onDo: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().rowGround().clickable(role = Role.Button, onClick = onDo).rowWithin(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) { Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** What the rows under it are about. */

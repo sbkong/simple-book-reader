@@ -14,6 +14,9 @@ object Tokens {
     /** How far in from the side of a panel the filled ground of a chosen row begins. */
     const val GROUND_EDGE = 8
 
+    /** How far a line that parts groups of rows keeps from the row above it and the row below it. */
+    const val LINE_GAP = 4
+
     /** The rounding of a row's ground, and of other small things. */
     const val ROW_ROUND = 8
 

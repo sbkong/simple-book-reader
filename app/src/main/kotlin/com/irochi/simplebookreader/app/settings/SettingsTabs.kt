@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.RowsDivider
 import com.irochi.simplebookreader.app.common.BarStrengths
 import com.irochi.simplebookreader.app.common.ChoiceRow
 import com.irochi.simplebookreader.app.common.FullScreenRow
@@ -67,7 +67,7 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
 @Composable
 private fun LookChoices() {
     ThemeRows()
-    HorizontalDivider()
+    RowsDivider()
     FullScreenRow()
     BarStrengths()
 }
@@ -92,7 +92,7 @@ private fun LayoutChoices() {
 @Composable
 internal fun LayoutRows() {
     QuickSettings(QuickSettings.LAYOUT).menu.forEachIndexed { position, kind ->
-        if (position > 0) HorizontalDivider()
+        if (position > 0) RowsDivider()
         kind.forEach { QuickRows(it) }
     }
 }
@@ -121,7 +121,7 @@ private fun About(beside: Beside) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.settings_version, version), style = MaterialTheme.typography.bodyMedium)
     }
-    HorizontalDivider()
+    RowsDivider()
     ChoiceRow(stringResource(R.string.licenses_title), chosen = beside.licences) { beside.licences = !beside.licences }
 }
 

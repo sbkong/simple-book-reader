@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.common
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -106,12 +105,11 @@ private fun <T : Any> Matches(
     place: @Composable (T) -> String,
     onPick: (FoundAmong<T>) -> Unit,
 ) {
-    val edge = listEdge()
     LazyColumn {
         if (found.cutShort) item { Note(stringResource(R.string.search_cut_short, MOST_MATCHES)) }
         itemsIndexed(found.hits) { at, hit ->
-            val row = Modifier.fillMaxWidth().clickable { onPick(FoundAmong(found.hits, at)) }
-            Column(row.padding(horizontal = edge, vertical = 10.dp)) {
+            val row = Modifier.listRow(end = SIDE.dp) { onPick(FoundAmong(found.hits, at)) }
+            Column(row.padding(vertical = 10.dp)) {
                 Text(place(hit.target), style = MaterialTheme.typography.labelMedium)
                 Text(withMatchInBold(hit.snippet), style = MaterialTheme.typography.bodyMedium)
             }
@@ -131,3 +129,6 @@ private fun withMatchInBold(snippet: Snippet) = buildAnnotatedString {
     }
     append(snippet.text.substring(snippet.match.end))
 }
+
+/** How far a match keeps from either side of the list. */
+private const val SIDE = 28

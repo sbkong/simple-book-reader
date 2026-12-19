@@ -1,14 +1,14 @@
 package com.irochi.simplebookreader.app.annotate
 
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import com.irochi.simplebookreader.app.common.ChoiceGround
+import com.irochi.simplebookreader.app.common.DeedRow
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.LocalProposedLook
+import com.irochi.simplebookreader.app.common.RowsDivider
 import com.irochi.simplebookreader.app.common.SwitchRow
 import com.irochi.simplebookreader.app.common.Switched
 import com.irochi.simplebookreader.app.common.Tokens
@@ -217,8 +217,8 @@ internal fun Deed(name: Int, tag: String, onDo: () -> Unit) {
 /** A deed as proposed: under the line that parts groups anywhere, a button of words across the panel. */
 @Composable
 private fun DeedProposed(name: Int, tag: String, onDo: () -> Unit) {
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    TextButton(onDo, Modifier.fillMaxWidth().heightIn(min = Tokens.ROW.dp).testTag(tag)) { Text(stringResource(name)) }
+    RowsDivider()
+    DeedRow(stringResource(name), Modifier.testTag(tag), onDo)
 }
 
 /** How far a panel's rows keep from its sides. */

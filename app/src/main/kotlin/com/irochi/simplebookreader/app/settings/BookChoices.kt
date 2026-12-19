@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalMarkingChanged
+import com.irochi.simplebookreader.app.common.Tokens
 import com.irochi.simplebookreader.app.library.CoverImage
 import com.irochi.simplebookreader.app.reader.LayoutChoice
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
@@ -52,9 +53,11 @@ internal fun asItComes(layout: LayoutChoice) = AsItComes(layout.changed) { layou
 internal fun BookChoices(book: Book) {
     val layout = LocalLayoutChoice.current ?: return
     BookHead(book, asItComes(layout))
+    // The line under the book's name keeps from the first row as any line keeps from a row.
     HorizontalDivider()
     CompositionLocalProvider(LocalMarkingChanged provides true) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { LayoutRows() }
+        val rows = Modifier.verticalScroll(rememberScrollState()).padding(top = Tokens.LINE_GAP.dp, bottom = 8.dp)
+        Column(rows) { LayoutRows() }
     }
 }
 
