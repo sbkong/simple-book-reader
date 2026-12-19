@@ -281,6 +281,34 @@ class TurnLookTest {
     }
 
     @Test
+    fun `fading from two pages to one the pages left fade away as the other grows stronger`() {
+        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.25f, PagesTurned(2, 1), Side.RIGHT))
+
+        assertTrue(look.arrivingOnTop)
+        assertEquals(2, look.leaving.size)
+        look.leaving.forEach { assertSheet(Sheet(strength = 0.75f), it) }
+        assertSheet(Sheet(strength = 0.25f), look.arriving.single())
+    }
+
+    @Test
+    fun `fading from one page to two the page left fades away as the others grow stronger`() {
+        val look = lookOf(Turning(TurnEffect.FADE, Side.LEFT, 0.6f, PagesTurned(1, 2), Side.RIGHT))
+
+        assertTrue(look.arrivingOnTop)
+        assertSheet(Sheet(strength = 0.4f), look.leaving.single())
+        assertEquals(2, look.arriving.size)
+        look.arriving.forEach { assertSheet(Sheet(strength = 0.6f), it) }
+    }
+
+    @Test
+    fun `two pages fading over two stay as they are underneath`() {
+        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.4f, twoToTwo, Side.RIGHT))
+
+        look.leaving.forEach { assertSheet(Sheet(), it) }
+        look.arriving.forEach { assertSheet(Sheet(strength = 0.4f), it) }
+    }
+
+    @Test
     fun `without an effect the new pages are simply there`() {
         val look = lookOf(Turning(TurnEffect.NONE, Side.RIGHT, 0.4f, PagesTurned(2, 1), Side.RIGHT))
 
