@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.irochi.simplebookreader.app.common.Lift
+import com.irochi.simplebookreader.app.common.floatShadow
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.annotation.Nib
 import kotlin.math.roundToInt
@@ -199,7 +200,7 @@ private fun Thumb(value: Int, tint: Color?, place: () -> IntOffset) {
         Modifier
             .offset { place() }
             .size(THUMB.dp)
-            .shadow(2.dp, CircleShape)
+            .floatShadow(CircleShape, Lift.KNOB)
             .background(back, CircleShape)
             .border(0.5.dp, look.faint, CircleShape),
         contentAlignment = Alignment.Center,

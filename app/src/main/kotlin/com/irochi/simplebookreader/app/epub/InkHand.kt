@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.LocalFloatTop
+import com.irochi.simplebookreader.app.common.floatShadow
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.domain.annotation.DrawnOnScreen
@@ -64,7 +65,7 @@ internal fun BoxScope.InkBar(state: InkState, ink: EpubInkViewModel, hand: InkHa
     val round = MaterialTheme.shapes.large
     // Beside the book's own buttons, which begin under the row of open books where that floats over the book.
     val place = Modifier.align(Alignment.TopCenter).padding(top = LocalFloatTop.current + 8.dp)
-    Surface(place.testTag(EpubTags.INK_BAR), round, tonalElevation = 3.dp, shadowElevation = 3.dp) {
+    Surface(place.floatShadow(round).testTag(EpubTags.INK_BAR), round, tonalElevation = 3.dp) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TOOLS.forEach { (tool, label) ->
                 val chip = Modifier.padding(horizontal = 4.dp).testTag(EpubTags.inkTool(tool))

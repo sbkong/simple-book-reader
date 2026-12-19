@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.irochi.simplebookreader.app.common.Lift
+import com.irochi.simplebookreader.app.common.floatShadow
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 
 /**
@@ -34,12 +36,13 @@ internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () 
         onDismissRequest = onClose,
         properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
     ) {
+        val round = RoundedCornerShape(ROUND.dp)
         Surface(
-            shape = RoundedCornerShape(ROUND.dp),
+            shape = round,
             color = panelLook().panel,
-            shadowElevation = 6.dp,
             modifier = Modifier
                 .padding(SHADOW.dp)
+                .floatShadow(round, Lift.WINDOW)
                 .width(PANEL.dp)
                 .testTag(AnnotateTags.SETTINGS),
         ) {
@@ -82,5 +85,5 @@ private const val PANEL = 300
 private const val ROUND = 28
 
 /** Room around a panel for its shadow, which a popup would otherwise cut off. */
-private const val SHADOW = 6
-private const val GAP = 8
+private const val SHADOW = 10
+private const val GAP = 4
