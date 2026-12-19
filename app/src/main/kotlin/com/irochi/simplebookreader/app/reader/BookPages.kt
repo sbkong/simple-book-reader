@@ -28,6 +28,7 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.annotate.DeskState
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.PageInk
+import com.irochi.simplebookreader.app.annotate.PointedOutOn
 import com.irochi.simplebookreader.app.annotate.StillInk
 import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -223,10 +224,16 @@ internal fun AnnotatedPage(pages: PageSource, request: PageRequest, room: PageRo
         value = pages.partShown(request.page, request.cropMargins)
     }
     val tag = if (ink != null) ReaderTags.pageImage(request.page) else ReaderTags.pageBeside(request.page)
-    Box(Modifier.testTag(tag).paper(LocalPaper.current)) {
-        PageAsDrawnOn(pages, request, room, Drawn(part, state))
-        // What takes the finger and the pen lies over that picture, not in it: a line is drawn under the pen at once.
-        if (ink != null) PageInk(request.page, part, ink, Modifier.matchParentSize(), dry = false)
+    Box {
+        Box(Modifier.testTag(tag).paper(LocalPaper.current)) {
+            PageAsDrawnOn(pages, request, room, Drawn(part, state))
+            // What takes the finger and the pen lies over that picture, not in it: a line is drawn under
+            // the pen at once.
+            if (ink != null) PageInk(request.page, part, ink, Modifier.matchParentSize(), dry = false)
+        }
+        // Not of the paper: the mark around what the reader asked to be shown is as plain on dark
+        // paper as on light.
+        PointedOutOn(request.page, part, Modifier.matchParentSize())
     }
 }
 
