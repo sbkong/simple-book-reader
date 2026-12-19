@@ -30,7 +30,7 @@ private fun EpubInk.toRow(book: BookId) = EpubInkRow(
     createdAt = createdAt,
 )
 
-private fun EpubInkRow.toInk(): EpubInk? {
+internal fun EpubInkRow.toInk(): EpubInk? {
     val read = EpubInk.spotsDecoded(spots)
     if (read.isEmpty() || width <= 0f) return null
     return EpubInk(id, EpubLocation(locator, progress), read, InkColor(argb), width, seeThrough, createdAt)

@@ -8,6 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubInk
+import com.irochi.simplebookreader.domain.annotation.InkFrame
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
+import com.irochi.simplebookreader.domain.annotation.asTiedStroke
 import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 import com.irochi.simplebookreader.domain.annotation.InkColor
@@ -754,6 +757,57 @@ class LibraryStorageTest {
 
         storage.library.remove(novel.id)
         assertEquals(emptyList<EpubInk>(), storage.epubInks.of(novel.id).first())
+    }
+
+    private val inNovel = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.5f)
+
+    /** A brush's stroke tied to a letter, pressed harder along the way, drawn with the text at 120%. */
+    private fun tied(id: String, at: Long): TiedStroke {
+        val points = listOf(PagePoint(0f, 0f), PagePoint(1f, 0.25f), PagePoint(0.5f, 1f))
+        val stroke = Stroke(points, InkColor(0xFF1447FF.toInt()), 0.06f, PenKind.BRUSH, listOf(0.1f, 0.5f, 0.9f))
+        val setAs = EpubTypography(120, EpubFont.SERIF, LineSpacing.WIDE)
+        return TiedStroke(id, inNovel, InkFrame(2f, -0.5f, 5f), stroke, setAs, at)
+    }
+
+    @Test
+    fun strokesDrawnInAnEpubAreKeptWholeInTheOrderDrawnChangedInOneStepAndGoWithTheirBook() = runTest {
+        val novel = Book(BookId("stroke-novel"), "Novel", BookFormat.EPUB, PageCount(1), 1L)
+        storage.library.add(novel)
+        assertEquals(emptyList<TiedStroke>(), storage.tiedStrokes.of(novel.id).first())
+
+        storage.tiedStrokes.change(novel.id, gone = emptySet(), fresh = listOf(tied("second", 20), tied("first", 10)))
+        assertEquals(listOf(tied("first", 10), tied("second", 20)), storage.tiedStrokes.of(novel.id).first())
+
+        // A stroke moved is one gone and one new, in the same step; one never there is not missed.
+        val moved = tied("third", 30).copy(frame = InkFrame(4f, 1f, 5f), setAs = null)
+        storage.tiedStrokes.change(novel.id, gone = setOf("first", "never-there"), fresh = listOf(moved))
+        assertEquals(listOf(tied("second", 20), moved), storage.tiedStrokes.of(novel.id).first())
+
+        storage.library.remove(novel.id)
+        assertEquals(emptyList<TiedStroke>(), storage.tiedStrokes.of(novel.id).first())
+    }
+
+    @Test
+    fun linesDrawnBeforeStrokesWereKeptWholeAreTakenOverAsStrokesAndAreLinesNoMore() = runTest {
+        val novel = Book(BookId("old-ink-novel"), "Novel", BookFormat.EPUB, PageCount(1), 1L)
+        storage.library.add(novel)
+        val spots = listOf(InkSpot(2f, -0.5f), InkSpot(7f, -0.5f))
+        val pen = EpubInk("pen", inNovel, spots, InkColor(0xFF1447FF.toInt()), 0.3f, seeThrough = false, createdAt = 10)
+        val marker = pen.copy(id = "marker", seeThrough = true, createdAt = 20)
+        storage.epubInks.add(novel.id, pen)
+        storage.epubInks.add(novel.id, marker)
+        storage.tiedStrokes.change(novel.id, emptySet(), listOf(tied("new", 30)))
+
+        val strokes = storage.tiedStrokes.of(novel.id).first { it.size == 3 }
+
+        assertEquals(listOf(pen.asTiedStroke(), marker.asTiedStroke(), tied("new", 30)), strokes)
+        assertEquals(listOf(PenKind.BALLPOINT, PenKind.MARKER, PenKind.BRUSH), strokes.map { it.stroke.kind })
+        assertEquals("they are kept in one place only", emptyList<EpubInk>(), storage.epubInks.of(novel.id).first())
+
+        // A line drawn the old way while the strokes are being watched is taken over as well.
+        val watched = storage.tiedStrokes.of(novel.id)
+        storage.epubInks.add(novel.id, pen.copy(id = "late", createdAt = 40))
+        assertEquals(listOf("pen", "marker", "new", "late"), watched.first { it.size == 4 }.map { it.id })
     }
 
     @Test
