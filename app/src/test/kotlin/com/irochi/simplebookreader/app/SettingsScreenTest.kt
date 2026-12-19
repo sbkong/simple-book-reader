@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -418,6 +419,27 @@ class SettingsScreenTest {
         size.performSemanticsAction(SemanticsActions.SetProgress) { check(it(500f)) }
         compose.waitForIdle()
         assertEquals(PanelPlace(BoxSide.BOTTOM, 500), places.kept.value.list)
+    }
+
+    @Test
+    fun theTabsOfTheListAreMadeIconsWhileTheListIsOutOnTheBookBesideToBeSeenChanging() {
+        showAll()
+        tab("places")
+        val contents = text(R.string.book_contents)
+        compose.onNodeWithText(contents).assertExists()
+
+        compose.onNodeWithText(text(R.string.places_list_icons)).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertTrue(places.kept.value.tabsAsIcons)
+        compose.onNodeWithText(contents).assertDoesNotExist()
+        // The button that brings the list out is called the same; the tab is the first of the list's row.
+        compose.onNode(hasTestTag(BookTags.panelTab(0)) and hasContentDescription(contents)).assertExists()
+
+        compose.onNodeWithText(text(R.string.places_list_icons)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(places.kept.value.tabsAsIcons)
+        compose.onNodeWithText(contents).assertExists()
     }
 
     @Test

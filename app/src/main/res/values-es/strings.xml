@@ -301,6 +301,7 @@
     <string name="places_settings">Panel de ajustes</string>
     <string name="places_width">Ancho</string>
     <string name="places_height">Alto</string>
+    <string name="places_list_icons">Mostrar sus pestañas como iconos</string>
     <string name="side_top">Arriba</string>
     <string name="side_bottom">Abajo</string>
     <string name="side_left">Izquierda</string>

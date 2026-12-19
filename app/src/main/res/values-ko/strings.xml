@@ -293,6 +293,7 @@
     <string name="places_settings">설정</string>
     <string name="places_width">너비 조절</string>
     <string name="places_height">높이 조절</string>
+    <string name="places_list_icons">탭을 아이콘으로 표시</string>
     <string name="side_top">위</string>
     <string name="side_bottom">아래</string>
     <string name="side_left">왼쪽</string>

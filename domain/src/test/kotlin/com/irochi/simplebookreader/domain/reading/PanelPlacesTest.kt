@@ -45,6 +45,19 @@ class PanelPlacesTest {
     }
 
     @Test
+    fun `the tabs of the list are named as they come, and kept as icons once the reader has them so`() {
+        assertEquals(false, PanelPlaces().tabsAsIcons)
+        val pictured = PanelPlaces(tabsAsIcons = true)
+
+        assertEquals("LEFT:360;LEFT:400;ICONS", pictured.kept())
+        assertEquals(pictured, PanelPlaces.of(pictured.kept()))
+        assertEquals(false, PanelPlaces.of("LEFT:360;LEFT:400").tabsAsIcons, "what was kept before there were icons")
+        assertEquals(false, PanelPlaces.of("LEFT:360;LEFT:400;PICTURES").tabsAsIcons, "nor what cannot be read")
+        val moved = PanelPlaces(PanelPlace(BoxSide.RIGHT, 300), PanelPlace(BoxSide.BOTTOM, 520), tabsAsIcons = true)
+        assertEquals(moved, PanelPlaces.of(moved.kept()))
+    }
+
+    @Test
     fun `nothing kept is the arrangement as it comes, and what cannot be read is left as it comes`() {
         assertEquals(PanelPlaces(), PanelPlaces.of(null))
         assertEquals(PanelPlaces(), PanelPlaces.of(""))

@@ -29,6 +29,7 @@ internal object LineIcons {
     val Contents by lazy {
         icon("Contents", "M9,6.5H20M9,12H20M9,17.5H20", dots = "M4.5,6.5h0.01M4.5,12h0.01M4.5,17.5h0.01")
     }
+    val Pages by lazy { icon("Pages", "M8.5,8H18.5V20H8.5ZM5.5,16.5V4.5H15") }
     val More by lazy { icon("More", "", dots = "M12,5.5h0.01M12,12h0.01M12,18.5h0.01") }
     val Star by lazy { icon("Star", STAR) }
     val StarMarked by lazy { icon("StarMarked", STAR, filled = true) }

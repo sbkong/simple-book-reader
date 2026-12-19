@@ -38,11 +38,16 @@ data class PanelPlace(val side: BoxSide, val size: Int) {
 
 /**
  * How the reader arranged the screen: where the list of a book's places stands when it is
- * brought out, and where the choices stand in the settings, each with its size.
+ * brought out, and where the choices stand in the settings, each with its size. The tabs of the
+ * list are named, or with [tabsAsIcons] each is a picture, which need less room.
  */
-data class PanelPlaces(val list: PanelPlace = LIST, val settings: PanelPlace = SETTINGS) {
-    /** As it is kept. */
-    fun kept(): String = list.kept() + BETWEEN + settings.kept()
+data class PanelPlaces(
+    val list: PanelPlace = LIST,
+    val settings: PanelPlace = SETTINGS,
+    val tabsAsIcons: Boolean = false,
+) {
+    /** As it is kept: the two places, and after them a word only where the tabs are pictures. */
+    fun kept(): String = list.kept() + BETWEEN + settings.kept() + if (tabsAsIcons) BETWEEN + ICONS else ""
 
     companion object {
         /** As a book's list has always stood: along the left. */
@@ -54,10 +59,12 @@ data class PanelPlaces(val list: PanelPlace = LIST, val settings: PanelPlace = S
         /** The arrangement that was [kept]; as it comes when nothing was kept, and for whatever cannot be read. */
         fun of(kept: String?): PanelPlaces {
             val parts = kept?.split(BETWEEN).orEmpty()
-            return PanelPlaces(PanelPlace.of(parts.getOrNull(0), LIST), PanelPlace.of(parts.getOrNull(1), SETTINGS))
+            val list = PanelPlace.of(parts.getOrNull(0), LIST)
+            return PanelPlaces(list, PanelPlace.of(parts.getOrNull(1), SETTINGS), parts.getOrNull(2) == ICONS)
         }
 
         private const val BETWEEN = ";"
+        private const val ICONS = "ICONS"
     }
 }
 

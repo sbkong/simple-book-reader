@@ -43,6 +43,10 @@ internal fun PlaceChoices(placing: Placing) {
         if (placing.box != null) HorizontalDivider()
         val list = Placed(R.string.places_list, "list", now.list, PanelPlaces.LIST)
         PanelChoices(list) { choice.onChoose(now.copy(list = it)) }
+        // The list is out on the book beside while this is chosen: its tabs are seen changing.
+        MenuChoice(R.string.places_list_icons, checked = now.tabsAsIcons) {
+            choice.onChoose(now.copy(tabsAsIcons = !now.tabsAsIcons))
+        }
         HorizontalDivider()
         val settings = Placed(R.string.places_settings, "settings", now.settings, PanelPlaces.SETTINGS)
         PanelChoices(settings) { choice.onChoose(now.copy(settings = it)) }
