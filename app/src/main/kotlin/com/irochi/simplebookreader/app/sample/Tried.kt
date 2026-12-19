@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 internal class Tried {
     /** Which of the three ways of showing pages is chosen; the first is the one books come with. */
     var view by mutableIntStateOf(1)
+
+    /** Whether the row [at] is the one books come with while another is chosen, and so says that it is. */
+    fun saysFirstComes(at: Int): Boolean = at == 0 && view != 0
     var coverAlone by mutableStateOf(true)
     var cropped by mutableStateOf(false)
 

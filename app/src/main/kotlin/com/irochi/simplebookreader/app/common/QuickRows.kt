@@ -1,34 +1,34 @@
 package com.irochi.simplebookreader.app.common
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.domain.reading.QuickItem
 import com.irochi.simplebookreader.domain.reading.ReaderTheme
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 
 /**
- * The looks to choose from, the one in effect ticked: the same rows in the settings and in the
- * menu of quick settings. [onPicked] is told once one is chosen. Nothing where no choice is offered.
+ * The looks to choose from, the one in effect on a filled ground: the same rows in the settings
+ * and in the menu of quick settings. [onPicked] is told once one is chosen. Nothing where no
+ * choice is offered.
  */
 @Composable
 fun ThemeRows(onPicked: () -> Unit = {}) {
     val choice = LocalThemeChoice.current ?: return
     THEMES.forEach { (theme, label) ->
-        val mine = choice.theme == theme
-        MenuChoice(label, Chosen(mine, changed = mine && theme != ReaderTheme.SYSTEM)) {
+        ChoiceRow(stringResource(label), chosen = choice.theme == theme) {
             choice.onChoose(theme)
             onPicked()
         }
     }
 }
 
-/** The ways pages are turned, for every book, the one in effect ticked. */
+/** The ways pages are turned, for every book, the one in effect on a filled ground. */
 @Composable
 fun TurnRows(onPicked: () -> Unit = {}) {
     val choice = LocalTurnChoice.current ?: return
     TURNS.forEach { (effect, label) ->
-        val mine = choice.effect == effect
-        MenuChoice(label, Chosen(mine, changed = mine && effect != TurnEffect.DEFAULT)) {
+        ChoiceRow(stringResource(label), chosen = choice.effect == effect) {
             choice.onChoose(effect)
             onPicked()
         }
@@ -39,8 +39,8 @@ fun TurnRows(onPicked: () -> Unit = {}) {
 @Composable
 fun FullScreenRow(onPicked: () -> Unit = {}) {
     val screen = LocalFullScreenChoice.current ?: return
-    MenuChoice(R.string.full_screen, Chosen(screen.on, changed = screen.on)) {
-        screen.onChoose(!screen.on)
+    SwitchRow(stringResource(R.string.full_screen), screen.on) {
+        screen.onChoose(it)
         onPicked()
     }
 }
@@ -49,9 +49,8 @@ fun FullScreenRow(onPicked: () -> Unit = {}) {
 @Composable
 fun PenHabitRow(habit: PenHabit, onPicked: () -> Unit = {}) {
     val choice = LocalPenChoice.current ?: return
-    val taken = habit in choice.chosen
-    MenuChoice(habit.label, Chosen(taken, changed = taken != (habit in choice.comes))) {
-        choice.onChoose(habit, habit !in choice.chosen)
+    SwitchRow(stringResource(habit.label), on = habit in choice.chosen) {
+        choice.onChoose(habit, it)
         onPicked()
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -42,7 +43,7 @@ internal fun BarStrengths() {
  */
 @Composable
 private fun StrengthSlider(@StringRes label: Int, tag: String, strength: BarStrength, onSet: (BarStrength) -> Unit) {
-    Text(stringResource(label), Modifier.fillMaxWidth().markedIf(strength != BarStrength.FULL))
+    Text(stringResource(label), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
     val strengths = Numbers(BarStrength.FAINTEST..FULL, STEP, live = true, comes = FULL)
     val sliding = Sliding(R.string.slider_strength, tag, through = strengths)
     SizeSlider(strength.percent, sliding) { onSet(BarStrength(it)) }

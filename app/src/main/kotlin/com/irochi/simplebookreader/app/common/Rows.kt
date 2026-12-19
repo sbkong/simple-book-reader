@@ -61,22 +61,46 @@ private fun ComesSo(words: Int) {
 }
 
 /**
- * Something that is on or off, with a switch at its end. Where it is not as it [comes], on or
- * off, the words before the switch say how it comes; null where nothing is said of that.
+ * How something that is on or off stands: whether it is [on], how it [comes] where that is to
+ * be said, and whether it can be changed at all just now.
+ */
+class Switched(val on: Boolean, val comes: Boolean? = null, val enabled: Boolean = true) {
+    /** The words that say how it comes, where it is not so; null where it is, or nothing is said of it. */
+    val comesSaid: Int?
+        get() = when {
+            comes == null || comes == on || !enabled -> null
+            comes -> R.string.row_default_on
+            else -> R.string.row_default_off
+        }
+
+    /** The same switch, saying how it comes only where that is [told]. */
+    fun telling(told: Boolean): Switched = if (told) this else Switched(on, comes = null, enabled)
+}
+
+/** Something that is on or off, as plain as that. */
+@Composable
+fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) = SwitchRow(label, Switched(on), onChange)
+
+/**
+ * Something that is on or off, with a switch at its end. Where it is not as it comes, the words
+ * before the switch say how it comes. One that cannot be changed is faint and is not touched.
  */
 @Composable
-fun SwitchRow(label: String, on: Boolean, comes: Boolean? = null, onChange: (Boolean) -> Unit) {
+fun SwitchRow(label: String, switched: Switched, onChange: (Boolean) -> Unit) {
+    val colours = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(on, role = Role.Switch, onValueChange = onChange)
+            .toggleable(switched.on, enabled = switched.enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = Tokens.ROW.dp)
             .padding(horizontal = Tokens.EDGE.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        if (comes != null && comes != on) ComesSo(if (comes) R.string.row_default_on else R.string.row_default_off)
-        Switch(checked = on, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp))
+        val ink = if (switched.enabled) colours.onSurface else colours.onSurface.copy(alpha = FAINT)
+        Text(label, Modifier.weight(1f).padding(end = 12.dp), color = ink, style = MaterialTheme.typography.bodyLarge)
+        switched.comesSaid?.let { ComesSo(it) }
+        val knob = Modifier.padding(start = 12.dp)
+        Switch(checked = switched.on, onCheckedChange = null, modifier = knob, enabled = switched.enabled)
     }
 }
 
@@ -101,3 +125,6 @@ fun RowNote(words: String) {
         style = MaterialTheme.typography.bodySmall,
     )
 }
+
+/** How faint what cannot be chosen is written, as the theme has it for anything disabled. */
+private const val FAINT = 0.38f

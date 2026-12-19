@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -465,13 +466,16 @@ class SettingsScreenTest {
         compose.onNodeWithTag(list + COMES).assertExists()
     }
 
-    /** The choices marked as not being as they come, by what they are called. */
+    /**
+     * The rows that say how they come, by what they are called: among several to choose from, the
+     * one things come with while another is chosen; of those that are on or off, each that is otherwise.
+     */
     private fun marked(): List<String> {
-        val said = text(R.string.settings_changed)
-        val changed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, said)
-        return compose.onAllNodes(changed, useUnmergedTree = false).fetchSemanticsNodes().map { node ->
-            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text }
-        }
+        val said = setOf(R.string.row_default, R.string.row_default_on, R.string.row_default_off).map(::text)
+        fun written(node: SemanticsNode) =
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }
+        val saysSo = SemanticsMatcher("says how it comes") { node -> written(node).any { it in said } }
+        return compose.onAllNodes(saysSo).fetchSemanticsNodes().map { written(it).first() }
     }
 
     private fun reset() = compose.onNodeWithTag(BookTags.SETTINGS_RESET)
@@ -528,8 +532,9 @@ class SettingsScreenTest {
         choose(R.string.view_continuous)
         choose(R.string.view_crop_margins)
         choose(R.string.view_fit_width)
-        val changed = listOf(R.string.view_continuous, R.string.view_crop_margins, R.string.view_fit_width).map(::text)
-        assertEquals(changed, marked())
+        // What books come with says so now that something else is chosen: one page, margins left, the whole page.
+        val comes = listOf(R.string.view_single, R.string.view_crop_margins, R.string.view_fit_page).map(::text)
+        assertEquals(comes, marked())
         reset().assertIsEnabled()
 
         reset().performClick()
@@ -576,7 +581,7 @@ class SettingsScreenTest {
         scope("book")
         place().assertTextEquals("4 / 10")
         assertEquals(ViewMode.Spread(coverAlone = true), default.mode)
-        assertEquals(listOf(text(R.string.view_single)), marked())
+        assertEquals("facing pages are what books come with now", listOf(text(R.string.view_spread)), marked())
         reset().performClick()
         compose.waitForIdle()
         assertEquals(default, layout)

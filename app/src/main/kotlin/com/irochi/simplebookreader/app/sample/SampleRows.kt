@@ -25,6 +25,7 @@ import com.irochi.simplebookreader.app.common.LocalMarkingChanged
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.app.common.RowNote
 import com.irochi.simplebookreader.app.common.SwitchRow
+import com.irochi.simplebookreader.app.common.Switched
 import com.irochi.simplebookreader.app.common.Tokens
 import com.irochi.simplebookreader.app.common.markedIf
 
@@ -64,20 +65,32 @@ private fun RowsAsTheyAre(tried: Tried) {
 @Composable
 private fun RowsProposed(tried: Tried) {
     GroupHeading(stringResource(R.string.settings_tab_view))
-    VIEWS.forEachIndexed { at, name ->
-        // Books come with the first; that is said only while another is chosen.
-        val saysSo = at == 0 && tried.view != 0
-        ChoiceRow(stringResource(name), chosen = at == tried.view, comes = saysSo) { tried.view = at }
-    }
+    ViewsProposed(tried)
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    SwitchRow(stringResource(R.string.view_cover_alone), tried.coverAlone, comes = true) { tried.coverAlone = it }
-    SwitchRow(stringResource(R.string.view_crop_margins), tried.cropped, comes = false) { tried.cropped = it }
+    SwitchesProposed(tried)
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     GroupHeading(stringResource(R.string.settings_tab_look))
     val named = Modifier.padding(horizontal = Tokens.EDGE.dp, vertical = 8.dp)
     Text(stringResource(R.string.bar_strength_above), named, style = MaterialTheme.typography.bodyLarge)
     Strength(tried)
     RowNote(stringResource(R.string.view_for_book))
+}
+
+/** The ways of showing pages. Books come with the first; that is said only while another is chosen. */
+@Composable
+private fun ViewsProposed(tried: Tried) {
+    VIEWS.forEachIndexed { at, name ->
+        ChoiceRow(stringResource(name), chosen = at == tried.view, comes = tried.saysFirstComes(at)) { tried.view = at }
+    }
+}
+
+/** What is on or off: the cover comes alone, and margins come left as they are. */
+@Composable
+private fun SwitchesProposed(tried: Tried) {
+    val cover = Switched(tried.coverAlone, comes = true)
+    SwitchRow(stringResource(R.string.view_cover_alone), cover) { tried.coverAlone = it }
+    val margins = Switched(tried.cropped, comes = false)
+    SwitchRow(stringResource(R.string.view_crop_margins), margins) { tried.cropped = it }
 }
 
 /** The slider both looks have, in the colours of whichever look is shown. */

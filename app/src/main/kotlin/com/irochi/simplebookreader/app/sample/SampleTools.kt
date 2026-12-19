@@ -64,32 +64,51 @@ internal fun ToolWindow(proposed: Boolean, tried: Tried) {
 @Composable
 private fun WindowAsItIs(tried: Tried) {
     PanelTitle(R.string.eraser_title, onClose = {})
-    Ways(
-        listOf(
-            Way(R.string.eraser_whole, "sample-whole", tried.wholeStrokes) { tried.wholeStrokes = true },
-            Way(R.string.eraser_part, "sample-part", !tried.wholeStrokes) { tried.wholeStrokes = false },
-        ),
-    )
+    Ways(waysOf(tried))
     Choice(R.string.erases_highlighter, "sample-only", tried.highlighterOnly) { tried.highlighterOnly = it }
-    SizeSlider(tried.size, Sliding(R.string.slider_size, "sample-size")) { tried.size = it }
+    Sized(tried)
     Deed(R.string.erase_page, "sample-all") {}
+}
+
+/** The two ways of the eraser, as the window has them now. */
+private fun waysOf(tried: Tried) = listOf(
+    Way(R.string.eraser_whole, "sample-whole", tried.wholeStrokes) { tried.wholeStrokes = true },
+    Way(R.string.eraser_part, "sample-part", !tried.wholeStrokes) { tried.wholeStrokes = false },
+)
+
+/** How large the eraser is: the slider both looks have, in the colours of whichever is shown. */
+@Composable
+private fun Sized(tried: Tried) {
+    SizeSlider(tried.size, Sliding(R.string.slider_size, "sample-size")) { tried.size = it }
 }
 
 /** The rows, the switch, the letters and the way out that the settings have, in the theme's colours. */
 @Composable
 private fun WindowProposed(tried: Tried) {
+    WindowHead()
+    WaysProposed(tried)
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    SwitchRow(stringResource(R.string.erases_highlighter), tried.highlighterOnly) { tried.highlighterOnly = it }
+    Sized(tried)
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    TextButton({}, Modifier.fillMaxWidth()) { Text(stringResource(R.string.erase_page)) }
+}
+
+/** What the window is for, and the way out that every window is to have. */
+@Composable
+private fun WindowHead() {
     val head = Modifier.padding(start = Tokens.EDGE.dp, end = 4.dp, top = 8.dp)
     Row(head, verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.eraser_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         IconButton({}) { Icon(LineIcons.Close, stringResource(R.string.settings_close)) }
     }
+}
+
+/** The two ways of the eraser, as rows to choose among. */
+@Composable
+private fun WaysProposed(tried: Tried) {
     ChoiceRow(stringResource(R.string.eraser_whole), tried.wholeStrokes) { tried.wholeStrokes = true }
     ChoiceRow(stringResource(R.string.eraser_part), !tried.wholeStrokes) { tried.wholeStrokes = false }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    SwitchRow(stringResource(R.string.erases_highlighter), tried.highlighterOnly) { tried.highlighterOnly = it }
-    SizeSlider(tried.size, Sliding(R.string.slider_size, "sample-size")) { tried.size = it }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    TextButton({}, Modifier.fillMaxWidth()) { Text(stringResource(R.string.erase_page)) }
 }
 
 /** The tool box with a tool in hand: as it is, or as [proposed], the tool in hand on the ground a chosen row has. */

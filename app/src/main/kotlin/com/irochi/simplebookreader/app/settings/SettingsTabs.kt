@@ -13,18 +13,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BarStrengths
-import com.irochi.simplebookreader.app.common.Chosen
+import com.irochi.simplebookreader.app.common.ChoiceRow
 import com.irochi.simplebookreader.app.common.FullScreenRow
 import com.irochi.simplebookreader.app.common.LocalBoxSideChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
-import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.app.common.OnShow
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.PenHabitRow
 import com.irochi.simplebookreader.app.common.QuickChoice
+import com.irochi.simplebookreader.app.common.RowNote
+import com.irochi.simplebookreader.app.common.SwitchRow
 import com.irochi.simplebookreader.app.common.ThemeRows
 import com.irochi.simplebookreader.app.common.TurnRows
 import com.irochi.simplebookreader.app.common.habitOf
@@ -76,7 +77,7 @@ private fun LookChoices() {
 private fun PenChoices() {
     PenHabit.entries.forEach { habit ->
         PenHabitRow(habit)
-        Explained(HABITS_EXPLAINED.getValue(habit), from = EXPLAINED_FROM)
+        Explained(HABITS_EXPLAINED.getValue(habit))
     }
 }
 
@@ -103,22 +104,13 @@ private fun QuickChoices(choice: QuickChoice) {
     QuickItem.entries.forEach { item ->
         val within = item in choice.settings.chosen
         val name = QUICK_NAMED[item] ?: habitOf(item)?.label ?: R.string.reader_view_options
-        MenuChoice(name, Chosen(within, changed = within != (item in QuickSettings.LAYOUT))) {
-            choice.onChoose(item, !within)
-        }
+        SwitchRow(stringResource(name), on = within) { choice.onChoose(item, it) }
     }
 }
 
 /** A line that says what the choices by it are for. */
 @Composable
-private fun Explained(words: Int, from: Int = EXPLAINED_EDGE) {
-    Text(
-        stringResource(words),
-        Modifier.padding(start = from.dp, end = EXPLAINED_EDGE.dp, top = 2.dp, bottom = 10.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
+private fun Explained(words: Int) = RowNote(stringResource(words))
 
 /** Which version this is, and the licences of what the app is built with, read where the sample book stands. */
 @Composable
@@ -130,7 +122,7 @@ private fun About(beside: Beside) {
         Text(stringResource(R.string.settings_version, version), style = MaterialTheme.typography.bodyMedium)
     }
     HorizontalDivider()
-    MenuChoice(R.string.licenses_title, checked = beside.licences) { beside.licences = !beside.licences }
+    ChoiceRow(stringResource(R.string.licenses_title), chosen = beside.licences) { beside.licences = !beside.licences }
 }
 
 private val HABITS_EXPLAINED = mapOf(
@@ -152,6 +144,3 @@ private val QUICK_NAMED = mapOf(
     QuickItem.FULL_SCREEN to R.string.full_screen,
 )
 
-/** As far in as the names of the choices begin, past the room for the tick. */
-private const val EXPLAINED_FROM = 52
-private const val EXPLAINED_EDGE = 16
