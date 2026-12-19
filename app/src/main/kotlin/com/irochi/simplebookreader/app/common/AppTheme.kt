@@ -123,15 +123,7 @@ internal fun colorsFor(paper: Paper): ColorScheme = when (paper) {
         surfaceDim = Color.Black,
         surfaceContainerLowest = Color.Black,
     )
-    Paper.SEPIA -> lightColorScheme(
-        background = SEPIA_PAPER,
-        surface = SEPIA_PAPER,
-        surfaceContainer = SEPIA_SHADE,
-        surfaceContainerLow = SEPIA_SHADE,
-        surfaceContainerHigh = SEPIA_SHADE,
-        onBackground = SEPIA_INK,
-        onSurface = SEPIA_INK,
-    )
+    Paper.SEPIA -> sepiaColours()
 }
 
 /**
@@ -160,12 +152,6 @@ fun ThemeMenu() {
     if (open) SettingsScreen { open = false }
 }
 
-private const val SEPIA_PAPER_ARGB = 0xFFF4ECD8
-private const val SEPIA_SHADE_ARGB = 0xFFEADFC6
-private const val SEPIA_INK_ARGB = 0xFF3B2F20
-private val SEPIA_PAPER = Color(SEPIA_PAPER_ARGB)
-private val SEPIA_SHADE = Color(SEPIA_SHADE_ARGB)
-private val SEPIA_INK = Color(SEPIA_INK_ARGB)
 private const val FULL = 255f
 
 // What a colour of the page becomes on dark paper: light and dark change places, but a colour

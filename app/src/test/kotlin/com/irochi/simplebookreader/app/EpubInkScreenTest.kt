@@ -1,6 +1,7 @@
 package com.irochi.simplebookreader.app
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,8 +11,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.common.BookTags
+import com.irochi.simplebookreader.app.common.LocalFloatTop
 import com.irochi.simplebookreader.app.epub.EpubInkViewModel
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
@@ -58,8 +61,31 @@ class EpubInkScreenTest {
         val ink = EpubInkViewModel(book.id, inks, pens, MarkStamp(newId = { "i${++made}" }, now = { 9L }))
         val tools = EpubTools({ _, _ -> session }, marks, ink) { }
         val reader = EpubReaderViewModel(book.id, storage)
-        compose.setContent { EpubReaderScreen(reader, tools, onClose = {}) }
+        compose.setContent {
+            CompositionLocalProvider(LocalFloatTop provides floatTop.dp) {
+                EpubReaderScreen(reader, tools, onClose = {})
+            }
+        }
         compose.waitForIdle()
+    }
+
+    /** How tall the row of open books is that floats over the top of the book; nothing while none does. */
+    private var floatTop = 0
+
+    @Test
+    fun whereTheRowOfOpenBooksFloatsOverTheBookTheToolsComeUnderItAndNotBehindIt() {
+        floatTop = ROW_OF_OPEN_BOOKS
+        show()
+
+        compose.onNodeWithTag(EpubTags.INK).performClick()
+        compose.waitForIdle()
+
+        val bar = compose.onNodeWithTag(EpubTags.INK_BAR).fetchSemanticsNode().boundsInRoot
+        val under = with(compose.density) { ROW_OF_OPEN_BOOKS.dp.toPx() }
+        assertTrue("the tools begin at ${bar.top}, the row ends at $under", bar.top >= under)
+        // Beside the book's own buttons, as they are where no row floats.
+        val buttons = compose.onNodeWithTag(BookTags.TOP_BAR).fetchSemanticsNode().boundsInRoot
+        assertTrue(bar.top >= buttons.top && bar.top < buttons.bottom)
     }
 
     private fun area() = compose.onNodeWithTag(EpubTags.INK_AREA)
@@ -153,5 +179,9 @@ class EpubInkScreenTest {
     fun aPageIsHalfTheAreaWhereTwoColumnsStandSideBySide() {
         assertEquals(500f, pageWidthOf(IntSize(1000, 600)))
         assertEquals(600f, pageWidthOf(IntSize(600, 1000)))
+    }
+
+    private companion object {
+        const val ROW_OF_OPEN_BOOKS = 48
     }
 }

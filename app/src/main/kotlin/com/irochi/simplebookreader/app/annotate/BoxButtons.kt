@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.barStrength
+import com.irochi.simplebookreader.app.common.floatShadow
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
 
 /**
@@ -44,11 +45,13 @@ import com.irochi.simplebookreader.app.common.showingMoreToScroll
  */
 @Composable
 internal fun Island(upright: Boolean, tools: @Composable () -> Unit) {
+    val round = RoundedCornerShape(ISLAND_ROUND.dp)
+    val strength = barStrength()
+    val floating = Modifier.padding(ISLAND_EDGE.dp).floatShadow(round, strength = strength).alpha(strength)
     Surface(
-        modifier = Modifier.padding(ISLAND_EDGE.dp).alpha(barStrength()).testTag(AnnotateTags.TOOL_BOX),
-        shape = RoundedCornerShape(ISLAND_ROUND.dp),
+        modifier = floating.testTag(AnnotateTags.TOOL_BOX),
+        shape = round,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 3.dp,
     ) { Strip(upright, tools) }
 }
 

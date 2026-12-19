@@ -39,12 +39,15 @@ import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.LocalPagesOnScreen
+import com.irochi.simplebookreader.app.annotate.LocalPointedOut
 import com.irochi.simplebookreader.app.annotate.LocalSelectionSpot
 import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.NoteDialog
 import com.irochi.simplebookreader.app.annotate.PagesOnScreen
 import com.irochi.simplebookreader.app.annotate.PenHand
+import com.irochi.simplebookreader.app.annotate.PointedOut
+import com.irochi.simplebookreader.app.annotate.PointingOut
 import com.irochi.simplebookreader.app.annotate.SelectionBar
 import com.irochi.simplebookreader.app.annotate.SelectionSpot
 import com.irochi.simplebookreader.app.annotate.Tool
@@ -78,6 +81,7 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageEdit
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.SavedAnnotation
+import com.irochi.simplebookreader.domain.annotation.pointedOutAmong
 import com.irochi.simplebookreader.domain.annotation.throughout
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -114,9 +118,13 @@ private fun OpenBook(
         // The book comes laid out as books are that have no layout of their own, where that is known.
         val comes = LocalLayoutForAll.current?.layout ?: reading.layout
         // The settings, opened from this book, show the book itself, as it is laid out, and change that.
+        // What the reader chooses in the list of what is drawn is pointed out on its page.
+        val pointed = remember(pages) { PointedOut() }
+        PointingOut(pointed)
         CompositionLocalProvider(
             LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel, comes),
             LocalBookBeingRead provides BookBeingRead(reading, pages) { desk.state.value.drafts.pending },
+            LocalPointedOut provides pointed,
         ) {
             UnlockedBook(reading, pages, ReaderParts(viewModel, tools, desk), onClose)
         }
@@ -417,8 +425,11 @@ private fun Panel(
                 }
                 val desk = sources.desk
                 val drawn = sources.deskState.drafts.pending
-                AnnotationList(AnnotationListing(inFile, drawn, desk::erase, desk::discard)) {
-                    goTo(it.page)
+                val pointed = LocalPointedOut.current
+                AnnotationList(AnnotationListing(inFile, drawn, desk::erase, desk::discard)) { picked ->
+                    goTo(picked.page)
+                    // A stroke is one thing: where it runs on over the next page, it is shown there too.
+                    pointed?.at(picked.pointedOutAmong(inFile.map { it.annotation } + drawn))
                 }
             },
         ),

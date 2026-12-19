@@ -2,6 +2,7 @@ package com.irochi.simplebookreader.app.annotate
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.irochi.simplebookreader.app.common.Tokens
+import com.irochi.simplebookreader.app.common.floatShadow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -44,7 +45,7 @@ fun SelectionBar(state: DeskState, desk: AnnotationDesk, actions: ToolbarActions
     val bar = BarAtWork(state, desk, actions) { asked = it }
     // Rounded as every plate that floats over a page is.
     val round = RoundedCornerShape(Tokens.PLATE_ROUND.dp)
-    Surface(modifier.testTag(AnnotateTags.SELECTION_BAR), round, tonalElevation = 4.dp, shadowElevation = 4.dp) {
+    Surface(modifier.floatShadow(round).testTag(AnnotateTags.SELECTION_BAR), round, tonalElevation = 4.dp) {
         Column {
             BarDeeds(bar, canPaste) { styling = !styling }
             if (styling && state.selection != null) SelectionStyle(bar)

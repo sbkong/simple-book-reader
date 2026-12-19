@@ -50,15 +50,16 @@ class Finding<T>(private val goTo: (SearchHit<T>) -> Unit, private val onClosed:
 @Composable
 fun <T> BoxScope.FoundBar(finding: Finding<T>) {
     val found = finding.found ?: return
+    val round = RoundedCornerShape(percent = 50)
     Surface(
         modifier = Modifier
             .align(Alignment.TopCenter)
             // Under the book's buttons while those float at the top.
             .padding(top = LocalClearTop.current + 8.dp)
+            .floatShadow(round)
             .testTag(BookTags.FOUND_BAR),
-        shape = RoundedCornerShape(percent = 50),
+        shape = round,
         tonalElevation = 3.dp,
-        shadowElevation = 2.dp,
     ) {
         Row(Modifier.padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.search_found_of, found.number, found.hits.size))

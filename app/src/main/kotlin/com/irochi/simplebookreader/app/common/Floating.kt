@@ -94,11 +94,11 @@ const val FLOATING_ROW = 52
  */
 @Composable
 fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit) {
+    val strength = barStrength()
     Surface(
-        modifier = modifier.alpha(barStrength()),
+        modifier = modifier.floatShadow(CircleShape, strength = strength).alpha(strength),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 2.dp,
     ) { Row(Modifier.height(PLATE.dp), verticalAlignment = Alignment.CenterVertically, content = buttons) }
 }
 
@@ -110,7 +110,8 @@ fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope
 fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit) {
     val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength(below = true))
     Column(place, horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(shape = MaterialTheme.shapes.small, tonalElevation = 4.dp, shadowElevation = 1.dp) {
+        val round = MaterialTheme.shapes.small
+        Surface(Modifier.floatShadow(round), round, tonalElevation = 4.dp) {
             Text(
                 text = label,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag(tag),

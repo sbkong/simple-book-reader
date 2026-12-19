@@ -215,7 +215,7 @@ private class Reach(private val across: Float, pageAspect: Float) {
 }
 
 /** About how wide a note's sheet is drawn, as a fraction of the page's width. */
-private const val NOTE_SHEET = 0.04f
+internal const val NOTE_SHEET = 0.04f
 
 /** Distance from [point] to the segment, in fractions of the page's width. */
 private fun distanceToSegment(point: PagePoint, from: PagePoint, to: PagePoint, pageAspect: Float): Float {
