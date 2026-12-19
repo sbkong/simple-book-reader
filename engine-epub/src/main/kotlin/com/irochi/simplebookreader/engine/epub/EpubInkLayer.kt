@@ -5,6 +5,9 @@ import android.os.Parcelable
 import androidx.lifecycle.lifecycleScope
 import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.LettersNow
+import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
+import com.irochi.simplebookreader.domain.reading.EpubLocation
 import java.util.Locale
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -56,12 +59,35 @@ class EpubInkLayer internal constructor() {
 
     /** The letter the page [found], as a place in the book [here] and a box on screen. */
     private fun letter(found: JSONObject, here: Locator): LetterOnScreen {
-        val place = here.copy(
-            locations = here.locations.copy(otherLocations = mapOf(CSS_SELECTOR to found.getString("css"))),
-            text = Locator.Text(found.getString("before"), found.getString("highlight"), found.getString("after")),
-        )
         val (left, top, size) = listOf("left", "top", "size").map { found.getDouble(it).toFloat() }
-        return LetterOnScreen(place.toLocation(), left, top, size)
+        return LetterOnScreen(placeOf(found, here), left, top, size)
+    }
+
+    /**
+     * Where the letters at [places] stand on the pages just now, in the order asked for, with how
+     * the page lies. A letter of another file than the one on screen, or one that cannot be found
+     * any more, has no place. Null when the pages are not on screen.
+     */
+    @OptIn(ExperimentalReadiumApi::class)
+    suspend fun lettersNow(places: List<EpubLocation>): LettersNow? {
+        val shown = pages?.takeIf { it.isAdded } ?: return null
+        val here = shown.currentLocator.value.href.toString()
+        val asked = JSONArray(places.map { askedFor(it, here) ?: JSONObject.NULL })
+        val answered = shown.evaluateJavascript("$LETTERS_NOW($asked)")?.let(::answerOf) as? JSONObject
+        return answered?.let { lettersNow(places, it) }
+    }
+
+    /**
+     * The words of the text between two spots on the pages, given in pixels from their top left
+     * corner, whichever of the two comes first. Null when no words lie between them, or the pages
+     * are not on screen.
+     */
+    @OptIn(ExperimentalReadiumApi::class)
+    suspend fun wordsBetween(from: Pair<Float, Float>, to: Pair<Float, Float>): WordsOnScreen? {
+        val shown = pages?.takeIf { it.isAdded } ?: return null
+        val asked = "$WORDS_BETWEEN(${from.first}, ${from.second}, ${to.first}, ${to.second})"
+        val found = shown.evaluateJavascript(asked)?.let(::answerOf) as? JSONObject
+        return found?.let { wordsOnScreen(it, shown.currentLocator.value) }
     }
 
     /** The lines that pass within [reach] pixels of a spot on the pages, by their ids. */
