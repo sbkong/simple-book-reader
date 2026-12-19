@@ -291,7 +291,8 @@
     <string name="quick_theme">Tema</string>
     <string name="quick_turn">Efecto de paso de página</string>
     <string name="settings_title_default">Ajustes (por defecto)</string>
-    <string name="settings_title_book">Ajustes (%1$s)</string>
+    <string name="scope_book">Este libro</string>
+    <string name="scope_all">Todos los libros</string>
     <string name="view_for_book">Solo se aplica a este libro.</string>
     <string name="view_for_default">El valor por defecto para los libros que abras. Un libro cuya vista cambiaste recuerda la suya.</string>
     <string name="settings_tab_places">Disposición</string>

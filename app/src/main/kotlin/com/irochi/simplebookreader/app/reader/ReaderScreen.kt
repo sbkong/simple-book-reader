@@ -111,7 +111,7 @@ private fun OpenBook(
     if (lock.state == LockState.OPEN) {
         val desk = remember(pages) { tools.deskFor(reading.book, pages.annotations) }
         // The book comes laid out as books are that have no layout of their own, where that is known.
-        val comes = LocalLayoutChoice.current?.layout ?: reading.layout
+        val comes = LocalLayoutForAll.current?.layout ?: reading.layout
         // The settings, opened from this book, show the book itself, as it is laid out, and change that.
         CompositionLocalProvider(
             LocalLayoutChoice provides LayoutChoice(reading.layout, viewModel, comes),

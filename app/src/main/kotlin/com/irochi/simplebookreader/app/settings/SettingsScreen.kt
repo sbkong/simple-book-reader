@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +20,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -46,22 +43,27 @@ import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.Licenses
 import com.irochi.simplebookreader.app.common.LineIcons
-import com.irochi.simplebookreader.app.common.LocalMarkingChanged
 import com.irochi.simplebookreader.app.common.LocalOnShow
+import com.irochi.simplebookreader.app.common.OnShow
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.showingMoreToScroll
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
+import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalLayoutForAll
 import com.irochi.simplebookreader.domain.annotation.BoxSide
+import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.PanelPlace
 import com.irochi.simplebookreader.domain.reading.PanelPlaces
 
 /**
- * The settings, on a screen of their own over whatever was open: a tab for each kind of setting,
- * and beside the choices a book, open in the reader itself, on which every choice is seen and
- * tried at once: the book being read, or the app's sample where none is. Every choice is kept at
- * once; going back shows the book or the library as it was left.
+ * The settings, on a screen of their own over whatever was open, and beside the choices a book,
+ * open in the reader itself, on which every choice is seen and tried at once: the book being
+ * read, or the app's sample where none is. Opened from a paged book they are in two, and show one
+ * at a time: what is that book's own, and what holds for all books, a tab for each kind of
+ * setting. Anywhere else there is only what holds for all books. Every choice is kept at once;
+ * going back shows the book or the library as it was left.
  */
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
@@ -70,19 +72,43 @@ fun SettingsScreen(onClose: () -> Unit) {
         val kept = PenHabit.KEPT_FROM_GOING_BACK in LocalPenChoice.current?.chosen.orEmpty()
         PenKeptFromGoingBack(kept) {
             Surface(Modifier.fillMaxSize().testTag(BookTags.SETTINGS_SCREEN)) {
-                val beside = remember { Beside() }
-                val tabs = settingsTabs(beside)
-                var chosen by rememberSaveable { mutableIntStateOf(0) }
-                val tabbed = Tabbed(tabs, chosen.coerceIn(tabs.indices)) {
-                    chosen = it
-                    beside.licences = false
+                val scopes = Scopes(LocalBookBeingRead.current, LocalLayoutChoice.current, LocalLayoutForAll.current)
+                // Opened from a book, the settings begin with what is the book's own.
+                var asked by rememberSaveable { mutableStateOf(Scope.BOOK) }
+                val scope = scopes.at(asked)
+                // The choices and the book beside them have the layout of the scope on screen.
+                CompositionLocalProvider(LocalLayoutChoice provides scopes.layoutAt(scope)) {
+                    SettingsOf(Scoped(scopes, scope) { asked = it }, onClose)
                 }
-                val place = LocalPlacesChoice.current?.places?.settings ?: PanelPlaces.SETTINGS
-                val shown = Shown(tabbed, beside, onClose)
-                BoxWithConstraints { SettingsLaidOut(shown, laidOut(place, maxWidth, maxHeight)) }
             }
         }
     }
+}
+
+/** The scopes there are, the one on screen, and how the other is brought on. */
+internal class Scoped(val scopes: Scopes, val scope: Scope, val onChoose: (Scope) -> Unit) {
+    /** The book whose own settings are on screen; null while those for all books are. */
+    val book: Book? get() = scopes.book.takeIf { scope == Scope.BOOK }
+}
+
+/** The settings of the scope on screen, standing where the reader put them. */
+@Composable
+private fun SettingsOf(scoped: Scoped, onClose: () -> Unit) {
+    val beside = remember { Beside() }
+    val tabs = settingsTabs(beside)
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    val tabbed = Tabbed(tabs, chosen.coerceIn(tabs.indices)) {
+        chosen = it
+        beside.licences = false
+    }
+    // Whatever was read where the book stands is left when the other scope is brought on.
+    val scopedAnew = Scoped(scoped.scopes, scoped.scope) {
+        beside.licences = false
+        scoped.onChoose(it)
+    }
+    val place = LocalPlacesChoice.current?.places?.settings ?: PanelPlaces.SETTINGS
+    val shown = Shown(OnScreen(scopedAnew, tabbed), beside, onClose)
+    BoxWithConstraints { SettingsLaidOut(shown, laidOut(place, maxWidth, maxHeight)) }
 }
 
 /** What the choices ask of what stands beside them. */
@@ -99,8 +125,14 @@ private class Tabbed(val tabs: List<SettingsTab>, val at: Int, val onChoose: (In
     val shown: SettingsTab get() = tabs[at]
 }
 
-/** Everything the screen shows: the tabs, what stands beside them, and the way out. */
-private class Shown(val tabbed: Tabbed, val beside: Beside, val onClose: () -> Unit)
+/** What is chosen of the settings to be on screen: the scope, and under the one for all books the tab. */
+private class OnScreen(val scoped: Scoped, val tabbed: Tabbed) {
+    /** What the book beside the choices has brought out: what the open tab is about, where there are tabs. */
+    val onShow: OnShow get() = if (scoped.book == null) tabbed.shown.onShow else OnShow()
+}
+
+/** Everything the screen shows: the choices, what stands beside them, and the way out. */
+private class Shown(val chosen: OnScreen, val beside: Beside, val onClose: () -> Unit)
 
 /**
  * How the choices and the book stand on the screen: side by side or one over the other, which of
@@ -162,69 +194,55 @@ private class Parts(
     }
 }
 
-/** The way back, what the settings are for, the tabs, and under them the choices of the tab that is shown. */
+/**
+ * The way back and what these are, the switch between the scopes where there are two, and under
+ * that the choices of the scope on screen: a book's own, or the tabs of those for all books.
+ */
 @Composable
 private fun Choices(shown: Shown, modifier: Modifier) {
-    val tabbed = shown.tabbed
+    val scoped = shown.chosen.scoped
     Column(modifier.testTag(BookTags.SETTINGS_CHOICES)) {
         Row(Modifier.height(TITLE.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(shown.onClose, Modifier.testTag(BookTags.SETTINGS_CLOSE)) {
                 Icon(LineIcons.Back, stringResource(R.string.settings_back))
             }
             val large = MaterialTheme.typography.titleLarge
-            Text(titleOfSettings(), style = large, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(titleOf(scoped.scopes)), style = large, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        val scroll = rememberScrollState()
-        // No tab is made wider than its name needs; where they still do not all fit, the row shows there are more.
-        PrimaryScrollableTabRow(
-            selectedTabIndex = tabbed.at,
-            modifier = Modifier.showingMoreToScroll(scroll).testTag(BookTags.SETTINGS_TABS),
-            scrollState = scroll,
-            edgePadding = 4.dp,
-            minTabWidth = 0.dp,
-        ) {
-            tabbed.tabs.forEachIndexed { position, tab ->
-                Tab(
-                    selected = position == tabbed.at,
-                    onClick = { tabbed.onChoose(position) },
-                    text = { Text(stringResource(tab.label)) },
-                    modifier = Modifier.testTag(BookTags.settingsTab(tab.name)),
-                )
-            }
-        }
-        tabbed.shown.asItComes?.let { AsItComesRow(it) }
-        val scrolled = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
-        // Where the choices are a book's own, what is not as books come is marked, so that the reader sees it.
-        val marking = tabbed.shown.asItComes != null
-        CompositionLocalProvider(LocalMarkingChanged provides marking) {
-            Column(scrolled, content = tabbed.shown.choices)
-        }
+        if (scoped.scopes.both) ScopeSwitch(scoped.scope, scoped.onChoose)
+        val book = scoped.book
+        if (book != null) BookChoices(book) else TabbedChoices(shown.chosen.tabbed)
     }
 }
 
 /**
- * Under the tabs and apart from the choices, where those are a book's own: what has everything
- * under the tab as books come again. It can be touched only while something there was changed.
+ * What the settings are called. Opened where no book is read they are what books come with, and
+ * say so; opened from a book they are only the settings, the switch under the name saying whose.
  */
+internal fun titleOf(scopes: Scopes): Int = if (scopes.both) R.string.theme_menu else R.string.settings_title_default
+
+/** The tabs of the settings for all books, and under them the choices of the tab that is shown. */
 @Composable
-private fun AsItComesRow(comes: AsItComes) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-        TextButton(comes.onReset, Modifier.testTag(BookTags.SETTINGS_RESET), enabled = comes.changed) {
-            Text(stringResource(R.string.settings_reset))
+private fun TabbedChoices(tabbed: Tabbed) {
+    val scroll = rememberScrollState()
+    // No tab is made wider than its name needs; where they still do not all fit, the row shows there are more.
+    PrimaryScrollableTabRow(
+        selectedTabIndex = tabbed.at,
+        modifier = Modifier.showingMoreToScroll(scroll).testTag(BookTags.SETTINGS_TABS),
+        scrollState = scroll,
+        edgePadding = 4.dp,
+        minTabWidth = 0.dp,
+    ) {
+        tabbed.tabs.forEachIndexed { position, tab ->
+            Tab(
+                selected = position == tabbed.at,
+                onClick = { tabbed.onChoose(position) },
+                text = { Text(stringResource(tab.label)) },
+                modifier = Modifier.testTag(BookTags.settingsTab(tab.name)),
+            )
         }
     }
-    HorizontalDivider()
-}
-
-/**
- * What the settings are for, said in their name: opened from a paged book, that book, whose own
- * what is chosen for its layout is; opened anywhere else, what holds until a book says otherwise.
- */
-@Composable
-private fun titleOfSettings(): String {
-    val book = LocalBookBeingRead.current?.reading?.book?.title
-    val forAll = stringResource(R.string.settings_title_default)
-    return book?.let { stringResource(R.string.settings_title_book, it) } ?: forAll
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = tabbed.shown.choices)
 }
 
 /**
@@ -239,7 +257,7 @@ private fun BesideTheChoices(shown: Shown, modifier: Modifier) {
                 Licenses { shown.beside.licences = false }
             } else {
                 // The tab open says what of the book's surroundings is brought out to be seen.
-                CompositionLocalProvider(LocalOnShow provides shown.tabbed.shown.onShow) {
+                CompositionLocalProvider(LocalOnShow provides shown.chosen.onShow) {
                     SampleBook(shown.beside.turns, shown.onClose)
                 }
             }

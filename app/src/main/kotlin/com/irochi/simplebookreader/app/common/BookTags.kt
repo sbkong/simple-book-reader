@@ -32,10 +32,14 @@ object BookTags {
     const val SETTINGS_TABS = "settings-tabs"
     const val SETTINGS_CHOICES = "settings-choices"
     const val SETTINGS_RESET = "settings-reset"
+    const val SETTINGS_BOOK = "settings-book"
     const val CONTINUE_ASKED = "continue-asked"
     const val PLACE_SIZE = "place-size-"
 
     fun settingsTab(name: String) = "settings-tab-$name"
+
+    /** The half of the switch that shows the settings of one scope: "book" or "all". */
+    fun settingsScope(name: String) = "settings-scope-$name"
     const val BAR_STRENGTH = "book-bar-strength"
     const val BAR_STRENGTH_BELOW = "book-bar-strength-below"
     const val TAB_LIBRARY = "tab-library"

@@ -16,7 +16,9 @@ import com.irochi.simplebookreader.app.common.PlacesChoice
 import com.irochi.simplebookreader.app.common.QuickChoice
 import com.irochi.simplebookreader.app.reader.LayoutChoice
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalLayoutForAll
 import com.irochi.simplebookreader.app.reader.ViewChoices
+import com.irochi.simplebookreader.app.settings.LocalBookCovers
 import com.irochi.simplebookreader.app.settings.LocalRestingHand
 import com.irochi.simplebookreader.domain.reading.LayoutDefault
 import com.irochi.simplebookreader.domain.reading.PanelPlaces
@@ -39,7 +41,11 @@ internal fun WithKeptChoices(container: AppContainer, content: @Composable () ->
     WithQuickChoice(storage.quick) {
         WithPanelPlaces(storage.panelPlaces) {
             WithLayoutDefault(storage.layoutDefault, ReadingLayout.startingOn(screenShape())) {
-                CompositionLocalProvider(LocalRestingHand provides container.restingHand, content = content)
+                CompositionLocalProvider(
+                    LocalRestingHand provides container.restingHand,
+                    LocalBookCovers provides container.covers,
+                    content = content,
+                )
             }
         }
     }
@@ -111,7 +117,8 @@ internal fun WithLayoutDefault(kept: LayoutDefault, starting: ReadingLayout, con
     val now = chosen ?: starting
     val choices = remember(kept, now) { ForAllBooks(now) { scope.launch { kept.save(it) } } }
     // The layout for all books comes as this screen would lay a book out.
-    CompositionLocalProvider(LocalLayoutChoice provides LayoutChoice(now, choices, starting), content = content)
+    val forAll = LayoutChoice(now, choices, starting)
+    CompositionLocalProvider(LocalLayoutChoice provides forAll, LocalLayoutForAll provides forAll, content = content)
 }
 
 /** Changing the layout for all books: each change is kept at once. */

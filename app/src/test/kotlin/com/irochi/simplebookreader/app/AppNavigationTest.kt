@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -273,17 +276,32 @@ class AppNavigationTest {
             awaitTag(ReaderTags.PAGE_INDICATOR).assertTextEquals("1 / 2")
             compose.waitUntil(TIMEOUT_MILLIS) { opened.lastOrNull()?.lastCropped == true }
 
+            // Opened from the book, the settings begin with what is the book's own. What holds for
+            // all books is the other side of them: changed there, the open book, which has no
+            // layout of its own yet, follows at once and still has none.
             compose.openSettings()
-            val forTheBook = context.getString(R.string.settings_title_book, "Deep Learning")
-            compose.onNodeWithText(forTheBook).assertExists()
-            compose.onNodeWithTag(BookTags.settingsTab("view")).performScrollTo().performClick()
+            compose.onNodeWithTag(BookTags.SETTINGS_BOOK).assertExists()
             compose.onNodeWithText(context.getString(R.string.view_for_book)).assertExists()
+            compose.onNodeWithTag(BookTags.settingsScope("all")).performClick()
+            compose.onNodeWithTag(BookTags.settingsTab("view")).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.view_for_default)).assertExists()
             compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performScrollTo().performClick()
             compose.waitUntil(TIMEOUT_MILLIS) {
-                runBlocking { storage.readingLayouts.layoutOf(BookId("b1")) }?.cropMargins == false
+                runBlocking { storage.layoutDefault.layout().first() }?.cropMargins == false
+            }
+            compose.waitUntil(TIMEOUT_MILLIS) { opened.last().lastCropped == false }
+            assertNull("following is not having one", runBlocking { storage.readingLayouts.layoutOf(BookId("b1")) })
+
+            // What is chosen under the book's name is the book's alone.
+            compose.onNodeWithTag(BookTags.settingsScope("book")).performClick()
+            compose.onNodeWithTag(BookTags.SETTINGS_RESET).assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.view_crop_margins)).performScrollTo().performClick()
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                runBlocking { storage.readingLayouts.layoutOf(BookId("b1")) }?.cropMargins == true
             }
             val forAll = runBlocking { storage.layoutDefault.layout().first() }
-            assertEquals("the layout for all books is as it was", true, forAll?.cropMargins)
+            assertEquals("the layout for all books is as it was", false, forAll?.cropMargins)
+            compose.onNodeWithTag(BookTags.SETTINGS_RESET).assertIsEnabled()
         }
     }
 

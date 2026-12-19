@@ -108,11 +108,25 @@ class ReaderViewModel(
     private val mutableState = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state: StateFlow<ReaderState> = mutableState.asStateFlow()
 
+    /**
+     * Whether the book has a layout of its own: one kept for it, or one the reader gave it since
+     * it was opened. Until it has, it is laid out as all books are, whenever that is chosen anew.
+     */
+    private var own = false
+
     init {
         viewModelScope.launch {
             val book = storage.library.find(bookId)
             mutableState.value = if (book == null) ReaderState.Missing else storage.open(book)
             storage.bookmarks.of(bookId).collect { marked -> change { it.copy(bookmarks = marked) } }
+        }
+        // Until the book has a layout of its own it follows the one for all books, which the
+        // reader may choose anew while the book is open.
+        viewModelScope.launch {
+            if (storage.layouts.layoutOf(bookId) != null) own = true
+            storage.defaults.layout().collect { forAll ->
+                if (forAll != null && !own) change(itsOwn = false) { it.laidOutAs(forAll) }
+            }
         }
     }
 
@@ -153,14 +167,33 @@ class ReaderViewModel(
 
     override fun arrange(change: (ReadingLayout) -> ReadingLayout) = change { it.copy(layout = change(it.layout)) }
 
-    /** Applies a change to what is being read and remembers whatever part of it changed. */
-    private fun change(transform: (ReaderState.Reading) -> ReaderState.Reading) {
+    /** In one change, so that nothing that follows this book ever finds it half laid out. */
+    override fun lookLike(other: ReadingLayout) = change { it.laidOutAs(other) }
+
+    /**
+     * Applies a change to what is being read and remembers whatever part of it changed. A layout
+     * changed is the book's own from then on, unless it is not [itsOwn]: the book only following
+     * what was chosen for all books, of which nothing is kept with it.
+     */
+    private fun change(itsOwn: Boolean = true, transform: (ReaderState.Reading) -> ReaderState.Reading) {
         val before = mutableState.value as? ReaderState.Reading ?: return
         val after = transform(before)
         mutableState.value = after
+        val laidOutAnew = itsOwn && after.layout != before.layout
+        own = own || laidOutAnew
         viewModelScope.launch {
             if (after.page != before.page) storage.positions.save(bookId, after.page)
-            if (after.layout != before.layout) storage.layouts.save(bookId, after.layout)
+            if (laidOutAnew) storage.layouts.save(bookId, after.layout)
         }
     }
+}
+
+/**
+ * The book laid out as [other]: as many pages on screen, turned the same way, with or without
+ * margins, fitted alike. The page being read stays on screen, and a zoom locked for the book
+ * stays its own.
+ */
+private fun ReaderState.Reading.laidOutAs(other: ReadingLayout): ReaderState.Reading {
+    val alike = other.copy(lockedZoom = layout.lockedZoom)
+    return copy(layout = alike, page = anchorOf(page, book.pageCount, other.mode))
 }
