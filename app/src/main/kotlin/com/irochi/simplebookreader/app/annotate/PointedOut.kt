@@ -26,8 +26,9 @@ import kotlinx.coroutines.delay
 
 /**
  * What the reader asked to be shown where it is, by choosing it in the list of what is drawn in
- * the book. A mark goes on and off around it a few times, so that the eye finds it among
- * everything else on its page, and then it is left as it was.
+ * the book. It blinks: it goes out and comes back a few times, so that the eye finds it among
+ * everything else on its page, and then it is left as it was. What was in the book's file all
+ * along is part of the page's picture and cannot go out; a frame around it blinks instead.
  */
 @Stable
 class PointedOut {
@@ -35,44 +36,60 @@ class PointedOut {
     var marks: List<PageAnnotation> by mutableStateOf(emptyList())
         private set
 
-    /** Whether the mark is on just now. */
-    var lit: Boolean by mutableStateOf(false)
+    /** Whether what is pointed out is of the book's file, and so framed rather than put out. */
+    private var ofFile: Boolean by mutableStateOf(false)
+
+    /** Whether a blink is on just now: what blinks is out, or its frame is there. */
+    var blinked: Boolean by mutableStateOf(false)
         private set
 
     /** Counts the times something was asked for, so that asking for the same thing again blinks again. */
     var asked: Int by mutableIntStateOf(0)
         private set
 
-    fun at(annotations: List<PageAnnotation>) {
+    fun at(annotations: List<PageAnnotation>, ofFile: Boolean = false) {
         marks = annotations
+        this.ofFile = ofFile
         asked++
     }
 
+    /** What is out of sight just now: what the reader drew and is pointed out, for as long as a blink lasts. */
+    val out: List<PageAnnotation> get() = if (blinked && !ofFile) marks else emptyList()
+
+    /** What has a frame around it just now: what is of the book's file, for as long as a blink lasts. */
+    val framed: List<PageAnnotation> get() = if (blinked && ofFile) marks else emptyList()
+
+    /** [shown] without what is out of sight just now; [shown] itself while nothing of it is. */
+    fun leftOf(shown: List<PageAnnotation>): List<PageAnnotation> {
+        val gone = out
+        return if (shown.none { it in gone }) shown else shown.filter { it !in gone }
+    }
+
     /**
-     * Blinks the mark, once the page has had a moment to come up. Asked for something else
-     * meanwhile, this is cancelled and begun anew for that.
+     * Blinks, once the page has had a moment to come up. Asked for something else meanwhile,
+     * this is cancelled and begun anew for that.
      */
     suspend fun blink() {
         if (marks.isEmpty()) return
         try {
             delay(PAGE_COMES_MILLIS)
             repeat(BLINKS) {
-                lit = true
-                delay(LIT_MILLIS)
-                lit = false
-                delay(DARK_MILLIS)
+                blinked = true
+                delay(OUT_MILLIS)
+                blinked = false
+                delay(BACK_MILLIS)
             }
             marks = emptyList()
         } finally {
-            lit = false
+            blinked = false
         }
     }
 
     private companion object {
         const val BLINKS = 3
         const val PAGE_COMES_MILLIS = 300L
-        const val LIT_MILLIS = 350L
-        const val DARK_MILLIS = 250L
+        const val OUT_MILLIS = 250L
+        const val BACK_MILLIS = 350L
     }
 }
 
@@ -86,8 +103,9 @@ fun PointingOut(pointed: PointedOut) {
 }
 
 /**
- * The mark around what is pointed out on [page], while it is on: laid over the page's picture,
- * of which [part] is shown, in the colour of the theme whatever the paper.
+ * The frame around what is pointed out on [page] and cannot go out itself, for as long as a blink
+ * lasts: laid over the page's picture, of which [part] is shown, in the colour of the theme
+ * whatever the paper.
  */
 @Composable
 fun PointedOutOn(page: PageIndex, part: ContentBounds, modifier: Modifier = Modifier) {
@@ -95,8 +113,7 @@ fun PointedOutOn(page: PageIndex, part: ContentBounds, modifier: Modifier = Modi
     val colour = MaterialTheme.colorScheme.primary
     val place = PagePlacement(part)
     Canvas(modifier.testTag(pointedOutTag(page))) {
-        if (!pointed.lit) return@Canvas
-        pointed.marks.filter { it.page == page }.forEach { found ->
+        pointed.framed.filter { it.page == page }.forEach { found ->
             found.boxOnPage(place.aspect(size))?.let { drawMarkAround(place.onPicture(it, size), colour) }
         }
     }

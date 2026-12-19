@@ -272,40 +272,36 @@ class TurnLookTest {
     }
 
     @Test
-    fun `fading pages grow stronger over the ones they replace`() {
-        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.4f, oneToOne, Side.RIGHT))
+    fun `fading pages grow stronger over the ones they replace, which fade away under them`() {
+        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.5f, oneToOne, Side.RIGHT))
 
         assertTrue(look.arrivingOnTop)
-        assertSheet(Sheet(), look.leaving.single())
-        assertSheet(Sheet(strength = 0.4f), look.arriving.single())
+        // The page left holds on longer than the other takes to come: little of what lies behind shows through.
+        assertSheet(Sheet(strength = 0.75f), look.leaving.single())
+        assertSheet(Sheet(strength = 0.5f), look.arriving.single())
     }
 
     @Test
-    fun `fading from two pages to one the pages left fade away as the other grows stronger`() {
-        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.25f, PagesTurned(2, 1), Side.RIGHT))
+    fun `a page left by fading is all there at first and quite gone at the end, whatever its size`() {
+        fun left(progress: Float) =
+            lookOf(Turning(TurnEffect.FADE, Side.RIGHT, progress, oneToOne, Side.RIGHT)).leaving.single()
 
-        assertTrue(look.arrivingOnTop)
-        assertEquals(2, look.leaving.size)
-        look.leaving.forEach { assertSheet(Sheet(strength = 0.75f), it) }
-        assertSheet(Sheet(strength = 0.25f), look.arriving.single())
+        assertSheet(Sheet(), left(0f))
+        assertSheet(Sheet(strength = 0f), left(1f))
     }
 
     @Test
-    fun `fading from one page to two the page left fades away as the others grow stronger`() {
-        val look = lookOf(Turning(TurnEffect.FADE, Side.LEFT, 0.6f, PagesTurned(1, 2), Side.RIGHT))
+    fun `fading between one page and two the pages left fade away as well`() {
+        val toOne = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.5f, PagesTurned(2, 1), Side.RIGHT))
+        val toTwo = lookOf(Turning(TurnEffect.FADE, Side.LEFT, 0.8f, PagesTurned(1, 2), Side.RIGHT))
 
-        assertTrue(look.arrivingOnTop)
-        assertSheet(Sheet(strength = 0.4f), look.leaving.single())
-        assertEquals(2, look.arriving.size)
-        look.arriving.forEach { assertSheet(Sheet(strength = 0.6f), it) }
-    }
-
-    @Test
-    fun `two pages fading over two stay as they are underneath`() {
-        val look = lookOf(Turning(TurnEffect.FADE, Side.RIGHT, 0.4f, twoToTwo, Side.RIGHT))
-
-        look.leaving.forEach { assertSheet(Sheet(), it) }
-        look.arriving.forEach { assertSheet(Sheet(strength = 0.4f), it) }
+        assertEquals(2, toOne.leaving.size)
+        toOne.leaving.forEach { assertSheet(Sheet(strength = 0.75f), it) }
+        assertSheet(Sheet(strength = 0.5f), toOne.arriving.single())
+        assertSheet(Sheet(strength = 0.36f), toTwo.leaving.single())
+        assertEquals(2, toTwo.arriving.size)
+        toTwo.arriving.forEach { assertSheet(Sheet(strength = 0.8f), it) }
+        assertTrue(toTwo.arrivingOnTop)
     }
 
     @Test

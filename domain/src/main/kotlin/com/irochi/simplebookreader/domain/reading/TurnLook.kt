@@ -113,19 +113,17 @@ private fun slide(turn: Turning): TurnLook {
 }
 
 /**
- * The arriving pages grow stronger over the ones they replace. Those stay as they are underneath
- * while as many pages arrive as leave: nothing but page then shows on the way. One page and two
- * do not lie on the same ground, though, and whatever the arriving ones left uncovered would stay
- * to the end and be gone all at once; so there the pages left fade away as the others come.
+ * The arriving pages grow stronger over the ones they replace, and those fade away under them. A
+ * page left that stayed as it was would show to the end wherever the arriving one does not cover
+ * it, and be gone all at once: two pages under one, a broad cover under a narrower page. So the
+ * pages left always go, but hold on longer than the others take to come, so that little of what
+ * lies behind both shows through on the way.
  */
-private fun fade(turn: Turning): TurnLook {
-    val covered = turn.pages.leaving == turn.pages.arriving
-    return TurnLook(
-        flat(turn.pages.leaving, strength = if (covered) 1f else 1f - turn.progress),
-        flat(turn.pages.arriving, strength = turn.progress),
-        arrivingOnTop = true,
-    )
-}
+private fun fade(turn: Turning) = TurnLook(
+    flat(turn.pages.leaving, strength = 1f - turn.progress * turn.progress),
+    flat(turn.pages.arriving, strength = turn.progress),
+    arrivingOnTop = true,
+)
 
 internal const val HALF = 0.5f
 private const val DARKEST_TURNING = 0.2f

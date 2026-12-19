@@ -129,8 +129,9 @@ internal fun PageSteps(actions: ToolbarActions) {
     PlainButton(R.string.annotate_done, AnnotateTags.DONE, actions.onDone) { Icon(LineIcons.Check, null) }
 }
 
+/** A button on the box that is only a picture: turning the page, being done. */
 @Composable
-private fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @Composable () -> Unit) {
+internal fun PlainButton(name: Int, tag: String?, onClick: () -> Unit, picture: @Composable () -> Unit) {
     val says = stringResource(name)
     Box(
         modifier = Modifier

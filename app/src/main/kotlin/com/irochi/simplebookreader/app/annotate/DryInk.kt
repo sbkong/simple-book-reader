@@ -27,7 +27,12 @@ fun StillInk(
     modifier: Modifier = Modifier,
     enlarged: Boolean = false,
 ) {
-    Box(modifier) { DryInk(Dry(shownHere(page, state, dry = true), part, live = null, enlarged)) }
+    val shown = shownHere(page, state, dry = true)
+    // What the reader asked to be shown where it is blinks: it is not drawn for as long as a blink lasts.
+    val pointed = LocalPointedOut.current
+    val out = pointed?.out.orEmpty()
+    val left = remember(shown, out) { pointed?.leftOf(shown) ?: shown }
+    Box(modifier) { DryInk(Dry(left, part, live = null, enlarged)) }
 }
 
 /** What has been drawn and not yet saved, and the line a finger is drawing the ordinary way. */

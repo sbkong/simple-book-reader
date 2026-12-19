@@ -3,27 +3,21 @@ package com.irochi.simplebookreader.app.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -122,21 +116,7 @@ fun SwitchRow(label: String, switched: Switched, modifier: Modifier = Modifier, 
         val ink = if (switched.enabled) colours.onSurface else colours.onSurface.copy(alpha = FAINT)
         Text(label, Modifier.weight(1f).padding(end = 12.dp), color = ink, style = MaterialTheme.typography.bodyLarge)
         switched.comesSaid?.let { ComesSo(it) }
-        RowSwitch(switched, Modifier.padding(start = 12.dp))
-    }
-}
-
-/**
- * The switch at the end of a row: the theme's own, shown smaller. At its own size it is taller
- * than the words beside it and outweighs them; the row is what is touched, not the switch.
- */
-@Composable
-private fun RowSwitch(switched: Switched, modifier: Modifier = Modifier) {
-    val room = modifier.size(Tokens.SWITCH_WIDE.dp, Tokens.SWITCH_TALL.dp)
-    Box(room.testTag(BookTags.ROW_SWITCH), contentAlignment = Alignment.Center) {
-        val own = Modifier.requiredSize(SWITCH_AS_IT_COMES_WIDE.dp, SWITCH_AS_IT_COMES_TALL.dp)
-        val smaller = Tokens.SWITCH_TALL.toFloat() / SWITCH_AS_IT_COMES_TALL
-        Switch(switched.on, onCheckedChange = null, own.scale(smaller), enabled = switched.enabled)
+        RowSwitch(switched.on, switched.enabled, Modifier.padding(start = 12.dp))
     }
 }
 
@@ -177,7 +157,3 @@ fun RowNote(words: String) {
 
 /** How faint what cannot be chosen is written, as the theme has it for anything disabled. */
 private const val FAINT = 0.38f
-
-/** The size the theme's switch comes in. */
-private const val SWITCH_AS_IT_COMES_WIDE = 52
-private const val SWITCH_AS_IT_COMES_TALL = 32

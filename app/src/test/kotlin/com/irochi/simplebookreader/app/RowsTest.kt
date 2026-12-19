@@ -100,7 +100,7 @@ class RowsTest {
         val knob = compose.onNodeWithTag(BookTags.ROW_SWITCH, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val row = ground("switch")
 
-        assertEquals(39f to 24f, knob.width to knob.height)
+        assertEquals(40f to 24f, knob.width to knob.height)
         assertEquals("as far from the top of its row as from the bottom", knob.top - row.top, row.bottom - knob.bottom)
         assertEquals("and written from the same edge as everything else", row.right - 8f, knob.right)
     }
