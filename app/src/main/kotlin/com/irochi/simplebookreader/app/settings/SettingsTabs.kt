@@ -28,8 +28,6 @@ import com.irochi.simplebookreader.app.common.QuickChoice
 import com.irochi.simplebookreader.app.common.ThemeRows
 import com.irochi.simplebookreader.app.common.TurnRows
 import com.irochi.simplebookreader.app.common.habitOf
-import com.irochi.simplebookreader.app.reader.LayoutChoice
-import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
 import com.irochi.simplebookreader.app.reader.QuickRows
 import com.irochi.simplebookreader.domain.reading.QuickItem
@@ -38,9 +36,8 @@ import com.irochi.simplebookreader.domain.reading.QuickSettings
 /**
  * The tabs of the settings: how the app looks, how pages are turned, the ways of the pen, how a
  * book is laid out, what is in the menu of quick settings, where the panels stand, and about the
- * app. A tab is there only where its choice is offered. What is chosen holds for every book,
- * but the layout of a book the settings were opened from: that is the book's own, and can be had
- * as books come again.
+ * app. A tab is there only where its choice is offered. What is chosen under them holds for all
+ * books: the layout is the one for books that have none of their own.
  */
 @Composable
 internal fun settingsTabs(beside: Beside): List<SettingsTab> {
@@ -52,10 +49,7 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
             SettingsTab(R.string.settings_tab_turn, "turn") { TurnRows { beside.turns++ } }
         },
         LocalPenChoice.current?.let { SettingsTab(R.string.settings_tab_pen, "pen") { PenChoices() } },
-        LocalLayoutChoice.current?.let { layout ->
-            val comes = asItComes(layout, ofABook = LocalBookBeingRead.current != null)
-            SettingsTab(R.string.settings_tab_view, "view", comes) { LayoutChoices() }
-        },
+        LocalLayoutChoice.current?.let { SettingsTab(R.string.settings_tab_view, "view") { LayoutChoices() } },
         LocalQuickChoice.current?.let { quick ->
             SettingsTab(R.string.reader_view_options, "quick") { QuickChoices(quick) }
         },
@@ -67,13 +61,6 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
         SettingsTab(R.string.settings_tab_about, "about") { About(beside) },
     )
 }
-
-/**
- * A book's own layout taken back to the one for all books. The layout for all books, chosen
- * where no book is read, is what books come with: it has nothing to go back to.
- */
-private fun asItComes(layout: LayoutChoice, ofABook: Boolean): AsItComes? =
-    if (ofABook) AsItComes(layout.changed) { layout.choices.lookLike(layout.comes) } else null
 
 /** The look of the app, whether it has the whole screen, and how strongly what floats over a book shows. */
 @Composable
@@ -93,13 +80,16 @@ private fun PenChoices() {
     }
 }
 
-/**
- * How a book is laid out: the book being read, whose own it is, where the settings were opened
- * from one; and otherwise every book that has no layout of its own.
- */
+/** How every book is laid out that has no layout of its own. */
 @Composable
 private fun LayoutChoices() {
-    Explained(if (LocalBookBeingRead.current != null) R.string.view_for_book else R.string.view_for_default)
+    Explained(R.string.view_for_default)
+    LayoutRows()
+}
+
+/** Everything a layout is made of, each to choose: for all books, or for the book whose own it is. */
+@Composable
+internal fun LayoutRows() {
     QuickSettings(QuickSettings.LAYOUT).menu.forEachIndexed { position, kind ->
         if (position > 0) HorizontalDivider()
         kind.forEach { QuickRows(it) }

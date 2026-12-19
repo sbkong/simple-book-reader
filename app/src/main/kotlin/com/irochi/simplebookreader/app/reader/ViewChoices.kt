@@ -50,6 +50,13 @@ class LayoutChoice(val layout: ReadingLayout, val choices: ViewChoices, val come
 val LocalLayoutChoice = staticCompositionLocalOf<LayoutChoice?> { null }
 
 /**
+ * The layout for books that have none of their own, with what changes it, wherever the reader
+ * is: a book on screen offers its own as [LocalLayoutChoice], and this is still the one for all.
+ * Null where it cannot be chosen.
+ */
+val LocalLayoutForAll = staticCompositionLocalOf<LayoutChoice?> { null }
+
+/**
  * The paged book on screen, for the settings to show what is chosen on the book itself: where it
  * is being read, its pages, and what the reader has [drawn] on it up to now.
  */

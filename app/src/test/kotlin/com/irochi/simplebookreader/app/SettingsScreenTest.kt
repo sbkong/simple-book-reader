@@ -12,11 +12,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,11 +42,13 @@ import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.reader.LayoutChoice
 import com.irochi.simplebookreader.app.reader.LocalLayoutChoice
+import com.irochi.simplebookreader.app.reader.LocalLayoutForAll
 import com.irochi.simplebookreader.app.reader.ReaderTags
 import com.irochi.simplebookreader.app.reader.ViewChoices
 import com.irochi.simplebookreader.app.settings.SamplePages
 import com.irochi.simplebookreader.app.settings.SettingsScreen
 import com.irochi.simplebookreader.app.settings.sampleWords
+import com.irochi.simplebookreader.app.settings.titleOf
 import com.irochi.simplebookreader.domain.reading.PageTurnDirection
 import com.irochi.simplebookreader.domain.reading.QuickItem
 import com.irochi.simplebookreader.domain.reading.QuickSettings
@@ -58,6 +64,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import com.irochi.simplebookreader.app.reader.BookBeingRead
 import com.irochi.simplebookreader.app.reader.LocalBookBeingRead
 import com.irochi.simplebookreader.app.reader.ReaderState
+import com.irochi.simplebookreader.app.settings.Scope
+import com.irochi.simplebookreader.app.settings.Scopes
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 import com.irochi.simplebookreader.domain.annotation.InkColor
@@ -74,6 +82,8 @@ import com.irochi.simplebookreader.domain.reading.PanelPlaces
 import com.irochi.simplebookreader.domain.reading.PanelPlacesKept
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +134,18 @@ class SettingsScreenTest {
         }
     }
 
+    /** The layout for books that have none of their own, where the settings are opened from a book. */
+    private var default by mutableStateOf(CAME)
+    private val everyBook = object : ViewChoices {
+        override fun show(mode: ViewMode) {
+            default = default.copy(mode = mode)
+        }
+
+        override fun arrange(change: (ReadingLayout) -> ReadingLayout) {
+            default = change(default)
+        }
+    }
+
     /** The book the settings are opened from, when they are opened from one: ten pages, read at the fourth. */
     private val beingRead = Book(BookId("b1"), "Deep Learning", BookFormat.PDF, PageCount(10), addedAt = 1L)
     private val drawnOnIt = PageAnnotation.Ink(
@@ -145,12 +167,16 @@ class SettingsScreenTest {
                 WithPenChoice(pens) {
                     WithQuickChoice(menu) {
                         WithPanelPlaces(places) {
-                            // It comes as the test first has it: one page at a time, turned from the left.
-                            val laidOut = LayoutChoice(layout, book, CAME).takeIf { fromABook || forAllBooks }
+                            // A book comes laid out as all books are; that layout, as the test first has it:
+                            // one page at a time, turned from the left.
+                            val everyBooks = LayoutChoice(default, everyBook, CAME)
+                            val forAll = if (fromABook) everyBooks else LayoutChoice(layout, book, CAME)
+                            val laidOut = if (fromABook) LayoutChoice(layout, book, default) else forAll
                             val reading = ReaderState.Reading(beingRead, PageIndex(3), layout, emptyList())
                             val read = BookBeingRead(reading, itsPages) { listOf(drawnOnIt) }.takeIf { fromABook }
                             CompositionLocalProvider(
-                                LocalLayoutChoice provides laidOut,
+                                LocalLayoutChoice provides laidOut.takeIf { fromABook || forAllBooks },
+                                LocalLayoutForAll provides forAll.takeIf { fromABook || forAllBooks },
                                 LocalBookBeingRead provides read,
                             ) { SettingsScreen { closed++ } }
                         }
@@ -162,6 +188,12 @@ class SettingsScreenTest {
     }
 
     private fun text(id: Int) = context.getString(id)
+
+    /** Brings on the settings of one scope, where they were opened from a book: "book" or "all". */
+    private fun scope(name: String) {
+        compose.onNodeWithTag(BookTags.settingsScope(name)).performClick()
+        compose.waitForIdle()
+    }
 
     private fun tab(name: String) {
         // There are more tabs than fit in the row: the row scrolls.
@@ -306,10 +338,14 @@ class SettingsScreenTest {
     fun openedFromABookTheSettingsShowThatBookWhereItIsBeingReadAndSayWhoseTheyAre() {
         showAll(fromABook = true)
 
-        compose.onNodeWithText(context.getString(R.string.settings_title_book, "Deep Learning")).assertIsDisplayed()
-        place().assertTextEquals("4 / 10")
-        tab("view")
+        // They begin with what is the book's own, under its name: no tabs, only how it is laid out.
+        compose.onNodeWithTag(BookTags.settingsScope("book")).assertIsSelected()
+        compose.onNodeWithTag(BookTags.SETTINGS_BOOK).assertIsDisplayed()
+        compose.onNodeWithText("Deep Learning").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.view_for_book)).assertExists()
+        compose.onNodeWithTag(BookTags.SETTINGS_TABS).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.view_spread)).assertExists()
+        place().assertTextEquals("4 / 10")
 
         tapAt(RIGHT)
         place().assertTextEquals("5 / 10")
@@ -319,7 +355,6 @@ class SettingsScreenTest {
     @Test
     fun openedFromABookTheSettingsChangeThatBooksLayoutAndTheBookShownIsLaidOutAsItIs() {
         showAll(fromABook = true)
-        tab("view")
 
         choose(R.string.view_spread)
         assertEquals(ViewMode.Spread(coverAlone = true), layout.mode)
@@ -338,7 +373,9 @@ class SettingsScreenTest {
         openMenu()
         compose.onNodeWithText(text(R.string.page_edit)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.export_annotated)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.view_crop_margins)).performClick()
+        // The same choice is among the book's own beside it; the one touched is in the menu over the book shown.
+        val amongTheChoices = hasAnyAncestor(hasTestTag(BookTags.SETTINGS_CHOICES))
+        compose.onNode(hasText(text(R.string.view_crop_margins)) and !amongTheChoices).performClick()
         compose.waitForIdle()
 
         assertTrue("the book being read is laid out as the one shown now is", layout.cropMargins)
@@ -350,6 +387,7 @@ class SettingsScreenTest {
         showAll(forAllBooks = true)
 
         compose.onNodeWithText(text(R.string.settings_title_default)).assertIsDisplayed()
+        compose.onNodeWithTag(BookTags.settingsScope("book")).assertDoesNotExist()
         tab("view")
         compose.onNodeWithText(text(R.string.view_for_default)).assertExists()
         place().assertTextEquals("1 / $last")
@@ -417,6 +455,30 @@ class SettingsScreenTest {
     private fun reset() = compose.onNodeWithTag(BookTags.SETTINGS_RESET)
 
     @Test
+    fun thereAreTwoScopesOnlyWhereABookIsReadThatHasALayoutOfItsOwnToChoose() {
+        val own = LayoutChoice(layout, book, CAME)
+        val all = LayoutChoice(default, everyBook, CAME)
+        val reading = ReaderState.Reading(beingRead, PageIndex(3), layout, emptyList())
+        val read = BookBeingRead(reading, itsPages) { emptyList() }
+
+        val two = Scopes(read, own, all)
+        assertTrue(two.both)
+        assertEquals(Scope.BOOK, two.at(Scope.BOOK))
+        assertSame(own, two.layoutAt(Scope.BOOK))
+        assertSame(all, two.layoutAt(Scope.ALL))
+        assertEquals(beingRead, two.book)
+        assertEquals("only the settings: the switch says whose", R.string.theme_menu, titleOf(two))
+
+        val one = Scopes(null, all, all)
+        assertFalse(one.both)
+        assertEquals("without a book nothing is a book's own", Scope.ALL, one.at(Scope.BOOK))
+        assertSame(all, one.layoutAt(Scope.BOOK))
+        assertNull(one.book)
+        assertEquals(R.string.settings_title_default, titleOf(one))
+        assertFalse("nor where the book has no layout to choose", Scopes(read, null, all).both)
+    }
+
+    @Test
     fun whereNoBookIsReadWhatIsChosenIsWhatBooksComeWithSoNothingIsTakenBackAndNothingIsMarked() {
         showAll(forAllBooks = true)
 
@@ -439,7 +501,6 @@ class SettingsScreenTest {
     @Test
     fun aBooksOwnLayoutIsMarkedWhereItIsNotAsBooksComeAndIsHadSoAgainAllAtOnce() {
         showAll(fromABook = true)
-        tab("view")
         reset().assertTextEquals(text(R.string.settings_reset))
         reset().assertIsNotEnabled()
         choose(R.string.view_continuous)
@@ -457,10 +518,13 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun openedFromABookWhatIsNotTheBooksOwnIsNeitherTakenBackNorMarked() {
+    fun openedFromABookWhatHoldsForAllBooksIsASideOfItsOwnWithNothingToTakeBackAndNothingMarked() {
         showAll(fromABook = true)
+        scope("all")
 
-        ALL_BUT_ABOUT.filter { it != "view" }.forEach { name ->
+        compose.onNodeWithTag(BookTags.settingsScope("all")).assertIsSelected()
+        compose.onNodeWithTag(BookTags.SETTINGS_BOOK).assertDoesNotExist()
+        ALL_BUT_ABOUT.forEach { name ->
             tab(name)
             reset().assertDoesNotExist()
             assertEquals("under $name", emptyList<String>(), marked())
@@ -469,7 +533,46 @@ class SettingsScreenTest {
         choose(R.string.quick_theme)
         tab("pen")
         choose(R.string.pen_kept)
-        assertEquals("these are every book's, and changing them here changes what books come with", 0, marked().size)
+        assertEquals(0, marked().size)
+    }
+
+    @Test
+    fun theLayoutChosenForAllBooksFromABookIsNotTheBooksAndTheBookBesideIsShownLaidOutSo() {
+        showAll(fromABook = true)
+        scope("all")
+        tab("view")
+        compose.onNodeWithText(text(R.string.view_for_default)).assertExists()
+
+        choose(R.string.view_spread)
+
+        assertEquals(ViewMode.Spread(coverAlone = true), default.mode)
+        assertEquals("the book being read keeps its own", ViewMode.SinglePage, layout.mode)
+        place().assertTextEquals("4-5 / 10")
+
+        // Back at what is the book's own, the book beside is laid out as the book is: and that
+        // is no longer as books come, which is marked and can be taken back.
+        scope("book")
+        place().assertTextEquals("4 / 10")
+        assertEquals(ViewMode.Spread(coverAlone = true), default.mode)
+        assertEquals(listOf(text(R.string.view_single)), marked())
+        reset().performClick()
+        compose.waitForIdle()
+        assertEquals(default, layout)
+        place().assertTextEquals("4-5 / 10")
+    }
+
+    @Test
+    fun aLayoutThatDiffersInSeveralWaysIsNeverHalfWrittenIntoTheOtherScopeWhenTheScopeIsChanged() {
+        layout = ReadingLayout(ViewMode.Continuous, PageTurnDirection.RIGHT_TO_LEFT, cropMargins = true)
+        showAll(fromABook = true)
+        val own = layout
+
+        scope("all")
+        assertEquals("what books come with is as it was", CAME, default)
+        assertEquals(own, layout)
+        scope("book")
+        assertEquals(CAME, default)
+        assertEquals(own, layout)
     }
 
     @Test

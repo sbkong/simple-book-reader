@@ -294,7 +294,8 @@
     <string name="quick_theme">Theme</string>
     <string name="quick_turn">Page-turn effect</string>
     <string name="settings_title_default">Settings (defaults)</string>
-    <string name="settings_title_book">Settings (%1$s)</string>
+    <string name="scope_book">This book</string>
+    <string name="scope_all">All books</string>
     <string name="view_for_book">Applies to this book only.</string>
     <string name="view_for_default">The default for the books you open. A book whose view you changed remembers its own.</string>
     <string name="settings_tab_places">Layout</string>

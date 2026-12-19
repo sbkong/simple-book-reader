@@ -283,7 +283,8 @@
     <string name="quick_theme">主题</string>
     <string name="quick_turn">翻页效果</string>
     <string name="settings_title_default">设置（默认）</string>
-    <string name="settings_title_book">设置（%1$s）</string>
+    <string name="scope_book">本书</string>
+    <string name="scope_all">所有书籍</string>
     <string name="view_for_book">仅应用于这本书。</string>
     <string name="view_for_default">新打开的书的默认设置。单独改过视图的书会记住自己的视图。</string>
     <string name="settings_tab_places">布局</string>
