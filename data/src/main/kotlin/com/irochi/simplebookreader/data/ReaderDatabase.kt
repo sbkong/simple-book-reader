@@ -197,7 +197,61 @@ internal interface EpubHighlightDao {
 
     @Query("SELECT * FROM epub_ink WHERE bookId = :bookId ORDER BY createdAt, id")
     fun inkOf(bookId: String): Flow<List<EpubInkRow>>
+
+    // The strokes drawn by hand in an EPUB, kept whole as a book with pages keeps them.
+
+    @Upsert
+    suspend fun upsertStrokes(strokes: List<EpubStrokeRow>)
+
+    @Query("DELETE FROM epub_strokes WHERE bookId = :bookId AND id IN (:ids)")
+    suspend fun deleteStrokes(bookId: String, ids: Set<String>)
+
+    @Query("SELECT * FROM epub_strokes WHERE bookId = :bookId ORDER BY createdAt, id")
+    fun strokesOf(bookId: String): Flow<List<EpubStrokeRow>>
+
+    /**
+     * In one step: the strokes [gone] are forgotten and the [fresh] ones kept. The lines of
+     * before with the ids in [takenOver] are forgotten as lines, having become strokes.
+     */
+    @Transaction
+    suspend fun changeStrokes(bookId: String, gone: Set<String>, fresh: List<EpubStrokeRow>, takenOver: Set<String>) {
+        deleteStrokes(bookId, gone)
+        upsertStrokes(fresh)
+        deleteInk(bookId, takenOver)
+    }
 }
+
+/**
+ * A stroke the reader drew by hand in an EPUB, tied to a letter of its text: the letter, the
+ * square measured from it that the stroke lies in, the stroke as a line of text, and how the text
+ * was set when it was drawn, where that is known.
+ */
+@Entity(
+    tableName = "epub_strokes",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookRow::class,
+            childColumns = ["bookId"],
+            parentColumns = ["id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    primaryKeys = ["bookId", "id"],
+)
+internal data class EpubStrokeRow(
+    val bookId: String,
+    val id: String,
+    val createdAt: Long,
+    val locator: String,
+    val progress: Float,
+    val frameLeft: Float,
+    val frameTop: Float,
+    val frameSide: Float,
+    val stroke: String,
+    val setSize: Int?,
+    val setFont: String?,
+    val setSpacing: String?,
+)
 
 /** A line the reader drew by hand in an EPUB, tied to a letter of its text. */
 @Entity(
@@ -471,13 +525,14 @@ internal interface EpubDao {
         HiddenFileAnnotationRow::class,
         EpubHighlightRow::class,
         EpubInkRow::class,
+        EpubStrokeRow::class,
         SettingRow::class,
         BookFingerprintRow::class,
         FolderRow::class,
         BookFolderRow::class,
         BookReadRow::class,
     ],
-    version = 16,
+    version = 17,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -494,6 +549,7 @@ internal interface EpubDao {
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 16, to = 17),
     ],
 )
 internal abstract class ReaderDatabase : RoomDatabase() {

@@ -303,6 +303,29 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun linesDrawnInAnEpubAreKeptWhereTheyWereWhenATableForWholeStrokesIsAdded() {
+        helper.createDatabase(16).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('e1', 'Kept', 'EPUB', 1, 5)")
+            old.execSQL(
+                "INSERT INTO epub_ink (id, bookId, spots, argb, width, seeThrough, locator, progress, createdAt) " +
+                    "VALUES ('i1', 'e1', '0.00,0.00 1.50,-0.25', -15448065, 0.2, 0, '{}', 0.5, 9)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(17).use { migrated ->
+            migrated.prepare("SELECT spots, createdAt FROM epub_ink WHERE bookId = 'e1'").use { rows ->
+                assertTrue(rows.step())
+                assertEquals("0.00,0.00 1.50,-0.25", rows.getText(0))
+                assertEquals(9, rows.getInt(1))
+            }
+            migrated.prepare("SELECT COUNT(*) FROM epub_strokes").use { rows ->
+                assertTrue(rows.step())
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }
