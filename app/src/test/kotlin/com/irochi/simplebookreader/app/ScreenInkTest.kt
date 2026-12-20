@@ -7,6 +7,8 @@ import com.irochi.simplebookreader.app.epub.ScreenInk
 import com.irochi.simplebookreader.app.epub.StrokesOnScreen
 import com.irochi.simplebookreader.app.epub.Words
 import com.irochi.simplebookreader.domain.annotation.InkScreen
+import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.ScreenBox
 import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
@@ -16,18 +18,22 @@ import com.irochi.simplebookreader.domain.reading.EpubLocation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** What the tools of a book with pages do on an EPUB's screen with the text under a line. */
+@RunWith(RobolectricTestRunner::class)
 class ScreenInkTest {
     private val place = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f)
     private val pages = FakeInkPages()
     private val inked = StrokesOnScreen(pages, betweenAsks = 0)
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val desk = AnnotationDesk(BookId("e1"), InMemoryJournal(), NothingInTheFile, scope, InMemoryPens())
-    private val marked = mutableListOf<WordsOnScreen>()
+    private val marked = mutableListOf<MarkedText>()
     private val ink = ScreenInk(desk, Words(inked, scope) { marked += it })
     private val screen = InkScreen(1000f, 600f)
 
@@ -70,7 +76,6 @@ class ScreenInkTest {
         pages.words = null
         assertTrue(ink.textAlong(InkScreen.PAGE, along(300f to 395f, 380f to 395f)).isEmpty())
         ink.markText(InkScreen.PAGE, along(1f to 1f, 2f to 2f).first(), along(1f to 1f, 2f to 2f).last())
-        ink.askNote(InkScreen.PAGE, PagePoint(0.5f, 0.5f))
 
         assertTrue(marked.isEmpty())
         assertEquals(2, pages.wordsAsked.size)
@@ -85,6 +90,28 @@ class ScreenInkTest {
 
         ink.markTextAlong(InkScreen.PAGE, along(300f to 395f, 380f to 395f))
 
-        assertEquals(listOf(words), marked)
+        assertEquals(listOf(MarkedText(place, "quick", chapter = null, wantsNote = false)), marked)
     }
+    @Test
+    fun theNoteToolAsksForANoteAboutTheWordUnderItAndForNoneWhereThePagesHaveNoLetter() = runTest {
+        inked.size = IntSize(1000, 600)
+        inked.settle(sure = true)
+        val text = JSONObject().put("before", "The quick br").put("highlight", "o").put("after", "wn fox")
+        val there = EpubLocation(JSONObject().put("href", "c1.xhtml").put("text", text).toString(), 0.1f)
+        pages.letter = LetterOnScreen(there, 300f, 380f, 20f)
+
+        ink.askNote(InkScreen.PAGE, checkNotNull(screen.onPage(305f, 390f)))
+
+        val (across, down) = pages.lettersAsked.single()
+        assertEquals(305f, across, 0.01f)
+        assertEquals(390f, down, 0.01f)
+        val noted = marked.single()
+        assertEquals("brown", noted.text)
+        assertTrue(noted.wantsNote)
+
+        pages.letter = null
+        ink.askNote(InkScreen.PAGE, checkNotNull(screen.onPage(305f, 390f)))
+        assertEquals(1, marked.size)
+    }
+
 }

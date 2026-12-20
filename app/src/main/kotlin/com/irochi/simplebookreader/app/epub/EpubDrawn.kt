@@ -30,10 +30,10 @@ import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.reader.Annotating
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.InkScreen
+import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.TiedStrokes
-import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.flow.Flow
@@ -151,7 +151,7 @@ internal fun DrawButton(drawn: EpubDrawn?) {
 }
 
 /** What the page being drawn on is asked from outside: a turn, and words to be marked. */
-internal class DrawnOnAsks(val onTurn: (Side) -> Unit, val onMarked: (WordsOnScreen) -> Unit)
+internal class DrawnOnAsks(val onTurn: (Side) -> Unit, val onMarked: (MarkedText) -> Unit)
 
 /**
  * The screen as the page the reader draws on, with the tools of a book with pages: it shows what

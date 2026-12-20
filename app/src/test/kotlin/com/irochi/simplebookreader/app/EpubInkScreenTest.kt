@@ -329,6 +329,24 @@ class EpubInkScreenTest {
     }
 
     @Test
+    fun theNoteToolMarksTheWordItTouchesAndOpensItForANoteToBeWritten() {
+        show()
+        begin()
+        take(Tool.NOTE)
+        val text = "{\"before\":\"The quick br\",\"highlight\":\"o\",\"after\":\"wn fox\"}"
+        val there = EpubLocation("{\"href\":\"c1.xhtml\",\"text\":$text}", 0.1f)
+        session.ink.letter = LetterOnScreen(there, 300f, 380f, 20f)
+
+        area().performTouchInput { click(Offset(305f, 390f)) }
+        compose.waitForIdle()
+
+        val marked = highlights.kept(book.id).single()
+        assertEquals("brown", marked.text)
+        compose.onNodeWithTag(EpubTags.HIGHLIGHT_NOTE).assertIsDisplayed()
+        assertTrue("no line is kept of it", kept().isEmpty())
+    }
+
+    @Test
     fun onAScreenPensAreToldHowMuchOfTheDesksPageAPageOfTheBookTakesAndThatIsNotKept() = runBlocking {
         assertEquals(1f / 6, pageShareOn(IntSize(1000, 600)), TINY)
         assertEquals(1f / 3, pageShareOn(IntSize(600, 1000)), TINY)

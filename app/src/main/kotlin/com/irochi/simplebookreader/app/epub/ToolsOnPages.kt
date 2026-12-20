@@ -14,8 +14,6 @@ import com.irochi.simplebookreader.app.reader.Clear
 import com.irochi.simplebookreader.app.reader.PagesWithTools
 import com.irochi.simplebookreader.app.reader.Tooled
 import com.irochi.simplebookreader.domain.annotation.InkScreen
-import com.irochi.simplebookreader.domain.annotation.MarkedText
-import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
 import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.other
 
@@ -52,9 +50,6 @@ internal fun WithTools(tools: Tools, turns: BoxTurns, pages: @Composable BoxScop
         PagesWithTools(Tooled(drawn.desk, desk, drawn.annotating, actions, Clear(tools.bars)), pages)
     }
 }
-
-/** The words as the highlight tool marks them: a highlight of the book's own, with no note asked for. */
-internal fun WordsOnScreen.marked() = MarkedText(location, text, chapter = null, wantsNote = false)
 
 /** Whether a pen turns the pages being read as a finger does: so it is until the reader keeps it for writing. */
 internal fun penTurnsOf(desk: DeskState?): Boolean = desk?.pens?.penTurns ?: true

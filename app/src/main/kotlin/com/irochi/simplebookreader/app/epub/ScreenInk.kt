@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.domain.PageIndex
+import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 internal class Words(
     private val inked: StrokesOnScreen,
     private val scope: CoroutineScope,
-    private val onMarked: (WordsOnScreen) -> Unit,
+    private val onMarked: (MarkedText) -> Unit,
 ) {
     /** The words from where a line [along] these points began to where it ended; null when none lie there. */
     suspend fun under(along: List<PagePoint>): WordsOnScreen? {
@@ -38,8 +39,19 @@ internal class Words(
         return if (from.x < to.x && from.y < to.y) ContentBounds(from.x, from.y, to.x, to.y) else null
     }
 
+    /** The words under a line [along] these points become a highlight. */
     fun mark(along: List<PagePoint>) {
-        scope.launch { under(along)?.let(onMarked) }
+        scope.launch {
+            val words = under(along) ?: return@launch
+            onMarked(MarkedText(words.location, words.text, chapter = null, wantsNote = false))
+        }
+    }
+
+    /** The word [at] a spot becomes a highlight the reader is asked to write a note about; none where no letter is. */
+    fun note(at: PagePoint) {
+        val screen = inked.screen ?: return
+        val (x, y) = screen.pixelOf(at)
+        scope.launch { inked.letterAt(x, y)?.wordAround()?.let(onMarked) }
     }
 }
 
@@ -65,6 +77,6 @@ internal class ScreenInk(private val desk: AnnotationDesk, private val words: Wo
     override suspend fun textAlong(page: PageIndex, along: List<PagePoint>): List<ContentBounds> =
         words.under(along)?.let(words::boxesOf).orEmpty()
 
-    /** A note on an EPUB is written about words; pinning one to a spot is not offered here yet. */
-    override fun askNote(page: PageIndex, at: PagePoint) = Unit
+    /** A note on an EPUB is written about words: the note tool asks for one about the word it touches. */
+    override fun askNote(page: PageIndex, at: PagePoint) = words.note(at)
 }
