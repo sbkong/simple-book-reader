@@ -59,6 +59,9 @@ class EpubReading internal constructor(
     /** The lines the reader drew by hand on the pages. */
     val ink = EpubInkLayer()
 
+    /** The pages as the screen shows them. */
+    val screen = EpubScreen()
+
     private var typography = EpubTypography.DEFAULT
 
     /** The look of the pages: light, dark or sepia. Changing it repaints the pages on screen. */
@@ -122,6 +125,7 @@ class EpubReading internal constructor(
         navigator.value = fragment
         marks.shownIn(fragment)
         ink.shownIn(fragment)
+        screen.shownIn(fragment)
         fragment.lifecycleScope.launch {
             // Asked a few times at first as well: the page has no columns to tell of until its text is set.
             repeat(ASKS_WHILE_SETTLING) {

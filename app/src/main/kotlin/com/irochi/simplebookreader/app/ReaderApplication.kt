@@ -278,6 +278,8 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
 
     override fun turn(toward: Side): Boolean = reading.turn(toward)
 
+    override val shownAnew: () -> Unit = reading.screen::drawnAnew
+
     override val openPages: OpenPages get() = reading.openPages
 
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
