@@ -2,11 +2,11 @@ package com.irochi.simplebookreader.app.epub
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -20,38 +20,25 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.DeskState
-import com.irochi.simplebookreader.app.annotate.InkActions
 import com.irochi.simplebookreader.app.annotate.InkLaid
 import com.irochi.simplebookreader.app.annotate.InkLayer
 import com.irochi.simplebookreader.app.annotate.LocalInkLaid
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.PenHand
-import com.irochi.simplebookreader.app.annotate.ToolbarActions
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.reader.Annotating
-import com.irochi.simplebookreader.app.reader.Clear
-import com.irochi.simplebookreader.app.reader.PagesWithTools
-import com.irochi.simplebookreader.app.reader.Tooled
-import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.InkScreen
-import com.irochi.simplebookreader.domain.annotation.MarkedText
-import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.TiedStrokes
 import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
 import com.irochi.simplebookreader.domain.library.BookId
-import com.irochi.simplebookreader.domain.reading.ContentBounds
 import com.irochi.simplebookreader.domain.reading.Side
-import com.irochi.simplebookreader.domain.reading.other
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 
 /**
  * Drawing by hand on an EPUB's pages with the tools a book with pages has: where the strokes are
@@ -100,25 +87,41 @@ internal fun pageShareOn(area: IntSize): Float = if (area.width > area.height) T
 private const val ONE_COLUMN = 1f / InkScreen.SCREENS
 private const val TWO_COLUMNS = ONE_COLUMN / 2
 
-/**
- * Drawing on the book open in [session], once there is one and drawing is offered. The desk is
- * handed its page anew whenever the pages show what it does not have: after a turn, when the
- * text is set anew, or when strokes come from elsewhere; not when its own writing comes back.
- */
+/** Drawing on the book open in [session], once there is one and drawing is offered. */
 @Composable
-internal fun drawnOn(session: EpubSession?, reading: EpubReaderState.Reading?, drawing: EpubDrawing?): EpubDrawn? {
-    if (session == null || reading == null || drawing == null) return null
-    val book = reading.book.id
+internal fun drawnOn(session: EpubSession?, reading: EpubReaderState.Reading?, drawing: EpubDrawing?): EpubDrawn? =
+    if (session == null || reading == null || drawing == null) null else drawnOn(BookDrawnOn(session, reading), drawing)
+
+/** The open book that is drawn on. */
+private class BookDrawnOn(val session: EpubSession, val reading: EpubReaderState.Reading)
+
+@Composable
+private fun drawnOn(open: BookDrawnOn, drawing: EpubDrawing): EpubDrawn {
+    val book = open.reading.book.id
     val on = rememberSaveable(book) { mutableStateOf(false) }
-    val share = remember(session) { MutableStateFlow(ONE_COLUMN) }
-    val drawn = remember(session, drawing) {
-        val inked = StrokesOnScreen(session.ink)
-        val journal = EpubInkJournal(drawing.strokes, session.ink) { inked.now }
-        val desk = drawing.deskFor(book, journal, ScreenPens(drawing.pens, share))
-        EpubDrawn(inked, journal, desk, Annotating(desk, on), drawing)
-    }
-    val kept by remember(drawing, book) { drawing.strokes.of(book) }.collectAsStateWithLifecycle(emptyList())
+    val share = remember(open.session) { MutableStateFlow(ONE_COLUMN) }
+    val drawn = remember(open.session, drawing) { drawnWith(open.session, DeskMade(book, drawing, share), on) }
+    KeptInStep(drawn, open.reading, share)
+    HandedAnew(drawn)
+    return drawn
+}
+
+/** What a desk for [book] is made with: where drawing is kept, and how much of its page a page of the book takes. */
+private class DeskMade(val book: BookId, val drawing: EpubDrawing, val share: Flow<Float>)
+
+private fun drawnWith(session: EpubSession, made: DeskMade, on: MutableState<Boolean>): EpubDrawn {
+    val inked = StrokesOnScreen(session.ink)
+    val journal = EpubInkJournal(made.drawing.strokes, session.ink) { inked.now }
+    val desk = made.drawing.deskFor(made.book, journal, ScreenPens(made.drawing.pens, made.share))
+    return EpubDrawn(inked, journal, desk, Annotating(desk, on), made.drawing)
+}
+
+/** Keeps what lies on the screen in step with what is kept, and the journal and the pens with how the pages are. */
+@Composable
+private fun KeptInStep(drawn: EpubDrawn, reading: EpubReaderState.Reading, share: MutableStateFlow<Float>) {
     val inked = drawn.inked
+    val book = reading.book.id
+    val kept by remember(drawn, book) { drawn.tools.strokes.of(book) }.collectAsStateWithLifecycle(emptyList())
     LaunchedEffect(inked, kept) {
         inked.kept = kept
         inked.settle()
@@ -127,14 +130,22 @@ internal fun drawnOn(session: EpubSession?, reading: EpubReaderState.Reading?, d
         drawn.journal.setAs = reading.typography
         share.value = pageShareOn(inked.size)
     }
-    val now = inked.now
+}
+
+/**
+ * Hands the desk its page anew whenever the pages show what it does not have: after a turn, when
+ * the text is set anew, or when strokes come from elsewhere; not when its own writing comes back.
+ */
+@Composable
+private fun HandedAnew(drawn: EpubDrawn) {
+    val now = drawn.inked.now
     LaunchedEffect(drawn, now) { if (!drawn.journal.holds(now)) drawn.desk.pages.laidAnew().join() }
-    return drawn
 }
 
 /** Begins drawing on the pages, or ends it. */
 @Composable
-internal fun DrawButton(annotating: Annotating) {
+internal fun DrawButton(drawn: EpubDrawn?) {
+    val annotating = drawn?.annotating ?: return
     val toggle: () -> Unit = { if (annotating.on) annotating.finish() else annotating.start() }
     IconButton(onClick = toggle, modifier = Modifier.testTag(EpubTags.INK)) { ModeIcon(annotating.on) }
 }
@@ -159,87 +170,3 @@ internal fun BoxScope.DrawnOnPages(drawn: EpubDrawn, state: DeskState, asks: Dra
         }
     }
 }
-
-/** The words of the text under a line drawn on the screen, and what is done with them once they are marked. */
-private class Words(
-    private val inked: StrokesOnScreen,
-    private val scope: CoroutineScope,
-    private val onMarked: (WordsOnScreen) -> Unit,
-) {
-    /** The words from where a line [along] these points began to where it ended; null when none lie there. */
-    suspend fun under(along: List<PagePoint>): WordsOnScreen? {
-        val screen = inked.screen ?: return null
-        return inked.wordsBetween(screen.pixelOf(along.first()), screen.pixelOf(along.last()))
-    }
-
-    /** The boxes around [words] on the desk's page. */
-    fun boxesOf(words: WordsOnScreen): List<ContentBounds> {
-        val screen = inked.screen ?: return emptyList()
-        return words.boxes.mapNotNull { box ->
-            between(screen.onPage(box.left, box.top), screen.onPage(box.right, box.bottom))
-        }
-    }
-
-    /** The box from one corner to the other; none where a corner lies off the page or the box is nothing. */
-    private fun between(from: PagePoint?, to: PagePoint?): ContentBounds? {
-        if (from == null || to == null) return null
-        return ContentBounds(from.x, from.y, to.x, to.y).takeIf { from.x < to.x && from.y < to.y }
-    }
-
-    fun mark(along: List<PagePoint>) {
-        scope.launch { under(along)?.let(onMarked) }
-    }
-}
-
-/** What drawing on the screen does: lines go to the desk, and marked text becomes a highlight of the book's own. */
-private class ScreenInk(private val desk: AnnotationDesk, private val words: Words) : InkActions {
-    override fun drew(annotation: PageAnnotation) = drewTogether(listOf(annotation))
-
-    override fun drewTogether(annotations: List<PageAnnotation>) {
-        if (annotations.size == 1) desk.drew(annotations.single()) else desk.drewTogether(annotations)
-    }
-
-    override fun eraseAt(page: PageIndex, at: PagePoint, pageAspect: Float, starts: Boolean) {
-        desk.eraseAt(page, at, pageAspect, starts)
-    }
-
-    override fun markText(page: PageIndex, from: PagePoint, to: PagePoint) = words.mark(listOf(from, to))
-
-    override fun markTextAlong(page: PageIndex, along: List<PagePoint>) = words.mark(along)
-
-    override suspend fun textAlong(page: PageIndex, along: List<PagePoint>): List<ContentBounds> =
-        words.under(along)?.let(words::boxesOf).orEmpty()
-
-    /** A note on an EPUB is written about words; pinning one to a spot is not offered here yet. */
-    override fun askNote(page: PageIndex, at: PagePoint) = Unit
-}
-
-/** What is drawn on the book and the desk as it stands, where drawing is offered, and whether the bar below is out. */
-internal class Tools(val drawn: EpubDrawn?, val desk: DeskState?, val bars: Boolean)
-
-/** How the tool box turns the pages: toward a side, and the side the book goes on toward. */
-internal class BoxTurns(val onTurn: (Side) -> Unit, val forward: () -> Side)
-
-/**
- * The pages with the tool box of a book with pages around them, where drawing is offered. Its
- * arrows turn the pages as the book goes, and what it does to "this page" it does to the screen.
- */
-@Composable
-internal fun WithTools(tools: Tools, turns: BoxTurns, pages: @Composable BoxScope.() -> Unit) {
-    val drawn = tools.drawn
-    val desk = tools.desk
-    if (drawn == null || desk == null) {
-        Box(Modifier.fillMaxSize(), content = pages)
-    } else {
-        val actions = ToolbarActions(
-            onPrevious = { turns.onTurn(turns.forward().other) },
-            onNext = { turns.onTurn(turns.forward()) },
-            onDone = drawn.annotating::finish,
-            page = { InkScreen.PAGE },
-        )
-        PagesWithTools(Tooled(drawn.desk, desk, drawn.annotating, actions, Clear(tools.bars)), pages)
-    }
-}
-
-/** The words as the highlight tool marks them: a highlight of the book's own, with no note asked for. */
-internal fun WordsOnScreen.marked() = MarkedText(location, text, chapter = null, wantsNote = false)

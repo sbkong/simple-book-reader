@@ -85,12 +85,12 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val opened = reading?.let { openedEpub(it, tools.openSession) }
     val open = openBook(reading, opened, marks)
     val drawn = drawnOn(open?.session, reading, tools.drawing)
-    val bars = barsShown(open?.session) || drawn?.annotating?.on == true
+    val bars = barsShown(open?.session) || drawn.on
     BookScaffold(
         bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
         panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
         options = {
-            drawn?.let { DrawButton(it.annotating) }
+            DrawButton(drawn)
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
             open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
         },
@@ -239,10 +239,9 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
                 shown.onMoved(it)
             }
             val drawn = shown.drawing.drawn
-            val desk = drawn?.desk?.state?.collectAsStateWithLifecycle()?.value
-            val penTurns = desk?.pens?.penTurns ?: true
+            val desk = deskOf(drawn)
             // What was drawn on the pages is kept tied to their letters, and drawn over them where those stand now.
-            val inked = drawn?.inked ?: remember(open.session) { StrokesOnScreen(open.session.ink) }
+            val inked = inkedOf(drawn, open.session)
             InStepWithThePages(inked, open.session, lies = reading.typography to moves)
             // What a hand asks of the pages: taps and drags while reading, and turns while drawing, one after another.
             val asked = remember(open.session) {
@@ -253,11 +252,10 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             val onTurn = { side: Side -> check(asked.tryEmit(PageAsk.Turn(side))) }
             val asks = DrawnOnAsks(onTurn) { words -> shown.drawing.marks.marked(words.marked()) }
             val turns = BoxTurns(onTurn) { open.session.openPages.forward }
-            WithTools(Tools(drawn, desk, shown.bars), turns) {
-                Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurns) { width = it })
-                // While it is drawn on, the screen is the desk's page; while it is read, the lines only lie on it.
-                val drawnOn = drawn?.takeIf { it.annotating.on }
-                if (drawnOn != null && desk != null) DrawnOnPages(drawnOn, desk, asks) else KeptInk(inked)
+            val tools = Tools(drawn, desk, shown.bars)
+            WithTools(tools, turns) {
+                Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurnsOf(desk)) { width = it })
+                InkOnPages(tools, asks, inked)
                 TurnCurtain(turn, width)
                 if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
                 FoundBar(open.finding)
