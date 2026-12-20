@@ -48,6 +48,7 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.PageAsk
+import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
@@ -241,13 +242,19 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             val penTurns = shown.inking.state.pens.penTurns
             // What was drawn on the pages is kept tied to their letters, and drawn over them where those stand now.
             val inked = strokesOn(open.session, shown.inking.state.lines, lies = reading.typography to moves)
-            Pages(open.session, reading.typography, PagesShown(onMoved, Turned(turn, inked), penTurns) { width = it })
+            // What a hand asks of the pages: taps and drags while reading, and turns while drawing, one after another.
+            val asked = remember(open.session) {
+                MutableSharedFlow<PageAsk>(extraBufferCapacity = ASKS_KEPT, onBufferOverflow = DROP_OLDEST)
+            }
+            val turned = Turned(turn, inked, asked)
+            Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurns) { width = it })
             KeptInk(inked)
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
             FoundBar(open.finding)
-            // Turned from the drawing bar, the lines of the pages left go at once, as with any other turn.
-            InkOnPages(shown.inking, inked::unsettle)
+            // Turned while drawing, the pages turn as they do while reading: with the effect, their lines with them.
+            val onTurn = { side: Side -> check(asked.tryEmit(PageAsk.Turn(side))) }
+            InkOnPages(shown.inking, DrawnOn(onTurn, inked.shown))
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
         if (shown.bars) {
@@ -265,7 +272,7 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
 private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val inking: Inking)
 
 /** The turn the pages are part of, and what is drawn over them, which turns with them. */
-private class Turned(val turn: EpubTurn, val inked: StrokesOnScreen)
+private class Turned(val turn: EpubTurn, val inked: StrokesOnScreen, val asked: MutableSharedFlow<PageAsk>)
 
 /** Who hears where the reader is, the turn the pages are part of, and who hears how wide they are. */
 private class PagesShown(
@@ -292,9 +299,7 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
     val paper = LocalPaper.current
     val latestPaper by rememberUpdatedState(paper)
     var container by remember { mutableStateOf<View?>(null) }
-    val drags = remember {
-        MutableSharedFlow<PageAsk>(extraBufferCapacity = DRAGS_KEPT, onBufferOverflow = DROP_OLDEST)
-    }
+    val drags = shown.turned.asked
     DisposableEffect(session) {
         onDispose {
             session.hide()
@@ -340,4 +345,4 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
 }
 
 /** A drag reports every move of the finger; more than this many waiting are not worth keeping. */
-private const val DRAGS_KEPT = 64
+private const val ASKS_KEPT = 64

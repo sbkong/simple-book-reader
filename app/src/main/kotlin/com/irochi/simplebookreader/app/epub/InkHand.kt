@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,7 +29,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.irochi.simplebookreader.app.annotate.InkLaid
 import com.irochi.simplebookreader.app.annotate.ModeIcon
+import com.irochi.simplebookreader.app.common.LocalPaper
+import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.reader.HandBesideThePen
 import com.irochi.simplebookreader.app.reader.Lifted
 import com.irochi.simplebookreader.app.reader.PenOnPage
@@ -37,6 +41,7 @@ import com.irochi.simplebookreader.app.reader.Touch
 import com.irochi.simplebookreader.app.reader.taken
 import com.irochi.simplebookreader.domain.annotation.DrawnOnScreen
 import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.delay
@@ -52,18 +57,21 @@ internal class InkHand(
  * Lies over the pages while the reader draws on them and takes every touch: a pen or finger draws
  * a line with the pen or highlighter, or rubs lines out with the eraser. With "pen only" chosen a
  * finger draws nothing and reads on instead, turning the pages as it does while reading. The line
- * is shown under the pen until the page has drawn it itself.
+ * is shown under the pen, in the colour and the way it will be kept, until the lines kept on the
+ * pages, [kept], have changed: then the pages show it themselves.
  */
 @Composable
-internal fun BoxScope.InkOverlay(state: InkState, hand: InkHand) {
+internal fun BoxScope.InkOverlay(state: InkState, hand: InkHand, kept: Any? = null) {
     var size by remember { mutableStateOf(IntSize.Zero) }
-    var live by remember { mutableStateOf(emptyList<Offset>()) }
+    var live by remember { mutableStateOf(LiveLine()) }
+    val keptNow by rememberUpdatedState(kept)
     val look = state.lineOn(pageWidthOf(size))
     val drawing by rememberUpdatedState(Drawing(look, state.pens.penOnly, hand))
-    // A finished line stays a moment, until the page shows it; a line that could not be kept goes too.
-    LaunchedEffect(live, state.lines) {
+    val ink = look?.inkOn(LocalPaper.current)
+    // A finished line stays until the pages show it; a line that could not be kept goes after a moment too.
+    LaunchedEffect(live) {
         delay(LINGER_MILLIS)
-        live = emptyList()
+        live = LiveLine()
     }
     val area = Modifier
         .matchParentSize()
@@ -71,10 +79,15 @@ internal fun BoxScope.InkOverlay(state: InkState, hand: InkHand) {
         .onSizeChanged { size = it }
         .pointerInput(Unit) {
             val hands = Hands({ drawing }, HandBesideThePen())
-            awaitEachGesture { live = follow(hands) { live = it } }
+            awaitEachGesture { live = LiveLine(follow(hands) { live = LiveLine(it, keptNow) }, keptNow) }
         }
-    Canvas(area) { if (look != null) drawLine(live, look) }
+    // In the very frame the pages show the line themselves it is no longer drawn here: never both at once.
+    val under = live.spots.takeIf { live.over == kept }.orEmpty()
+    Canvas(area) { if (look != null && ink != null) drawLine(under, look.width, ink) }
 }
+
+/** The line under the pen, and the lines kept on the pages when it was last drawn: it is shown while those stay. */
+private data class LiveLine(val spots: List<Offset> = emptyList(), val over: Any? = null)
 
 /** What a touch on the overlay does just now, and what tells the hand resting by the pen from a finger that reads. */
 private class Hands(val drawing: () -> Drawing, val beside: HandBesideThePen)
@@ -133,16 +146,29 @@ private class Turns(private val onTurn: (Side) -> Unit) : ReaderGestureHandler {
 }
 
 /** The line under the pen: through its spots, or a dot where there is only one. */
-private fun DrawScope.drawLine(spots: List<Offset>, look: LineLook) {
+private fun DrawScope.drawLine(spots: List<Offset>, width: Float, ink: PenInk) {
     val first = spots.firstOrNull() ?: return
     val path = Path().apply {
         moveTo(first.x, first.y)
         spots.drop(1).forEach { lineTo(it.x, it.y) }
         if (spots.size == 1) lineTo(first.x + DOT, first.y)
     }
-    val strength = if (look.seeThrough) MARKER_STRENGTH else 1f
-    val ink = Color(look.argb).let { it.copy(alpha = it.alpha * strength) }
-    drawPath(path, ink, style = Stroke(look.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val line = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawPath(path, ink.color, style = line, blendMode = ink.blend)
+}
+
+/** The ink of the line under the pen: its colour, and how it is laid on the pages. */
+internal class PenInk(val color: Color, val blend: BlendMode)
+
+/**
+ * The ink a line of this look is drawn in on [paper] while it is drawn: what it will be kept in,
+ * so that it does not change when the pen lifts. A highlighter's is laid on the page as its kept
+ * line is, leaving the letters as they were; a pen's on dark paper is the colour seen there.
+ */
+internal fun LineLook.inkOn(paper: Paper): PenInk = when {
+    seeThrough -> PenInk(Color(argb), InkLaid.OVER_A_PAGE_IN_ITS_LOOK.marks(paper))
+    paper == Paper.DARK -> PenInk(Color(onDarkPaper(argb)), BlendMode.SrcOver)
+    else -> PenInk(Color(argb), BlendMode.SrcOver)
 }
 
 /** What a touch on the overlay does with the tool in hand. */
@@ -172,8 +198,13 @@ internal fun pageWidthOf(area: IntSize): Float =
 
 private const val LINGER_MILLIS = 700L
 private const val DOT = 0.5f
-private const val MARKER_STRENGTH = 0.5f
 private const val ERASER_REACH = 24f
+
+/**
+ * The pages as they are drawn on: how they are turned from there, as they are by a hand that
+ * reads, and the lines kept on them as the pages show them now.
+ */
+internal class DrawnOn(val onTurn: (Side) -> Unit, val kept: Any?)
 
 /** Drawing by hand on the pages of the book on screen: how it stands, and what does it. Not offered without [ink]. */
 internal class Inking(val state: InkState, val ink: EpubInkViewModel?, val session: EpubSession?) {
@@ -209,16 +240,15 @@ internal fun DrawnInk(inking: Inking) {
 
 /**
  * The area the reader draws on and the tools to draw with, over the pages, while they are drawing.
- * [onTurned] hears of each turn of the pages made from here, as soon as it is made.
  */
 @Composable
-internal fun BoxScope.InkOnPages(inking: Inking, onTurned: () -> Unit = {}) {
+internal fun BoxScope.InkOnPages(inking: Inking, pages: DrawnOn) {
     val (ink, session) = inking.ready?.takeIf { inking.state.on } ?: return
     val hand = InkHand(
         onLine = { ink.drew(it, session.ink) },
         onRub = { x, y, reach -> ink.rubbed(x, y, reach, session.ink) },
-        onTurn = { side -> if (session.turn(side)) onTurned() },
+        onTurn = pages.onTurn,
     )
-    InkOverlay(inking.state, hand)
+    InkOverlay(inking.state, hand, pages.kept)
     InkBar(inking.state, ink, hand)
 }
