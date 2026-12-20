@@ -70,6 +70,12 @@ interface EpubSession : Closeable {
      */
     val leaving: Flow<Unit> get() = emptyFlow()
 
+    /**
+     * Has the screen show the pages as they are now: after pictures were taken of them while
+     * they turned, it may still show them as they were.
+     */
+    val shownAnew: () -> Unit get() = {}
+
     /** Turns to the pages lying toward [toward], at once. False when there are none that way. */
     fun turn(toward: Side): Boolean = false
 

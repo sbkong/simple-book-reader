@@ -39,6 +39,7 @@ import com.irochi.simplebookreader.app.epub.InkOver
 import com.irochi.simplebookreader.app.epub.InkOverlay
 import com.irochi.simplebookreader.app.epub.InkState
 import com.irochi.simplebookreader.app.epub.InkTurned
+import com.irochi.simplebookreader.app.epub.PagesPictured
 import com.irochi.simplebookreader.app.epub.InkTool
 import com.irochi.simplebookreader.app.epub.TurnCurtain
 import com.irochi.simplebookreader.app.epub.TurnStage
@@ -93,12 +94,18 @@ class EpubTurnTest {
     private fun pictureOf(page: Int): ImageBitmap =
         ImageBitmap(8, 4).also { it.asAndroidBitmap().eraseColor(AndroidColor.rgb(page * 20, 0, 0)) }
 
+    private fun picture(): ImageBitmap? = pictureOf(page).takeIf { drawable }.also { taken++ }
+
     private fun go(side: Side): Boolean {
         if (side in noPagesToward) return false
         went += side
         if (pagesCome) page += if (side == Side.RIGHT) 1 else -1
         return true
     }
+
+    /** How many pictures were taken of the pages, and how many had been whenever the screen was told to show them. */
+    private var taken = 0
+    private val shownAnewAfter = mutableListOf<Int>()
 
     /** What is drawn over the pages, as the picture a turn carries; and the pages it was put in place for. */
     private var drawnOver: InkOver? = null
@@ -115,7 +122,7 @@ class EpubTurnTest {
         val stage = TurnStage(
             effect = { effect },
             width = { WIDTH },
-            picture = { pictureOf(page).takeIf { drawable } },
+            picture = PagesPictured(::picture) { shownAnewAfter += taken },
             go = ::go,
             open = { open },
             ink = InkTurned({ drawnOver }) { settledOn += page },
@@ -234,6 +241,44 @@ class EpubTurnTest {
 
         assertEquals(listOf(Side.RIGHT), went)
         assertEquals(listOf(6), settledOn)
+    }
+
+    @Test
+    fun onceThePicturesOfATurnAreTakenTheScreenIsToldToShowThePagesAnewAndNoPictureIsTakenAfterThat() {
+        start()
+
+        ask(PageAsk.Turn(Side.RIGHT))
+
+        assertEquals(listOf(Side.RIGHT), went)
+        assertTrue("pictures were taken: $taken", taken >= 2)
+        assertEquals("told once, after the last picture", listOf(taken), shownAnewAfter)
+    }
+
+    @Test
+    fun pagesPutBackWhereTheyWereAreShownAnewOnceMoreAfterTheirPicturesAndPagesThatNeverComeAreToo() {
+        start()
+
+        ask(PageAsk.Pulled(-30f), PageAsk.Released(40f))
+        assertEquals(listOf(Side.RIGHT, Side.LEFT), went)
+        assertEquals(2, shownAnewAfter.size)
+        assertEquals("no picture after the last telling", taken, shownAnewAfter.last())
+
+        pagesCome = false
+        ask(PageAsk.Turn(Side.RIGHT))
+        assertEquals(3, shownAnewAfter.size)
+        assertEquals(taken, shownAnewAfter.last())
+    }
+
+    @Test
+    fun withoutAnEffectNoPictureIsTakenOfThePagesAndTheScreenNeedsNoTelling() {
+        effect = TurnEffect.NONE
+        start()
+
+        ask(PageAsk.Turn(Side.RIGHT), PageAsk.Pulled(-30f), PageAsk.Released(-200f))
+
+        assertEquals(listOf(Side.RIGHT, Side.RIGHT), went)
+        assertEquals(0, taken)
+        assertTrue(shownAnewAfter.isEmpty())
     }
 
     @Test

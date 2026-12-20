@@ -56,8 +56,8 @@ internal class TurnStage(
     val effect: () -> TurnEffect,
     /** How wide the pages are on screen, in pixels. */
     val width: () -> Int,
-    /** The pages as they are drawn just now; null when no picture of them can be taken. */
-    val picture: () -> ImageBitmap?,
+    /** The pages as pictures are taken of them. */
+    val picture: PagesPictured,
     /** Turns toward a side; false when no pages lie that way. */
     val go: (Side) -> Boolean,
     /** How the book lies open: one page or two side by side, and the side it goes on toward. */
@@ -75,6 +75,17 @@ internal class TurnStage(
         if (go(side)) ink.settle()
     }
 }
+
+/** The pages as pictures are taken of them for a turn. */
+internal class PagesPictured(
+    /** The pages as they are drawn just now; null when no picture of them can be taken. */
+    val now: () -> ImageBitmap?,
+    /**
+     * Has the screen show the pages as they are. Pages that are drawn into a picture just after
+     * they have turned may leave the screen showing them as they were before.
+     */
+    val shownAnew: () -> Unit = {},
+)
 
 /** What is drawn over the pages, as a turn of them needs it. */
 internal class InkTurned(
@@ -94,7 +105,7 @@ internal class PagesLaid(val effect: () -> TurnEffect, val width: () -> Int)
 internal fun stageOf(session: EpubSession, view: View, inked: StrokesOnScreen, laid: PagesLaid) = TurnStage(
     effect = laid.effect,
     width = laid.width,
-    picture = { pictureOf(view) },
+    picture = PagesPictured({ pictureOf(view) }, session.shownAnew),
     go = { side -> session.turn(side).also { went -> if (went) inked.unsettle() } },
     open = { session.openPages },
     ink = InkTurned(inked::inkOver) { inked.settle(sure = true) },
@@ -167,13 +178,16 @@ internal class EpubTurn {
         val next = old.takeIf { went }?.let { pictureOnce(stage) { now -> !now.sameAs(it) } }
         // What is drawn over the pages is put where the new pages have it before they are shown.
         if (went) stage.ink.settle()
+        // Every picture of this turn is taken: now the screen can be given the pages as they are.
+        if (old != null) stage.picture.shownAnew()
         return arrived(next, stage)
     }
 
     /** Holds a picture of the pages being left over them, with what is drawn over them; null when none is to be. */
     private fun held(side: Side, stage: TurnStage): ImageBitmap? {
         val chosen = stage.effect()
-        val old = stage.picture().takeIf { chosen != TurnEffect.NONE } ?: return null
+        // Without an effect no picture is taken at all: none is needed, and taking one is not without cost.
+        val old = stage.picture.takeIf { chosen != TurnEffect.NONE }?.now() ?: return null
         val ink = stage.ink.over()
         val lying = stage.open()
         Snapshot.withMutableSnapshot {
@@ -232,6 +246,7 @@ internal class EpubTurn {
                 glideTo(0f)
                 stage.turnTo(toward.other)
                 pictureOnce(stage) { now -> now.sameAs(old) }
+                stage.picture.shownAnew()
                 stage.ink.settle()
             }
         }
@@ -248,7 +263,7 @@ internal class EpubTurn {
 private suspend fun pictureOnce(stage: TurnStage, settled: (ImageBitmap) -> Boolean): ImageBitmap? {
     repeat(FRAMES_TO_WAIT) {
         withFrameNanos { }
-        stage.picture()?.takeIf(settled)?.let { return it }
+        stage.picture.now()?.takeIf(settled)?.let { return it }
     }
     return null
 }
