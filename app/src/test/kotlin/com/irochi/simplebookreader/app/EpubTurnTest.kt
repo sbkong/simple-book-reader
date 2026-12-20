@@ -38,6 +38,7 @@ import com.irochi.simplebookreader.app.epub.InkHand
 import com.irochi.simplebookreader.app.epub.InkOver
 import com.irochi.simplebookreader.app.epub.InkOverlay
 import com.irochi.simplebookreader.app.epub.InkState
+import com.irochi.simplebookreader.app.epub.InkTurned
 import com.irochi.simplebookreader.app.epub.InkTool
 import com.irochi.simplebookreader.app.epub.TurnCurtain
 import com.irochi.simplebookreader.app.epub.TurnStage
@@ -117,8 +118,7 @@ class EpubTurnTest {
             picture = { pictureOf(page).takeIf { drawable } },
             go = ::go,
             open = { open },
-            ink = { drawnOver },
-            settle = { settledOn += page },
+            ink = InkTurned({ drawnOver }) { settledOn += page },
         )
         compose.setContent {
             LaunchedEffect(Unit) { turn.follow(asks, stage) }

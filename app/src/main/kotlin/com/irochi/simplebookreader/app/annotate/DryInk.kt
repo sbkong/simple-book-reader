@@ -9,14 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
-import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /** What is drawn on a page as it stands, for a page on its way in or out, which takes no touches. */

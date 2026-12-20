@@ -147,7 +147,7 @@ internal fun strokesOn(session: EpubSession, lines: List<EpubInk>, lies: Any): S
     return inked
 }
 
-/** The kept strokes drawn over the pages, where they lie just now, with the code that draws them in a book with pages. */
+/** The kept strokes drawn over the pages where they lie just now, by the code that draws them in a book with pages. */
 @Composable
 internal fun BoxScope.KeptInk(inked: StrokesOnScreen) {
     val page = inked.screen ?: return

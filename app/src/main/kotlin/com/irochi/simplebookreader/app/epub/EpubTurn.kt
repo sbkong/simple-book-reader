@@ -62,10 +62,8 @@ internal class TurnStage(
     val go: (Side) -> Boolean,
     /** How the book lies open: one page or two side by side, and the side it goes on toward. */
     val open: () -> OpenPages = { OpenPages() },
-    /** What is drawn over the pages just now, as a picture to lay over theirs; null when nothing is. */
-    val ink: () -> InkOver? = { null },
-    /** Waits until what is drawn over the pages lies where the pages, just turned, have it. */
-    val settle: suspend () -> Unit = {},
+    /** What is drawn over the pages, which turns with them. */
+    val ink: InkTurned = InkTurned(),
 ) {
     /** Turns toward a side when pages lie that way; whether they do is not asked. */
     fun turnTo(side: Side) {
@@ -74,9 +72,33 @@ internal class TurnStage(
 
     /** Turns toward a side with no picture held, and has what is drawn over the pages follow at once. */
     suspend fun turnedTo(side: Side) {
-        if (go(side)) settle()
+        if (go(side)) ink.settle()
     }
 }
+
+/** What is drawn over the pages, as a turn of them needs it. */
+internal class InkTurned(
+    /** It just now, as a picture to lay over a picture of the pages; null when nothing is drawn. */
+    val over: () -> InkOver? = { null },
+    /** Waits until it lies where the pages, just turned, have it. */
+    val settle: suspend () -> Unit = {},
+)
+
+/** How the pages are laid out for a turn: the effect chosen, and how wide they are on screen. */
+internal class PagesLaid(val effect: () -> TurnEffect, val width: () -> Int)
+
+/**
+ * The stage for turning [session]'s pages as [view] shows them. Once they have turned, what was
+ * drawn over the ones left is no longer where it belongs: it goes, and is put in place anew.
+ */
+internal fun stageOf(session: EpubSession, view: View, inked: StrokesOnScreen, laid: PagesLaid) = TurnStage(
+    effect = laid.effect,
+    width = laid.width,
+    picture = { pictureOf(view) },
+    go = { side -> session.turn(side).also { went -> if (went) inked.unsettle() } },
+    open = { session.openPages },
+    ink = InkTurned(inked::inkOver) { inked.settle(sure = true) },
+)
 
 /** The turn of an EPUB's pages under way: the two pictures it goes between, and how far it has gone. */
 @Stable
@@ -140,43 +162,39 @@ internal class EpubTurn {
      * simply turned, if there are any to turn to.
      */
     private suspend fun raise(side: Side, stage: TurnStage): Boolean {
-        val chosen = stage.effect()
-        val old = stage.picture().takeIf { chosen != TurnEffect.NONE }
-        if (old != null) hold(Held(old, stage.ink(), stage.open()), Turning(chosen, side, 0f, ONE_PAGE, Side.RIGHT))
+        val old = held(side, stage)
         val went = stage.go(side)
         val next = old.takeIf { went }?.let { pictureOnce(stage) { now -> !now.sameAs(it) } }
         // What is drawn over the pages is put where the new pages have it before they are shown.
-        if (went) stage.settle()
+        if (went) stage.ink.settle()
+        return arrived(next, stage)
+    }
+
+    /** Holds a picture of the pages being left over them, with what is drawn over them; null when none is to be. */
+    private fun held(side: Side, stage: TurnStage): ImageBitmap? {
+        val chosen = stage.effect()
+        val old = stage.picture().takeIf { chosen != TurnEffect.NONE } ?: return null
+        val ink = stage.ink.over()
+        val lying = stage.open()
+        Snapshot.withMutableSnapshot {
+            leaving = old
+            leavingInk = ink
+            arriving = null
+            arrivingInk = null
+            toward = side
+            effect = chosen
+            open = lying
+            progress = 0f
+        }
+        return old
+    }
+
+    /** Takes the picture of the pages arriving, with what is drawn over them now; without one the turn is over. */
+    private fun arrived(next: ImageBitmap?, stage: TurnStage): Boolean {
         if (next == null) leaving = null
-        arrivingInk = stage.ink().takeIf { next != null }
+        arrivingInk = stage.ink.over().takeIf { next != null }
         arriving = next
         return next != null
-    }
-
-    /** The pages being left as they are held over the turn: their picture, what was drawn over them, how they lay. */
-    private class Held(val pages: ImageBitmap, val ink: InkOver?, val lying: OpenPages)
-
-    private fun hold(held: Held, turn: Turning) = Snapshot.withMutableSnapshot {
-        leaving = held.pages
-        leavingInk = held.ink
-        arriving = null
-        arrivingInk = null
-        toward = turn.toward
-        effect = turn.effect
-        open = held.lying
-        progress = 0f
-    }
-
-    /**
-     * The pages as they are drawn once [settled] says they have come to where they were sent, a
-     * frame at a time; null when they have not after a fifth of a second.
-     */
-    private suspend fun pictureOnce(stage: TurnStage, settled: (ImageBitmap) -> Boolean): ImageBitmap? {
-        repeat(FRAMES_TO_WAIT) {
-            withFrameNanos { }
-            stage.picture()?.takeIf(settled)?.let { return it }
-        }
-        return null
     }
 
     private fun drop() {
@@ -214,19 +232,25 @@ internal class EpubTurn {
                 glideTo(0f)
                 stage.turnTo(toward.other)
                 pictureOnce(stage) { now -> now.sameAs(old) }
-                stage.settle()
+                stage.ink.settle()
             }
         }
         drop()
     }
 
     private suspend fun glideTo(end: Float) = glideTurn(progress, end, waiting = { waiting }) { progress = it }
+}
 
-    private companion object {
-        /** About a fifth of a second: longer than pages take to turn, shorter than a reader waits gladly. */
-        const val FRAMES_TO_WAIT = 12
-        val ONE_PAGE = PagesTurned(leaving = 1, arriving = 1)
+/**
+ * The pages as they are drawn once [settled] says they have come to where they were sent, a
+ * frame at a time; null when they have not after a fifth of a second.
+ */
+private suspend fun pictureOnce(stage: TurnStage, settled: (ImageBitmap) -> Boolean): ImageBitmap? {
+    repeat(FRAMES_TO_WAIT) {
+        withFrameNanos { }
+        stage.picture()?.takeIf(settled)?.let { return it }
     }
+    return null
 }
 
 private fun ImageBitmap.sameAs(other: ImageBitmap): Boolean = asAndroidBitmap().sameAs(other.asAndroidBitmap())
@@ -311,6 +335,8 @@ private fun blank(picture: Bitmap): Boolean {
     }
 }
 
+/** About a fifth of a second: longer than pages take to turn, shorter than a reader waits gladly. */
+private const val FRAMES_TO_WAIT = 12
 private const val ABOVE = 1f
 private const val BELOW = 0f
 private const val SPOTS_LOOKED_AT = 400

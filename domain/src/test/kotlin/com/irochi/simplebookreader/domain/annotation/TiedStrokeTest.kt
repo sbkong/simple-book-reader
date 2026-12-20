@@ -228,14 +228,16 @@ class TiedStrokeTest {
     }
 
     @Test
-    fun `strokes are put on the screen where their letters stand, and one without a place or off the page is left out`() {
+    fun `strokes are put on screen where their letters stand, and one with no place or off the page is left out`() {
         val here = keptLine("here")
         val elsewhere = keptLine("in another chapter")
         val far = keptLine("too far")
         val lying = PageLying(scrolled = 0f, width = 1000f, height = 600f, textSize = 20f, wholeWidth = 3000f)
         val farLetter = LetterOnScreen(place, left = 5000f, top = 200f, textSize = 20f)
 
-        val shown = strokesShownOn(screen, listOf(here, elsewhere, far), LettersNow(listOf(letter, null, farLetter), lying))
+        val now = LettersNow(listOf(letter, null, farLetter), lying)
+
+        val shown = strokesShownOn(screen, listOf(here, elsewhere, far), now)
 
         assertEquals(listOf(here), shown.map { it.kept })
         assertEquals(here.shownOn(screen, letter), shown.single().shown)

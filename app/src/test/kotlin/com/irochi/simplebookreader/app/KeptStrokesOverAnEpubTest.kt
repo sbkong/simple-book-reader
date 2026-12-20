@@ -66,7 +66,8 @@ class KeptStrokesOverAnEpubTest {
     private val red = InkColor(0xFFD32F2F.toInt())
 
     /** A level line from 40 pixels right of its letter to 140, 10 above it, when the text is 20 pixels. */
-    private fun line(id: String) = EpubInk(id, place, listOf(InkSpot(2f, -0.5f), InkSpot(7f, -0.5f)), red, 0.3f, false, 1)
+    private fun line(id: String) =
+        EpubInk(id, place, listOf(InkSpot(2f, -0.5f), InkSpot(7f, -0.5f)), red, 0.3f, false, 1)
 
     private val pages = FakeInkPages()
 
@@ -132,7 +133,8 @@ class KeptStrokesOverAnEpubTest {
         inked.settle(sure = true)
 
         assertEquals(1, pages.asksForLetters)
-        assertEquals("the stroke has gone a screen across with its letter", 140f - SCREEN.width, inked.firstLine().first().first, 0.1f)
+        val left = inked.firstLine().first().first
+        assertEquals("the stroke has gone a screen across with its letter", 140f - SCREEN.width, left, 0.1f)
     }
 
     @Test
@@ -189,7 +191,8 @@ class KeptStrokesOverAnEpubTest {
 
     @Test
     fun overPagesAlreadyInTheirLookALineThatCoversTakesItsColourOnDarkPaperAndWhatMarksIsScreened() {
-        val pen = PageAnnotation.Ink(InkScreen.PAGE, Stroke(listOf(PagePoint(0.4f, 0.5f)), InkColor(BLACK), 0.01f, PenKind.PEN))
+        val dot = Stroke(listOf(PagePoint(0.4f, 0.5f)), InkColor(BLACK), 0.01f, PenKind.PEN)
+        val pen = PageAnnotation.Ink(InkScreen.PAGE, dot)
         val marker = pen.copy(stroke = pen.stroke.copy(color = InkColor(0x59FFEB3B), kind = PenKind.MARKER))
         val over = InkLaid.OVER_A_PAGE_IN_ITS_LOOK
 
@@ -227,7 +230,8 @@ class KeptStrokesOverAnEpubTest {
         return compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
     }
 
-    private fun isRed(colour: Int) = android.graphics.Color.red(colour) > 180 && android.graphics.Color.green(colour) < 90
+    private fun isRed(colour: Int) =
+        android.graphics.Color.red(colour) > 180 && android.graphics.Color.green(colour) < 90
 
     private fun reds(picture: Bitmap): Int =
         (0 until picture.height).sumOf { y -> (0 until picture.width).count { x -> isRed(picture.getPixel(x, y)) } }
@@ -247,7 +251,10 @@ class KeptStrokesOverAnEpubTest {
 
         // The pages turn: the letter is a screen away, and so is the line.
         session.ink.standing = { places ->
-            LettersNow(places.map { LetterOnScreen(it, 100f - 1280f, 200f, 20f) }, PageLying(1280f, 1280f, 700f, 20f, 5000f))
+            LettersNow(
+                places.map { LetterOnScreen(it, 100f - 1280f, 200f, 20f) },
+                PageLying(1280f, 1280f, 700f, 20f, 5000f),
+            )
         }
         assertTrue(session.moves.tryEmit(place.copy(progress = 0.2f)))
         assertEquals("nothing of it is left on this screen", 0, reds(keptInk()))

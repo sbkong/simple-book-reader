@@ -2,9 +2,7 @@ package com.irochi.simplebookreader.app.epub
 
 import android.view.View
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +48,6 @@ import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.EpubTypography
 import com.irochi.simplebookreader.domain.reading.PageAsk
-import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TocEntry
 import com.irochi.simplebookreader.domain.reading.TurnEffect
 import com.irochi.simplebookreader.domain.reading.chapterBeingRead
@@ -326,19 +323,8 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
     )
     container?.let { view ->
         LaunchedEffect(session, view) {
-            // Once the pages have turned, what was drawn over the ones left is no longer where it belongs.
-            val go = { side: Side -> session.turn(side).also { went -> if (went) inked.unsettle() } }
-            val stage = TurnStage(
-                effect = { effect },
-                width = { width },
-                picture = { pictureOf(view) },
-                go = go,
-                open = { session.openPages },
-                ink = inked::inkOver,
-                settle = { inked.settle(sure = true) },
-            )
             // Taps at the sides come from the pages themselves, drags from the frame that holds them.
-            turn.follow(merge(session.asks, drags), stage)
+            turn.follow(merge(session.asks, drags), stageOf(session, view, inked, PagesLaid({ effect }, { width })))
         }
     }
     container?.let { view ->
