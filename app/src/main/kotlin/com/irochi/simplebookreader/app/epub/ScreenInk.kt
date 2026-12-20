@@ -56,7 +56,12 @@ internal class Words(
 }
 
 /** What drawing on the screen does: lines go to the desk, and marked text becomes a highlight of the book's own. */
-internal class ScreenInk(private val desk: AnnotationDesk, private val words: Words) : InkActions {
+internal class ScreenInk(
+    private val desk: AnnotationDesk,
+    private val words: Words,
+    /** The book's own marks, among which marked text is kept. */
+    override val marksKept: Any? = null,
+) : InkActions {
     override fun drew(annotation: PageAnnotation) {
         desk.drew(annotation)
     }

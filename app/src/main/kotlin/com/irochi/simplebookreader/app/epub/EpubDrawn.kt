@@ -151,7 +151,12 @@ internal fun DrawButton(drawn: EpubDrawn?) {
 }
 
 /** What the page being drawn on is asked from outside: a turn, and words to be marked. */
-internal class DrawnOnAsks(val onTurn: (Side) -> Unit, val onMarked: (MarkedText) -> Unit)
+internal class DrawnOnAsks(
+    val onTurn: (Side) -> Unit,
+    val onMarked: (MarkedText) -> Unit,
+    /** The marks kept in the book, which change when words just marked have been kept. */
+    val marks: Any? = null,
+)
 
 /**
  * The screen as the page the reader draws on, with the tools of a book with pages: it shows what
@@ -161,7 +166,9 @@ internal class DrawnOnAsks(val onTurn: (Side) -> Unit, val onMarked: (MarkedText
 internal fun BoxScope.DrawnOnPages(drawn: EpubDrawn, state: DeskState, asks: DrawnOnAsks) {
     val screen = drawn.inked.screen ?: return
     val scope = rememberCoroutineScope()
-    val actions = remember(drawn, screen, asks) { ScreenInk(drawn.desk, Words(drawn.inked, scope, asks.onMarked)) }
+    val actions = remember(drawn, screen, asks) {
+        ScreenInk(drawn.desk, Words(drawn.inked, scope, asks.onMarked), asks.marks)
+    }
     val pen = PenHand(state.pens.penOnly, restsAsHand = drawn.tools.restingHand)
     val ink = InkLayer(state, actions, drawn.tools.wetInk, drawn.desk.selecting, drawn.desk.touchUps, pen)
     CompositionLocalProvider(LocalInkLaid provides InkLaid.OVER_A_PAGE_IN_ITS_LOOK) {
