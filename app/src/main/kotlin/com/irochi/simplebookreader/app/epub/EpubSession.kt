@@ -64,6 +64,12 @@ interface EpubSession : Closeable {
     /** What the reader's hand asks of the pages themselves: a tap at a side. */
     val asks: Flow<PageAsk> get() = emptyFlow()
 
+    /**
+     * Each time the pages are sent to another place of the book, told before they go: what lies
+     * over them where they are is not to stay over the place they come to.
+     */
+    val leaving: Flow<Unit> get() = emptyFlow()
+
     /** Turns to the pages lying toward [toward], at once. False when there are none that way. */
     fun turn(toward: Side): Boolean = false
 
@@ -108,9 +114,4 @@ interface EpubSharing {
 
     /** Where the bookmark is in this book, or null when the book has no such file. */
     fun placeOf(shared: SharedBookmark): EpubLocation?
-}
-
-/** Turns toward a side when pages lie that way; whether they do is not asked. */
-fun EpubSession.turnTo(toward: Side) {
-    if (!turn(toward)) return
 }

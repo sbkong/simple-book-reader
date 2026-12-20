@@ -212,7 +212,7 @@ private fun openedEpub(
     openSession: suspend (Book, EpubLocation?) -> EpubSession?,
 ): OpenedEpub {
     val opened by produceState<OpenedEpub>(OpenedEpub.Opening, reading.book.id) {
-        value = openSession(reading.book, reading.place)?.let { OpenedEpub.Ready(it) } ?: OpenedEpub.Failed
+        value = openSession(reading.book, reading.place)?.let { OpenedEpub.Ready(LeavingTold(it)) } ?: OpenedEpub.Failed
     }
     return opened
 }
@@ -246,7 +246,8 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             TurnCurtain(turn, width)
             if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
             FoundBar(open.finding)
-            InkOnPages(shown.inking)
+            // Turned from the drawing bar, the lines of the pages left go at once, as with any other turn.
+            InkOnPages(shown.inking, inked::unsettle)
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
         if (shown.bars) {

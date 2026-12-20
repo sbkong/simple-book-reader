@@ -207,14 +207,17 @@ internal fun DrawnInk(inking: Inking) {
     LaunchedEffect(session, inking.state.lines) { session.ink.show(inking.state.lines) }
 }
 
-/** The area the reader draws on and the tools to draw with, over the pages, while they are drawing. */
+/**
+ * The area the reader draws on and the tools to draw with, over the pages, while they are drawing.
+ * [onTurned] hears of each turn of the pages made from here, as soon as it is made.
+ */
 @Composable
-internal fun BoxScope.InkOnPages(inking: Inking) {
+internal fun BoxScope.InkOnPages(inking: Inking, onTurned: () -> Unit = {}) {
     val (ink, session) = inking.ready?.takeIf { inking.state.on } ?: return
     val hand = InkHand(
         onLine = { ink.drew(it, session.ink) },
         onRub = { x, y, reach -> ink.rubbed(x, y, reach, session.ink) },
-        onTurn = session::turnTo,
+        onTurn = { side -> if (session.turn(side)) onTurned() },
     )
     InkOverlay(inking.state, hand)
     InkBar(inking.state, ink, hand)
