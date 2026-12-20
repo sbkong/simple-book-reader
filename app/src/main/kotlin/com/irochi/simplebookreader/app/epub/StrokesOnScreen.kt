@@ -26,13 +26,11 @@ import com.irochi.simplebookreader.app.annotate.StillInk
 import com.irochi.simplebookreader.app.annotate.painted
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.domain.annotation.Drafts
-import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.InkScreen
 import com.irochi.simplebookreader.domain.annotation.LettersNow
 import com.irochi.simplebookreader.domain.annotation.PageLying
 import com.irochi.simplebookreader.domain.annotation.ShownStroke
 import com.irochi.simplebookreader.domain.annotation.TiedStroke
-import com.irochi.simplebookreader.domain.annotation.asTiedStroke
 import com.irochi.simplebookreader.domain.annotation.strokesShownOn
 import com.irochi.simplebookreader.domain.reading.Paper
 import kotlinx.coroutines.delay
@@ -71,8 +69,12 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
     /** The look a picture of the strokes is painted in. */
     var look: InkLook? = null
 
-    /** How the page lay when the strokes were last put on screen. */
-    private var lying: PageLying? = null
+    /** How the page lay when the strokes were last put on screen; null once it has been turned, until it is at rest. */
+    var lying: PageLying? by mutableStateOf(null)
+        private set
+
+    /** Everything a desk needs to know of the screen just now. */
+    val now: OnScreen get() = OnScreen(screen, lying, shown)
     private val asking = Mutex()
 
     /** The pages have just been turned: where the strokes were is no longer where they belong. */
@@ -113,6 +115,12 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
         shown = if (now == null) emptyList() else strokesShownOn(page, strokes, now)
     }
 
+    /** The letter nearest a spot of the screen, as the pages have it. */
+    suspend fun letterAt(x: Float, y: Float) = pages.letterAt(x, y)
+
+    /** The words of the text between two spots of the screen, as the pages have them. */
+    suspend fun wordsBetween(from: Pair<Float, Float>, to: Pair<Float, Float>) = pages.wordsBetween(from, to)
+
     /** The strokes on screen as a picture to lay over a picture of the pages; null when there are none. */
     fun inkOver(): InkOver? {
         val page = screen
@@ -134,19 +142,14 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
 private const val BACK_AFTER_MILLIS = 600L
 
 /**
- * The strokes of the book open in [session] as they lie on its screen, kept in step with the
- * [lines] that are kept and with [lies]: whatever tells that the page may lie otherwise now.
+ * Keeps [inked] in step with the pages of the book open in [session]: its strokes are put on
+ * screen anew whenever the pages are as large as they were not, or [lies], whatever tells that
+ * the page may lie otherwise now, has changed; and they go when the pages are sent elsewhere.
  */
 @Composable
-internal fun strokesOn(session: EpubSession, lines: List<EpubInk>, lies: Any): StrokesOnScreen {
-    val inked = remember(session) { StrokesOnScreen(session.ink) }
-    val kept = remember(lines) { lines.map { it.asTiedStroke() } }
+internal fun InStepWithThePages(inked: StrokesOnScreen, session: EpubSession, lies: Any) {
     val look = InkLook(LocalPaper.current, LocalDensity.current)
     SideEffect { inked.look = look }
-    LaunchedEffect(inked, kept) {
-        inked.kept = kept
-        inked.settle()
-    }
     LaunchedEffect(inked, inked.size, lies) { inked.settle() }
     LaunchedEffect(inked, session) {
         // Sent elsewhere, the pages say where they are once they are there: the strokes are put on
@@ -157,7 +160,6 @@ internal fun strokesOn(session: EpubSession, lines: List<EpubInk>, lies: Any): S
             inked.settle()
         }
     }
-    return inked
 }
 
 /** The kept strokes drawn over the pages where they lie just now, by the code that draws them in a book with pages. */

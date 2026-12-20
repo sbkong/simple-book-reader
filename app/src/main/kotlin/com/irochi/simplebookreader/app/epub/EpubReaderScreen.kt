@@ -73,7 +73,7 @@ class EpubTools(
     val openSession: suspend (Book, EpubLocation?) -> EpubSession?,
     val marks: EpubMarksViewModel,
     /** Drawing by hand on the pages; null where that is not offered. */
-    val ink: EpubInkViewModel? = null,
+    val drawing: EpubDrawing? = null,
     val onShare: (NotesRequest) -> Unit,
 )
 
@@ -84,20 +84,19 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val reading = state as? EpubReaderState.Reading
     val opened = reading?.let { openedEpub(it, tools.openSession) }
     val open = openBook(reading, opened, marks)
-    val inking = inkingOn(open?.session, tools.ink)
-    val bars = barsShown(open?.session) || inking.drawing
+    val drawn = drawnOn(open?.session, reading, tools.drawing)
+    val bars = barsShown(open?.session) || drawn.on
     BookScaffold(
         bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
         panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
         options = {
-            InkButton(inking)
+            DrawButton(drawn)
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
             open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
         },
     ) {
-        Body(state, opened, open, Shown(bars, viewModel::moved, inking))
+        Body(state, opened, open, Shown(bars, viewModel::moved, Drawing(drawn, tools.marks)))
         open?.let { Marks(it.session, marks, tools.marks) }
-        DrawnInk(inking)
     }
 }
 
@@ -239,22 +238,28 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
                 moves++
                 shown.onMoved(it)
             }
-            val penTurns = shown.inking.state.pens.penTurns
+            val drawn = shown.drawing.drawn
+            val desk = deskOf(drawn)
             // What was drawn on the pages is kept tied to their letters, and drawn over them where those stand now.
-            val inked = strokesOn(open.session, shown.inking.state.lines, lies = reading.typography to moves)
+            val inked = inkedOf(drawn, open.session)
+            InStepWithThePages(inked, open.session, lies = reading.typography to moves)
             // What a hand asks of the pages: taps and drags while reading, and turns while drawing, one after another.
             val asked = remember(open.session) {
                 MutableSharedFlow<PageAsk>(extraBufferCapacity = ASKS_KEPT, onBufferOverflow = DROP_OLDEST)
             }
             val turned = Turned(turn, inked, asked)
-            Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurns) { width = it })
-            KeptInk(inked)
-            TurnCurtain(turn, width)
-            if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
-            FoundBar(open.finding)
             // Turned while drawing, the pages turn as they do while reading: with the effect, their lines with them.
             val onTurn = { side: Side -> check(asked.tryEmit(PageAsk.Turn(side))) }
-            InkOnPages(shown.inking, DrawnOn(onTurn, inked.shown))
+            val asks = DrawnOnAsks(onTurn, shown.drawing.marks::marked)
+            val turns = BoxTurns(onTurn) { open.session.openPages.forward }
+            val tools = Tools(drawn, desk, shown.bars)
+            WithTools(tools, turns) {
+                Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurnsOf(desk)) { width = it })
+                InkOnPages(tools, asks, inked)
+                TurnCurtain(turn, width)
+                if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
+                FoundBar(open.finding)
+            }
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
         if (shown.bars) {
@@ -269,7 +274,10 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
  * How the pages are shown: with the bars and the progress label or without, who hears where the
  * reader is, and the drawing by hand on them, where that is offered.
  */
-private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val inking: Inking)
+private class Shown(val bars: Boolean, val onMoved: (EpubLocation) -> Unit, val drawing: Drawing)
+
+/** What is drawn on the book, where drawing is offered, and who keeps the words the reader marks while drawing. */
+private class Drawing(val drawn: EpubDrawn?, val marks: EpubMarksViewModel)
 
 /** The turn the pages are part of, and what is drawn over them, which turns with them. */
 private class Turned(val turn: EpubTurn, val inked: StrokesOnScreen, val asked: MutableSharedFlow<PageAsk>)

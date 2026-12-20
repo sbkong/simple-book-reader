@@ -63,7 +63,7 @@ internal fun BoxScope.DryInk(dry: Dry, marking: PageAnnotation? = null) {
     Canvas(Modifier.matchParentSize().onSizeChanged { room = it }) {
         drawKept(kept, wanted)
         laid.asDrawnOn(paper, listOfNotNull(marking)).forEach { draw(it, place) }
-        drawLive(dry.live?.let { LiveLine(it.spots, it.tool, paper) }, dry.linesOf, dry.place)
+        drawLive(dry.live?.let { LiveLine(it.spots, it.tool, paper, laid) }, dry.linesOf, place)
     }
 }
 

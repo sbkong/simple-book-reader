@@ -37,7 +37,7 @@ data class InkScreen(val width: Float, val height: Float) {
     companion object {
         /** The one page an EPUB's screen is. */
         val PAGE = PageIndex(0)
-        private const val SCREENS = 3
+        const val SCREENS = 3
         private const val ONE_SCREEN = 1f / SCREENS
     }
 }

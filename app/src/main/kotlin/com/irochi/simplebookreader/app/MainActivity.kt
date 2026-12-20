@@ -28,9 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,15 +39,12 @@ import com.irochi.simplebookreader.app.annotate.ExportMessage
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
-import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFloatTop
-import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.TAB_STRIP_HEIGHT
 import com.irochi.simplebookreader.app.common.TurnChoice
-import com.irochi.simplebookreader.app.epub.EpubInkViewModel
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
@@ -68,7 +63,6 @@ import com.irochi.simplebookreader.domain.library.OpenTab
 import com.irochi.simplebookreader.domain.library.OpenTabs
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.ReadingLayout
-import com.irochi.simplebookreader.domain.reading.ScreenShape
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -213,10 +207,8 @@ private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit)
     val marks = hiltViewModel<EpubMarksViewModel, EpubMarksViewModel.Factory>(key = MARKS_KEY + book.value) {
         it.create(book.value)
     }
-    val ink = hiltViewModel<EpubInkViewModel, EpubInkViewModel.Factory>(key = INK_KEY + book.value) {
-        it.create(book.value)
-    }
-    EpubReaderScreen(reader, EpubTools(container.openEpub, marks, ink, shareThroughPickers(container)), close)
+    val tools = EpubTools(container.openEpub, marks, container.epubDrawing, shareThroughPickers(container))
+    EpubReaderScreen(reader, tools, close)
 }
 
 /**
@@ -288,5 +280,4 @@ private const val PDF_MIME_TYPE = "application/pdf"
 private const val PDF_EXTENSION = ".pdf"
 private const val ANY_FILE = "*/*"
 private const val MARKS_KEY = "marks-"
-private const val INK_KEY = "ink:"
 private val BOOK_MIME_TYPES = arrayOf(PDF_MIME_TYPE, "application/epub+zip")

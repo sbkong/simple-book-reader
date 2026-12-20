@@ -10,14 +10,17 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.InkLaid
+import com.irochi.simplebookreader.app.annotate.NothingInTheFile
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.onDarkPaper
-import com.irochi.simplebookreader.app.epub.EpubInkViewModel
+import com.irochi.simplebookreader.app.epub.EpubDrawing
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
@@ -25,7 +28,6 @@ import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.epub.EpubTools
 import com.irochi.simplebookreader.app.epub.InkLook
-import com.irochi.simplebookreader.app.epub.MarkStamp
 import com.irochi.simplebookreader.app.epub.StrokesOnScreen
 import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.InkColor
@@ -46,6 +48,8 @@ import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.Side
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -219,7 +223,7 @@ class KeptStrokesOverAnEpubTest {
     }
 
     private val library = InMemoryLibrary()
-    private val inks = InMemoryEpubInks()
+    private val strokes = InMemoryTiedStrokes()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
     private val session = FakeEpubSession()
 
@@ -227,9 +231,12 @@ class KeptStrokesOverAnEpubTest {
         runBlocking { library.add(book) }
         val storage = EpubStorage(library, InMemoryEpubLocations(), InMemoryTypography(), InMemoryBookmarks())
         val marks = EpubMarksViewModel(book.id, InMemoryEpubHighlights())
-        val ink = EpubInkViewModel(book.id, inks, InMemoryPens(), MarkStamp(newId = { "i" }, now = { 9L }))
+        val drawing = EpubDrawing(strokes, InMemoryPens(), { id, journal, pens ->
+            AnnotationDesk(id, journal, NothingInTheFile, CoroutineScope(Dispatchers.Unconfined), pens)
+        })
         val reader = EpubReaderViewModel(book.id, storage)
-        compose.setContent { EpubReaderScreen(reader, EpubTools({ _, _ -> session }, marks, ink) { }, onClose = {}) }
+        val tools = EpubTools({ _, _ -> session }, marks, drawing) { }
+        compose.setContent { EpubReaderScreen(reader, tools, onClose = {}) }
         compose.waitForIdle()
     }
 
@@ -247,7 +254,7 @@ class KeptStrokesOverAnEpubTest {
 
     @Test
     fun aLineKeptInTheBookIsDrawnOverThePagesWhereItsLetterStandsAndGoesWithItWhenThePagesMove() {
-        runBlocking { inks.add(book.id, line("a")) }
+        strokes.kept.value = listOf(line("a").asTiedStroke())
         session.ink.standing = { places ->
             LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
         }
@@ -278,7 +285,7 @@ class KeptStrokesOverAnEpubTest {
     }
     @Test
     fun turnedFromTheDrawingBarTheLinesLieWhereTheNewPagesHaveThemBeforeThePagesSayWhereTheyAre() {
-        runBlocking { inks.add(book.id, line("a")) }
+        strokes.kept.value = listOf(line("a").asTiedStroke())
         session.ink.standing = { places ->
             LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
         }
@@ -291,18 +298,20 @@ class KeptStrokesOverAnEpubTest {
         session.ink.standing = { places ->
             LettersNow(places.map { LetterOnScreen(it, 300f, 400f, 20f) }, PageLying(1280f, 1280f, 700f, 20f, 5000f))
         }
-        compose.onNodeWithContentDescription(turnRight).performClick()
+        compose.onNodeWithContentDescription(turnRight).performScrollTo().performClick()
         compose.waitForIdle()
 
         assertEquals(listOf(Side.RIGHT), session.turned)
-        val drawn = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
+        compose.waitForIdle()
+        val drawn = compose.onNodeWithTag(EpubTags.INK_AREA).captureToImage().asAndroidBitmap()
         assertFalse("nothing is left where the line lay on the pages before", isRed(drawn.getPixel(190, 190)))
         assertTrue("it lies by its letter already, and the pages have said nothing", isRed(drawn.getPixel(390, 390)))
     }
 
     @Test
     fun sentToAnotherPlaceOfTheBookTheLinesGoAtOnceAndComeBackShouldThePagesNeverSayTheyMoved() {
-        runBlocking { inks.add(book.id, line("a")) }
+        strokes.kept.value = listOf(line("a").asTiedStroke())
         session.ink.standing = { places ->
             LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
         }
@@ -328,6 +337,6 @@ class KeptStrokesOverAnEpubTest {
     }
 
     private val turnRight: String
-        get() = ApplicationProvider.getApplicationContext<Context>().getString(R.string.epub_ink_turn_right)
+        get() = ApplicationProvider.getApplicationContext<Context>().getString(R.string.annotate_next_page)
 
 }
