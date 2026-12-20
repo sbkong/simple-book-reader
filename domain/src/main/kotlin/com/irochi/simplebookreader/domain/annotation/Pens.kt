@@ -48,6 +48,13 @@ data class Pens(
     val eraserCuts: Boolean = false,
     /** The other tools, and where the tool box is. */
     val more: MoreTools = MoreTools(),
+    /**
+     * How much of the width lines are measured by one page of the book takes: all of it in a book
+     * with pages. Where a line lies on something wider than a page, as on an EPUB's screen seen as
+     * the middle of a page three screens wide, lines are as much thinner by that measure, and a
+     * tool reaches as much less far, so that both are what they are on a page. It is not kept.
+     */
+    val pageShare: Float = 1f,
 ) {
     fun nibOf(kind: PenKind): Nib = nibs[kind] ?: FIRST_NIBS.getValue(kind)
 
@@ -71,23 +78,26 @@ data class Pens(
         val line = lineOf(penType)
         val heeded = if (penType in PRESSED || line == PenLine.VARIABLE) pressures else emptyList()
         val nib = nibOf(penType)
-        return Stroke(points, nib.ink, widthOf(penType, nib.size), penType, heeded, dash = line?.takeIf { it.broken })
+        return Stroke(points, nib.ink, wide(penType, nib.size), penType, heeded, dash = line?.takeIf { it.broken })
     }
 
     /** A line drawn with the highlighter in use. It is one thickness however hard it is pressed. */
     fun highlighter(points: List<PagePoint>): Stroke =
-        Stroke(points, markerInk, widthOf(markerType, nibOf(markerType).size), markerType)
+        Stroke(points, markerInk, wide(markerType, nibOf(markerType).size), markerType)
 
     /** A band laid with the tape, in its colour or with its pattern. It covers what is under it. */
     fun tape(points: List<PagePoint>): Stroke {
         val nib = nibOf(PenKind.TAPE)
         val ground = more.tapePattern?.let { InkColor(it.ground) } ?: nib.ink
-        return Stroke(points, ground, widthOf(PenKind.TAPE, nib.size), PenKind.TAPE, pattern = more.tapePattern)
+        return Stroke(points, ground, wide(PenKind.TAPE, nib.size), PenKind.TAPE, pattern = more.tapePattern)
     }
 
     /** [stroke] as the style tool leaves it: in its colour and size, and still the kind of line it was. */
     fun restyled(stroke: Stroke): Stroke =
-        stroke.recoloured(more.style.color).copy(widthOfPage = widthOf(stroke.kind, more.style.size), pattern = null)
+        stroke.recoloured(more.style.color).copy(widthOfPage = wide(stroke.kind, more.style.size), pattern = null)
+
+    /** How thick a line of [kind] is at [size] where these pens draw: by the width lines are measured by there. */
+    private fun wide(kind: PenKind, size: Int): Float = widthOf(kind, size) * pageShare
 
     /**
      * The line as it is kept: made into a neat shape or a straight line when the reader asked for
@@ -102,7 +112,7 @@ data class Pens(
     }
 
     companion object {
-        /** How thick a line of [kind] is at [size], as a fraction of the page's width. */
+        /** How thick a line of [kind] is at [size], as a fraction of a page's width. */
         fun widthOf(kind: PenKind, size: Int): Float = size * WIDTH_OF_ONE.getValue(kind.family)
 
         private val WIDTH_OF_ONE =
@@ -131,6 +141,9 @@ data class Pens(
         )
     }
 }
+
+/** How far a tool that reaches [ofAPage] of a page's width reaches where these pens draw. */
+fun Pens.reach(ofAPage: Float): Float = ofAPage * pageShare
 
 /** Remembers how the reader set the pen and the highlighter. */
 interface PenSettings {

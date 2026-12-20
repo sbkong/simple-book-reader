@@ -8,8 +8,16 @@ import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.reading.Paper
 import kotlin.math.roundToInt
 
-/** A line being drawn the ordinary way: where it has run, the tool that draws it, and the paper it is drawn on. */
-internal class LiveLine(val spots: List<Offset>, val tool: Tool, val paper: Paper = Paper.LIGHT)
+/**
+ * A line being drawn the ordinary way: where it has run, the tool that draws it, the paper it is
+ * drawn on, and how what is drawn lies on its page there.
+ */
+internal class LiveLine(
+    val spots: List<Offset>,
+    val tool: Tool,
+    val paper: Paper = Paper.LIGHT,
+    val laid: InkLaid = InkLaid.WITH_ITS_PAGE,
+)
 
 /** What a tool leaves on a page of a line given in the pixels of the page's picture, which is so large. */
 internal typealias LinesOf = (Tool, DrawnLine, IntSize) -> List<PageAnnotation>
@@ -23,6 +31,6 @@ internal typealias LinesOf = (Tool, DrawnLine, IntSize) -> List<PageAnnotation>
 internal fun DrawScope.drawLive(live: LiveLine?, linesOf: LinesOf, place: PagePlacement) {
     if (live == null) return
     val picture = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    val kept = asMarkedOn(live.paper, linesOf(live.tool, DrawnLine(live.spots, lifted = false), picture))
+    val kept = live.laid.asDrawnOn(live.paper, linesOf(live.tool, DrawnLine(live.spots, lifted = false), picture))
     clipRect { kept.forEach { draw(it, place) } }
 }

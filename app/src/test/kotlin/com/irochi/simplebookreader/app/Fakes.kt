@@ -27,6 +27,9 @@ import com.irochi.simplebookreader.domain.annotation.SharedBook
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
+import com.irochi.simplebookreader.domain.annotation.TiedStrokes
+import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFiles
@@ -70,6 +73,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 class InMemoryLibrary : Library {
     private val all = MutableStateFlow(emptyList<Book>())
@@ -544,13 +548,6 @@ class FakeAnnotationFile : AnnotationFile {
 
 /** Pages that say what a test tells them about the letters and lines under a spot. */
 class FakeInkPages : InkPages {
-    /** The lines the pages were most recently asked to draw. */
-    var shown: List<EpubInk> = emptyList()
-
-    override fun show(lines: List<EpubInk>) {
-        shown = lines
-    }
-
     /** The letter the pages say is nearest any spot; null for pages with no text there. */
     var letter: LetterOnScreen? = LetterOnScreen(EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f), 100f, 200f, 20f)
     val lettersAsked = mutableListOf<Pair<Float, Float>>()
@@ -560,10 +557,14 @@ class FakeInkPages : InkPages {
         return letter
     }
 
-    /** The lines the pages say lie under any spot. */
-    var under: Set<String> = emptySet()
+    /** The words the pages say lie between any two spots, and the spots they were asked about. */
+    var words: WordsOnScreen? = null
+    val wordsAsked = mutableListOf<Pair<Pair<Float, Float>, Pair<Float, Float>>>()
 
-    override suspend fun inkAt(x: Float, y: Float, reach: Float): Set<String> = under
+    override suspend fun wordsBetween(from: Pair<Float, Float>, to: Pair<Float, Float>): WordsOnScreen? {
+        wordsAsked += from to to
+        return words
+    }
 
     /** What the pages answer when asked where letters stand; nothing, until a test says otherwise. */
     var standing: (List<EpubLocation>) -> LettersNow? = { null }
@@ -574,3 +575,17 @@ class FakeInkPages : InkPages {
         return standing(places)
     }
 }
+
+/** Keeps each EPUB's strokes for as long as the test runs, and what was asked of it. */
+class InMemoryTiedStrokes : TiedStrokes {
+    val kept = MutableStateFlow(emptyList<TiedStroke>())
+    val changes = mutableListOf<Pair<Set<String>, List<TiedStroke>>>()
+
+    override fun of(book: BookId): Flow<List<TiedStroke>> = kept
+
+    override suspend fun change(book: BookId, gone: Set<String>, fresh: List<TiedStroke>) {
+        changes += gone to fresh
+        kept.update { strokes -> strokes.filterNot { it.id in gone } + fresh }
+    }
+}
+

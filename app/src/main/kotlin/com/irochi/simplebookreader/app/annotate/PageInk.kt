@@ -31,6 +31,7 @@ import com.irochi.simplebookreader.domain.annotation.LineFamily
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.reach
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /**
@@ -279,7 +280,7 @@ internal class FingerOn(
     fun lift(tool: Tool, drawn: DrawnLine, picture: IntSize) {
         across.pages.growing = null
         val first = drawn.spots.firstOrNull() ?: return
-        val touch = Touched(isTouch(drawn.spots, place.pageWidth(picture))) { onTape(first, picture) }
+        val touch = Touched(isTouch(drawn.spots, pens.reach(place.pageWidth(picture)))) { onTape(first, picture) }
         when (liftedAs(tool, touch)) {
             Lifted.TAPE_TURNED -> flipTape(first, picture)
             Lifted.TEXT_MARKED -> markText(drawn, picture)

@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,15 +20,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.InkPicture
-import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
-import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.common.sheet
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
@@ -39,29 +34,18 @@ import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.epub.EpubTools
 import com.irochi.simplebookreader.app.epub.EpubTurn
-import com.irochi.simplebookreader.app.epub.InkHand
 import com.irochi.simplebookreader.app.epub.InkOver
-import com.irochi.simplebookreader.app.epub.InkOverlay
-import com.irochi.simplebookreader.app.epub.InkState
 import com.irochi.simplebookreader.app.epub.InkTurned
-import com.irochi.simplebookreader.app.epub.LineLook
 import com.irochi.simplebookreader.app.epub.PagesPictured
-import com.irochi.simplebookreader.app.epub.InkTool
 import com.irochi.simplebookreader.app.epub.TurnCurtain
 import com.irochi.simplebookreader.app.epub.TurnStage
-import com.irochi.simplebookreader.app.epub.inkOn
 import com.irochi.simplebookreader.app.epub.pictureOf as viewPicture
-import com.irochi.simplebookreader.domain.annotation.InkColor
-import com.irochi.simplebookreader.domain.annotation.Nib
-import com.irochi.simplebookreader.domain.annotation.PenKind
-import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.reading.OpenPages
 import com.irochi.simplebookreader.domain.reading.PageAsk
-import com.irochi.simplebookreader.domain.reading.Paper
 import com.irochi.simplebookreader.domain.reading.Sheet
 import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.TurnEffect
@@ -415,100 +399,6 @@ class EpubTurnTest {
     }
 
     /** The area the reader draws on, over white pages, with a thick pen of [color] or the highlighter in hand. */
-    private fun drawOnPages(tool: InkTool, color: Int, paper: Paper = Paper.LIGHT) {
-        val thick = Nib(InkColor(color), size = 100)
-        val pens = Pens().with(PenKind.PEN, thick).with(PenKind.HIGHLIGHTER, thick)
-        val hand = InkHand(onLine = {}, onRub = { _, _, _ -> }, onTurn = {})
-        compose.setContent {
-            val ground = if (paper == Paper.DARK) Color.Black else Color.White
-            CompositionLocalProvider(LocalPaper provides paper) {
-                Box(Modifier.size(200.dp).background(ground).testTag("pages")) {
-                    InkOverlay(InkState(on = true, tool = tool, pens = pens), hand)
-                }
-            }
-        }
-    }
-
-    private fun pixelOfPages(x: Int, y: Int): Int =
-        compose.onNodeWithTag("pages").captureToImage().asAndroidBitmap().getPixel(x, y)
-
-    @Test
-    fun theLineUnderThePenIsShownInItsColourWhileItIsDrawnAndASingleTouchLeavesADot() {
-        drawOnPages(InkTool.PEN, color = 0xFFFF0000.toInt())
-
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput {
-            down(Offset(20f, 100f))
-            moveTo(Offset(180f, 100f))
-        }
-        compose.waitForIdle()
-
-        assertEquals("on the line", AndroidColor.RED, pixelOfPages(100, 100))
-        assertEquals("away from it", AndroidColor.WHITE, pixelOfPages(100, 40))
-
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput {
-            up()
-            down(Offset(60f, 160f))
-        }
-        compose.waitForIdle()
-        assertEquals("a dot where the pen only touched", AndroidColor.RED, pixelOfPages(60, 160))
-    }
-
-    @Test
-    fun theHighlightersLineLetsThePageThroughWhileItIsDrawn() {
-        drawOnPages(InkTool.MARKER, color = 0xFFFF0000.toInt())
-
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput {
-            down(Offset(20f, 100f))
-            moveTo(Offset(180f, 100f))
-        }
-        compose.waitForIdle()
-
-        // Laid on the page as the kept line will be: the paper takes the colour whole, and it is no paler meanwhile.
-        assertEquals(AndroidColor.RED, pixelOfPages(100, 100))
-    }
-
-    @Test
-    fun onDarkPagesTheLineUnderThePenHasTheColourItWillBeKeptInAndAHighlighterLeavesLightLettersLight() {
-        drawOnPages(InkTool.PEN, color = AndroidColor.BLACK, paper = Paper.DARK)
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput {
-            down(Offset(20f, 100f))
-            moveTo(Offset(180f, 100f))
-        }
-        compose.waitForIdle()
-        assertEquals("black ink is seen light on dark paper", onDarkPaper(AndroidColor.BLACK), pixelOfPages(100, 100))
-
-        val red = LineLook(AndroidColor.RED, 8f, seeThrough = true)
-        assertEquals(BlendMode.Screen, red.inkOn(Paper.DARK).blend)
-        assertEquals(BlendMode.Multiply, red.inkOn(Paper.SEPIA).blend)
-        assertEquals(Color(AndroidColor.RED), red.inkOn(Paper.DARK).color)
-        assertEquals(BlendMode.SrcOver, red.copy(seeThrough = false).inkOn(Paper.LIGHT).blend)
-    }
-
-    @Test
-    fun theLineUnderThePenGoesAsSoonAsTheKeptLinesOnThePagesHaveChanged() {
-        var kept by mutableStateOf(0)
-        val thick = Nib(InkColor(AndroidColor.RED), size = 100)
-        val hand = InkHand(onLine = {}, onRub = { _, _, _ -> }, onTurn = {})
-        compose.setContent {
-            Box(Modifier.size(200.dp).background(Color.White).testTag("pages")) {
-                InkOverlay(InkState(on = true, pens = Pens().with(PenKind.PEN, thick)), hand, kept)
-            }
-        }
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput {
-            down(Offset(20f, 100f))
-            moveTo(Offset(180f, 100f))
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag(EpubTags.INK_AREA).performTouchInput { up() }
-        compose.waitForIdle()
-        assertEquals("lifted, the line stays for the pages to take over", AndroidColor.RED, pixelOfPages(100, 100))
-
-        kept = 1
-        compose.waitForIdle()
-
-        assertEquals("the pages show it themselves now", AndroidColor.WHITE, pixelOfPages(100, 100))
-    }
-
     @Test
     fun onTheBookScreenATapAtTheSideTurnsThePagesUnderAPictureTakenOfThem() {
         val library = InMemoryLibrary()

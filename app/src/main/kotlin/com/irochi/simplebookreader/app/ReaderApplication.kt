@@ -7,8 +7,10 @@ import androidx.fragment.app.FragmentManager
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.BookExporter
 import com.irochi.simplebookreader.app.annotate.ExportParts
+import com.irochi.simplebookreader.app.annotate.NothingInTheFile
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.common.ErasedHidden
+import com.irochi.simplebookreader.app.epub.EpubDrawing
 import com.irochi.simplebookreader.app.epub.EpubFinding
 import com.irochi.simplebookreader.app.epub.EpubNotes
 import com.irochi.simplebookreader.app.epub.EpubSession
@@ -25,13 +27,13 @@ import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
-import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
 import com.irochi.simplebookreader.domain.annotation.MarkedText
 import com.irochi.simplebookreader.domain.annotation.NoteChanges
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
 import com.irochi.simplebookreader.domain.annotation.PageEdit
 import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.library.Book
@@ -168,6 +170,12 @@ class AppContainer @Inject constructor(
         canTakeBack = { book -> pageEditing.canTakeBack(book.id) },
     )
 
+    /** Drawing on an EPUB with the tools of a book with pages: its lines are kept tied to its letters. */
+    val epubDrawing = EpubDrawing(storage.tiedStrokes, storage.pens, ::epubDeskFor, wetInk, restingHand)
+
+    private fun epubDeskFor(book: BookId, journal: AnnotationJournal, pens: PenSettings) =
+        AnnotationDesk(book, journal, NothingInTheFile, longLived, pens, storage.lastTool)
+
     /** The place where one book is annotated; [file] is that book's open file. */
     fun deskFor(book: Book, file: AnnotationFile) =
         AnnotationDesk(book.id, journalOf(book.id), file, longLived, storage.pens, storage.lastTool)
@@ -234,10 +242,6 @@ internal suspend fun writePdfCopy(original: String, password: String?, target: S
 internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     private var shownIn: FragmentManager? = null
 
-    init {
-        // The lines drawn on the pages are shown by a layer of the app's own over them, not by the pages.
-        reading.ink.seen = false
-    }
     override val location: Flow<EpubLocation> = reading.location
 
     override fun show(container: View, typography: EpubTypography) {
@@ -285,13 +289,12 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     override fun show(highlights: List<EpubHighlight>) = reading.marks.show(highlights)
 
     override val ink = object : InkPages {
-        override fun show(lines: List<EpubInk>) = reading.ink.show(lines)
-
         override suspend fun letterAt(x: Float, y: Float): LetterOnScreen? = reading.ink.letterAt(x, y)
 
-        override suspend fun inkAt(x: Float, y: Float, reach: Float) = reading.ink.linesAt(x, y, reach)
-
         override suspend fun lettersNow(places: List<EpubLocation>) = reading.ink.lettersNow(places)
+
+        override suspend fun wordsBetween(from: Pair<Float, Float>, to: Pair<Float, Float>) =
+            reading.ink.wordsBetween(from, to)
     }
 
     override val sharing = object : EpubSharing {

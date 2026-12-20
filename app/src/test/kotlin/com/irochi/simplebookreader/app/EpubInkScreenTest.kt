@@ -4,38 +4,50 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.AnnotateTags
+import com.irochi.simplebookreader.app.annotate.AnnotationDesk
+import com.irochi.simplebookreader.app.annotate.NothingInTheFile
+import com.irochi.simplebookreader.app.annotate.Tool
 import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.LocalFloatTop
-import com.irochi.simplebookreader.app.epub.EpubInkViewModel
+import com.irochi.simplebookreader.app.epub.EpubDrawing
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
 import com.irochi.simplebookreader.app.epub.EpubReaderScreen
 import com.irochi.simplebookreader.app.epub.EpubReaderViewModel
 import com.irochi.simplebookreader.app.epub.EpubStorage
 import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.epub.EpubTools
-import com.irochi.simplebookreader.app.epub.InkTool
-import com.irochi.simplebookreader.app.epub.MarkStamp
-import com.irochi.simplebookreader.app.epub.pageWidthOf
+import com.irochi.simplebookreader.app.epub.ScreenPens
+import com.irochi.simplebookreader.app.epub.pageShareOn
+import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.LettersNow
+import com.irochi.simplebookreader.domain.annotation.PageLying
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.Pens
+import com.irochi.simplebookreader.domain.annotation.ScreenBox
+import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
+import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.Side
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,27 +57,41 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Drawing by hand on the pages of an EPUB. */
+/** Drawing by hand on the pages of an EPUB, with the tools a book with pages has. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w1280dp-h800dp")
+@Config(qualifiers = "w1280dp-h800dp-mdpi")
 class EpubInkScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val library = InMemoryLibrary()
-    private val inks = InMemoryEpubInks()
+    private val strokes = InMemoryTiedStrokes()
+    private val highlights = InMemoryEpubHighlights()
     private val pens = InMemoryPens()
     private val book = Book(BookId("e1"), "A Novel", BookFormat.EPUB, PageCount(80), 1L)
     private val session = FakeEpubSession()
-    private var made = 0
+    private val place = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f)
+    private var desk: AnnotationDesk? = null
+
+    /** The pages lie [scrolled] pixels along, and every letter asked for stands at one spot of them. */
+    private fun lying(scrolled: Float = 0f) {
+        session.ink.standing = { places ->
+            val lies = PageLying(scrolled, 1280f, 700f, 20f, 5000f)
+            LettersNow(places.map { LetterOnScreen(it, 100f - scrolled, 200f, 20f) }, lies)
+        }
+    }
 
     private fun show() {
+        lying()
         runBlocking { library.add(book) }
         val storage = EpubStorage(library, InMemoryEpubLocations(), InMemoryTypography(), InMemoryBookmarks())
-        val marks = EpubMarksViewModel(book.id, InMemoryEpubHighlights())
-        val ink = EpubInkViewModel(book.id, inks, pens, MarkStamp(newId = { "i${++made}" }, now = { 9L }))
-        val tools = EpubTools({ _, _ -> session }, marks, ink) { }
+        val marks = EpubMarksViewModel(book.id, highlights)
+        val drawing = EpubDrawing(strokes, pens, { id, journal, set ->
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            AnnotationDesk(id, journal, NothingInTheFile, scope, set).also { desk = it }
+        })
+        val tools = EpubTools({ _, _ -> session }, marks, drawing) { }
         val reader = EpubReaderViewModel(book.id, storage)
         compose.setContent {
             CompositionLocalProvider(LocalFloatTop provides floatTop.dp) {
@@ -73,96 +99,139 @@ class EpubInkScreenTest {
             }
         }
         compose.waitForIdle()
+        assertTrue(session.moves.tryEmit(place))
+        settle()
+    }
+
+    /** Lets the pages be asked where letters stand, until they have given the same answer twice. */
+    private fun settle() {
+        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
+        compose.waitForIdle()
     }
 
     /** How tall the row of open books is that floats over the top of the book; nothing while none does. */
     private var floatTop = 0
 
-    @Test
-    fun whereTheRowOfOpenBooksFloatsOverTheBookTheToolsComeUnderItAndNotBehindIt() {
-        floatTop = ROW_OF_OPEN_BOOKS
-        show()
-
+    private fun begin() {
         compose.onNodeWithTag(EpubTags.INK).performClick()
         compose.waitForIdle()
+    }
 
-        val bar = compose.onNodeWithTag(EpubTags.INK_BAR).fetchSemanticsNode().boundsInRoot
-        val under = with(compose.density) { ROW_OF_OPEN_BOOKS.dp.toPx() }
-        assertTrue("the tools begin at ${bar.top}, the row ends at $under", bar.top >= under)
-        // In a row with the plates of the book's own buttons, and as tall as they are.
-        val buttons = compose.onNodeWithTag(BookTags.TOP_BAR).fetchSemanticsNode().boundsInRoot
-        val plate = compose.onNodeWithTag(AnnotateTags.TOOL_BOX).fetchSemanticsNode().boundsInRoot
-        assertEquals(buttons.top to buttons.bottom, plate.top to plate.bottom)
+    private fun take(tool: Tool) {
+        compose.onNodeWithTag(AnnotateTags.tool(tool)).performScrollTo().performClick()
+        compose.waitForIdle()
     }
 
     private fun area() = compose.onNodeWithTag(EpubTags.INK_AREA)
 
     private fun drawAcross() {
         area().performTouchInput {
-            down(Offset(100f, 200f))
-            moveTo(Offset(140f, 190f))
-            moveTo(Offset(180f, 200f))
+            down(Offset(300f, 400f))
+            moveTo(Offset(340f, 390f))
+            moveTo(Offset(380f, 400f))
             up()
         }
         compose.waitForIdle()
     }
 
+    private fun kept() = strokes.kept.value
+
     @Test
-    fun theToolsAndTheAreaToDrawOnAppearWhenTheReaderBeginsAndGoWhenTheyAreDone() {
+    fun whereTheRowOfOpenBooksFloatsOverTheBookTheToolBoxComesUnderItInARowWithTheBooksButtons() {
+        floatTop = ROW_OF_OPEN_BOOKS
         show()
-        compose.onNodeWithTag(EpubTags.INK_BAR).assertDoesNotExist()
 
-        compose.onNodeWithTag(EpubTags.INK).performClick()
-        compose.waitForIdle()
+        begin()
 
-        compose.onNodeWithTag(EpubTags.INK_BAR).assertIsDisplayed()
+        val under = with(compose.density) { ROW_OF_OPEN_BOOKS.dp.toPx() }
+        val buttons = compose.onNodeWithTag(BookTags.TOP_BAR).fetchSemanticsNode().boundsInRoot
+        val plate = compose.onNodeWithTag(AnnotateTags.TOOL_BOX).fetchSemanticsNode().boundsInRoot
+        assertTrue("the tool box begins at ${plate.top}, the row ends at $under", plate.top >= under)
+        assertEquals(buttons.top to buttons.bottom, plate.top to plate.bottom)
+    }
+
+    @Test
+    fun theToolBoxAndTheAreaToDrawOnAppearWhenTheReaderBeginsAndGoWhenTheyAreDone() {
+        show()
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertDoesNotExist()
+        area().assertDoesNotExist()
+
+        begin()
+
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertIsDisplayed()
         area().assertIsDisplayed()
-        compose.onNodeWithTag(EpubTags.INK_UNDO).assertIsNotEnabled()
+        assertEquals("the pen is in hand", Tool.PEN, desk?.state?.value?.tool)
 
-        compose.onNodeWithTag(EpubTags.INK_DONE).performClick()
+        compose.onNodeWithTag(AnnotateTags.DONE).performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(EpubTags.INK_BAR).assertDoesNotExist()
+        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertDoesNotExist()
         area().assertDoesNotExist()
     }
 
     @Test
-    fun aLineDrawnOnThePagesIsKeptTiedToItsLetterAndThePagesAreToldToDrawIt() {
+    fun aLineDrawnOnThePagesIsKeptTiedToTheLetterNearestItsMiddleAsThePenInHandDrawsIt() {
         show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
+        begin()
 
         drawAcross()
 
-        val kept = inks.kept(book.id).single()
-        assertEquals("the line starts on its letter's corner", 0f, kept.spots.first().x, 0.001f)
-        assertEquals(3, kept.spots.size)
-        assertEquals(listOf(kept), session.ink.shown)
-        assertEquals(listOf(140f to 195f), session.ink.lettersAsked)
+        val stroke = kept().single()
+        assertEquals(place, stroke.location)
+        val (across, down) = session.ink.lettersAsked.single()
+        assertEquals(340f, across, 1f)
+        assertEquals(395f, down, 1f)
+        assertEquals(Pens().penType, stroke.stroke.kind)
+        // As thick as on a page: a page of the book is half this screen wide, not the three screens the desk's page is.
+        val onAPage = Pens().pen(listOf(PagePoint(0f, 0f))).widthOfPage * PAGE_WIDE
+        assertEquals(onAPage, stroke.stroke.widthOfPage * stroke.frame.side * TEXT_SIZE, 0.05f)
     }
 
     @Test
     fun theLastLineIsTakenBackAndTheEraserRubsOutWhatLiesUnderIt() {
         show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
+        begin()
         drawAcross()
-        drawAcross()
+        assertEquals(1, kept().size)
 
-        compose.onNodeWithTag(EpubTags.INK_UNDO).performClick()
+        compose.onNodeWithTag(AnnotateTags.UNDO).performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(listOf("i1"), inks.kept(book.id).map { it.id })
+        assertTrue(kept().isEmpty())
 
-        session.ink.under = setOf("i1")
-        compose.onNodeWithTag(EpubTags.inkTool(InkTool.ERASER)).performClick()
+        compose.onNodeWithTag(AnnotateTags.REDO).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(1, kept().size)
+
+        take(Tool.ERASER)
+        area().performTouchInput { swipe(Offset(340f, 350f), Offset(340f, 440f), durationMillis = 150) }
+        compose.waitForIdle()
+        assertTrue("rubbed out", kept().isEmpty())
+    }
+
+    @Test
+    fun onceThePagesAreTurnedTheDeskHasTheLinesOfTheNewScreenAndWhatWasDoneBeforeIsNoLongerTakenBack() {
+        show()
+        begin()
         drawAcross()
+        assertEquals(1, desk?.state?.value?.drafts?.pending?.size)
+        settle()
+        val before = checkNotNull(desk).state.value
+        assertTrue("its own line come back from where it is kept is no new page", before.drafts.canUndo)
 
-        assertTrue(inks.kept(book.id).isEmpty())
-        assertTrue(session.ink.shown.isEmpty())
+        // The pages turn: the letter of the line is a screen away.
+        lying(scrolled = 1280f)
+        assertTrue(session.moves.tryEmit(place.copy(progress = 0.2f)))
+        settle()
+
+        val after = checkNotNull(desk).state.value
+        assertEquals("the line is on the desk's page still, a screen to the left", 1, after.drafts.pending.size)
+        assertTrue("nothing to take back on pages just come to", !after.drafts.canUndo)
+        assertEquals("and it is kept as it was", 1, kept().size)
     }
 
     private fun drawingWithOnlyThePen() {
         runBlocking { pens.save(pens.kept.value.copy(penOnly = true)) }
         show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
-        compose.waitForIdle()
+        begin()
     }
 
     @Test
@@ -171,7 +240,7 @@ class EpubInkScreenTest {
 
         drawAcross()
 
-        assertTrue(inks.kept(book.id).isEmpty())
+        assertTrue(kept().isEmpty())
     }
 
     @Test
@@ -179,12 +248,13 @@ class EpubInkScreenTest {
         drawingWithOnlyThePen()
 
         area().performTouchInput { swipe(Offset(600f, 400f), Offset(300f, 410f), durationMillis = 150) }
+        compose.waitForIdle()
         area().performTouchInput { swipe(Offset(300f, 400f), Offset(600f, 390f), durationMillis = 150) }
         compose.waitForIdle()
 
         assertEquals("pulling the pages to the left brings in what lies to the right", Side.RIGHT, session.turned[0])
         assertEquals(listOf(Side.RIGHT, Side.LEFT), session.turned)
-        assertTrue("and nothing is drawn", inks.kept(book.id).isEmpty())
+        assertTrue("and nothing is drawn", kept().isEmpty())
     }
 
     @Test
@@ -192,7 +262,9 @@ class EpubInkScreenTest {
         drawingWithOnlyThePen()
 
         area().performTouchInput { click(Offset(width - 20f, 400f)) }
+        compose.waitForIdle()
         area().performTouchInput { click(Offset(20f, 400f)) }
+        compose.waitForIdle()
         area().performTouchInput { click(center) }
         compose.waitForIdle()
 
@@ -213,50 +285,67 @@ class EpubInkScreenTest {
     @Test
     fun whereAFingerDrawsItsSwipeIsALineAndTurnsNothing() {
         show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
-        compose.waitForIdle()
+        begin()
 
         area().performTouchInput { swipe(Offset(600f, 400f), Offset(300f, 410f), durationMillis = 150) }
         compose.waitForIdle()
 
         assertTrue(session.turned.isEmpty())
-        assertEquals(1, inks.kept(book.id).size)
+        assertEquals(1, kept().size)
     }
 
     @Test
-    fun theToolsAreThePlateAndThePicturesABookWithPagesHasAndTheOneInHandIsMarked() {
+    fun whileDrawingThePagesAreTurnedFromTheToolBoxAsTheBookGoesAndTheBarsStayUp() {
         show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
-        compose.waitForIdle()
+        begin()
 
-        compose.onNodeWithTag(AnnotateTags.TOOL_BOX).assertIsDisplayed()
-        compose.onNodeWithTag(EpubTags.inkTool(InkTool.PEN)).assertIsSelected()
-        compose.onNodeWithTag(EpubTags.inkTool(InkTool.MARKER)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.annotate_next_page))
+            .performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(EpubTags.inkTool(InkTool.MARKER)).assertIsSelected()
-        compose.onNodeWithTag(EpubTags.inkTool(InkTool.PEN)).assertIsNotSelected()
-    }
-
-    @Test
-    fun whileDrawingThePagesAreTurnedFromTheToolsAndTheBarsStayUp() {
-        show()
-        compose.onNodeWithTag(EpubTags.INK).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.annotate_previous_page))
+            .performScrollTo().performClick()
         compose.waitForIdle()
-
-        compose.onNodeWithContentDescription(context.getString(R.string.epub_ink_turn_right)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.epub_ink_turn_left)).performClick()
 
         assertEquals(listOf(Side.RIGHT, Side.LEFT), session.turned)
         compose.onNodeWithTag(BookTags.CONTENTS).assertIsDisplayed()
     }
 
     @Test
-    fun aPageIsHalfTheAreaWhereTwoColumnsStandSideBySide() {
-        assertEquals(500f, pageWidthOf(IntSize(1000, 600)))
-        assertEquals(600f, pageWidthOf(IntSize(600, 1000)))
+    fun theHighlighterForTextMarksTheWordsBetweenWhereItsLineBeganAndEndedAsAHighlightOfTheBooksOwn() {
+        show()
+        begin()
+        take(Tool.TEXT_HIGHLIGHTER)
+        session.ink.words = WordsOnScreen(place, "quick brown fox", listOf(ScreenBox(300f, 380f, 420f, 410f)))
+
+        drawAcross()
+
+        val (from, to) = session.ink.wordsAsked.last()
+        assertEquals(300f, from.first, 1f)
+        assertEquals(380f, to.first, 1f)
+        val marked = runBlocking { highlights.of(book.id).first() }.single()
+        assertEquals("quick brown fox", marked.text)
+        assertEquals(place, marked.location)
+        assertTrue("no line is kept of it", kept().isEmpty())
+    }
+
+    @Test
+    fun onAScreenPensAreToldHowMuchOfTheDesksPageAPageOfTheBookTakesAndThatIsNotKept() = runBlocking {
+        assertEquals(1f / 6, pageShareOn(IntSize(1000, 600)), TINY)
+        assertEquals(1f / 3, pageShareOn(IntSize(600, 1000)), TINY)
+        val share = MutableStateFlow(0.25f)
+        val onScreen = ScreenPens(pens, share)
+
+        assertEquals(0.25f, onScreen.pens().first().pageShare, TINY)
+        onScreen.save(onScreen.pens().first().copy(penOnly = true))
+
+        assertEquals(Pens(penOnly = true), pens.kept.value)
     }
 
     private companion object {
         const val ROW_OF_OPEN_BOOKS = 48
+        const val SETTLES_MILLIS = 200L
+        const val PAGE_WIDE = 640f
+        const val TEXT_SIZE = 20f
+        const val TINY = 0.0001f
     }
 }

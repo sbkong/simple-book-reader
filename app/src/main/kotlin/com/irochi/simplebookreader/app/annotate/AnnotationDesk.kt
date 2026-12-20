@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.domain.annotation.reach
 import com.irochi.simplebookreader.domain.annotation.rubbedBy
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.AnnotationFile
@@ -19,7 +20,6 @@ import com.irochi.simplebookreader.domain.annotation.boxAround
 import com.irochi.simplebookreader.domain.annotation.boxesByPage
 import com.irochi.simplebookreader.domain.annotation.shiftWithinAll
 import com.irochi.simplebookreader.domain.annotation.isHitBy
-import com.irochi.simplebookreader.domain.annotation.leftBy
 import com.irochi.simplebookreader.domain.library.BookId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -224,6 +224,9 @@ class AnnotationDesk(
     /** Touching up what is on a page: restyling lines, turning tapes over, clearing the page. */
     val touchUps = TouchUps(core)
 
+    /** The pages under the desk, where they are not the same pages for as long as the book is open. */
+    val pages = DeskPages(core)
+
     init {
         core.inTurn { open() }
         scope.launch { penSettings.pens().collect { kept -> core.state.update { it.copy(pens = kept) } } }
@@ -267,7 +270,7 @@ class AnnotationDesk(
         core.inTurn {
             if (starts) passOpen = false
             val pens = state.value.pens
-            val eraser = Eraser(at, DeskCore.REACH, pageAspect, pens.eraserCuts)
+            val eraser = Eraser(at, pens.reach(DeskCore.REACH), pageAspect, pens.eraserCuts)
             val found = newestAt(page, eraser, pens.more.erases::takes)
             if (found != null) {
                 val rubbed = found.annotation
@@ -295,6 +298,29 @@ class AnnotationDesk(
      * afterwards, as exporting does, finds all of it.
      */
     fun settled(): Job = core.inTurn { }
+}
+
+/**
+ * The pages a desk works on, where they can come to be other pages under it: an EPUB's screen is
+ * its page, and holds other lines once the pages are turned or their text is set anew.
+ */
+class DeskPages internal constructor(private val core: DeskCore) {
+    /**
+     * The pages lie anew. What waits on them is read again from where it is kept, in its turn
+     * after everything asked for before; nothing stays picked, and no step from before can be
+     * undone, for those were taken on other pages.
+     */
+    fun laidAnew(): Job = core.inTurn {
+        open()
+        state.update { it.copy(selection = null) }
+    }
+}
+
+/** A book whose file holds no annotations of its own, as no EPUB's does. */
+object NothingInTheFile : AnnotationFile {
+    override suspend fun on(page: PageIndex): List<SavedAnnotation> = emptyList()
+
+    override suspend fun hide(marks: Set<FileMark>) = Unit
 }
 
 /** [gone] is erased, or changed into [replacement] when there is one. */

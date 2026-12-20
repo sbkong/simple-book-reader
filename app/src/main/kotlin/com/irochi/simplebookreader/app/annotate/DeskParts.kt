@@ -16,6 +16,7 @@ import com.irochi.simplebookreader.domain.annotation.isTape
 import com.irochi.simplebookreader.domain.annotation.moved
 import com.irochi.simplebookreader.domain.annotation.otherStretchesAmong
 import com.irochi.simplebookreader.domain.annotation.putDownOn
+import com.irochi.simplebookreader.domain.annotation.reach
 import com.irochi.simplebookreader.domain.annotation.restyledBy
 import com.irochi.simplebookreader.domain.annotation.shiftWithinAll
 import kotlinx.coroutines.flow.update
@@ -175,7 +176,7 @@ class TouchUps internal constructor(private val core: DeskCore) {
         val pens = state.value.pens
         fun styled(annotation: PageAnnotation) =
             (annotation as? PageAnnotation.Ink)?.let { it.copy(stroke = pens.restyled(it.stroke)) }
-        val spot = Eraser(at, DeskCore.REACH, pageAspect, cuts = false)
+        val spot = Eraser(at, pens.reach(DeskCore.REACH), pageAspect, cuts = false)
         val found = newestAt(page, spot) { line -> styled(line).let { it != null && it != line } }
         if (found != null) {
             changeWithFile(found.inFile) { it.restyledBy(found.annotation, joins = passOpen, ::styled) }
@@ -189,7 +190,8 @@ class TouchUps internal constructor(private val core: DeskCore) {
      * tape's turning take the whole stroke, on whatever pages it lies.
      */
     fun flipTapeAt(page: PageIndex, at: PagePoint, pageAspect: Float) = core.inTurn {
-        val found = newestAt(page, Eraser(at, TAPE_REACH, pageAspect, cuts = false)) { it.isTape }
+        val reach = state.value.pens.reach(TAPE_REACH)
+        val found = newestAt(page, Eraser(at, reach, pageAspect, cuts = false)) { it.isTape }
         if (found != null) {
             changeWithFile(found.inFile) { drafts ->
                 // A tape laid over two pages in one go is one tape: it turns over on both.
@@ -200,8 +202,10 @@ class TouchUps internal constructor(private val core: DeskCore) {
     }
 
     /** Whether a tape lies at the spot among those the reader laid, so that a tap there is for the tape. */
-    fun tapeAt(page: PageIndex, at: PagePoint, pageAspect: Float): Boolean =
-        core.state.value.drafts.pendingOn(page).any { it.isTape && it.isHitBy(at, TAPE_REACH, pageAspect) }
+    fun tapeAt(page: PageIndex, at: PagePoint, pageAspect: Float): Boolean {
+        val reach = core.state.value.pens.reach(TAPE_REACH)
+        return core.state.value.drafts.pendingOn(page).any { it.isTape && it.isHitBy(at, reach, pageAspect) }
+    }
 
     /** Lifts every tape for now, or lays them back. No tape is turned over by it. */
     /**

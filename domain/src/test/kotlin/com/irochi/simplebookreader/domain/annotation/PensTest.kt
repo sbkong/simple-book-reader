@@ -178,4 +178,23 @@ class PensTest {
         assertNull(nibOrNull("x/50/60"))
         assertNull(nibOrNull(null))
     }
+    @Test
+    fun `where a page takes a share of the width, every line is that much thinner and tools reach less far`() {
+        val onAPage = Pens()
+        val onAScreen = onAPage.copy(pageShare = 0.25f)
+
+        assertEquals(onAPage.pen(points).widthOfPage / 4, onAScreen.pen(points).widthOfPage, TINY)
+        assertEquals(onAPage.highlighter(points).widthOfPage / 4, onAScreen.highlighter(points).widthOfPage, TINY)
+        assertEquals(onAPage.tape(points).widthOfPage / 4, onAScreen.tape(points).widthOfPage, TINY)
+        val drawn = onAPage.pen(points)
+        assertEquals(onAPage.restyled(drawn).widthOfPage / 4, onAScreen.restyled(drawn).widthOfPage, TINY)
+        assertEquals(0.02f, onAPage.reach(0.02f), TINY)
+        assertEquals(0.005f, onAScreen.reach(0.02f), TINY)
+        assertEquals(onAPage.pen(points).color, onAScreen.pen(points).color, "nothing else of a line is other")
+    }
+
+
+    private companion object {
+        const val TINY = 0.000001f
+    }
 }
