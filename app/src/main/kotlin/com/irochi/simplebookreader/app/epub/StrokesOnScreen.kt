@@ -36,6 +36,7 @@ import com.irochi.simplebookreader.domain.annotation.asTiedStroke
 import com.irochi.simplebookreader.domain.annotation.strokesShownOn
 import com.irochi.simplebookreader.domain.reading.Paper
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -129,6 +130,9 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
     }
 }
 
+/** Longer than the pages take to come to another place of the book and say so. */
+private const val BACK_AFTER_MILLIS = 600L
+
 /**
  * The strokes of the book open in [session] as they lie on its screen, kept in step with the
  * [lines] that are kept and with [lies]: whatever tells that the page may lie otherwise now.
@@ -144,6 +148,15 @@ internal fun strokesOn(session: EpubSession, lines: List<EpubInk>, lies: Any): S
         inked.settle()
     }
     LaunchedEffect(inked, inked.size, lies) { inked.settle() }
+    LaunchedEffect(inked, session) {
+        // Sent elsewhere, the pages say where they are once they are there: the strokes are put on
+        // screen anew then. Should they never say so, having been there already, the strokes come back.
+        session.leaving.collectLatest {
+            inked.unsettle()
+            delay(BACK_AFTER_MILLIS)
+            inked.settle()
+        }
+    }
     return inked
 }
 

@@ -1,14 +1,21 @@
 package com.irochi.simplebookreader.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.test.core.app.ApplicationProvider
 import com.irochi.simplebookreader.app.annotate.InkLaid
+import com.irochi.simplebookreader.app.common.BookTags
 import com.irochi.simplebookreader.app.common.onDarkPaper
 import com.irochi.simplebookreader.app.epub.EpubInkViewModel
 import com.irochi.simplebookreader.app.epub.EpubMarksViewModel
@@ -38,6 +45,7 @@ import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.library.PageCount
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import com.irochi.simplebookreader.domain.reading.Paper
+import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -265,5 +273,55 @@ class KeptStrokesOverAnEpubTest {
         const val BLACK = 0xFF000000.toInt()
         const val LINE_AT_LEAST = 100
         const val SETTLES_MILLIS = 200L
+        const val BACK_AFTER_MILLIS = 1_000L
     }
+    @Test
+    fun turningWithTheArrowsOfTheDrawingBarTakesTheLinesOffAtOnceNotWhenThePagesSayWhereTheyAre() {
+        runBlocking { inks.add(book.id, line("a")) }
+        session.ink.standing = { places ->
+            LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
+        }
+        showBook()
+        assertTrue(session.moves.tryEmit(place))
+        assertTrue(reds(keptInk()) > LINE_AT_LEAST)
+        compose.onNodeWithTag(EpubTags.INK).performClick()
+
+        compose.onNodeWithContentDescription(turnRight).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(Side.RIGHT), session.turned)
+        val left = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+        assertEquals("the pages have not yet said where they are, and the line is gone already", 0, reds(left))
+    }
+
+    @Test
+    fun sentToAnotherPlaceOfTheBookTheLinesGoAtOnceAndComeBackShouldThePagesNeverSayTheyMoved() {
+        runBlocking { inks.add(book.id, line("a")) }
+        session.ink.standing = { places ->
+            LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
+        }
+        showBook()
+        assertTrue(session.moves.tryEmit(place))
+        assertTrue(reds(keptInk()) > LINE_AT_LEAST)
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag(BookTags.PROGRESS_SLIDER).performSemanticsAction(SemanticsActions.SetProgress) {
+            check(it(0.8f))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(listOf(0.8f), session.wentToProgress)
+        val left = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+        assertEquals("the pages have not yet said where they are, and the line is gone already", 0, reds(left))
+
+        // The pages were already there, and say nothing: the line is not lost for that.
+        compose.mainClock.advanceTimeBy(BACK_AFTER_MILLIS)
+        compose.mainClock.autoAdvance = true
+        assertTrue("it is back where it was", reds(keptInk()) > LINE_AT_LEAST)
+    }
+
+    private val turnRight: String
+        get() = ApplicationProvider.getApplicationContext<Context>().getString(R.string.epub_ink_turn_right)
+
 }
