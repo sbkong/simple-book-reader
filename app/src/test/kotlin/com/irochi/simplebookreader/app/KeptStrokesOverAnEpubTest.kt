@@ -49,6 +49,7 @@ import com.irochi.simplebookreader.domain.reading.Side
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -276,7 +277,7 @@ class KeptStrokesOverAnEpubTest {
         const val BACK_AFTER_MILLIS = 1_000L
     }
     @Test
-    fun turningWithTheArrowsOfTheDrawingBarTakesTheLinesOffAtOnceNotWhenThePagesSayWhereTheyAre() {
+    fun turnedFromTheDrawingBarTheLinesLieWhereTheNewPagesHaveThemBeforeThePagesSayWhereTheyAre() {
         runBlocking { inks.add(book.id, line("a")) }
         session.ink.standing = { places ->
             LettersNow(places.map { LetterOnScreen(it, 100f, 200f, 20f) }, PageLying(0f, 1280f, 700f, 20f, 5000f))
@@ -286,12 +287,17 @@ class KeptStrokesOverAnEpubTest {
         assertTrue(reds(keptInk()) > LINE_AT_LEAST)
         compose.onNodeWithTag(EpubTags.INK).performClick()
 
+        // On the pages turned to, the letter stands elsewhere.
+        session.ink.standing = { places ->
+            LettersNow(places.map { LetterOnScreen(it, 300f, 400f, 20f) }, PageLying(1280f, 1280f, 700f, 20f, 5000f))
+        }
         compose.onNodeWithContentDescription(turnRight).performClick()
         compose.waitForIdle()
 
         assertEquals(listOf(Side.RIGHT), session.turned)
-        val left = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
-        assertEquals("the pages have not yet said where they are, and the line is gone already", 0, reds(left))
+        val drawn = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+        assertFalse("nothing is left where the line lay on the pages before", isRed(drawn.getPixel(190, 190)))
+        assertTrue("it lies by its letter already, and the pages have said nothing", isRed(drawn.getPixel(390, 390)))
     }
 
     @Test
