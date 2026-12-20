@@ -7,11 +7,13 @@ import com.irochi.simplebookreader.domain.annotation.EpubInk
 import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.InkStamp
 import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
+import com.irochi.simplebookreader.domain.annotation.LettersNow
 import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.Stroke
 import com.irochi.simplebookreader.domain.library.BookId
+import com.irochi.simplebookreader.domain.reading.EpubLocation
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -71,6 +73,12 @@ interface InkPages {
 
     /** The lines that pass within [reach] pixels of the spot, by their ids. */
     suspend fun inkAt(x: Float, y: Float, reach: Float): Set<String>
+
+    /**
+     * Where the letters at [places] stand on the pages just now, and how the page lies: what a
+     * layer over the pages draws kept strokes by. Null where the pages cannot tell.
+     */
+    suspend fun lettersNow(places: List<EpubLocation>): LettersNow? = null
 }
 
 /** Pages nothing can be drawn on. */

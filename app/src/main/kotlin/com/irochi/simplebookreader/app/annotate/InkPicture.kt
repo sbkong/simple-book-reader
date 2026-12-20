@@ -6,7 +6,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -108,7 +107,7 @@ internal val PageAnnotation.seeThrough: Boolean
 internal fun DrawScope.drawKept(picture: InkPicture?, wanted: InkWanted) {
     val fits = picture != null && picture.of === wanted.annotations && picture.room == wanted.room
     if (fits) {
-        picture.marking?.let { drawImage(it, blendMode = BlendMode.Multiply) }
+        picture.marking?.let { drawImage(it, blendMode = wanted.place.marks) }
         picture.solid?.let { drawImage(it) }
     } else {
         wanted.annotations.forEach { draw(it, wanted.place) }

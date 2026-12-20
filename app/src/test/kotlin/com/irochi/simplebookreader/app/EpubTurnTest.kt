@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -19,8 +20,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.annotate.InkPicture
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.TurnChoice
 import com.irochi.simplebookreader.app.common.sheet
@@ -32,8 +35,10 @@ import com.irochi.simplebookreader.app.epub.EpubTags
 import com.irochi.simplebookreader.app.epub.EpubTools
 import com.irochi.simplebookreader.app.epub.EpubTurn
 import com.irochi.simplebookreader.app.epub.InkHand
+import com.irochi.simplebookreader.app.epub.InkOver
 import com.irochi.simplebookreader.app.epub.InkOverlay
 import com.irochi.simplebookreader.app.epub.InkState
+import com.irochi.simplebookreader.app.epub.InkTurned
 import com.irochi.simplebookreader.app.epub.InkTool
 import com.irochi.simplebookreader.app.epub.TurnCurtain
 import com.irochi.simplebookreader.app.epub.TurnStage
@@ -95,8 +100,26 @@ class EpubTurnTest {
         return true
     }
 
+    /** What is drawn over the pages, as the picture a turn carries; and the pages it was put in place for. */
+    private var drawnOver: InkOver? = null
+    private val settledOn = mutableListOf<Int>()
+
+    /** A picture of ink as large as the pages' own, with a green band across its middle rows. */
+    private fun greenBand(): InkOver {
+        val band = ImageBitmap(8, 4)
+        (0 until 8).forEach { x -> (1..2).forEach { y -> band.asAndroidBitmap().setPixel(x, y, AndroidColor.GREEN) } }
+        return InkOver(InkPicture(emptyList(), IntSize(8, 4), marking = null, solid = band), BlendMode.Multiply)
+    }
+
     private fun start() {
-        val stage = TurnStage({ effect }, { WIDTH }, { pictureOf(page).takeIf { drawable } }, ::go) { open }
+        val stage = TurnStage(
+            effect = { effect },
+            width = { WIDTH },
+            picture = { pictureOf(page).takeIf { drawable } },
+            go = ::go,
+            open = { open },
+            ink = InkTurned({ drawnOver }) { settledOn += page },
+        )
         compose.setContent {
             LaunchedEffect(Unit) { turn.follow(asks, stage) }
             Box(Modifier.size(100.dp).testTag("pages")) { TurnCurtain(turn, WIDTH) }
@@ -162,6 +185,55 @@ class EpubTurnTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         curtain().assertDoesNotExist()
+    }
+
+    @Test
+    fun whatIsDrawnOverThePagesTurnsWithThemAndIsPutInPlaceForTheNewPagesBeforeTheyAreShown() {
+        drawnOver = greenBand()
+        start()
+        compose.mainClock.autoAdvance = false
+
+        assertTrue(asks.tryEmit(PageAsk.Turn(Side.RIGHT)))
+        compose.mainClock.advanceTimeBy(200)
+
+        assertEquals("put in place once, when the engine had turned to the next page", listOf(6), settledOn)
+        assertNotNull("the pages left keep what was drawn over them", turn.leavingInk)
+        assertNotNull("and the pages arriving come with theirs", turn.arrivingInk)
+        val seen = compose.onNodeWithTag("pages").captureToImage().asAndroidBitmap()
+        val across = AndroidColor.green(seen.getPixel(98, 50))
+        assertTrue("the band lies over the picture of the pages: $across", across > 200)
+        assertTrue("and not where it is not drawn", AndroidColor.green(seen.getPixel(98, 5)) < 50)
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertNull("the turn over, nothing is held", turn.leavingInk)
+        assertNull(turn.arrivingInk)
+    }
+
+    @Test
+    fun withoutAnEffectWhatIsDrawnOverThePagesFollowsAtOnceAndWhereNoPagesLieItStays() {
+        effect = TurnEffect.NONE
+        drawnOver = greenBand()
+        noPagesToward = setOf(Side.LEFT)
+        start()
+
+        ask(PageAsk.Turn(Side.LEFT))
+        assertEquals("no pages that way: nothing has moved", emptyList<Int>(), settledOn)
+
+        ask(PageAsk.Turn(Side.RIGHT))
+        assertEquals(listOf(6), settledOn)
+        assertNull(turn.leavingInk)
+    }
+
+    @Test
+    fun aFingerThatTurnsThePagesWithNoPictureHeldHasWhatIsDrawnFollowToo() {
+        drawable = false
+        start()
+
+        ask(PageAsk.Released(-200f))
+
+        assertEquals(listOf(Side.RIGHT), went)
+        assertEquals(listOf(6), settledOn)
     }
 
     @Test

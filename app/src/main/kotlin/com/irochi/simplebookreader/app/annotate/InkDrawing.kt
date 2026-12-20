@@ -23,7 +23,14 @@ import com.irochi.simplebookreader.domain.annotation.pieces
 import com.irochi.simplebookreader.domain.reading.ContentBounds
 
 /** Converts between spots on the picture and spots on the page it shows a part of. */
-internal class PagePlacement(private val part: ContentBounds) {
+internal class PagePlacement(
+    private val part: ContentBounds,
+    /** How what marks, a highlighter's line or marked text, is laid on what is under it. */
+    val marks: BlendMode = BlendMode.Multiply,
+) {
+    /** How a line of [kind] is laid on the page: what marks as this page has it, anything else simply covers. */
+    fun blendOf(kind: PenKind): BlendMode = if (kind.family == LineFamily.MARKER) marks else BlendMode.SrcOver
+
     /**
      * The spot of the page under a spot of the picture. A picture that has no size yet, as a page
      * still being drawn has none, gives the corner of the part shown rather than no point at all.
@@ -108,7 +115,7 @@ internal fun DrawScope.draw(annotation: PageAnnotation, place: PagePlacement) {
             val opposite = place.onPicture(PagePoint(box.right, box.bottom), size)
             val color = Color(annotation.color.argb)
             val size = Size(opposite.x - corner.x, opposite.y - corner.y)
-            drawRect(color, corner, size, blendMode = BlendMode.Multiply)
+            drawRect(color, corner, size, blendMode = place.marks)
         }
         is PageAnnotation.Note -> {
             val sheet = NOTE_SHEET * place.pageWidth(size)
@@ -127,29 +134,31 @@ private fun DrawScope.drawStroke(stroke: Stroke, place: PagePlacement) {
     when {
         stroke.kind == PenKind.TAPE -> drawTape(Band(stroke, spots, stroke.widthOfPage * pageWidth))
         stroke.dash != null -> drawBroken(stroke, place)
-        stroke.variesInWidth -> drawSwelling(stroke, spots, pageWidth)
+        stroke.variesInWidth -> drawSwelling(stroke, spots, place)
         // One thickness all along, which for a slanted nib is not the pen's own but what its slant makes of it.
-        else -> drawLine(spots, styleOf(stroke, stroke.widths.first() * pageWidth))
+        else -> drawLine(spots, styleOf(stroke, stroke.widths.first() * pageWidth, place))
     }
 }
 
 /** The style of a line that is [width] pixels wide all along. */
-private fun styleOf(stroke: Stroke, width: Float) =
-    LineStyle(stroke.color.argb, width, capOf(stroke.kind), blendOf(stroke.kind))
+private fun styleOf(stroke: Stroke, width: Float, place: PagePlacement) =
+    LineStyle(stroke.color.argb, width, capOf(stroke.kind), place.blendOf(stroke.kind))
 
 /** A line of dashes or dots, drawn a piece at a time; round ends make a dot of a piece hardly longer than a point. */
 private fun DrawScope.drawBroken(stroke: Stroke, place: PagePlacement) {
-    val style = LineStyle(stroke.color.argb, stroke.widthOfPage * place.pageWidth(size), blend = blendOf(stroke.kind))
+    val wide = stroke.widthOfPage * place.pageWidth(size)
+    val style = LineStyle(stroke.color.argb, wide, blend = place.blendOf(stroke.kind))
     stroke.pieces(place.aspect(size)).forEach { piece -> drawLine(piece.map { place.onPicture(it, size) }, style) }
 }
 
 /** Drawn piece by piece, each as wide as the line is between its two ends, as a written copy has it. */
-private fun DrawScope.drawSwelling(stroke: Stroke, spots: List<Offset>, pageWidth: Float) {
+private fun DrawScope.drawSwelling(stroke: Stroke, spots: List<Offset>, place: PagePlacement) {
     val color = Color(stroke.color.argb)
     val widths = stroke.widths
+    val pageWidth = place.pageWidth(size)
     for (end in 1 until spots.size) {
         val width = (widths[end - 1] + widths[end]) / 2 * pageWidth
-        drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round, blendMode = blendOf(stroke.kind))
+        drawLine(color, spots[end - 1], spots[end], width, StrokeCap.Round, blendMode = place.blendOf(stroke.kind))
     }
 }
 

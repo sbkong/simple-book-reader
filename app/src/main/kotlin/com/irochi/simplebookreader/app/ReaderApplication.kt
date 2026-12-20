@@ -233,6 +233,11 @@ internal suspend fun writePdfCopy(original: String, password: String?, target: S
 /** Shows a Readium EPUB in whatever screen the container view belongs to. */
 internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
     private var shownIn: FragmentManager? = null
+
+    init {
+        // The lines drawn on the pages are shown by a layer of the app's own over them, not by the pages.
+        reading.ink.seen = false
+    }
     override val location: Flow<EpubLocation> = reading.location
 
     override fun show(container: View, typography: EpubTypography) {
@@ -283,6 +288,8 @@ internal class ReadiumSession(private val reading: EpubReading) : EpubSession {
         override suspend fun letterAt(x: Float, y: Float): LetterOnScreen? = reading.ink.letterAt(x, y)
 
         override suspend fun inkAt(x: Float, y: Float, reach: Float) = reading.ink.linesAt(x, y, reach)
+
+        override suspend fun lettersNow(places: List<EpubLocation>) = reading.ink.lettersNow(places)
     }
 
     override val sharing = object : EpubSharing {

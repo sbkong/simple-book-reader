@@ -182,6 +182,26 @@ class EpubInkLayerTest {
         assertNotNull(drawnBox())
     }
 
+    @Test
+    fun linesDrawnByALayerOverThePagesAreNotSeenInThePageButAreStillFoundUnderAFinger() {
+        show()
+        val (x, y) = middle()
+        val line = lineThroughTheMiddle()
+
+        scenario.onActivity {
+            reading.ink.seen = false
+            reading.ink.show(listOf(line))
+        }
+        waitFor("the line to be put into the page") { drawnBox() != null }
+
+        val look = inPage("document.querySelector('path[data-ink]').parentElement.getAttribute('style')")
+        assertTrue(look, look.contains("visibility:hidden") || look.contains("visibility: hidden"))
+        assertEquals("it is found where it lies all the same", setOf("line-1"), linesAt(x + 50f, y))
+        val (left, _, width, _) = checkNotNull(drawnBox())
+        assertEquals(x - 100f, left, 8f)
+        assertEquals(200f, width, 12f)
+    }
+
     private fun lettersNow(places: List<EpubLocation>): LettersNow =
         checkNotNull(runBlocking(Dispatchers.Main) { reading.ink.lettersNow(places) }) { "the pages are not on screen" }
 
