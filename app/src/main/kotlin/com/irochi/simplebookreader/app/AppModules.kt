@@ -10,7 +10,6 @@ import com.irochi.simplebookreader.data.CoverFiles
 import com.irochi.simplebookreader.data.CoverImageSource
 import com.irochi.simplebookreader.data.LibraryStorage
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
-import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.PenSettings
 import com.irochi.simplebookreader.domain.library.BookCovers
 import com.irochi.simplebookreader.domain.library.BookFormat
@@ -60,9 +59,6 @@ object StorageModule {
 @Module
 @InstallIn(SingletonComponent::class)
 object DrawingModule {
-    @Provides
-    fun epubInks(storage: LibraryStorage): EpubInks = storage.epubInks
-
     @Provides
     fun pens(storage: LibraryStorage): PenSettings = storage.pens
 }

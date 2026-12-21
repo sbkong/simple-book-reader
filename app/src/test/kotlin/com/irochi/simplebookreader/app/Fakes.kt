@@ -12,8 +12,6 @@ import com.irochi.simplebookreader.domain.annotation.AnnotationFile
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
-import com.irochi.simplebookreader.domain.annotation.EpubInk
-import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.FileMark
 import com.irochi.simplebookreader.domain.annotation.LetterOnScreen
 import com.irochi.simplebookreader.domain.annotation.LettersNow
@@ -434,22 +432,6 @@ class FakeSharing(
     override fun received(shared: SharedHighlight): EpubHighlight? = shared.takeIf { it.passage.source in files }?.let {
         val place = EpubLocation(it.passage.source, it.passage.progression ?: 0f)
         EpubHighlight(it.id, place, it.passage.exact, it.color, it.note, it.chapter, it.createdAt)
-    }
-}
-
-class InMemoryEpubInks : EpubInks {
-    val all = MutableStateFlow(emptyMap<BookId, List<EpubInk>>())
-
-    fun kept(book: BookId): List<EpubInk> = all.value[book].orEmpty()
-
-    override fun of(book: BookId): Flow<List<EpubInk>> = all.map { kept -> kept[book].orEmpty() }
-
-    override suspend fun add(book: BookId, ink: EpubInk) {
-        all.value = all.value + (book to kept(book) + ink)
-    }
-
-    override suspend fun remove(book: BookId, ids: Set<String>) {
-        all.value = all.value + (book to kept(book).filterNot { it.id in ids })
     }
 }
 
