@@ -148,6 +148,14 @@ class EpubInkScreenTest {
         return parts.max() - parts.min() > COLOURED
     }
 
+    /** How much of the row through the words of the test is drawn over in a colour. */
+    private fun colouredOverTheWords(): Int {
+        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
+        compose.waitForIdle()
+        val drawnOn = area().captureToImage().asAndroidBitmap()
+        return (300 until 420).count { x -> coloured(drawnOn.getPixel(x, 395)) }
+    }
+
     @Test
     fun whereTheRowOfOpenBooksFloatsOverTheBookTheToolBoxComesUnderItInARowWithTheBooksButtons() {
         floatTop = ROW_OF_OPEN_BOOKS
@@ -329,7 +337,15 @@ class EpubInkScreenTest {
         take(Tool.TEXT_HIGHLIGHTER)
         session.ink.words = WordsOnScreen(place, "quick brown fox", listOf(ScreenBox(300f, 380f, 420f, 410f)))
 
-        drawAcross()
+        // While the line is drawn, the words it would mark are shown.
+        area().performTouchInput {
+            down(Offset(300f, 400f))
+            moveTo(Offset(340f, 390f))
+            moveTo(Offset(380f, 400f))
+        }
+        compose.waitUntil { colouredOverTheWords() > 0 }
+        area().performTouchInput { up() }
+        compose.waitForIdle()
 
         val (from, to) = session.ink.wordsAsked.last()
         assertEquals(300f, from.first, 1f)
@@ -340,11 +356,7 @@ class EpubInkScreenTest {
         assertTrue("no line is kept of it", kept().isEmpty())
         // What showed, while the line was drawn, the words it would mark has gone: the book's own mark is there now.
         compose.waitUntil { marksShown?.state?.value?.highlights?.size == 1 }
-        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
-        compose.waitForIdle()
-        val drawnOn = area().captureToImage().asAndroidBitmap()
-        val left = (300 until 420).count { x -> coloured(drawnOn.getPixel(x, 395)) }
-        assertEquals("nothing is drawn over the words any more", 0, left)
+        assertEquals("nothing is drawn over the words any more", 0, colouredOverTheWords())
     }
 
     @Test
