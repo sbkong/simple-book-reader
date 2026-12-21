@@ -1,6 +1,5 @@
 package com.irochi.simplebookreader.app.reader
 
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -11,8 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.irochi.simplebookreader.app.common.GroupHeading
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.FloatMenu
+import com.irochi.simplebookreader.app.common.GroupHeading
 import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.MenuChoice
@@ -34,7 +34,7 @@ fun ViewOptionsMenu(deeds: BookDeeds?) {
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(ReaderTags.VIEW_OPTIONS)) {
         Icon(LineIcons.More, stringResource(R.string.reader_view_options))
     }
-    DropdownMenu(expanded = open, onDismissRequest = close) {
+    FloatMenu(expanded = open, onDismissRequest = close) {
         menu.forEachIndexed { position, kind ->
             if (position > 0) RowsDivider()
             Named(kind.first().kind)
