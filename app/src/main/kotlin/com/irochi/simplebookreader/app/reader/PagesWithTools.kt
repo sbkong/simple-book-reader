@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,6 +63,7 @@ internal fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Un
     val spot = remember { SelectionSpot() }
     val onScreen = remember { PagesOnScreen() }
     ToolBoxOnShow(tooled.out, tooled.annotating::start, tooled.annotating::finish)
+    LaunchedEffect(tooled.annotating) { tooled.annotating.goOn() }
     CompositionLocalProvider(
         LocalSelectionSpot provides spot,
         LocalTouchesOutside provides outside,
@@ -114,5 +116,16 @@ internal class Annotating(val desk: AnnotationDesk, now: MutableState<Boolean>) 
     fun finish() {
         on = false
         desk.pick(Tool.NONE)
+    }
+
+    /**
+     * Where the screen was made anew while annotating, as when it is turned, annotating goes on
+     * with the tool it begins with, which is the one that was in hand.
+     */
+    suspend fun goOn() {
+        if (!on) return
+        // The desk has found out by then which tool that is.
+        desk.settled().join()
+        if (on && desk.state.value.tool == Tool.NONE) desk.pick(desk.state.value.startingTool)
     }
 }
