@@ -42,13 +42,15 @@ data class SetStamp(val id: String, val generatedAt: Long)
 /**
  * The highlights and bookmarks as a Readium annotation set, the `.annotation` file Thorium Reader
  * and others open. Each highlight quotes its text, which is what those readers need to find it
- * again; a bookmark only says how far into its file it is.
+ * again; a bookmark only says how far into its file it is. Strokes drawn by hand are carried along
+ * for this app to read back.
  */
 fun encodeAnnotationSet(
     book: SharedBook,
     highlights: List<SharedHighlight>,
     stamp: SetStamp,
     bookmarks: List<SharedBookmark> = emptyList(),
+    strokes: List<TiedStroke> = emptyList(),
 ): String =
     buildJsonObject {
         put("@context", ANNOTATION_CONTEXT)
@@ -67,6 +69,8 @@ fun encodeAnnotationSet(
             put("dc:title", book.title)
         }
         put("items", JsonArray(highlights.map(::annotationOf) + bookmarks.map(::bookmarkItem)))
+        // What the reader drew by hand is no annotation of the standard's: it goes beside them, under our own name.
+        if (strokes.isNotEmpty()) put(STROKES, strokesItem(strokes))
     }.toString()
 
 private fun annotationOf(highlight: SharedHighlight): JsonObject = buildJsonObject {

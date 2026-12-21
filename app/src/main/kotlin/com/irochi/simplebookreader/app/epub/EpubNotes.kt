@@ -7,9 +7,13 @@ import com.irochi.simplebookreader.domain.annotation.EpubHighlights
 import com.irochi.simplebookreader.domain.annotation.SetStamp
 import com.irochi.simplebookreader.domain.annotation.SharedBook
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
+import com.irochi.simplebookreader.domain.annotation.TiedStrokes
 import com.irochi.simplebookreader.domain.annotation.decodeBookmarks
 import com.irochi.simplebookreader.domain.annotation.decodeAnnotationSet
+import com.irochi.simplebookreader.domain.annotation.decodeStrokes
 import com.irochi.simplebookreader.domain.annotation.encodeAnnotationSet
+import com.irochi.simplebookreader.domain.annotation.file
 import com.irochi.simplebookreader.domain.annotation.notesAsHtml
 import com.irochi.simplebookreader.domain.annotation.notesAsMarkdown
 import com.irochi.simplebookreader.domain.library.Book
@@ -50,6 +54,8 @@ class NotesShelf(
     val highlights: List<EpubHighlight>,
     val sharing: EpubSharing,
     val bookmarks: List<Bookmark> = emptyList(),
+    /** What the reader drew by hand in the book. */
+    val strokes: List<TiedStroke> = emptyList(),
 )
 
 /** Something the reader asked to do with a book's notes that needs them to pick a place first. */
@@ -85,7 +91,14 @@ private fun importMessage(count: Int?, resources: Resources): String = when (cou
 }
 
 /** Where notes are written to, read from and kept. */
-class NotesPlaces(val outside: OutsideFiles, val books: BookFiles, val kept: EpubHighlights, val marks: Bookmarks)
+class NotesPlaces(
+    val outside: OutsideFiles,
+    val books: BookFiles,
+    val kept: EpubHighlights,
+    val marks: Bookmarks,
+    /** Where strokes drawn by hand are kept. */
+    val drawn: TiedStrokes,
+)
 
 /** Takes an EPUB's highlights and notes out of the app, and brings in ones made elsewhere. */
 class EpubNotes(
@@ -127,7 +140,18 @@ class EpubNotes(
         val received = file?.let(::decodeAnnotationSet) ?: return null
         val placed = received.mapNotNull(shelf.sharing::received)
         placed.forEach { places.kept.add(shelf.book.id, it) }
-        return placed.size + importBookmarks(shelf, decodeBookmarks(file).orEmpty())
+        return placed.size + importBookmarks(shelf, decodeBookmarks(file).orEmpty()) + importStrokes(shelf, file)
+    }
+
+    /**
+     * The strokes drawn by hand that the file carries, those in a file this book has: they are
+     * kept as they were drawn. One this book has already, by its name, is not counted again.
+     */
+    private suspend fun importStrokes(shelf: NotesShelf, file: String): Int {
+        val known = shelf.strokes.map { it.id }.toSet()
+        val fresh = decodeStrokes(file).filter { it.id !in known && shelf.sharing.has(it.file) }
+        if (fresh.isNotEmpty()) places.drawn.change(shelf.book.id, gone = emptySet(), fresh)
+        return fresh.size
     }
 
     private suspend fun importBookmarks(shelf: NotesShelf, received: List<SharedBookmark>): Int {
@@ -150,7 +174,8 @@ class EpubNotes(
         val described = SharedBook(about.title.ifBlank { shelf.book.title }, about.identifier)
         val highlights = shelf.highlights.mapNotNull(shelf.sharing::shared)
         val bookmarks = shelf.bookmarks.mapNotNull { shelf.sharing.shared(it) }
-        return encodeAnnotationSet(described, highlights, stamp(), bookmarks)
+        val strokes = shelf.strokes.filter { shelf.sharing.has(it.file) }
+        return encodeAnnotationSet(described, highlights, stamp(), bookmarks, strokes)
     }
 
     private suspend fun writeText(target: String, text: String): Boolean =
@@ -162,6 +187,10 @@ class EpubNotes(
         return source.exists() && places.outside.write(target) { writeEpubWith(source, annotations, it) }
     }
 }
+
+/** Whether the book has the file named [file]: a bookmark from elsewhere has a place in such a file only. */
+private fun EpubSharing.has(file: String?): Boolean =
+    file != null && placeOf(SharedBookmark(id = "", file, progression = null, chapter = null, createdAt = 0)) != null
 
 /**
  * Writes a copy of the EPUB at [source] with [annotations] inside it, where the EPUB annotations

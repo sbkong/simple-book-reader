@@ -44,33 +44,44 @@ import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
 
-/** Every highlight in the book from front to back. Choosing one calls [onPick]; each can be deleted. */
+/**
+ * Every highlight in the book and everything [drawn] in it by hand, from front to back. Choosing a
+ * highlight calls [onPick]; each can be deleted.
+ */
 @Composable
 fun HighlightList(
     highlights: List<EpubHighlight>,
     onPick: (EpubHighlight) -> Unit,
     onRemove: (EpubHighlight) -> Unit,
+    drawn: DrawnListed = DrawnListed.NONE,
 ) {
-    if (highlights.isEmpty()) {
+    val lines = remember(highlights, drawn.strokes) { listedInBook(highlights, drawn.strokes) }
+    if (lines.isEmpty()) {
         Box(Modifier.fillMaxWidth().padding(28.dp)) { Text(stringResource(R.string.annotations_empty)) }
         return
     }
     LazyColumn {
-        items(highlights, key = { it.id }) { highlight ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(highlight) }
-                    .padding(start = 28.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(DOT.dp).clip(CircleShape).background(Color(highlight.color.argb)))
-                HighlightLine(highlight, Modifier.weight(1f).padding(start = 12.dp))
-                IconButton(onClick = { onRemove(highlight) }) {
-                    Icon(LineIcons.Delete, stringResource(R.string.annotation_delete))
+        items(lines, key = { it.key }) { line ->
+            when (line) {
+                is ListedInBook.Marked -> {
+                    val highlight = line.highlight
+                    HighlightRow(highlight, { onPick(highlight) }) { onRemove(highlight) }
                 }
+                is ListedInBook.Drawn -> DrawnRow(line.stroke, drawn)
             }
         }
+    }
+}
+
+@Composable
+private fun HighlightRow(highlight: EpubHighlight, onPick: () -> Unit, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onPick).padding(start = 28.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(DOT.dp).clip(CircleShape).background(Color(highlight.color.argb)))
+        HighlightLine(highlight, Modifier.weight(1f).padding(start = 12.dp))
+        IconButton(onClick = onRemove) { Icon(LineIcons.Delete, stringResource(R.string.annotation_delete)) }
     }
 }
 
@@ -196,5 +207,5 @@ private const val YELLOW = 0xFFFFEB3B
 private const val GREEN = 0xFFAED581
 private const val BLUE = 0xFF64B5F6
 private const val PURPLE = 0xFFBA68C8
-private const val DOT = 14
+internal const val DOT = 14
 private const val CHOICE = 36
