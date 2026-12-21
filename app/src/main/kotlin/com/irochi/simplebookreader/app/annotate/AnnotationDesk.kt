@@ -230,9 +230,10 @@ class AnnotationDesk(
     init {
         core.inTurn { open() }
         scope.launch { penSettings.pens().collect { kept -> core.state.update { it.copy(pens = kept) } } }
-        scope.launch {
+        // In its turn, so that whoever waits for the desk to have settled knows the tool to begin with.
+        core.inTurn {
             val last = toolNamed(tools.lastIn(book)) ?: Tool.PEN
-            core.state.update { it.copy(startingTool = last) }
+            state.update { it.copy(startingTool = last) }
         }
     }
 

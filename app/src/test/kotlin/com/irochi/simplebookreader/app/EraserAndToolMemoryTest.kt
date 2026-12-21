@@ -1,7 +1,9 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.runtime.mutableStateOf
 import com.irochi.simplebookreader.app.annotate.AnnotationDesk
 import com.irochi.simplebookreader.app.annotate.Tool
+import com.irochi.simplebookreader.app.reader.Annotating
 import com.irochi.simplebookreader.domain.PageIndex
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.PageAnnotation
@@ -14,6 +16,7 @@ import com.irochi.simplebookreader.domain.library.BookId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -182,5 +185,39 @@ class EraserAndToolMemoryTest {
 
         tools.tool = Tool.NONE.name
         assertEquals(Tool.PEN, desk().state.value.startingTool)
+    }
+
+    @Test
+    fun `annotating that went on when the screen was made anew goes on with the tool that was in hand`() = runTest {
+        desk().pick(Tool.SELECT)
+        // The screen is turned: the desk is made anew, and that the reader was annotating is all that is left.
+        val anew = desk()
+        val annotating = Annotating(anew, mutableStateOf(true))
+
+        annotating.goOn()
+
+        assertEquals(Tool.SELECT, anew.state.value.tool)
+    }
+
+    @Test
+    fun `reading when the screen is made anew, no tool comes into hand`() = runTest {
+        desk().pick(Tool.SELECT)
+        val anew = desk()
+
+        Annotating(anew, mutableStateOf(false)).goOn()
+
+        assertEquals(Tool.NONE, anew.state.value.tool)
+    }
+
+    @Test
+    fun `a tool already in hand is left there`() = runTest {
+        val desk = desk()
+        val annotating = Annotating(desk, mutableStateOf(false))
+        annotating.start()
+        desk.pick(Tool.ERASER)
+
+        annotating.goOn()
+
+        assertEquals(Tool.ERASER, desk.state.value.tool)
     }
 }
