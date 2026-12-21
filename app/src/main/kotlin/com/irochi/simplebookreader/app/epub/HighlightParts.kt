@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,8 +37,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.FloatMenu
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
@@ -167,7 +167,7 @@ fun NotesMenu(onExport: (NotesExport) -> Unit, onImport: () -> Unit) {
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(EpubTags.NOTES_MENU)) {
         Icon(LineIcons.Share, stringResource(R.string.notes_menu))
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
         EXPORTS.forEach { (kind, label) -> MenuChoice(label) { pick { onExport(kind) } } }
         HorizontalDivider()
         MenuChoice(R.string.notes_import) { pick(onImport) }

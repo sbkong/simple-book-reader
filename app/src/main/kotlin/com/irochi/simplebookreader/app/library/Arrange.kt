@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app.library
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,8 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.FloatMenu
+import com.irochi.simplebookreader.app.common.LineIcons
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.library.BookOrder
 import com.irochi.simplebookreader.domain.library.ShelfLook
@@ -50,7 +50,7 @@ private fun ArrangeMenu(arrange: Arrange) {
     IconButton(onClick = { open = true }, modifier = Modifier.testTag(LibraryTags.ARRANGE)) {
         Icon(LineIcons.More, stringResource(R.string.library_arrange))
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
         ORDERS.forEach { (order, label) ->
             MenuChoice(label, checked = now.order == order) {
                 open = false

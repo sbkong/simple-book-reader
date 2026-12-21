@@ -1,7 +1,6 @@
 package com.irochi.simplebookreader.app.epub
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.FloatMenu
 import com.irochi.simplebookreader.app.common.MenuChoice
 import com.irochi.simplebookreader.domain.reading.EpubFont
 import com.irochi.simplebookreader.domain.reading.EpubTypography
@@ -37,7 +37,7 @@ fun TextOptionsMenu(typography: EpubTypography, choices: TextChoices) {
     ) {
         Text(stringResource(R.string.epub_text_button))
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
         // The size is usually changed several steps at a time, so the menu stays open for it.
         MenuChoice(
             R.string.epub_text_larger,
