@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -445,6 +446,9 @@ class EpubInkScreenTest {
         const val TEXT_SIZE = 20f
         const val TINY = 0.0001f
         const val COLOURED = 60
+        const val BARE = 5
+        const val BLINKS_AFTER_MILLIS = 400L
+        const val BLINK_OVER_MILLIS = 3000L
     }
 
     @Test
@@ -493,5 +497,56 @@ class EpubInkScreenTest {
         touch(MotionEvent.TOOL_TYPE_STYLUS, listOf(Offset(340f, 395f)))
         assertTrue("a pen's tap on it covers it again, and begins nothing", kept().single().stroke.covers)
         assertFalse(toolBoxOut())
+    }
+
+    private fun openTheListOfWhatIsMarked() {
+        compose.onNodeWithTag(BookTags.CONTENTS).performClick()
+        compose.onNodeWithText(context.getString(R.string.book_annotations)).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    /** How much of where the test draws its line is other than the bare pages are. */
+    private fun inkSeen(): Int {
+        val seen = compose.onNodeWithTag(EpubTags.KEPT_INK).captureToImage().asAndroidBitmap()
+        val bare = seen.getPixel(BARE, BARE)
+        return (280 until 400).sumOf { x -> (380 until 410).count { y -> seen.getPixel(x, y) != bare } }
+    }
+
+    @Test
+    fun whatWasDrawnIsListedAmongWhatIsMarkedAndChoosingItGoesThereAndHasItBlink() {
+        show()
+        begin()
+        drawAcross()
+        begin()
+        settle()
+        val drawn = kept().single()
+        assertTrue("the line is on the pages", inkSeen() > 0)
+
+        openTheListOfWhatIsMarked()
+        compose.onNodeWithTag(EpubTags.drawnListed(drawn.id)).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(drawn.location), session.returnedTo)
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(BLINKS_AFTER_MILLIS)
+        assertEquals("it is out for as long as a blink lasts", 0, inkSeen())
+        compose.mainClock.advanceTimeBy(BLINK_OVER_MILLIS)
+        assertTrue("and is back as it was", inkSeen() > 0)
+    }
+
+    @Test
+    fun whatWasDrawnCanBeDeletedFromTheList() {
+        show()
+        begin()
+        drawAcross()
+        begin()
+        settle()
+
+        openTheListOfWhatIsMarked()
+        compose.onNodeWithContentDescription(context.getString(R.string.annotation_delete)).performClick()
+        settle()
+
+        assertTrue(kept().isEmpty())
+        compose.onNodeWithText(context.getString(R.string.annotations_empty)).assertIsDisplayed()
     }
 }

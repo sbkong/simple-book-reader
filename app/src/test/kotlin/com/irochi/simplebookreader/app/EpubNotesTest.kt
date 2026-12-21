@@ -9,13 +9,20 @@ import com.irochi.simplebookreader.app.epub.NotesResult
 import com.irochi.simplebookreader.app.epub.NotesShelf
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
 import com.irochi.simplebookreader.domain.annotation.HighlightColor
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.InkFrame
+import com.irochi.simplebookreader.domain.annotation.PagePoint
+import com.irochi.simplebookreader.domain.annotation.PenKind
 import com.irochi.simplebookreader.domain.annotation.SetStamp
 import com.irochi.simplebookreader.domain.annotation.SharedBook
 import com.irochi.simplebookreader.domain.annotation.SharedBookmark
-import com.irochi.simplebookreader.domain.annotation.decodeBookmarks
 import com.irochi.simplebookreader.domain.annotation.SharedHighlight
 import com.irochi.simplebookreader.domain.annotation.SharedPassage
+import com.irochi.simplebookreader.domain.annotation.Stroke
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
 import com.irochi.simplebookreader.domain.annotation.decodeAnnotationSet
+import com.irochi.simplebookreader.domain.annotation.decodeBookmarks
+import com.irochi.simplebookreader.domain.annotation.decodeStrokes
 import com.irochi.simplebookreader.domain.annotation.encodeAnnotationSet
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFiles
@@ -26,6 +33,12 @@ import com.irochi.simplebookreader.domain.library.StoredBookFile
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
 import com.irochi.simplebookreader.domain.reading.EpubLocation
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -36,12 +49,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.util.zip.CRC32
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpubNotesTest {
@@ -52,6 +59,13 @@ class EpubNotesTest {
     private val outside = FakeOutsideFiles()
     private val kept = InMemoryEpubHighlights()
     private val marks = InMemoryBookmarks()
+    private val drawn = InMemoryTiedStrokes()
+
+    /** A stroke tied to a letter in [file] of the book. */
+    private fun stroke(id: String, file: String): TiedStroke {
+        val line = Stroke(listOf(PagePoint(0f, 0f), PagePoint(1f, 0.5f)), InkColor(-16777216), 0.05f, PenKind.PEN)
+        return TiedStroke(id, EpubLocation("{\"href\":\"$file\"}", 0.3f), InkFrame(1f, 2f, 3f), line, null, 7L)
+    }
     private val first = marked("a", "c1.xhtml", 0.1f, "early words").copy(note = "a note", chapter = "One")
     private val second = marked("b", "c2.xhtml", 0.8f, "later words").copy(chapter = "Two")
     private val lost = marked("c", "gone.xhtml", 0.9f, "words in a lost file")
@@ -65,7 +79,7 @@ class EpubNotesTest {
         SharedHighlight(id, SharedPassage(file, words, "", "", 0.5f), HighlightColor.GREEN, note, null, 9L)
 
     private fun notes(files: BookFiles = InMemoryBookFiles(), outside: FakeOutsideFiles = this.outside) = EpubNotes(
-        places = NotesPlaces(outside, files, kept, marks),
+        places = NotesPlaces(outside, files, kept, marks, drawn),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         stamp = { SetStamp("set", 1_000L) },
     )
@@ -266,5 +280,30 @@ class EpubNotesTest {
 
         assertTrue(results.isEmpty())
         assertTrue(outside.written.isEmpty())
+    }
+
+    @Test
+    fun `what was drawn by hand goes into the annotation file and into the copy of the book, where it has a place`() {
+        val strokes = listOf(stroke("s1", "c1.xhtml"), stroke("s2", "gone.xhtml"))
+        val inked = NotesShelf(book, listOf(first), FakeSharing(), strokes = strokes)
+
+        notes().answered(NotesRequest.Export(NotesExport.ANNOTATION_FILE, inked), "content://chosen") { results += it }
+
+        val written = outside.written.getValue("content://chosen").toString(Charsets.UTF_8)
+        assertEquals(listOf(stroke("s1", "c1.xhtml")), decodeStrokes(written))
+        assertEquals(listOf("a"), decodeAnnotationSet(written)?.map { it.id })
+    }
+
+    @Test
+    fun `strokes a file carries are kept for the book as they were drawn, those it has a file for and has not got`() {
+        val sent = listOf(stroke("s1", "c1.xhtml"), stroke("s2", "gone.xhtml"), stroke("s3", "c2.xhtml"))
+        val about = SharedBook("A Novel", null)
+        outside.texts["content://picked"] = encodeAnnotationSet(about, emptyList(), SetStamp("x", 1), strokes = sent)
+        val has = NotesShelf(book, emptyList(), FakeSharing(), strokes = listOf(stroke("s3", "c2.xhtml")))
+
+        notes().answered(NotesRequest.Import(has), "content://picked") { results += it }
+
+        assertEquals(listOf<NotesResult>(NotesResult.Imported(1)), results)
+        assertEquals(listOf(stroke("s1", "c1.xhtml")), drawn.kept.value)
     }
 }

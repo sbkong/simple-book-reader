@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
@@ -26,6 +27,7 @@ import com.irochi.simplebookreader.app.annotate.LocalInkLaid
 import com.irochi.simplebookreader.app.annotate.ModeIcon
 import com.irochi.simplebookreader.app.annotate.PageInk
 import com.irochi.simplebookreader.app.annotate.PenHand
+import com.irochi.simplebookreader.app.annotate.PointedOut
 import com.irochi.simplebookreader.app.annotate.WetInk
 import com.irochi.simplebookreader.app.reader.Annotating
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
@@ -68,6 +70,12 @@ internal class EpubDrawn(
 ) {
     /** What drawing takes of the touches on the pages while they are read. */
     val whileRead = TakenWhileRead(this)
+
+    /** The stroke that blinks because the reader chose it in the list of what is drawn in the book. */
+    val pointed = PointedOut()
+
+    /** The stroke chosen there, by its name, until the pages have come to it and it blinks. */
+    var askedFor: String? by mutableStateOf(null)
 }
 
 /**

@@ -42,6 +42,7 @@ import com.irochi.simplebookreader.app.common.ProgressSlider
 import com.irochi.simplebookreader.app.common.SearchTab
 import com.irochi.simplebookreader.app.common.barsChoice
 import com.irochi.simplebookreader.domain.annotation.EpubHighlight
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.reading.Bookmark
 import com.irochi.simplebookreader.domain.reading.BookmarkPlace
@@ -88,11 +89,16 @@ fun EpubReaderScreen(viewModel: EpubReaderViewModel, tools: EpubTools, onClose: 
     val bars = barsShown(open?.session) || drawn.on
     BookScaffold(
         bar = barFor(reading, BarActions(onClose, viewModel::toggleBookmark), bars),
-        panel = { close -> open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close)) } },
+        panel = { close ->
+            open?.let { Panel(it, PanelActions(viewModel::remove, tools.marks::remove, close), drawn) }
+        },
         options = {
             DrawButton(drawn)
             reading?.let { TextOptionsMenu(it.typography, viewModel) }
-            open?.let { book -> NotesMenu({ tools.onShare(book.export(it)) }, { tools.onShare(book.import()) }) }
+            open?.let { book ->
+                val onExport = { kind: NotesExport -> tools.onShare(book.export(kind, strokesOf(drawn))) }
+                NotesMenu(onExport) { tools.onShare(book.import(strokesOf(drawn))) }
+            }
         },
     ) {
         Body(state, opened, open, Shown(bars, viewModel::moved, Drawing(drawn, tools.marks)))
@@ -133,11 +139,13 @@ private class OpenBook(
     val marks: MarksState,
     val finding: Finding<EpubLocation>,
 ) {
-    private val shelf get() = NotesShelf(reading.book, marks.highlights, session.sharing, reading.bookmarks)
+    private fun shelf(strokes: List<TiedStroke>) =
+        NotesShelf(reading.book, marks.highlights, session.sharing, reading.bookmarks, strokes)
 
-    fun export(kind: NotesExport): NotesRequest = NotesRequest.Export(kind, shelf)
+    /** Taking the book's notes out, [strokes] being what is drawn in it by hand. */
+    fun export(kind: NotesExport, strokes: List<TiedStroke>): NotesRequest = NotesRequest.Export(kind, shelf(strokes))
 
-    fun import(): NotesRequest = NotesRequest.Import(shelf)
+    fun import(strokes: List<TiedStroke>): NotesRequest = NotesRequest.Import(shelf(strokes))
 }
 
 private class PanelActions(
@@ -157,7 +165,7 @@ private fun Body(state: EpubReaderState, opened: OpenedEpub?, open: OpenBook?, s
 }
 
 @Composable
-private fun Panel(open: OpenBook, actions: PanelActions) {
+private fun Panel(open: OpenBook, actions: PanelActions, drawn: EpubDrawn?) {
     val session = open.session
     val close = actions.close
     val entries = remember(session) { session.tableOfContents() }
@@ -189,6 +197,10 @@ private fun Panel(open: OpenBook, actions: PanelActions) {
                         close()
                     },
                     onRemove = actions.onRemoveHighlight,
+                    drawn = drawnListed(drawn, open.reading.book.id) { place ->
+                        session.returnTo(place)
+                        close()
+                    },
                 )
             },
             PanelTab(R.string.book_search, LineIcons.Search) {

@@ -16,4 +16,7 @@ object EpubTags {
     const val PAGES = "epub-pages"
     const val NOTES_MENU = "epub-notes-menu"
     const val HIGHLIGHT_NOTE = "epub-highlight-note"
+
+    /** The line of the list of what is marked in the book that stands for the stroke named [id]. */
+    fun drawnListed(id: String) = "epub-drawn-listed-$id"
 }

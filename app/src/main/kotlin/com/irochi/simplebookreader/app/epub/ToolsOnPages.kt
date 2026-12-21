@@ -4,16 +4,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.irochi.simplebookreader.app.annotate.DeskState
+import com.irochi.simplebookreader.app.annotate.LocalPointedOut
 import com.irochi.simplebookreader.app.annotate.ToolbarActions
 import com.irochi.simplebookreader.app.reader.Clear
 import com.irochi.simplebookreader.app.reader.PagesWithTools
 import com.irochi.simplebookreader.app.reader.Tooled
 import com.irochi.simplebookreader.domain.annotation.InkScreen
+import com.irochi.simplebookreader.domain.annotation.TiedStroke
 import com.irochi.simplebookreader.domain.reading.Side
 import com.irochi.simplebookreader.domain.reading.other
 
@@ -72,5 +75,11 @@ internal fun inkedOf(drawn: EpubDrawn?, session: EpubSession): StrokesOnScreen =
 @Composable
 internal fun BoxScope.InkOnPages(tools: Tools, asks: DrawnOnAsks, inked: StrokesOnScreen) {
     val drawnOn = tools.drawn?.takeIf { it.annotating.on }
-    if (drawnOn != null && tools.desk != null) DrawnOnPages(drawnOn, tools.desk, asks) else KeptInk(inked)
+    tools.drawn?.let { PointingOutDrawn(it) }
+    CompositionLocalProvider(LocalPointedOut provides tools.drawn?.pointed) {
+        if (drawnOn != null && tools.desk != null) DrawnOnPages(drawnOn, tools.desk, asks) else KeptInk(inked)
+    }
 }
+
+/** Every stroke kept in the book, as far as is known just now; none where drawing is not offered. */
+internal fun strokesOf(drawn: EpubDrawn?): List<TiedStroke> = drawn?.inked?.kept.orEmpty()

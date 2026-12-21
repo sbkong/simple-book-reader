@@ -151,7 +151,7 @@ class AppContainer @Inject constructor(
 
     /** Takes EPUB highlights and notes out of the app and brings others in. */
     val epubNotes = EpubNotes(
-        NotesPlaces(storage.outside, storage.files, storage.epubHighlights, storage.bookmarks),
+        NotesPlaces(storage.outside, storage.files, storage.epubHighlights, storage.bookmarks, storage.tiedStrokes),
         longLived,
     )
 
