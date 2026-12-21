@@ -31,14 +31,19 @@ internal fun textBeingMarked(tool: Tool, live: List<Offset>, finger: FingerOn, p
     var marked by remember { mutableStateOf<PageAnnotation?>(null) }
     val line by rememberUpdatedState(live)
     val now by rememberUpdatedState(finger to picture)
+    // The line whose mark has been kept: a look at it that comes in afterwards shows nothing again.
+    var kept by remember { mutableStateOf<List<Offset>?>(null) }
     LaunchedEffect(Unit) {
         // The newest line waits while one is looked up; those in between are passed over.
         snapshotFlow { line }.filter { it.size > 1 }.conflate().collect { spots ->
             val found = now.first.wouldMark(spots, now.second)
-            if (line.isNotEmpty()) marked = found
+            if (line.isNotEmpty() && spots !== kept) marked = found
         }
     }
-    LaunchedEffect(finger.ink.state.drafts.pending) { marked = null }
+    LaunchedEffect(finger.ink.state.drafts.pending, finger.ink.actions.marksKept) {
+        marked = null
+        kept = line
+    }
     LaunchedEffect(live.isEmpty()) { if (live.isNotEmpty()) marked = null }
     return marked
 }

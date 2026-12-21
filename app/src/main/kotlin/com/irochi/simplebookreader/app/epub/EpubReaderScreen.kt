@@ -250,7 +250,7 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             val turned = Turned(turn, inked, asked)
             // Turned while drawing, the pages turn as they do while reading: with the effect, their lines with them.
             val onTurn = { side: Side -> check(asked.tryEmit(PageAsk.Turn(side))) }
-            val asks = DrawnOnAsks(onTurn, shown.drawing.marks::marked)
+            val asks = DrawnOnAsks(onTurn, shown.drawing.marks::marked, open.marks.highlights)
             val turns = BoxTurns(onTurn) { open.session.openPages.forward }
             val tools = Tools(drawn, desk, shown.bars)
             WithTools(tools, turns) {

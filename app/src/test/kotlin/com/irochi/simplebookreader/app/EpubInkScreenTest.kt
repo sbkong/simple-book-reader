@@ -2,8 +2,11 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import android.graphics.Color as AndroidColor
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -56,10 +59,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Drawing by hand on the pages of an EPUB, with the tools a book with pages has. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EpubInkScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -73,6 +78,7 @@ class EpubInkScreenTest {
     private val session = FakeEpubSession()
     private val place = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f)
     private var desk: AnnotationDesk? = null
+    private var marksShown: EpubMarksViewModel? = null
 
     /** The pages lie [scrolled] pixels along, and every letter asked for stands at one spot of them. */
     private fun lying(scrolled: Float = 0f) {
@@ -86,7 +92,7 @@ class EpubInkScreenTest {
         lying()
         runBlocking { library.add(book) }
         val storage = EpubStorage(library, InMemoryEpubLocations(), InMemoryTypography(), InMemoryBookmarks())
-        val marks = EpubMarksViewModel(book.id, highlights)
+        val marks = EpubMarksViewModel(book.id, highlights).also { marksShown = it }
         val drawing = EpubDrawing(strokes, pens, { id, journal, set ->
             val scope = CoroutineScope(Dispatchers.Unconfined)
             AnnotationDesk(id, journal, NothingInTheFile, scope, set).also { desk = it }
@@ -135,6 +141,20 @@ class EpubInkScreenTest {
     }
 
     private fun kept() = strokes.kept.value
+
+    /** Whether a pixel has a colour, as ink has and the bare pages of the test have not. */
+    private fun coloured(pixel: Int): Boolean {
+        val parts = listOf(AndroidColor.red(pixel), AndroidColor.green(pixel), AndroidColor.blue(pixel))
+        return parts.max() - parts.min() > COLOURED
+    }
+
+    /** How much of the row through the words of the test is drawn over in a colour. */
+    private fun colouredOverTheWords(): Int {
+        compose.mainClock.advanceTimeBy(SETTLES_MILLIS)
+        compose.waitForIdle()
+        val drawnOn = area().captureToImage().asAndroidBitmap()
+        return (300 until 420).count { x -> coloured(drawnOn.getPixel(x, 395)) }
+    }
 
     @Test
     fun whereTheRowOfOpenBooksFloatsOverTheBookTheToolBoxComesUnderItInARowWithTheBooksButtons() {
@@ -317,7 +337,15 @@ class EpubInkScreenTest {
         take(Tool.TEXT_HIGHLIGHTER)
         session.ink.words = WordsOnScreen(place, "quick brown fox", listOf(ScreenBox(300f, 380f, 420f, 410f)))
 
-        drawAcross()
+        // While the line is drawn, the words it would mark are shown.
+        area().performTouchInput {
+            down(Offset(300f, 400f))
+            moveTo(Offset(340f, 390f))
+            moveTo(Offset(380f, 400f))
+        }
+        compose.waitUntil { colouredOverTheWords() > 0 }
+        area().performTouchInput { up() }
+        compose.waitForIdle()
 
         val (from, to) = session.ink.wordsAsked.last()
         assertEquals(300f, from.first, 1f)
@@ -326,6 +354,9 @@ class EpubInkScreenTest {
         assertEquals("quick brown fox", marked.text)
         assertEquals(place, marked.location)
         assertTrue("no line is kept of it", kept().isEmpty())
+        // What showed, while the line was drawn, the words it would mark has gone: the book's own mark is there now.
+        compose.waitUntil { marksShown?.state?.value?.highlights?.size == 1 }
+        assertEquals("nothing is drawn over the words any more", 0, colouredOverTheWords())
     }
 
     @Test
@@ -365,5 +396,6 @@ class EpubInkScreenTest {
         const val PAGE_WIDE = 640f
         const val TEXT_SIZE = 20f
         const val TINY = 0.0001f
+        const val COLOURED = 60
     }
 }

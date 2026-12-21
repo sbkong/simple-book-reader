@@ -46,6 +46,13 @@ interface InkActions {
 
     /** The reader tapped a spot to pin a note there. */
     fun askNote(page: PageIndex, at: PagePoint)
+
+    /**
+     * What marked text is kept as, where that is not among the lines on the desk, as in an EPUB,
+     * whose marks are the book's own. When it changes, the mark has been kept, and whatever showed
+     * what would be marked gives way to it.
+     */
+    val marksKept: Any? get() = null
 }
 
 /**
