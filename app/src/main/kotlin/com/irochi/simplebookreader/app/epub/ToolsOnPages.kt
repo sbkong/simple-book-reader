@@ -54,6 +54,15 @@ internal fun WithTools(tools: Tools, turns: BoxTurns, pages: @Composable BoxScop
 /** Whether a pen turns the pages being read as a finger does: so it is until the reader keeps it for writing. */
 internal fun penTurnsOf(desk: DeskState?): Boolean = desk?.pens?.penTurns ?: true
 
+/**
+ * What a pen and drawing are to the pages: whether a pen turns them as a finger does, and what
+ * drawing takes of their touches.
+ */
+internal class PenOnPages(val turns: Boolean, val inkTakes: (Landed) -> TakenTouch?)
+
+/** What drawing takes of the touches that land on the pages being read; nothing where drawing is not offered. */
+internal fun takenOf(drawn: EpubDrawn?): (Landed) -> TakenTouch? = drawn?.whileRead?.let { it::takes } ?: { null }
+
 /** The strokes on the screen of the book open in [session]: those drawn on it, or none where drawing is not offered. */
 @Composable
 internal fun inkedOf(drawn: EpubDrawn?, session: EpubSession): StrokesOnScreen =

@@ -3,8 +3,11 @@ package com.irochi.simplebookreader.app.annotate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -83,9 +86,64 @@ internal fun Modifier.penBegins(where: Any, beginning: Beginning, line: MutableS
     }
 }
 
+/**
+ * The line of a pen that is beginning to annotate: the one followed [here], on the page's own
+ * layer, or the one [elsewhere] follows, which this page keeps once the pen has lifted.
+ */
+@Composable
+internal fun BoxScope.Begun(here: List<Offset>, elsewhere: BegunElsewhere?, beginning: Beginning, where: Seen) {
+    BegunLine(elsewhere.orHere(here), beginning, where.place)
+    if (elsewhere != null) KeptOnceLifted(elsewhere, beginning, where.picture)
+}
+
 /** The line of a pen that is beginning to annotate, drawn the ordinary way while it is drawn. */
 @Composable
-internal fun BoxScope.BegunLine(line: List<Offset>, beginning: Beginning, place: PagePlacement) {
+private fun BoxScope.BegunLine(line: List<Offset>, beginning: Beginning, place: PagePlacement) {
     val live = beginning.live(line, LocalPaper.current)
     Canvas(Modifier.matchParentSize()) { drawLive(live, beginning::linesOf, place) }
+}
+
+/** The page keeps the line a pen began elsewhere, once the pen has lifted from it. */
+@Composable
+private fun KeptOnceLifted(elsewhere: BegunElsewhere, beginning: Beginning, picture: IntSize) {
+    LaunchedEffect(elsewhere.lifted, picture) { elsewhere.keptBy(beginning, picture) }
+}
+
+/** The line followed [here], or while there is none, the one followed elsewhere. */
+private fun BegunElsewhere?.orHere(here: List<Offset>): List<Offset> = here.ifEmpty { this?.line.orEmpty() }
+
+/** How a page is seen on screen: the part of it shown, and how large its picture is. */
+internal class Seen(val place: PagePlacement, val picture: IntSize)
+
+/**
+ * The line of a pen that began annotating by touching pages that take their touches as a view of
+ * their own, as an EPUB's do while they are read: whoever follows the pen there says here where
+ * it goes, and the page that comes to be drawn on shows the line and keeps it.
+ */
+@Stable
+class BegunElsewhere {
+    /** The line so far, in the pixels of the page's picture; empty while none is drawn. */
+    var line: List<Offset> by mutableStateOf(emptyList())
+        private set
+
+    /** The line the pen has lifted from, until a page has kept it. */
+    var lifted: DrawnLine? by mutableStateOf(null)
+        private set
+
+    fun cameTo(spot: Offset) {
+        line += spot
+    }
+
+    /** The pen is done: it [lifted] and its line is to be kept, or it was called off and the line goes. */
+    fun ended(lifted: Boolean) {
+        if (lifted && line.size > 1) this.lifted = DrawnLine(line) else line = emptyList()
+    }
+
+    /** The page whose picture is [picture] large keeps the line the pen lifted from, once it has a size. */
+    internal fun keptBy(beginning: Beginning, picture: IntSize) {
+        val drawn = lifted?.takeIf { picture.width > 0 && picture.height > 0 } ?: return
+        beginning.keep(drawn, picture)
+        lifted = null
+        line = emptyList()
+    }
 }

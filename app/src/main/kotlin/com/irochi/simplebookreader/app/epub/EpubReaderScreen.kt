@@ -254,7 +254,8 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             val turns = BoxTurns(onTurn) { open.session.openPages.forward }
             val tools = Tools(drawn, desk, shown.bars)
             WithTools(tools, turns) {
-                Pages(open.session, reading.typography, PagesShown(onMoved, turned, penTurnsOf(desk)) { width = it })
+                val pen = PenOnPages(penTurnsOf(desk), takenOf(drawn))
+                Pages(open.session, reading.typography, PagesShown(onMoved, turned, pen) { width = it })
                 InkOnPages(tools, asks, inked)
                 TurnCurtain(turn, width)
                 if (!arrived) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag(EpubTags.LOADING))
@@ -286,8 +287,7 @@ private class Turned(val turn: EpubTurn, val inked: StrokesOnScreen, val asked: 
 private class PagesShown(
     val onMoved: (EpubLocation) -> Unit,
     val turned: Turned,
-    /** Whether a pen turns the pages as a finger does. */
-    val penTurns: Boolean,
+    val pen: PenOnPages,
     val onWidth: (Int) -> Unit,
 )
 
@@ -333,7 +333,10 @@ private fun Pages(session: EpubSession, typography: EpubTypography, shown: Pages
                 shown.onWidth(it.width)
             }
             .testTag(EpubTags.PAGES),
-        update = { it.penTurns = shown.penTurns },
+        update = {
+            it.penTurns = shown.pen.turns
+            it.inkTakes = shown.pen.inkTakes
+        },
     )
     container?.let { view ->
         LaunchedEffect(session, view) {

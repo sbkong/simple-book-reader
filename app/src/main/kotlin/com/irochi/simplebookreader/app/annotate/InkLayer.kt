@@ -93,6 +93,8 @@ class PenHand(
      * hand resting beside a pen that is in use: the one judgement for every way a line is drawn.
      */
     val restsAsHand: (pen: Boolean) -> Boolean = { false },
+    /** The line of a pen that began annotating where the page's own layer did not follow it. */
+    val begun: BegunElsewhere? = null,
 )
 
 /**

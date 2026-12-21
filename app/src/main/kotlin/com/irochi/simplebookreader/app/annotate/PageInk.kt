@@ -74,7 +74,7 @@ fun PageInk(
     Box(first.penErases(Rubs.with(tool), onErase = finger::erase).then(taps).toolPointer(tool, pens)) {
         val lines = Dry(shownHere(page, ink.state, dry), part, hands.ordinaryLine(live), linesOf = finger::linesOf)
         DryInk(lines, marking)
-        BegunLine(begun.value, beginning, place)
+        Begun(begun.value, ink.pen.begun, beginning, Seen(place, picture))
         LineFromBeside(across, place)
         FingerArea(hands.fingerTool, page to part, finger) { live = it }
         hands.wet?.let { WetArea(it, tool, finger, place) }
