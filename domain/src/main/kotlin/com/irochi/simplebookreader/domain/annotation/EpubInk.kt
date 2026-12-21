@@ -1,9 +1,7 @@
 package com.irochi.simplebookreader.domain.annotation
 
-import com.irochi.simplebookreader.domain.library.BookId
 import com.irochi.simplebookreader.domain.reading.EpubLocation
 import java.util.Locale
-import kotlinx.coroutines.flow.Flow
 
 /**
  * A spot of a line drawn on an EPUB page: how far across and down it lies from the top left of the
@@ -85,13 +83,3 @@ data class DrawnOnScreen(
 
 /** The id and time a new line is given. */
 data class InkStamp(val id: String, val at: Long)
-
-/** Remembers the lines drawn by hand in each EPUB. */
-interface EpubInks {
-    /** The book's lines in the order they were drawn, and every later change. */
-    fun of(book: BookId): Flow<List<EpubInk>>
-
-    suspend fun add(book: BookId, ink: EpubInk)
-
-    suspend fun remove(book: BookId, ids: Set<String>)
-}

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import com.irochi.simplebookreader.domain.annotation.AnnotationJournal
 import com.irochi.simplebookreader.domain.annotation.EpubHighlights
-import com.irochi.simplebookreader.domain.annotation.EpubInks
 import com.irochi.simplebookreader.domain.annotation.TiedStrokes
 import com.irochi.simplebookreader.domain.annotation.NoteUnsealer
 import com.irochi.simplebookreader.domain.annotation.PenSettings
@@ -70,7 +69,6 @@ class LibraryStorage private constructor(
     /** Where a copy being exported is put together before it is handed over. */
     val exportsFolder: File = context.cacheDir.resolve("exports")
     val epubHighlights: EpubHighlights = RoomEpubHighlights(database.epubHighlights())
-    val epubInks: EpubInks = RoomEpubInks(database.epubHighlights())
     val tiedStrokes: TiedStrokes = RoomTiedStrokes(database.epubHighlights())
     val outside: OutsideFiles = AppOutsideFiles(context.contentResolver, Dispatchers.IO)
     val fingerprints: BookFingerprints = RoomBookFingerprints(database.bookFingerprints())
@@ -93,7 +91,9 @@ class LibraryStorage private constructor(
     companion object {
         fun onDevice(context: Context): LibraryStorage {
             val appContext = context.applicationContext
-            val database = Room.databaseBuilder(appContext, ReaderDatabase::class.java, "reader.db").build()
+            val database = Room.databaseBuilder(appContext, ReaderDatabase::class.java, "reader.db")
+                .addMigrations(LinesBecomeStrokes)
+                .build()
             return LibraryStorage(database, appContext, appContext.filesDir)
         }
 

@@ -5,7 +5,13 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.irochi.simplebookreader.domain.annotation.EpubInk
+import com.irochi.simplebookreader.domain.annotation.InkColor
+import com.irochi.simplebookreader.domain.annotation.InkSpot
+import com.irochi.simplebookreader.domain.annotation.asTiedStroke
+import com.irochi.simplebookreader.domain.reading.EpubLocation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -326,7 +332,51 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun linesDrawnInAnEpubBecomeStrokesWhenTheTableOfLinesGoes() {
+        helper.createDatabase(17).use { old ->
+            old.execSQL("INSERT INTO books (id, title, format, pageCount, addedAt) VALUES ('e1', 'Kept', 'EPUB', 1, 5)")
+            val into = "INSERT INTO epub_ink (id, bookId, spots, argb, width, seeThrough, locator, progress, createdAt) "
+            old.execSQL(into + "VALUES ('pen', 'e1', '2.00,-0.50 7.00,-0.50', -15448065, 0.3, 0, '{\"href\":\"c1\"}', 0.5, 9)")
+            old.execSQL(into + "VALUES ('marker', 'e1', '2.00,-0.50 7.00,-0.50', -15448065, 0.3, 1, '{}', 0.25, 12)")
+            old.execSQL(into + "VALUES ('unreadable', 'e1', 'no spots', -15448065, 0.3, 0, '{}', 0.5, 13)")
+            // A stroke kept whole already: it stays as it is, also where a line of before has its id.
+            old.execSQL(
+                "INSERT INTO epub_strokes (bookId, id, createdAt, locator, progress, frameLeft, frameTop, frameSide, stroke) " +
+                    "VALUES ('e1', 'marker', 30, '{}', 0.75, 1.0, 2.0, 3.0, 'kept already')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(18, listOf(LinesBecomeStrokes)).use { migrated ->
+            val spots = listOf(InkSpot(2f, -0.5f), InkSpot(7f, -0.5f))
+            val at = EpubLocation("{\"href\":\"c1\"}", 0.5f)
+            val pen = EpubInk("pen", at, spots, InkColor(-15448065), 0.3f, seeThrough = false, createdAt = 9).asTiedStroke()
+            val read = "SELECT id, createdAt, locator, progress, frameLeft, frameTop, frameSide, stroke, setSize " +
+                "FROM epub_strokes WHERE bookId = 'e1' ORDER BY createdAt"
+            migrated.prepare(read).use { rows ->
+                assertTrue(rows.step())
+                assertEquals("pen", rows.getText(0))
+                assertEquals(9, rows.getInt(1))
+                assertEquals(at.locator, rows.getText(2))
+                assertEquals(0.5, rows.getDouble(3), TINY)
+                assertEquals(pen.frame.left.toDouble(), rows.getDouble(4), TINY)
+                assertEquals(pen.frame.top.toDouble(), rows.getDouble(5), TINY)
+                assertEquals(pen.frame.side.toDouble(), rows.getDouble(6), TINY)
+                assertEquals(pen.strokeKept(), rows.getText(7))
+                assertTrue("how the text was set then is not known", rows.isNull(8))
+                assertTrue(rows.step())
+                assertEquals("the stroke kept already is left as it was", "kept already", rows.getText(7))
+                assertFalse("a line that cannot be read was never shown, and goes", rows.step())
+            }
+            migrated.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name = 'epub_ink'").use { rows ->
+                assertTrue(rows.step())
+                assertEquals("the table of lines is gone", 0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
+        const val TINY = 0.0001
     }
 }
