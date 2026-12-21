@@ -6,8 +6,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.test.core.app.ApplicationProvider
+import com.irochi.simplebookreader.app.epub.Landed
 import com.irochi.simplebookreader.app.epub.PagesFrame
 import com.irochi.simplebookreader.app.epub.SideDrag
+import com.irochi.simplebookreader.app.epub.TakenTouch
 import com.irochi.simplebookreader.domain.reading.PageAsk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,5 +111,86 @@ class PagesFrameTest {
 
         watch.down(100f, 100f, at = 1000)
         assertNull("the finger rested first", watch.moved(200f, 100f, at = 1500))
+    }
+
+    /** Takes what lands when [wanted] says so, and notes where the touch went and how it ended. */
+    private class Taking(val wanted: (Landed) -> Boolean) : TakenTouch {
+        val went = mutableListOf<Pair<Float, Float>>()
+        var lifted: Boolean? = null
+
+        fun takes(landed: Landed): TakenTouch? = takeIf { wanted(landed) }
+
+        override fun moved(x: Float, y: Float) {
+            went += x to y
+        }
+
+        override fun ended(lifted: Boolean) {
+            this.lifted = lifted
+        }
+    }
+
+    private fun pen(action: Int, x: Float, y: Float, button: Int = 0) {
+        val pointer = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_STYLUS
+        }
+        val at = MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            pressure = 1f
+            size = 1f
+        }
+        val source = android.view.InputDevice.SOURCE_STYLUS
+        val event = MotionEvent.obtain(
+            began, began + 10, action, 1, arrayOf(pointer), arrayOf(at), 0, button, 1f, 1f, 0, 0, source, 0,
+        )
+        assertTrue(frame.dispatchTouchEvent(event))
+        event.recycle()
+    }
+
+    @Test
+    fun aTouchTheInkTakesIsToldToItAndThePagesHearNothingOfIt() {
+        val taking = Taking { it.penTip }
+        frame.inkTakes = taking::takes
+
+        pen(MotionEvent.ACTION_DOWN, 400f, 300f)
+        pen(MotionEvent.ACTION_MOVE, 420f, 310f)
+        pen(MotionEvent.ACTION_MOVE, 300f, 320f)
+        pen(MotionEvent.ACTION_UP, 300f, 320f)
+
+        assertEquals(listOf(420f to 310f, 300f to 320f), taking.went)
+        assertEquals(true, taking.lifted)
+        assertTrue("the pages heard nothing: $reached", reached.isEmpty())
+        assertTrue("nor was a drag of the pages told", asked.isEmpty())
+    }
+
+    @Test
+    fun aTouchTheInkLeavesGoesToThePagesAsItAlwaysDid() {
+        val taking = Taking { it.penTip }
+        frame.inkTakes = taking::takes
+
+        touch(MotionEvent.ACTION_DOWN, 400f, 300f)
+        touch(MotionEvent.ACTION_UP, 400f, 300f)
+        pen(MotionEvent.ACTION_DOWN, 400f, 300f, button = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        pen(MotionEvent.ACTION_UP, 400f, 300f, button = MotionEvent.BUTTON_STYLUS_PRIMARY)
+
+        assertTrue(taking.went.isEmpty())
+        assertNull(taking.lifted)
+        val tap = listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)
+        assertEquals("a finger, and a pen with its button held, reach the pages", tap + tap, reached)
+    }
+
+    @Test
+    fun aTouchTakenThatIsCalledOffIsToldSoAndTheNextOneIsOfferedAnew() {
+        val taking = Taking { it.penTip }
+        frame.inkTakes = taking::takes
+
+        pen(MotionEvent.ACTION_DOWN, 400f, 300f)
+        pen(MotionEvent.ACTION_CANCEL, 400f, 300f)
+        assertEquals(false, taking.lifted)
+
+        touch(MotionEvent.ACTION_DOWN, 400f, 300f)
+        touch(MotionEvent.ACTION_UP, 400f, 300f)
+        assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), reached)
     }
 }

@@ -44,6 +44,17 @@ internal class SideDrag(private val slop: Float, private val patience: Long) {
     }
 }
 
+/** A touch that has just landed on the pages: where, and whether it is the tip of a pen with no button held. */
+internal class Landed(val x: Float, val y: Float, val penTip: Boolean)
+
+/** A touch taken from the pages for as long as it lasts. */
+internal interface TakenTouch {
+    fun moved(x: Float, y: Float)
+
+    /** The touch is over: it [lifted], or it was called off. */
+    fun ended(lifted: Boolean)
+}
+
 /**
  * Holds the engine's pages and takes a sideways drag away from them. Left with it, the engine
  * scrolls its pages with the finger and turns them itself when the finger lifts; here the drag is
@@ -55,16 +66,47 @@ internal class PagesFrame(context: Context) : FrameLayout(context) {
     /** Without this a pen turns nothing: its drag pulls no page, and its tap never reaches the pages. */
     var penTurns = true
     private var penKeptOff = false
+
+    /**
+     * What is drawn on the pages may take a touch that lands on them while they are read, as a
+     * pen that begins annotating: the pages hear nothing of a touch taken. Null leaves it to them.
+     */
+    var inkTakes: (Landed) -> TakenTouch? = { null }
+    private var byInk: TakenTouch? = null
     private val drag = SideDrag(
         slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
         patience = ViewConfiguration.getLongPressTimeout().toLong(),
     )
 
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean = watch(event)
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) offered(event) || watch(event) else watch(event)
 
     // A drag of the pages is not something an accessibility service would perform as a click.
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean = watch(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean = byInk?.let { followed(it, event) } ?: watch(event)
+
+    /** Offers the touch that lands to what is drawn on the pages; true when it is taken. */
+    private fun offered(event: MotionEvent): Boolean {
+        val tip = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
+            event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY == 0
+        byInk = inkTakes(Landed(event.x, event.y, tip))
+        return byInk != null
+    }
+
+    /** Tells whoever took the touch where it goes, every spot of it, until it is over. */
+    private fun followed(taken: TakenTouch, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                repeat(event.historySize) { taken.moved(event.getHistoricalX(it), event.getHistoricalY(it)) }
+                taken.moved(event.x, event.y)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                byInk = null
+                taken.ended(lifted = event.actionMasked == MotionEvent.ACTION_UP)
+            }
+        }
+        return true
+    }
 
     /** Follows the touch; true from the moment it is a drag of the pages until the finger lifts. */
     private fun watch(event: MotionEvent): Boolean = when (event.actionMasked) {

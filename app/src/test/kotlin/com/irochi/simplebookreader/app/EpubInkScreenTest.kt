@@ -1,10 +1,14 @@
 package com.irochi.simplebookreader.app
 
 import android.content.Context
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -41,6 +45,7 @@ import com.irochi.simplebookreader.domain.annotation.PagePoint
 import com.irochi.simplebookreader.domain.annotation.Pens
 import com.irochi.simplebookreader.domain.annotation.ScreenBox
 import com.irochi.simplebookreader.domain.annotation.WordsOnScreen
+import com.irochi.simplebookreader.domain.annotation.covers
 import com.irochi.simplebookreader.domain.library.Book
 import com.irochi.simplebookreader.domain.library.BookFormat
 import com.irochi.simplebookreader.domain.library.BookId
@@ -53,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +85,8 @@ class EpubInkScreenTest {
     private val place = EpubLocation("{\"href\":\"c1.xhtml\"}", 0.1f)
     private var desk: AnnotationDesk? = null
     private var marksShown: EpubMarksViewModel? = null
+    private lateinit var screen: View
+    private var clock = 0L
 
     /** The pages lie [scrolled] pixels along, and every letter asked for stands at one spot of them. */
     private fun lying(scrolled: Float = 0f) {
@@ -100,6 +108,7 @@ class EpubInkScreenTest {
         val tools = EpubTools({ _, _ -> session }, marks, drawing) { }
         val reader = EpubReaderViewModel(book.id, storage)
         compose.setContent {
+            screen = LocalView.current
             CompositionLocalProvider(LocalFloatTop provides floatTop.dp) {
                 EpubReaderScreen(reader, tools, onClose = {})
             }
@@ -141,6 +150,45 @@ class EpubInkScreenTest {
     }
 
     private fun kept() = strokes.kept.value
+
+    /** One touch on the pages, at spots given from their top left: it lands, goes along [spots] and lifts. */
+    private fun touch(toolType: Int, spots: List<Offset>) {
+        val pages = compose.onNodeWithTag(EpubTags.PAGES).fetchSemanticsNode().boundsInRoot.topLeft
+        val began = clock
+        compose.runOnUiThread {
+            spots.forEachIndexed { step, spot ->
+                clock += 10
+                val action = if (step == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE
+                screen.dispatchTouchEvent(event(began, action, pages + spot, toolType))
+            }
+            clock += 10
+            screen.dispatchTouchEvent(event(began, MotionEvent.ACTION_UP, pages + spots.last(), toolType))
+        }
+        settle()
+    }
+
+    private fun event(began: Long, action: Int, at: Offset, toolType: Int): MotionEvent {
+        val pointer = MotionEvent.PointerProperties().apply {
+            id = 0
+            this.toolType = toolType
+        }
+        val place = MotionEvent.PointerCoords().apply {
+            x = at.x
+            y = at.y
+            pressure = 0.5f
+            size = 0.1f
+        }
+        val finger = toolType == MotionEvent.TOOL_TYPE_FINGER
+        val source = if (finger) InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_STYLUS
+        val pointers = arrayOf(pointer)
+        return MotionEvent.obtain(began, clock, action, 1, pointers, arrayOf(place), 0, 0, 1f, 1f, 0, 0, source, 0)
+    }
+
+    private fun penAcross() =
+        touch(MotionEvent.TOOL_TYPE_STYLUS, listOf(Offset(300f, 400f), Offset(340f, 390f), Offset(380f, 400f)))
+
+    private fun toolBoxOut() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(AnnotateTags.TOOL_BOX))
+        .fetchSemanticsNodes().isNotEmpty()
 
     /** Whether a pixel has a colour, as ink has and the bare pages of the test have not. */
     private fun coloured(pixel: Int): Boolean {
@@ -397,5 +445,53 @@ class EpubInkScreenTest {
         const val TEXT_SIZE = 20f
         const val TINY = 0.0001f
         const val COLOURED = 60
+    }
+
+    @Test
+    fun aPenThatTouchesThePagesBeingReadBeginsAnnotatingAndTheLineItDrawsIsKept() {
+        show()
+
+        penAcross()
+
+        assertTrue("the tools are out", toolBoxOut())
+        assertEquals(Tool.PEN, desk?.state?.value?.tool)
+        val line = kept().single().stroke.points
+        assertTrue("the line begins where the pen landed and ends where it lifted: $line", line.size >= 3)
+        assertTrue(line.first().x < line.last().x)
+    }
+
+    @Test
+    fun aPenBeginsNothingWhereTheReaderDoesNotHaveItBeginAndAFingerNeverDoes() {
+        pens.kept.value = Pens(penStarts = false)
+        show()
+        penAcross()
+        assertFalse(toolBoxOut())
+        assertTrue(kept().isEmpty())
+
+        pens.kept.value = Pens()
+        compose.waitForIdle()
+        touch(MotionEvent.TOOL_TYPE_FINGER, listOf(Offset(300f, 400f), Offset(304f, 400f)))
+        assertFalse("a finger begins nothing", toolBoxOut())
+        assertTrue(kept().isEmpty())
+    }
+
+    @Test
+    fun aTapOnATapeWhileReadingTurnsTheTapeOverAndBeginsNothing() {
+        show()
+        begin()
+        take(Tool.TAPE)
+        drawAcross()
+        settle()
+        assertTrue("the tape covers what is under it", kept().single().stroke.covers)
+        begin()
+        assertFalse(toolBoxOut())
+
+        touch(MotionEvent.TOOL_TYPE_FINGER, listOf(Offset(340f, 395f)))
+        assertFalse("a finger's tap shows what is under it", kept().single().stroke.covers)
+        assertFalse(toolBoxOut())
+
+        touch(MotionEvent.TOOL_TYPE_STYLUS, listOf(Offset(340f, 395f)))
+        assertTrue("a pen's tap on it covers it again, and begins nothing", kept().single().stroke.covers)
+        assertFalse(toolBoxOut())
     }
 }

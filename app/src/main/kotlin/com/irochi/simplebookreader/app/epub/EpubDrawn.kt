@@ -65,7 +65,10 @@ internal class EpubDrawn(
     val desk: AnnotationDesk,
     val annotating: Annotating,
     val tools: EpubDrawing,
-)
+) {
+    /** What drawing takes of the touches on the pages while they are read. */
+    val whileRead = TakenWhileRead(this)
+}
 
 /**
  * The pens as they draw on an EPUB's screen. A desk takes the screen for the middle of a page
@@ -169,7 +172,7 @@ internal fun BoxScope.DrawnOnPages(drawn: EpubDrawn, state: DeskState, asks: Dra
     val actions = remember(drawn, screen, asks) {
         ScreenInk(drawn.desk, Words(drawn.inked, scope, asks.onMarked), asks.marks)
     }
-    val pen = PenHand(state.pens.penOnly, restsAsHand = drawn.tools.restingHand)
+    val pen = PenHand(state.pens.penOnly, restsAsHand = drawn.tools.restingHand, begun = drawn.whileRead.begun)
     val ink = InkLayer(state, actions, drawn.tools.wetInk, drawn.desk.selecting, drawn.desk.touchUps, pen)
     CompositionLocalProvider(LocalInkLaid provides InkLaid.OVER_A_PAGE_IN_ITS_LOOK) {
         Box(Modifier.matchParentSize().fingerReads(asks.onTurn)) {
