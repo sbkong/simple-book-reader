@@ -17,6 +17,12 @@ data class InkScreen(val width: Float, val height: Float) {
     /** The part of the page the screen shows: its middle. */
     val shown: ContentBounds get() = ContentBounds(ONE_SCREEN, ONE_SCREEN, 2 * ONE_SCREEN, 2 * ONE_SCREEN)
 
+    /** Whether a line through [points] of the page is on the screen, some of it at least, not only beside it. */
+    fun shows(points: List<PagePoint>): Boolean {
+        val part = shown
+        return points.any { it.x in part.left..part.right && it.y in part.top..part.bottom }
+    }
+
     /** The point of the page at a pixel of the screen or beside it; null for one more than a screen away. */
     fun onPage(x: Float, y: Float): PagePoint? {
         val across = (x + width) / (SCREENS * width)

@@ -465,6 +465,18 @@ class EpubInkScreenTest {
     }
 
     @Test
+    fun aPenThatTouchesThePagesBeingReadAndLiftsWhereItLandedBeginsNothing() {
+        show()
+
+        // A pen held still is told of all the same, as it presses harder or less hard.
+        val there = Offset(300f, 400f)
+        touch(MotionEvent.TOOL_TYPE_STYLUS, listOf(there, there, Offset(301f, 400f), there))
+
+        assertFalse("the tools stay away", toolBoxOut())
+        assertTrue("and no dot is kept", kept().isEmpty())
+    }
+
+    @Test
     fun aPenBeginsNothingWhereTheReaderDoesNotHaveItBeginAndAFingerNeverDoes() {
         pens.kept.value = Pens(penStarts = false)
         show()
@@ -513,7 +525,7 @@ class EpubInkScreenTest {
     }
 
     @Test
-    fun whatWasDrawnIsListedAmongWhatIsMarkedAndChoosingItGoesThereAndHasItBlink() {
+    fun whatWasDrawnIsListedAmongWhatIsMarkedAndChoosingItOnScreenHasItBlinkWhereItIs() {
         show()
         begin()
         drawAcross()
@@ -523,15 +535,37 @@ class EpubInkScreenTest {
         assertTrue("the line is on the pages", inkSeen() > 0)
 
         openTheListOfWhatIsMarked()
-        compose.onNodeWithTag(EpubTags.drawnListed(drawn.id)).assertIsDisplayed().performClick()
-        compose.waitForIdle()
-
-        assertEquals(listOf(drawn.location), session.returnedTo)
         compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag(EpubTags.drawnListed(drawn.id)).assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        assertTrue("the pages are sent nowhere: they show it already", session.returnedTo.isEmpty())
+        assertTrue("and what is drawn on them stays until it blinks", inkSeen() > 0)
         compose.mainClock.advanceTimeBy(BLINKS_AFTER_MILLIS)
         assertEquals("it is out for as long as a blink lasts", 0, inkSeen())
         compose.mainClock.advanceTimeBy(BLINK_OVER_MILLIS)
         assertTrue("and is back as it was", inkSeen() > 0)
+    }
+
+    @Test
+    fun choosingWhatWasDrawnOnPagesNotOnScreenGoesToThem() {
+        show()
+        begin()
+        drawAcross()
+        begin()
+        settle()
+        val drawn = kept().single()
+        // The pages turn: the letter of the line is a screen away.
+        lying(scrolled = 1280f)
+        assertTrue(session.moves.tryEmit(place.copy(progress = 0.2f)))
+        settle()
+
+        openTheListOfWhatIsMarked()
+        compose.onNodeWithTag(EpubTags.drawnListed(drawn.id)).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(drawn.location), session.returnedTo)
     }
 
     @Test

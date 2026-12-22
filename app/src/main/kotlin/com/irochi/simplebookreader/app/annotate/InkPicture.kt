@@ -55,6 +55,13 @@ internal val LocalInkWork = compositionLocalOf { InkWork() }
  */
 internal class InkWanted(val annotations: List<PageAnnotation>, val place: PagePlacement, val room: IntSize) {
     val nothing: Boolean get() = annotations.isEmpty() || room.width == 0 || room.height == 0
+
+    /**
+     * The annotations in the order they lie on the page, drawn one by one: what is see-through
+     * first and what covers over it, as the pictures have them. A tape hides a highlighter's line
+     * drawn after it as well.
+     */
+    val asTheyLie: List<PageAnnotation> by lazy { annotations.sortedBy { !it.seeThrough } }
 }
 
 /** The pictures of what is [wanted], once they have been painted; until then, none. */
@@ -110,7 +117,7 @@ internal fun DrawScope.drawKept(picture: InkPicture?, wanted: InkWanted) {
         picture.marking?.let { drawImage(it, blendMode = wanted.place.marks) }
         picture.solid?.let { drawImage(it) }
     } else {
-        wanted.annotations.forEach { draw(it, wanted.place) }
+        wanted.asTheyLie.forEach { draw(it, wanted.place) }
     }
 }
 

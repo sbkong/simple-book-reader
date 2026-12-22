@@ -115,6 +115,12 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
         shown = if (now == null) emptyList() else strokesShownOn(page, strokes, now)
     }
 
+    /** Whether some of the stroke kept as [id] lies on the screen just now, not only on the page beside it. */
+    fun sees(id: String): Boolean {
+        val there = shown.firstOrNull { it.kept.id == id }?.shown?.stroke?.points.orEmpty()
+        return screen?.shows(there) == true
+    }
+
     /** The letter nearest a spot of the screen, as the pages have it. */
     suspend fun letterAt(x: Float, y: Float) = pages.letterAt(x, y)
 

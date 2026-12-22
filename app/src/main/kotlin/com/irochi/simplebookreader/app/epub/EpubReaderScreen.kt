@@ -197,10 +197,7 @@ private fun Panel(open: OpenBook, actions: PanelActions, drawn: EpubDrawn?) {
                         close()
                     },
                     onRemove = actions.onRemoveHighlight,
-                    drawn = drawnListed(drawn, open.reading.book.id) { place ->
-                        session.returnTo(place)
-                        close()
-                    },
+                    drawn = drawnListed(drawn, open.reading.book.id, WhenChosen(session::returnTo, close)),
                 )
             },
             PanelTab(R.string.book_search, LineIcons.Search) {

@@ -44,8 +44,11 @@ internal class SideDrag(private val slop: Float, private val patience: Long) {
     }
 }
 
-/** A touch that has just landed on the pages: where, and whether it is the tip of a pen with no button held. */
-internal class Landed(val x: Float, val y: Float, val penTip: Boolean)
+/**
+ * A touch that has just landed on the pages: where, and whether it is the tip of a pen with no
+ * button held. It has left the spot it landed on once it is more than [slop] pixels from it.
+ */
+internal class Landed(val x: Float, val y: Float, val penTip: Boolean, val slop: Float = 0f)
 
 /** A touch taken from the pages for as long as it lasts. */
 internal interface TakenTouch {
@@ -73,8 +76,9 @@ internal class PagesFrame(context: Context) : FrameLayout(context) {
      */
     var inkTakes: (Landed) -> TakenTouch? = { null }
     private var byInk: TakenTouch? = null
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val drag = SideDrag(
-        slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
+        slop = slop,
         patience = ViewConfiguration.getLongPressTimeout().toLong(),
     )
 
@@ -89,7 +93,7 @@ internal class PagesFrame(context: Context) : FrameLayout(context) {
     private fun offered(event: MotionEvent): Boolean {
         val tip = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
             event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY == 0
-        byInk = inkTakes(Landed(event.x, event.y, tip))
+        byInk = inkTakes(Landed(event.x, event.y, tip, slop))
         return byInk != null
     }
 

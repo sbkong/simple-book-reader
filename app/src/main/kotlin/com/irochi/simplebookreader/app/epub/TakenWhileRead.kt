@@ -22,7 +22,7 @@ internal class TakenWhileRead(private val drawn: EpubDrawn) {
         return when {
             drawn.annotating.on || screen == null || at == null -> null
             onTape(at, screen) -> TapeTouched(at, screen)
-            landed.penTip && drawn.desk.state.value.pens.penStarts -> PenBeginning(Offset(landed.x, landed.y))
+            landed.penTip && drawn.desk.state.value.pens.penStarts -> PenBeginning(landed)
             else -> null
         }
     }
@@ -41,14 +41,24 @@ internal class TakenWhileRead(private val drawn: EpubDrawn) {
         }
     }
 
-    /** A pen that landed at [from]: once it moves, annotating begins and its line is drawn. */
-    private inner class PenBeginning(private val from: Offset) : TakenTouch {
+    /**
+     * A pen that [landed]: once it leaves the spot it landed on, annotating begins and its line is
+     * drawn from that spot. A pen held still is told of as moving too, as it presses harder or
+     * less hard: one that only touches and lifts begins nothing.
+     */
+    private inner class PenBeginning(private val landed: Landed) : TakenTouch {
+        private val from = Offset(landed.x, landed.y)
+
         override fun moved(x: Float, y: Float) {
-            if (begun.line.isEmpty()) {
-                drawn.annotating.start()
-                begun.cameTo(from)
+            val now = Offset(x, y)
+            val drawing = begun.line.isNotEmpty()
+            if (drawing || (now - from).getDistance() > landed.slop) {
+                if (!drawing) {
+                    drawn.annotating.start()
+                    begun.cameTo(from)
+                }
+                begun.cameTo(now)
             }
-            begun.cameTo(Offset(x, y))
         }
 
         override fun ended(lifted: Boolean) = begun.ended(lifted)
