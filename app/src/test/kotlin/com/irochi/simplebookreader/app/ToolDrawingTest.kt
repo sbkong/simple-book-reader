@@ -169,7 +169,7 @@ class ToolDrawingTest {
         assertEquals(Glyph.HIGHLIGHTER, glyphOf(Tool.HIGHLIGHTER, Pens()))
         assertEquals(Glyph.MARKER, glyphOf(Tool.HIGHLIGHTER, Pens(markerType = PenKind.MARKER)))
         assertEquals(Glyph.ERASER, glyphOf(Tool.ERASER, Pens()))
-        assertEquals("the eraser has one picture", Glyph.ERASER, glyphOf(Tool.ERASER, Pens(eraserCuts = true)))
+        assertEquals("the eraser that cuts", Glyph.ERASER_AREA, glyphOf(Tool.ERASER, Pens(eraserCuts = true)))
         assertEquals("a free loop", Glyph.SELECT, glyphOf(Tool.SELECT, Pens()))
         assertEquals("a frame", Glyph.SELECT_BOX, glyphOf(Tool.SELECT, Pens(more = MoreTools(boxSelect = true))))
         assertEquals(Glyph.NOTE, glyphOf(Tool.NOTE, Pens()))

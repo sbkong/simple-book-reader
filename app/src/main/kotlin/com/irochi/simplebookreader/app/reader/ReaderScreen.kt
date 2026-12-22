@@ -286,7 +286,7 @@ private fun Panel(
                 val entries by produceState(emptyList<TocEntry<PageIndex>>(), pages) { value = pages.outline() }
                 ContentsList(entries, entryBeingRead(entries, reading.visible.last())) { goTo(it) }
             },
-            PanelTab(R.string.book_bookmarks, LineIcons.Star) {
+            PanelTab(R.string.book_bookmarks, LineIcons.Bookmark) {
                 BookmarkList(
                     bookmarks = reading.bookmarks,
                     onPick = { bookmark -> (bookmark.place as? BookmarkPlace.Page)?.let { goTo(it.page) } },

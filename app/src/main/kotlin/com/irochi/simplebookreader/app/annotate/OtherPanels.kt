@@ -40,8 +40,8 @@ internal fun SelectTop(setting: Setting) {
     PanelTitle(R.string.select_title, setting.onClose)
     Ways(
         listOf(
-            Way(R.string.select_free, AnnotateTags.SELECT_FREE, !boxed, Glyph.LOOP) { setting.selectBoxed(false) },
-            Way(R.string.select_box, AnnotateTags.SELECT_BOX, boxed, Glyph.BOX) { setting.selectBoxed(true) },
+            Way(R.string.select_free, AnnotateTags.SELECT_FREE, !boxed, Glyph.SELECT) { setting.selectBoxed(false) },
+            Way(R.string.select_box, AnnotateTags.SELECT_BOX, boxed, Glyph.SELECT_BOX) { setting.selectBoxed(true) },
         ),
     )
 }

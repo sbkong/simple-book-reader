@@ -178,7 +178,7 @@ private fun Panel(open: OpenBook, actions: PanelActions, drawn: EpubDrawn?) {
                     close()
                 }
             },
-            PanelTab(R.string.book_bookmarks, LineIcons.Star) {
+            PanelTab(R.string.book_bookmarks, LineIcons.Bookmark) {
                 BookmarkList(
                     bookmarks = open.reading.bookmarks,
                     onPick = { bookmark ->

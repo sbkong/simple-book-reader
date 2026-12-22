@@ -142,7 +142,7 @@ private fun BookmarkButton(marked: Boolean, onToggle: () -> Unit) {
     IconButton(onClick = onToggle, modifier = Modifier.testTag(BookTags.BOOKMARK)) {
         // Filled and coloured when the place is bookmarked, an outline when it is not.
         Icon(
-            imageVector = if (marked) LineIcons.StarMarked else LineIcons.Star,
+            imageVector = if (marked) LineIcons.BookmarkMarked else LineIcons.Bookmark,
             contentDescription = description,
             tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )

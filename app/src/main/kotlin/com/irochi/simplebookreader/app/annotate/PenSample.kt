@@ -15,12 +15,13 @@ import kotlin.math.hypot
  * The short line shown at the tip of the pen in use, as that pen would draw it. [path] is where it
  * runs, as an SVG path in the pen's own space, starting at the tip. [widthAt] gives its thickness
  * at each step from how far along the line the step is, from 0 to 1, and how nearly it runs down
- * to the right, from 0, up to the right, to 1.
+ * to the right, from 0, up to the right, to 1. The line is [moved] to where the pen's tip is.
  */
 internal class PenSample(
     private val path: String,
     val alpha: Float = 1f,
     val cap: StrokeCap = StrokeCap.Round,
+    val moved: Offset = TIP,
     val widthAt: (Float, Float) -> Float,
 ) {
     val measured: PathMeasure by lazy {
@@ -37,8 +38,8 @@ internal fun DrawScope.drawSample(sample: PenSample, color: Color, shown: Float)
     val ink = color.copy(alpha = sample.alpha)
     scale(size.width / PEN_ACROSS, pivot = Offset.Zero) {
         repeat((STEPS * shown).toInt()) { step ->
-            val from = line.getPosition(line.length * step / STEPS)
-            val to = line.getPosition(line.length * (step + 1) / STEPS)
+            val from = line.getPosition(line.length * step / STEPS) + sample.moved
+            val to = line.getPosition(line.length * (step + 1) / STEPS) + sample.moved
             drawLine(ink, from, to, sample.widthAt(step.toFloat() / STEPS, slantOf(from, to)), sample.cap)
         }
     }
@@ -67,11 +68,17 @@ private const val WAVE = "M42 -6 C56 -24 80 -34 89 -24 C95 -16 80 -12 85 -4 C89 
 /** A line that rises from the tip and turns a small loop. */
 private const val CURL = "M44 -6 C54 -20 80 -32 86 -20 C90 -10 72 -6 75 -16 C78 -26 98 -22 108 -24"
 
+/** The pens' tips lie this far below the top of their pictures, and the brush's to the right of the middle. */
+private const val TIP_DOWN = 4f
+private const val BRUSH_ASIDE = 4.5f
+private val TIP = Offset(0f, TIP_DOWN)
+private val BRUSH_TIP = Offset(BRUSH_ASIDE, TIP_DOWN)
+
 private val FINE_NIB = PenSample("M50 2 H101") { _, _ -> FINE }
 private val BROAD_NIB = PenSample(WAVE) { _, slant -> FINE + (BROAD - FINE) * slant }
 private val BALL = PenSample(CURL) { _, _ -> EVEN }
 private val LEAD = PenSample(CURL, alpha = SOFT) { _, _ -> EVEN }
-private val BRISTLE = PenSample(WAVE) { along, _ -> BROAD - (BROAD - FINE) * along }
+private val BRISTLE = PenSample(WAVE, moved = BRUSH_TIP) { along, _ -> BROAD - (BROAD - FINE) * along }
 private val CHISEL = PenSample(WAVE, alpha = MARKING, cap = StrokeCap.Butt) { _, _ -> BROAD }
 private val FELT = PenSample(WAVE, alpha = MARKING) { _, _ -> BROAD }
 

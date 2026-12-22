@@ -2,7 +2,6 @@ package com.irochi.simplebookreader.app
 
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,7 +32,6 @@ import com.irochi.simplebookreader.app.annotate.accentOf
 import com.irochi.simplebookreader.app.annotate.art
 import com.irochi.simplebookreader.app.annotate.colorAt
 import com.irochi.simplebookreader.app.annotate.glyph
-import com.irochi.simplebookreader.app.annotate.glyphStrokes
 import com.irochi.simplebookreader.app.annotate.penHas
 import com.irochi.simplebookreader.app.annotate.placeBeside
 import com.irochi.simplebookreader.app.annotate.placesFor
@@ -731,21 +729,11 @@ class ToolBoxTest {
     }
 
     @Test
-    fun everyPictureOnTheBoxIsWrittenInStrokesThatCanBeDrawn() {
-        val needed = mapOf('L' to 5, 'A' to 5, 'R' to 4, 'F' to 4, 'C' to 3, 'O' to 4, 'B' to 8)
-        val shapes = setOf('P', 'G', 'S')
-
+    fun everyPictureOnTheBoxIsAFileThatCanBeReadAndIsDrawnOn24Squares() {
         Glyph.entries.forEach { glyph ->
-            glyphStrokes(glyph).forEach { stroke ->
-                val wanted = needed[stroke.kind]
-                val shaped = stroke.kind in shapes && stroke.numbers.size >= 4
-                // A stroke written as a path must be a path that can be read, with something in it.
-                val written = stroke.path?.let { PathParser().parsePathString(it).toNodes().size > 1 } ?: false
-                val complete = wanted?.let { it == stroke.numbers.size } ?: (shaped || written)
-                assertTrue("$glyph ${stroke.kind}", complete)
-                assertEquals("$glyph: a path or numbers, not both", stroke.path == null, stroke.kind !in "VWDU")
-                assertTrue("$glyph stays inside its room", stroke.numbers.all { it in 0f..2f })
-            }
+            assertTrue("$glyph has something to draw", glyph.art.parts.isNotEmpty())
+            assertEquals("$glyph", 24f, glyph.art.wide)
+            assertEquals("$glyph", 24f, glyph.art.tall)
         }
         assertEquals(Glyph.PEN, Tool.PEN.glyph)
         assertEquals(Tool.entries.size - 1, Tool.entries.map { it.glyph }.distinct().size)
@@ -753,14 +741,12 @@ class ToolBoxTest {
     }
 
     @Test
-    fun redoIsUndosArrowTurnedTheOtherWay() {
-        val undo = glyphStrokes(Glyph.UNDO)
-        val redo = glyphStrokes(Glyph.REDO)
-
-        assertEquals("the same strokes", undo.map { it.path }, redo.map { it.path })
-        assertTrue("seen from behind", Glyph.REDO.mirrored && !Glyph.UNDO.mirrored)
-        assertTrue(glyphStrokes(Glyph.BOX).first().closed)
-        assertFalse(glyphStrokes(Glyph.CHECK).first().closed)
+    fun redoHasAnArrowOfItsOwnAndAPictureThatTakesAwayIsThePlainOneWithAMinus() {
+        assertTrue(Glyph.UNDO.file != Glyph.REDO.file)
+        assertEquals(Glyph.SELECT.file, Glyph.SELECT_MINUS.file)
+        assertEquals(Glyph.SELECT_BOX.file, Glyph.SELECT_BOX_MINUS.file)
+        assertTrue(Glyph.SELECT_MINUS.takesAway && Glyph.SELECT_BOX_MINUS.takesAway)
+        assertFalse(Glyph.SELECT.takesAway || Glyph.SELECT_BOX.takesAway)
     }
 
     @Test

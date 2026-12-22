@@ -49,7 +49,8 @@ class ListTabsAsIconsTest {
         R.string.book_pages_tab,
         R.string.book_annotations,
     )
-    private val pictures = listOf(LineIcons.Contents, LineIcons.Star, LineIcons.Search, LineIcons.Pages, LineIcons.Edit)
+    private val pictures =
+        listOf(LineIcons.Contents, LineIcons.Bookmark, LineIcons.Search, LineIcons.Pages, LineIcons.Edit)
 
     /** A list as narrow as a list can be, with the five tabs of a paged book; each shows its own name. */
     private fun show(asIcons: Boolean) {
