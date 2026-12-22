@@ -151,6 +151,47 @@ class KeptStrokesOverAnEpubTest {
     }
 
     @Test
+    fun pagesAskedRightAfterATurnMayAnswerAsTheyLayBeforeAndThenNothingIsPutUntilTheyHaveTurned() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"))
+        inked.settle()
+        val before = inked.firstLine()
+
+        // Told to turn, the pages go in their own time: asked at once, they still say where the letters stood.
+        inked.unsettle()
+        inked.settle(sure = true)
+        assertTrue("the line is not put back where it was", inked.shown.isEmpty())
+        assertEquals("and it is told that the strokes wait for the pages", 1, inked.early)
+
+        // They have turned, and say so: whoever keeps the strokes in step asks again.
+        standingAt(100f - SCREEN.width, 200f, scrolled = SCREEN.width.toFloat())
+        inked.settle()
+        val now = inked.firstLine().first().first
+        assertEquals("the line went a screen left with its letter", before.first().first - SCREEN.width, now, 0.5f)
+        assertEquals(1, inked.early)
+    }
+
+    @Test
+    fun strokesLeftOffForPagesThatHadNotTurnedComeBackShouldThePagesNeverSayWhereTheyAre() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"))
+        inked.settle()
+        val asked = pages.asksForLetters
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("nothing was left off: nothing is asked", asked, pages.asksForLetters)
+
+        inked.unsettle()
+        inked.settle(sure = true)
+        assertTrue(inked.shown.isEmpty())
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("the line is back where its letter stands", 140f, inked.firstLine().first().first, 0.5f)
+
+        val then = pages.asksForLetters
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("already on screen, they are not asked again", then, pages.asksForLetters)
+    }
+
+    @Test
     fun aStrokeWhoseLetterHasNoPlaceOrThatLiesOffThePageIsNotShownAndPagesThatCannotTellShowNothing() = runTest {
         val inked = onScreen(line("here"), line("elsewhere"))
         pages.standing = { places ->

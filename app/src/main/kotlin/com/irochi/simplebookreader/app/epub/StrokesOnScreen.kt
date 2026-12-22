@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,8 +78,16 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
     val now: OnScreen get() = OnScreen(screen, lying, shown)
     private val asking = Mutex()
 
+    /** How the pages lay when they were turned, until the strokes are on screen again. */
+    private var left: PageLying? = null
+
+    /** Counts the times pages just turned answered as they lay before, and the strokes were left off for it. */
+    var early: Int by mutableIntStateOf(0)
+        private set
+
     /** The pages have just been turned: where the strokes were is no longer where they belong. */
     fun unsettle() {
+        left = lying ?: left
         lying = null
         shown = emptyList()
     }
@@ -86,14 +95,35 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
     /**
      * Asks the pages where the letters stand and puts the strokes there. When the page turns out
      * to lie otherwise than it did, what was shown goes at once. Unless the caller is [sure] the
-     * pages have come to rest, they are asked until they give the same answer twice.
+     * pages have come to rest, they are asked until they give the same answer twice. A caller who
+     * is sure has just turned them: they go in their own time, and an answer given at once may be
+     * of the pages left. Then nothing is put on screen, and [early] tells that the strokes wait
+     * for the pages to say where they are.
      */
     suspend fun settle(sure: Boolean = false) = asking.withLock {
         if (size.width == 0 || size.height == 0) return@withLock
         val strokes = kept
         val first = pages.lettersNow(strokes.map { it.location })
         if (first?.lying != lying) shown = emptyList()
-        put(strokes, if (sure) first else agreed(strokes, first))
+        when {
+            !sure -> put(strokes, agreed(strokes, first))
+            asTheyWere(first) -> early++
+            else -> put(strokes, first)
+        }
+    }
+
+    /** Whether the pages, in an answer they gave, lie as they did when they were turned: they have not turned yet. */
+    private fun asTheyWere(answer: LettersNow?): Boolean = answer != null && answer.lying == left
+
+    /**
+     * Turned pages that answered as they lay before say where they are once they have turned, and
+     * the strokes are put on screen then. Should they not have said so [after] so many
+     * milliseconds, the strokes come back all the same.
+     */
+    suspend fun backShouldThePagesNotSay(after: Long) {
+        if (early == 0) return
+        delay(after)
+        if (lying == null) settle()
     }
 
     /** The answer the pages give twice running, or the last one when they never do. */
@@ -111,6 +141,7 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
     private fun put(strokes: List<TiedStroke>, now: LettersNow?) {
         val page = InkScreen(size.width.toFloat(), size.height.toFloat())
         lying = now?.lying
+        left = null
         screen = page
         shown = if (now == null) emptyList() else strokesShownOn(page, strokes, now)
     }
@@ -157,6 +188,7 @@ internal fun InStepWithThePages(inked: StrokesOnScreen, session: EpubSession, li
     val look = InkLook(LocalPaper.current, LocalDensity.current)
     SideEffect { inked.look = look }
     LaunchedEffect(inked, inked.size, lies) { inked.settle() }
+    LaunchedEffect(inked, inked.early) { inked.backShouldThePagesNotSay(BACK_AFTER_MILLIS) }
     LaunchedEffect(inked, session) {
         // Sent elsewhere, the pages say where they are once they are there: the strokes are put on
         // screen anew then. Should they never say so, having been there already, the strokes come back.
