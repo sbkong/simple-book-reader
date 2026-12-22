@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -30,6 +29,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.R
+import com.irochi.simplebookreader.app.common.SvgArt
+import com.irochi.simplebookreader.app.common.drawArt
 import com.irochi.simplebookreader.domain.annotation.InkColor
 import com.irochi.simplebookreader.domain.annotation.hex
 import kotlinx.coroutines.launch
@@ -128,13 +129,12 @@ internal fun ColorDot(color: InkColor, chosen: Boolean, onPick: () -> Unit) {
 internal fun tickOn(color: Color): Color = if (color.luminance() > LIGHT) Color(DARK_TICK) else Color.White
 
 /**
- * The many-coloured button that opens the picker for any colour at all. When the colour in use is
- * [apart] from those beside it, the button is a many-coloured ring around that colour.
+ * The many-coloured ring that opens the picker for any colour at all. When the colour in use is
+ * [apart] from those beside it, that colour fills the ring to its rim.
  */
 @Composable
 private fun AnyColorDot(apart: InkColor?, onOpen: () -> Unit) {
     val name = stringResource(R.string.color_other)
-    val panel = panelLook().panel
     Canvas(
         Modifier
             .size(COLOR_DOT.dp)
@@ -143,17 +143,15 @@ private fun AnyColorDot(apart: InkColor?, onOpen: () -> Unit) {
             .testTag(AnnotateTags.ANY_COLOR)
             .semantics { contentDescription = name },
     ) {
-        drawCircle(Brush.sweepGradient(RAINBOW))
-        if (apart == null) {
-            drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = size.minDimension / 2))
-        } else {
-            drawCircle(panel, size.minDimension / 2 - RING.dp.toPx())
-            drawCircle(Color(apart.argb).copy(alpha = 1f), size.minDimension / 2 - 2 * RING.dp.toPx())
-        }
+        drawArt(SvgArt.named(ANY_COLOR_ART))
+        if (apart != null) drawCircle(Color(apart.argb).copy(alpha = 1f), size.minDimension * WITHIN)
     }
 }
 
-private val RAINBOW = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+private const val ANY_COLOR_ART = "38b-any-color-ring"
+
+/** How large the colour in the ring is, as a part of the ring's width: it leaves the rim of the ring around it. */
+private const val WITHIN = 0.3f
 private const val RIM_ARGB = 0x33000000
 private val RIM = Color(RIM_ARGB)
 private const val DARK_TICK = 0xFF252525
@@ -162,7 +160,6 @@ private const val DOTS_EDGE = 20
 private const val TICK = 16
 private const val PALE = 0.85f
 private const val LIGHT = 0.7f
-private const val RING = 2
 private const val NARROW = 3
 private const val PAGE_TOUCH = 16
 private const val PAGE_GAP = 3

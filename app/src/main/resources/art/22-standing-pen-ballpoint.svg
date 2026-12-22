@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-ink="#3B82F6" viewBox="0 0 77 174" width="77" height="174" fill="none">
+  <defs>
+    <linearGradient id="silverNibG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B9B4CA"/>
+      <stop offset="0.30" stop-color="#FFFFFF"/>
+      <stop offset="0.62" stop-color="#EAE6F3"/>
+      <stop offset="1" stop-color="#ACA6BE"/>
+    </linearGradient>
+    <linearGradient id="platNibG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9A94AC"/>
+      <stop offset="0.30" stop-color="#FFFFFF"/>
+      <stop offset="0.60" stop-color="#E2DFEC"/>
+      <stop offset="1" stop-color="#857F96"/>
+    </linearGradient>
+    <linearGradient id="ivoryGripG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#DED9EA"/>
+      <stop offset="0.32" stop-color="#FFFFFF"/>
+      <stop offset="0.70" stop-color="#F6F3FC"/>
+      <stop offset="1" stop-color="#D3CDE2"/>
+    </linearGradient>
+    <linearGradient id="cedarWoodG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E2B488"/>
+      <stop offset="0.34" stop-color="#FFEBD4"/>
+      <stop offset="0.68" stop-color="#F5CFA8"/>
+      <stop offset="1" stop-color="#D4A376"/>
+    </linearGradient>
+    <linearGradient id="whiteBodyAsIs" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#CFCBD6"/>
+      <stop offset="0.36" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C9C5D0"/>
+    </linearGradient>
+    <linearGradient id="gripDarkAsIs" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38383D"/>
+      <stop offset="0.36" stop-color="#5E5E65"/>
+      <stop offset="1" stop-color="#38383D"/>
+    </linearGradient>
+    <linearGradient id="asisCylG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.16"/>
+      <stop offset="0.32" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.60" stop-color="#000000" stop-opacity="0.0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.18"/>
+    </linearGradient>
+    <filter id="penSoftDrop" x="-16%" y="-10%" width="132%" height="122%">
+      <feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#231B32" flood-opacity="0.13"/>
+    </filter>
+    </defs>
+  <g transform="translate(0,0)" filter="url(#penSoftDrop)"><linearGradient id="cg_exp_pen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#326FD3"/><stop offset="0.28" stop-color="#75A7F8"/><stop offset="0.55" stop-color="#3B82F6"/><stop offset="0.82" stop-color="#3677E2"/><stop offset="1" stop-color="#2F68C4"/></linearGradient><path d="M36.8 5.5 H40.2 L41.2 12 H35.8 Z" fill="#3B82F6" stroke="#2B60B6" stroke-width="0.95" stroke-linejoin="round"/><path d="M34.8 12 H42.2 L44.2 21 H32.8 Z" fill="url(#platNibG)" stroke="#78728C" stroke-width="1.05" stroke-linejoin="round"/><path d="M32.5 21 H44.5 C49.5 35 55.2 49 57.0 68 H20.0 C21.8 49 27.5 35 32.5 21 Z" fill="url(#ivoryGripG)" stroke="#B4AEC6" stroke-width="1.0" stroke-linejoin="round"/><rect x="21.0" y="56.5" width="35.0" height="5.5" fill="#3B82F6"/><rect x="19.5" y="68" width="38" height="104" rx="2" fill="url(#cg_exp_pen)" stroke="#2B60B6" stroke-width="0.95" stroke-linejoin="round"/></g>
+</svg>

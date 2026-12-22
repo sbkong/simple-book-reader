@@ -40,7 +40,7 @@ internal fun TapeTop(setting: Setting) {
         onClose = setting.onClose,
         far = {
             val back = panelLook().chosen.takeIf { lifted }
-            RoundButton(Glyph.TAPE, R.string.tape_lift, AnnotateTags.TAPES_LIFTED, back) {
+            RoundButton(Glyph.TAPE_HIDE, R.string.tape_lift, AnnotateTags.TAPES_LIFTED, back) {
                 setting.desk.touchUps.liftTapes(!lifted)
             }
             Box(Modifier.width(12.dp))

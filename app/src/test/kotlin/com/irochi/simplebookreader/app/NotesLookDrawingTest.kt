@@ -221,8 +221,8 @@ class NotesLookDrawingTest {
         fun runs(line: PenLine) = runsAlong(picture("line-$line"), 6, ::isDark)
         assertEquals(1, runs(PenLine.FIXED))
         assertEquals(1, runs(PenLine.VARIABLE))
-        assertEquals(2, runs(PenLine.DASHED))
-        assertEquals(7, runs(PenLine.DOTTED))
+        assertEquals(3, runs(PenLine.DASHED))
+        assertEquals(4, runs(PenLine.DOTTED))
         val swelling = picture("line-${PenLine.VARIABLE}")
         val thickAt = { x: Int -> (0 until swelling.height).count { y -> isDark(swelling.getPixel(x, y)) } }
         assertTrue("fuller in the middle than near an end", thickAt(30) > thickAt(4))
