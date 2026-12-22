@@ -105,8 +105,25 @@ internal class StrokesOnScreen(private val pages: InkPages, private val betweenA
         val strokes = kept
         val first = pages.lettersNow(strokes.map { it.location })
         if (first?.lying != lying) shown = emptyList()
-        val asTheyWere = sure && first != null && first.lying == left
-        if (asTheyWere) early++ else put(strokes, if (sure) first else agreed(strokes, first))
+        when {
+            !sure -> put(strokes, agreed(strokes, first))
+            asTheyWere(first) -> early++
+            else -> put(strokes, first)
+        }
+    }
+
+    /** Whether the pages, in an answer they gave, lie as they did when they were turned: they have not turned yet. */
+    private fun asTheyWere(answer: LettersNow?): Boolean = answer != null && answer.lying == left
+
+    /**
+     * Turned pages that answered as they lay before say where they are once they have turned, and
+     * the strokes are put on screen then. Should they not have said so [after] so many
+     * milliseconds, the strokes come back all the same.
+     */
+    suspend fun backShouldThePagesNotSay(after: Long) {
+        if (early == 0) return
+        delay(after)
+        if (lying == null) settle()
     }
 
     /** The answer the pages give twice running, or the last one when they never do. */
@@ -171,14 +188,7 @@ internal fun InStepWithThePages(inked: StrokesOnScreen, session: EpubSession, li
     val look = InkLook(LocalPaper.current, LocalDensity.current)
     SideEffect { inked.look = look }
     LaunchedEffect(inked, inked.size, lies) { inked.settle() }
-    LaunchedEffect(inked, inked.early) {
-        // Turned pages that answered as they lay before say where they are once they have turned, and
-        // the strokes are put on screen then. Should they never say so, the strokes come back.
-        if (inked.early > 0) {
-            delay(BACK_AFTER_MILLIS)
-            inked.settle()
-        }
-    }
+    LaunchedEffect(inked, inked.early) { inked.backShouldThePagesNotSay(BACK_AFTER_MILLIS) }
     LaunchedEffect(inked, session) {
         // Sent elsewhere, the pages say where they are once they are there: the strokes are put on
         // screen anew then. Should they never say so, having been there already, the strokes come back.

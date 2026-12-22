@@ -172,6 +172,26 @@ class KeptStrokesOverAnEpubTest {
     }
 
     @Test
+    fun strokesLeftOffForPagesThatHadNotTurnedComeBackShouldThePagesNeverSayWhereTheyAre() = runTest {
+        standingAt(100f, 200f)
+        val inked = onScreen(line("a"))
+        inked.settle()
+        val asked = pages.asksForLetters
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("nothing was left off: nothing is asked", asked, pages.asksForLetters)
+
+        inked.unsettle()
+        inked.settle(sure = true)
+        assertTrue(inked.shown.isEmpty())
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("the line is back where its letter stands", 140f, inked.firstLine().first().first, 0.5f)
+
+        val then = pages.asksForLetters
+        inked.backShouldThePagesNotSay(after = 600)
+        assertEquals("already on screen, they are not asked again", then, pages.asksForLetters)
+    }
+
+    @Test
     fun aStrokeWhoseLetterHasNoPlaceOrThatLiesOffThePageIsNotShownAndPagesThatCannotTellShowNothing() = runTest {
         val inked = onScreen(line("here"), line("elsewhere"))
         pages.standing = { places ->
