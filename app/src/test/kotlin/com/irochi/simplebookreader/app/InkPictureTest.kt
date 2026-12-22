@@ -143,6 +143,21 @@ class InkPictureTest {
     }
 
     @Test
+    fun drawnLineByLineAHighlighterLiesUnderWhatCoversAsItDoesInThePictures() {
+        // The highlighter came after the pen, over the same letters.
+        state = DeskState(drafts = Drafts.waiting(listOf(pen(0.3f), marker(0.3f))))
+        show()
+        val fromPictures = paper().getPixel(100, 60)
+
+        enlarged = true
+        compose.waitForIdle()
+
+        val lineByLine = paper().getPixel(100, 60)
+        val apart = android.graphics.Color.blue(fromPictures) - android.graphics.Color.blue(lineByLine)
+        assertTrue("the pen's line is not marked over: $apart", kotlin.math.abs(apart) < CLOSE)
+    }
+
+    @Test
     fun seeThroughInkGoesIntoOnePictureAndInkThatCoversIntoAnother() {
         val room = IntSize(100, 100)
         val place = PagePlacement(ContentBounds.WHOLE_PAGE)
@@ -183,5 +198,6 @@ class InkPictureTest {
 
     private companion object {
         const val GREY = 0xFF808080
+        const val CLOSE = 8
     }
 }

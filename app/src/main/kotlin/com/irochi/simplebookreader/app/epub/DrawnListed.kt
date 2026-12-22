@@ -95,18 +95,21 @@ internal fun DrawnRow(stroke: TiedStroke, drawn: DrawnListed) {
     }
 }
 
+/** What the screen does when a stroke is chosen in the list: it sends the pages to a place, and puts the list away. */
+internal class WhenChosen(val goTo: (EpubLocation) -> Unit, val listAway: () -> Unit)
+
 /**
- * The strokes of [book] for the list: choosing one goes [goTo] where it is and has it pointed out
- * once it is on screen, and deleting one forgets it. Nothing where drawing is not offered.
+ * The strokes of [book] for the list: choosing one goes where it is, unless it is on screen
+ * already, and has it pointed out once it is, and deleting one forgets it. Nothing where drawing is not offered.
  */
 @Composable
-internal fun drawnListed(drawn: EpubDrawn?, book: BookId, goTo: (EpubLocation) -> Unit): DrawnListed =
-    if (drawn == null) DrawnListed.NONE else listedOf(drawn, book, goTo)
+internal fun drawnListed(drawn: EpubDrawn?, book: BookId, chosen: WhenChosen): DrawnListed =
+    if (drawn == null) DrawnListed.NONE else listedOf(drawn, book, chosen)
 
 @Composable
-private fun listedOf(drawn: EpubDrawn, book: BookId, goTo: (EpubLocation) -> Unit): DrawnListed {
+private fun listedOf(drawn: EpubDrawn, book: BookId, chosen: WhenChosen): DrawnListed {
     val strokes by keptIn(drawn, book)
-    val deeds = ListedDeeds(drawn, book, rememberCoroutineScope(), goTo)
+    val deeds = ListedDeeds(drawn, book, rememberCoroutineScope(), chosen)
     return DrawnListed(strokes, deeds::pick, deeds::remove)
 }
 
@@ -120,10 +123,12 @@ private class ListedDeeds(
     private val drawn: EpubDrawn,
     private val book: BookId,
     private val scope: CoroutineScope,
-    private val goTo: (EpubLocation) -> Unit,
+    private val chosen: WhenChosen,
 ) {
+    /** Pages that show the stroke already are sent nowhere: sent, they would take what is drawn on them off first. */
     fun pick(stroke: TiedStroke) {
-        goTo(stroke.location)
+        if (!drawn.inked.sees(stroke.id)) chosen.goTo(stroke.location)
+        chosen.listAway()
         drawn.askedFor = stroke.id
     }
 
