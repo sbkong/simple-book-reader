@@ -69,7 +69,6 @@ class EpubReading internal constructor(
         set(chosen) {
             field = chosen
             navigator.value?.submitPreferences(typography.toPreferences(chosen))
-            ink.dark = chosen == Paper.DARK
         }
 
     private val middleTapped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -107,7 +106,6 @@ class EpubReading internal constructor(
             initialPreferences = typography.toPreferences(paper),
             configuration = EpubNavigatorFragment.Configuration().apply {
                 selectionActionModeCallback = SelectionMenu(marks::selectionChosen)
-                decorationTemplates[InkStyle::class] = EpubInkLayer.TEMPLATE
                 // The container is already placed clear of the device's bars. Left to itself the
                 // engine would keep the pages clear of them once more, and a spot on the container
                 // would no longer be the same spot on the pages.

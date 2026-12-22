@@ -53,33 +53,7 @@ data class EpubInk(
  * A letter of an EPUB's text as it stands on screen just now: where it is in the book, the top
  * left corner of its box in screen pixels, and how many screen pixels one size of the text is.
  */
-data class LetterOnScreen(val location: EpubLocation, val left: Float, val top: Float, val textSize: Float) {
-    /** A line drawn on screen through these pixels, tied to this letter. */
-    fun tied(drawn: DrawnOnScreen, stamp: InkStamp): EpubInk = EpubInk(
-        id = stamp.id,
-        location = location,
-        spots = drawn.points.map { (x, y) -> InkSpot((x - left) / textSize, (y - top) / textSize) },
-        color = drawn.color,
-        width = drawn.width / textSize,
-        seeThrough = drawn.seeThrough,
-        createdAt = stamp.at,
-    )
-}
-
-/** A line as the reader drew it on screen: the pixels it passes through, its colour and its thickness in pixels. */
-data class DrawnOnScreen(
-    val points: List<Pair<Float, Float>>,
-    val color: InkColor,
-    val width: Float,
-    val seeThrough: Boolean,
-) {
-    /** The middle of the area the line covers: the letter nearest it is the one the line is tied to. */
-    val middle: Pair<Float, Float>
-        get() = Pair(
-            (points.minOf { it.first } + points.maxOf { it.first }) / 2f,
-            (points.minOf { it.second } + points.maxOf { it.second }) / 2f,
-        )
-}
+data class LetterOnScreen(val location: EpubLocation, val left: Float, val top: Float, val textSize: Float)
 
 /** The id and time a new line is given. */
 data class InkStamp(val id: String, val at: Long)
