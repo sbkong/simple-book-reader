@@ -107,8 +107,8 @@ fun FloatingButtons(modifier: Modifier = Modifier, buttons: @Composable RowScope
  * under it the bar for moving through the book.
  */
 @Composable
-fun BoxScope.BottomFloat(label: String, tag: String, bar: @Composable () -> Unit) {
-    val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength(below = true))
+fun BoxScope.BottomFloat(label: String, tag: String, seen: Float = 1f, bar: @Composable () -> Unit) {
+    val place = Modifier.align(Alignment.BottomCenter).fillMaxWidth().alpha(barStrength(below = true) * seen)
     Column(place, horizontalAlignment = Alignment.CenterHorizontally) {
         val round = MaterialTheme.shapes.small
         Surface(Modifier.floatShadow(round), round, tonalElevation = 4.dp) {

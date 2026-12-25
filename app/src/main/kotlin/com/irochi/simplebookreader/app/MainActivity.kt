@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.ui.draw.alpha
+import com.irochi.simplebookreader.app.common.presence
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -170,7 +172,7 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
             }
         }
         // Where the row comes and goes with the bars it floats over the book, which keeps its place.
-        if (floating) row()
+        presence(floating)?.let { seen -> Box(Modifier.alpha(seen)) { row() } }
         // The app starts at the library; the book that was being read is one answer away.
         ContinueAsked(open.offered, open::goOn, open::stay)
     }

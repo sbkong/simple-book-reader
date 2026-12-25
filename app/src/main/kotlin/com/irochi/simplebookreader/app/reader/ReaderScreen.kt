@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import com.irochi.simplebookreader.app.common.presence
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -162,8 +163,8 @@ private fun UnlockedBook(reading: ReaderState.Reading, pages: PageSource, parts:
             PagesLeaptThrough(sliding) { BookPages(reading, pages, finding.found?.hit, turning, ink) }
             FoundBar(finding)
         }
-        if (placeShown) {
-            BottomFloat(pagesOf(reading), ReaderTags.PAGE_INDICATOR) {
+        presence(placeShown)?.let { seen ->
+            BottomFloat(pagesOf(reading), ReaderTags.PAGE_INDICATOR, seen) {
                 PageSlider(reading.page, reading.book.pageCount, { sliding = it }, viewModel::goTo)
             }
         }

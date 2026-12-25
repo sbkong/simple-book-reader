@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -31,9 +32,17 @@ fun ViewOptionsMenu(deeds: BookDeeds?) {
     var open by remember { mutableStateOf(false) }
     val close = { open = false }
     val menu = (LocalQuickChoice.current?.settings ?: QuickSettings()).menu
-    IconButton(onClick = { open = true }, modifier = Modifier.testTag(ReaderTags.VIEW_OPTIONS)) {
-        Icon(LineIcons.More, stringResource(R.string.reader_view_options))
+    // The menu is put beside its own button, and unfolds from it.
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(ReaderTags.VIEW_OPTIONS)) {
+            Icon(LineIcons.More, stringResource(R.string.reader_view_options))
+        }
+        QuickMenu(open, menu, deeds, close)
     }
+}
+
+@Composable
+private fun QuickMenu(open: Boolean, menu: List<List<QuickItem>>, deeds: BookDeeds?, close: () -> Unit) {
     FloatMenu(expanded = open, onDismissRequest = close) {
         menu.forEachIndexed { position, kind ->
             if (position > 0) RowsDivider()

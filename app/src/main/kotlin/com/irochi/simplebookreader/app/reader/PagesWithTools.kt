@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.reader
 
+import androidx.compose.ui.draw.alpha
+import com.irochi.simplebookreader.app.common.presence
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,11 +78,18 @@ internal fun PagesWithTools(tooled: Tooled, pages: @Composable BoxScope.() -> Un
             }
             ToolBoxFrame(
                 seat = seat,
-                box = { if (tooled.out) ToolBox(tooled.state, desk, tooled.actions) },
+                box = {
+                    presence(tooled.out)?.let { seen ->
+                        Box(Modifier.alpha(seen)) { ToolBox(tooled.state, desk, tooled.actions) }
+                    }
+                },
                 over = {
                     Box(Modifier.fillMaxSize().onGloballyPositioned { spot.area = it.boundsInRoot() }) {
                         // The bar for what is picked stands beside it, and at the top when nothing is.
-                        if (tooled.out) SelectionBar(tooled.state, desk, tooled.actions, Modifier.besideSelection(spot))
+                        presence(tooled.out)?.let { seen ->
+                            val beside = Modifier.besideSelection(spot).alpha(seen)
+                            SelectionBar(tooled.state, desk, tooled.actions, beside)
+                        }
                     }
                 },
             ) { Box(Modifier.fillMaxSize(), content = pages) }

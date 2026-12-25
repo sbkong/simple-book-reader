@@ -164,13 +164,16 @@ fun NotesMenu(onExport: (NotesExport) -> Unit, onImport: () -> Unit) {
         open = false
         action()
     }
-    IconButton(onClick = { open = true }, modifier = Modifier.testTag(EpubTags.NOTES_MENU)) {
-        Icon(LineIcons.Export, stringResource(R.string.notes_menu))
-    }
-    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
-        EXPORTS.forEach { (kind, label) -> MenuChoice(label) { pick { onExport(kind) } } }
-        HorizontalDivider()
-        MenuChoice(R.string.notes_import) { pick(onImport) }
+    // The menu is put beside its own button, and unfolds from it.
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(EpubTags.NOTES_MENU)) {
+            Icon(LineIcons.Export, stringResource(R.string.notes_menu))
+        }
+        FloatMenu(expanded = open, onDismissRequest = { open = false }) {
+            EXPORTS.forEach { (kind, label) -> MenuChoice(label) { pick { onExport(kind) } } }
+            HorizontalDivider()
+            MenuChoice(R.string.notes_import) { pick(onImport) }
+        }
     }
 }
 

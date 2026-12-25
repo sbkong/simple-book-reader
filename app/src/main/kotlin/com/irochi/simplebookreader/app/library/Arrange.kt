@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,21 +48,24 @@ internal fun ArrangeButtons(arrange: Arrange) {
 private fun ArrangeMenu(arrange: Arrange) {
     var open by remember { mutableStateOf(false) }
     val now = arrange.state.arrangement
-    IconButton(onClick = { open = true }, modifier = Modifier.testTag(LibraryTags.ARRANGE)) {
-        Icon(LineIcons.More, stringResource(R.string.library_arrange))
-    }
-    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
-        ORDERS.forEach { (order, label) ->
-            MenuChoice(label, checked = now.order == order) {
-                open = false
-                arrange.arranging.order(order)
-            }
+    // The menu is put beside its own button, and unfolds from it.
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(LibraryTags.ARRANGE)) {
+            Icon(LineIcons.More, stringResource(R.string.library_arrange))
         }
-        HorizontalDivider()
-        LOOKS.forEach { (look, label) ->
-            MenuChoice(label, checked = now.look == look) {
-                open = false
-                arrange.arranging.look(look)
+        FloatMenu(expanded = open, onDismissRequest = { open = false }) {
+            ORDERS.forEach { (order, label) ->
+                MenuChoice(label, checked = now.order == order) {
+                    open = false
+                    arrange.arranging.order(order)
+                }
+            }
+            HorizontalDivider()
+            LOOKS.forEach { (look, label) ->
+                MenuChoice(label, checked = now.look == look) {
+                    open = false
+                    arrange.arranging.look(look)
+                }
             }
         }
     }

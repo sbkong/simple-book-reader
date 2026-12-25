@@ -74,7 +74,7 @@ private fun Tools(box: BoxAtWork) {
             val glyph = glyphOf(tool, box.pens)
             val look = Look(glyph, name, AnnotateTags.tool(tool), box.state.tool == tool, accentOf(tool, box.pens))
             BoxButton(look) { box.touch(tool) }
-            if (box.opened == Opened.Panel(tool)) ToolPanel(tool, box)
+            ToolPanel(tool, box)
         }
     }
 }
@@ -82,7 +82,10 @@ private fun Tools(box: BoxAtWork) {
 /** The panel of [tool], beside the tool box on the side that faces the page. */
 @Composable
 private fun ToolPanel(tool: Tool, box: BoxAtWork) {
-    ToolPopup(box.pens.more.side, box.setting.onClose) { PANELS[tool].orEmpty().forEach { row -> row(box.setting) } }
+    val open = box.opened == Opened.Panel(tool)
+    ToolPopup(open, box.pens.more.side, box.setting.onClose) {
+        PANELS[tool].orEmpty().forEach { row -> row(box.setting) }
+    }
 }
 
 /** The quick colours and the quick size. */
@@ -92,13 +95,13 @@ private fun Quicks(box: BoxAtWork) {
     Box {
         val sized = box.pens.nibOf(box.pens.penType).size == box.pens.more.quickSize
         BoxButton(Look(Glyph.SIZE, R.string.quick_size, AnnotateTags.QUICK_SIZE, sized), box::touchQuickSize)
-        if (box.opened == Opened.QuickSize) QuickSizePanel(box)
+        QuickSizePanel(box)
     }
 }
 
 @Composable
 private fun QuickSizePanel(box: BoxAtWork) {
-    ToolPopup(box.pens.more.side, box.setting.onClose) {
+    ToolPopup(box.opened == Opened.QuickSize, box.pens.more.side, box.setting.onClose) {
         SizeSlider(box.pens.more.quickSize, Sliding(R.string.quick_size, AnnotateTags.SIZE)) { size ->
             box.setting.desk.set(quickSized(box.pens, size))
         }

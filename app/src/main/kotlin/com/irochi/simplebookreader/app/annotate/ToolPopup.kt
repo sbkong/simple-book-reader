@@ -21,18 +21,22 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.irochi.simplebookreader.app.common.Lift
+import com.irochi.simplebookreader.app.common.Unfolded
 import com.irochi.simplebookreader.app.common.floatShadow
+import com.irochi.simplebookreader.app.common.unfolded
 import com.irochi.simplebookreader.domain.annotation.BoxSide
 
 /**
- * A panel of settings beside the tool it belongs to. It stays while the reader goes on drawing,
- * and goes when its own close button is touched or another tool is taken.
+ * A panel of settings beside the tool it belongs to, there while it is [open]: it unfolds from
+ * its tool and folds back into it. It stays while the reader goes on drawing, and goes when its
+ * own close button is touched or another tool is taken.
  */
 @Composable
-internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () -> Unit) {
+internal fun ToolPopup(open: Boolean, side: BoxSide, onClose: () -> Unit, rows: @Composable () -> Unit) {
+    val fold = unfolded(open) ?: return
     val gap = with(LocalDensity.current) { GAP.dp.roundToPx() }
     Popup(
-        popupPositionProvider = remember(side, gap) { BesideTheBox(side, gap) },
+        popupPositionProvider = remember(side, gap, fold) { BesideTheBox(side, gap, fold) },
         onDismissRequest = onClose,
         properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
     ) {
@@ -40,8 +44,7 @@ internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () 
         Surface(
             shape = round,
             color = panelLook().panel,
-            modifier = Modifier
-                .padding(SHADOW.dp)
+            modifier = fold.on(Modifier.padding(SHADOW.dp))
                 .floatShadow(round, Lift.WINDOW)
                 .width(PANEL.dp)
                 .testTag(AnnotateTags.SETTINGS),
@@ -52,13 +55,19 @@ internal fun ToolPopup(side: BoxSide, onClose: () -> Unit, rows: @Composable () 
 }
 
 /** Puts a panel on the side of its tool that faces the page, wherever the tool box is. */
-internal class BesideTheBox(private val side: BoxSide, private val gap: Int) : PopupPositionProvider {
+internal class BesideTheBox(
+    private val side: BoxSide,
+    private val gap: Int,
+    private val fold: Unfolded? = null,
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset = placeBeside(side, Around(anchorBounds, windowSize, gap), popupContentSize)
+    ): IntOffset = placeBeside(side, Around(anchorBounds, windowSize, gap), popupContentSize).also {
+        fold?.growsFrom(anchorBounds, it, popupContentSize)
+    }
 }
 
 /** What a panel is placed by: the tool it belongs to, the window it must stay in, and the gap to leave. */

@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.epub
 
+import com.irochi.simplebookreader.app.common.presence
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -272,8 +273,8 @@ private fun PagesWithProgress(open: OpenBook, shown: Shown) {
             }
         }
         // The same bar a PDF has along the bottom, here by how far through the book the reader is.
-        if (shown.bars) {
-            BottomFloat(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS) {
+        presence(shown.bars)?.let { seen ->
+            BottomFloat(stringResource(R.string.epub_progress, reading.percent), EpubTags.PROGRESS, seen) {
                 ProgressSlider(reading.place?.progress ?: 0f, open.session::goToProgress)
             }
         }
