@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlin.math.abs
@@ -31,11 +32,13 @@ import kotlin.math.abs
 @Composable
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
-    return pointerInput(Unit) {
+    val outside = LocalTouchesOutside.current
+    return pointerInput(outside) {
         val beside = HandBesideThePen()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (beside.keepsOff(down.type, current.pen())) leaveAlone(beside) else followTouch(down) { current }
+            val nothing = beside.turnsNothing(down.type, current.pen(), shutAPanel = outside.shutSomething)
+            if (nothing) leaveAlone(beside) else followTouch(down) { current }
         }
     }
 }
@@ -64,6 +67,13 @@ internal class HandBesideThePen(private val now: () -> Long = SystemClock::uptim
         val writes = pen != PenOnPage.TURNS
         return writes && (touch.isPen || (pen == PenOnPage.WRITES && penWasJustHere()))
     }
+
+    /**
+     * Whether a touch turns nothing and puts nothing away: one kept off as above, and one that
+     * [shutAPanel] of a tool, which did what it came for.
+     */
+    fun turnsNothing(touch: PointerType, pen: PenOnPage, shutAPanel: Boolean): Boolean =
+        keepsOff(touch, pen) || shutAPanel
 
     private fun penWasJustHere(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
 
