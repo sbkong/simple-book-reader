@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
 import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
 import com.irochi.simplebookreader.app.common.LocalOpenBooksSample
@@ -198,17 +200,20 @@ class SettingsScreenTest {
     @Test
     fun theRowOfOpenBooksStandsOverTheBookTheChoicesAreSeenOnSoThatPuttingItAwayIsSeen() {
         var rowShown by mutableStateOf(true)
+        var touched = 0
         compose.setContent {
             val bars = BarsChoice(shown = true) {}
             AppTheme(ThemeChoice(theme) { theme = it }, null, bars, FullScreenChoice(false) {}) {
                 CompositionLocalProvider(
                     LocalOpenBooksChoice provides OpenBooksChoice(rowShown) { rowShown = it },
-                    LocalOpenBooksSample provides { Text("the row of open books") },
+                    LocalOpenBooksSample provides { Text("the row of open books", Modifier.clickable { touched++ }) },
                 ) { SettingsScreen {} }
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("the row of open books").assertIsDisplayed()
+        compose.onNodeWithText("the row of open books").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals("it is there to be looked at: a touch on it does nothing", 0, touched)
 
         choose(R.string.open_books_row)
 
