@@ -197,6 +197,7 @@
     <string name="search_cut_short">Só as primeiras %1$d ocorrências são mostradas. Tente palavras mais longas.</string>
     <string name="note_edit">Alterar a nota</string>
     <string name="full_screen">Tela cheia</string>
+    <string name="open_books_row">Barra de livros abertos</string>
     <string name="bar_strength_above">Opacidade dos botões e da caixa de ferramentas no topo</string>
     <string name="bar_strength_below">Opacidade da barra inferior</string>
     <string name="turn_flip">Como um livro</string>

@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.epub
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,31 +32,34 @@ fun TextOptionsMenu(typography: EpubTypography, choices: TextChoices) {
         open = false
     }
     val label = stringResource(R.string.epub_text_options)
-    TextButton(
-        onClick = { open = true },
-        modifier = Modifier.testTag(EpubTags.TEXT_OPTIONS).semantics { contentDescription = label },
-    ) {
-        Text(stringResource(R.string.epub_text_button))
-    }
-    FloatMenu(expanded = open, onDismissRequest = { open = false }) {
-        // The size is usually changed several steps at a time, so the menu stays open for it.
-        MenuChoice(
-            R.string.epub_text_larger,
-            enabled = typography.fontSizePercent < EpubTypography.MAX_PERCENT,
-            onClick = choices::larger,
-        )
-        MenuChoice(
-            R.string.epub_text_smaller,
-            enabled = typography.fontSizePercent > EpubTypography.MIN_PERCENT,
-            onClick = choices::smaller,
-        )
-        HorizontalDivider()
-        FONTS.forEach { (font, name) ->
-            MenuChoice(name, checked = typography.font == font) { pick { choices.use(font) } }
+    // The menu is put beside its own button, and unfolds from it.
+    Box {
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag(EpubTags.TEXT_OPTIONS).semantics { contentDescription = label },
+        ) {
+            Text(stringResource(R.string.epub_text_button))
         }
-        HorizontalDivider()
-        SPACINGS.forEach { (spacing, name) ->
-            MenuChoice(name, checked = typography.lineSpacing == spacing) { pick { choices.use(spacing) } }
+        FloatMenu(expanded = open, onDismissRequest = { open = false }) {
+            // The size is usually changed several steps at a time, so the menu stays open for it.
+            MenuChoice(
+                R.string.epub_text_larger,
+                enabled = typography.fontSizePercent < EpubTypography.MAX_PERCENT,
+                onClick = choices::larger,
+            )
+            MenuChoice(
+                R.string.epub_text_smaller,
+                enabled = typography.fontSizePercent > EpubTypography.MIN_PERCENT,
+                onClick = choices::smaller,
+            )
+            HorizontalDivider()
+            FONTS.forEach { (font, name) ->
+                MenuChoice(name, checked = typography.font == font) { pick { choices.use(font) } }
+            }
+            HorizontalDivider()
+            SPACINGS.forEach { (spacing, name) ->
+                MenuChoice(name, checked = typography.lineSpacing == spacing) { pick { choices.use(spacing) } }
+            }
         }
     }
 }

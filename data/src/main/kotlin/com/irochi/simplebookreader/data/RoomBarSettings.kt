@@ -16,6 +16,12 @@ internal class RoomBarSettings(private val dao: SettingDao) : BarSettings {
 
     override suspend fun saveFullScreen(on: Boolean) = dao.upsert(SettingRow(FULL_SCREEN, if (on) ON else OFF))
 
+    /** Only putting it away is written down. */
+    override fun openBooks(): Flow<Boolean> = dao.valueOf(OPEN_BOOKS).map { it != AWAY }
+
+    override suspend fun saveOpenBooks(shown: Boolean) =
+        dao.upsert(SettingRow(OPEN_BOOKS, if (shown) SHOWN else AWAY))
+
     override fun strengths(): Flow<BarStrengths> = dao.valueOf(STRENGTH).map(BarStrengths::of)
 
     override suspend fun saveStrengths(strengths: BarStrengths) =
@@ -27,6 +33,7 @@ internal class RoomBarSettings(private val dao: SettingDao) : BarSettings {
         const val SHOWN = "shown"
         const val AWAY = "away"
         const val FULL_SCREEN = "full-screen"
+        const val OPEN_BOOKS = "open-books"
         const val ON = "on"
         const val OFF = "off"
     }

@@ -5,6 +5,7 @@ import com.irochi.simplebookreader.domain.reading.BarStrength
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.irochi.simplebookreader.app.common.LocalBarsChoice
 import com.irochi.simplebookreader.app.common.LocalFullScreenChoice
+import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
 import com.irochi.simplebookreader.app.common.LocalPaper
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.domain.library.OpenTabs
@@ -76,6 +77,15 @@ class ThemedAppTest {
             savedStrengths += strengths
         }
 
+        val row = MutableSharedFlow<Boolean>(replay = 1)
+        val savedRow = mutableListOf<Boolean>()
+
+        override fun openBooks(): Flow<Boolean> = row
+
+        override suspend fun saveOpenBooks(shown: Boolean) {
+            savedRow += shown
+        }
+
         val wholeScreen = MutableSharedFlow<Boolean>(replay = 1)
         val savedWholeScreen = mutableListOf<Boolean>()
 
@@ -140,6 +150,41 @@ class ThemedAppTest {
         compose.waitForIdle()
         assertEquals(false, offered)
         assertEquals(listOf(false), bars.savedWholeScreen)
+    }
+
+    @Test
+    fun theRowOfOpenBooksIsShownUntilTheReaderPutsItAwayIsOfferedToTheScreensAndIsKept() {
+        val look = ThemeViewModel(settings, turns, bars)
+        var offered: Boolean? = null
+        compose.setContent { ThemedApp(look) { offered = LocalOpenBooksChoice.current?.shown } }
+        compose.waitForIdle()
+        assertEquals(true, offered)
+
+        bars.row.tryEmit(false)
+        compose.waitForIdle()
+        assertEquals("as it was left last time", false, offered)
+
+        look.openBooksChoice().onChoose(true)
+        compose.waitForIdle()
+        assertEquals(true, offered)
+        assertEquals(listOf(true), bars.savedRow)
+    }
+
+    @Test
+    fun aRowOfOpenBooksPutAwayIsGoneOverABookAndInTheLibraryAndLeavesTheTopOfTheScreenToWhatIsShown() {
+        assertFalse(Reading(book = true, bars = true, fullScreen = false, row = false).showsOpenBooks)
+        assertFalse(Reading(book = true, bars = true, fullScreen = true, row = false).showsOpenBooks)
+        assertFalse(Reading(book = true, bars = true, fullScreen = true, row = false).floatingRow(any = true))
+        val library = Reading(book = false, bars = true, fullScreen = false, row = false)
+        assertFalse("the library goes by the choice too", library.showsOpenBooks)
+        assertFalse("nothing stands above the library then", library.rowAbove(any = true))
+        val shown = Reading(book = false, bars = true, fullScreen = false)
+        assertTrue("shown, it stands above and has the room under the device's bar", shown.rowAbove(any = true))
+        assertFalse("with no book open there is no row", shown.rowAbove(any = false))
+        val floating = Reading(book = true, bars = true, fullScreen = true)
+        assertFalse("floating, it stands above nothing", floating.rowAbove(any = true))
+        val wanted = Reading(book = true, bars = true, fullScreen = false)
+        assertTrue("wanted, it is as it always was", wanted.showsOpenBooks)
     }
 
     @Test

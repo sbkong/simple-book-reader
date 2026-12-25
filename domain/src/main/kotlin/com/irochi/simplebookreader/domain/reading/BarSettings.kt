@@ -24,6 +24,14 @@ interface BarSettings {
     suspend fun saveFullScreen(on: Boolean)
 
     /**
+     * Whether the row of open books, with the button for the library before them, is over an
+     * open book. Shown until the reader puts it away, to have the room for the page.
+     */
+    fun openBooks(): Flow<Boolean> = flowOf(true)
+
+    suspend fun saveOpenBooks(shown: Boolean) = Unit
+
+    /**
      * How strongly what floats over the page shows, above and below. In full strength until the
      * reader chooses.
      */

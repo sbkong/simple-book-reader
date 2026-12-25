@@ -657,6 +657,18 @@ class LibraryStorageTest {
     }
 
     @Test
+    fun theRowOfOpenBooksIsShownUntilItIsPutAwayAndThatIsKept() = runTest {
+        assertEquals(true, storage.bars.openBooks().first())
+
+        storage.bars.saveOpenBooks(false)
+        assertEquals(false, storage.bars.openBooks().first())
+        assertEquals("the bars around a book are another matter", true, storage.bars.shown().first())
+
+        storage.bars.saveOpenBooks(true)
+        assertEquals(true, storage.bars.openBooks().first())
+    }
+
+    @Test
     fun thePageTurnEffectIsKeptAndItIsTheDefaultAtFirst() = runTest {
         assertEquals(TurnEffect.DEFAULT, storage.turnEffect.effect().first())
 

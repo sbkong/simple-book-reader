@@ -1,5 +1,13 @@
 package com.irochi.simplebookreader.app.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
+import com.irochi.simplebookreader.app.common.LocalOpenBooksSample
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -259,13 +267,34 @@ private fun BesideTheChoices(shown: Shown, modifier: Modifier) {
             if (shown.beside.licences) {
                 Licenses { shown.beside.licences = false }
             } else {
-                // The tab open says what of the book's surroundings is brought out to be seen.
-                CompositionLocalProvider(LocalOnShow provides shown.chosen.onShow) {
-                    SampleBook(shown.beside.turns, shown.onClose)
+                Column {
+                    RowOverTheSample()
+                    // The tab open says what of the book's surroundings is brought out to be seen.
+                    CompositionLocalProvider(LocalOnShow provides shown.chosen.onShow) {
+                        SampleBook(shown.beside.turns, shown.onClose)
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * The row of open books over the book the choices are seen on, while the reader has the row
+ * shown: putting it away or bringing it back is seen there. It is to be looked at, not touched:
+ * a book chosen in it would be opened under the settings.
+ */
+@Composable
+private fun RowOverTheSample() {
+    val row = LocalOpenBooksSample.current ?: return
+    if (LocalOpenBooksChoice.current?.shown == false) return
+    val untouched = Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
+    // The row leaves room for the device's own bar at the top of the screen; here it is not at the top.
+    Box(untouched.consumeWindowInsets(WindowInsets.statusBars)) { row() }
 }
 
 private const val WIDE = 700

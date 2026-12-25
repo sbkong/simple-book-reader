@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.ui.draw.alpha
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -81,7 +82,9 @@ private fun BookUnderItsButtons(
         CompositionLocalProvider(LocalClearTop provides clear, LocalTopGap provides gap) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
         }
-        if (bar.shown) TopBar(bar, gap, options, onPanel)
+        presence(bar.shown)?.let { seen ->
+            Box(Modifier.fillMaxSize().alpha(seen)) { TopBar(bar, gap, options, onPanel) }
+        }
     }
 }
 

@@ -199,6 +199,7 @@
     <string name="search_cut_short">Only the first %1$d matches are shown. Try longer words.</string>
     <string name="note_edit">Change the note</string>
     <string name="full_screen">Full screen</string>
+    <string name="open_books_row">Row of open books</string>
     <string name="bar_strength_above">Opacity of the buttons and tool box at the top</string>
     <string name="bar_strength_below">Opacity of the bar at the bottom</string>
     <string name="turn_flip">Like a book</string>

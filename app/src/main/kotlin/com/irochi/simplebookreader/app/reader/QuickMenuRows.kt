@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.ChoiceRow
 import com.irochi.simplebookreader.app.common.FullScreenRow
+import com.irochi.simplebookreader.app.common.OpenBooksSwitch
 import com.irochi.simplebookreader.app.common.LocalMarkingChanged
 import com.irochi.simplebookreader.app.common.PenHabitRow
 import com.irochi.simplebookreader.app.common.SwitchRow
@@ -32,6 +33,7 @@ fun QuickRows(item: QuickItem, onPicked: () -> Unit = {}) {
         item == QuickItem.THEME -> ThemeRows(onPicked)
         item == QuickItem.TURN_EFFECT -> TurnRows(onPicked)
         item == QuickItem.FULL_SCREEN -> FullScreenRow(onPicked)
+        item == QuickItem.OPEN_BOOKS -> OpenBooksSwitch(onPicked)
         layout != null -> LayoutRows(item, Picking(layout, onPicked))
     }
 }
