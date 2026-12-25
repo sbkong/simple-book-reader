@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.ui.test.click
+import com.irochi.simplebookreader.app.common.BookTags
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -249,6 +251,33 @@ class PenMenusTest {
 
         draw()
         assertEquals(PenKind.PEN, lastStroke().kind)
+    }
+
+    @Test
+    fun whileOnlyThePenDrawsAFingersTapThatShutsAPanelNeitherPutsTheBarsAwayNorTurnsThePage() {
+        pens.kept.value = Pens(penOnly = true)
+        show()
+        fun place() = compose.onNodeWithTag(ReaderTags.PAGE_INDICATOR).fetchSemanticsNode()
+            .config[SemanticsProperties.Text].joinToString { it.text }
+        val before = place()
+        take(Tool.PEN)
+        shows(AnnotateTags.SETTINGS)
+
+        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { click(center) }
+        compose.waitForIdle()
+        lacks(AnnotateTags.SETTINGS)
+        shows(BookTags.TOP_BAR)
+
+        take(Tool.PEN)
+        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { click(Offset(right - 5f, centerY)) }
+        compose.waitForIdle()
+        lacks(AnnotateTags.SETTINGS)
+        assertEquals("the touch that shut the panel turned nothing", before, place())
+
+        // With no panel open the same finger reads on: a tap in the middle puts the bars away.
+        compose.onNodeWithTag(ReaderTags.PAGE).performTouchInput { click(center) }
+        compose.waitForIdle()
+        lacks(BookTags.TOP_BAR)
     }
 
     @Test

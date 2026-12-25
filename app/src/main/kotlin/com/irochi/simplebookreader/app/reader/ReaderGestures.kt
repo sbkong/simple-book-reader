@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import com.irochi.simplebookreader.app.annotate.LocalTouchesOutside
 import com.irochi.simplebookreader.domain.reading.Pinch
 import com.irochi.simplebookreader.domain.reading.Side
 import kotlin.math.abs
@@ -31,11 +32,14 @@ import kotlin.math.abs
 @Composable
 fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
     val current by rememberUpdatedState(handler)
-    return pointerInput(Unit) {
+    val outside = LocalTouchesOutside.current
+    return pointerInput(outside) {
         val beside = HandBesideThePen()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (beside.keepsOff(down.type, current.pen())) leaveAlone(beside) else followTouch(down) { current }
+            // A touch that shut a tool's panel did what it came for: it turns nothing and puts nothing away.
+            val turnsNothing = outside.shutSomething || beside.keepsOff(down.type, current.pen())
+            if (turnsNothing) leaveAlone(beside) else followTouch(down) { current }
         }
     }
 }
