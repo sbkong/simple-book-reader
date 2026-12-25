@@ -37,9 +37,8 @@ fun Modifier.readerGestures(handler: ReaderGestureHandler): Modifier {
         val beside = HandBesideThePen()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            // A touch that shut a tool's panel did what it came for: it turns nothing and puts nothing away.
-            val turnsNothing = outside.shutSomething || beside.keepsOff(down.type, current.pen())
-            if (turnsNothing) leaveAlone(beside) else followTouch(down) { current }
+            val nothing = beside.turnsNothing(down.type, current.pen(), shutAPanel = outside.shutSomething)
+            if (nothing) leaveAlone(beside) else followTouch(down) { current }
         }
     }
 }
@@ -68,6 +67,13 @@ internal class HandBesideThePen(private val now: () -> Long = SystemClock::uptim
         val writes = pen != PenOnPage.TURNS
         return writes && (touch.isPen || (pen == PenOnPage.WRITES && penWasJustHere()))
     }
+
+    /**
+     * Whether a touch turns nothing and puts nothing away: one kept off as above, and one that
+     * [shutAPanel] of a tool, which did what it came for.
+     */
+    fun turnsNothing(touch: PointerType, pen: PenOnPage, shutAPanel: Boolean): Boolean =
+        keepsOff(touch, pen) || shutAPanel
 
     private fun penWasJustHere(): Boolean = penLastSeen?.let { now() - it < QUIET_MILLIS } ?: false
 
