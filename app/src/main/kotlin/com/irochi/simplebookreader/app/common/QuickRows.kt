@@ -45,6 +45,16 @@ fun FullScreenRow(onPicked: () -> Unit = {}) {
     }
 }
 
+/** Whether the row of open books is over an open book. */
+@Composable
+fun OpenBooksSwitch(onPicked: () -> Unit = {}) {
+    val row = LocalOpenBooksChoice.current ?: return
+    SwitchRow(stringResource(R.string.open_books_row), row.shown) {
+        row.onChoose(it)
+        onPicked()
+    }
+}
+
 /** One way of the pen, to take up or drop. */
 @Composable
 fun PenHabitRow(habit: PenHabit, onPicked: () -> Unit = {}) {

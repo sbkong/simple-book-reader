@@ -197,6 +197,7 @@
     <string name="search_cut_short">Solo se muestran las primeras %1$d coincidencias. Prueba con palabras más largas.</string>
     <string name="note_edit">Cambiar la nota</string>
     <string name="full_screen">Pantalla completa</string>
+    <string name="open_books_row">Fila de libros abiertos</string>
     <string name="bar_strength_above">Opacidad de los botones y la caja de herramientas de arriba</string>
     <string name="bar_strength_below">Opacidad de la barra inferior</string>
     <string name="turn_flip">Como un libro</string>

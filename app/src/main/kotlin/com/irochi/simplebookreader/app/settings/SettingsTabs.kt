@@ -21,6 +21,7 @@ import com.irochi.simplebookreader.app.common.LocalPlacesChoice
 import com.irochi.simplebookreader.app.common.LocalQuickChoice
 import com.irochi.simplebookreader.app.common.LocalTurnChoice
 import com.irochi.simplebookreader.app.common.OnShow
+import com.irochi.simplebookreader.app.common.OpenBooksSwitch
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.PenHabitRow
 import com.irochi.simplebookreader.app.common.QuickChoice
@@ -63,12 +64,16 @@ internal fun settingsTabs(beside: Beside): List<SettingsTab> {
     )
 }
 
-/** The look of the app, whether it has the whole screen, and how strongly what floats over a book shows. */
+/**
+ * The look of the app, whether it has the whole screen and the row of open books, and how
+ * strongly what floats over a book shows.
+ */
 @Composable
 private fun LookChoices() {
     ThemeRows()
     RowsDivider()
     FullScreenRow()
+    OpenBooksSwitch()
     BarStrengths()
 }
 
@@ -142,5 +147,6 @@ private val QUICK_NAMED = mapOf(
     QuickItem.THEME to R.string.quick_theme,
     QuickItem.TURN_EFFECT to R.string.quick_turn,
     QuickItem.FULL_SCREEN to R.string.full_screen,
+    QuickItem.OPEN_BOOKS to R.string.open_books_row,
 )
 

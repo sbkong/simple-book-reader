@@ -24,6 +24,9 @@ class BarsChoice(
     val onToggle: () -> Unit,
 )
 
+/** Whether the row of open books is over an open book, and how to change that. */
+class OpenBooksChoice(val shown: Boolean, val onChoose: (Boolean) -> Unit)
+
 /** Whether the app has the whole screen, the device's own bars put away, and how to change that. */
 class FullScreenChoice(val on: Boolean, val onChoose: (Boolean) -> Unit)
 

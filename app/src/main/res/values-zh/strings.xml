@@ -189,6 +189,7 @@
     <string name="search_cut_short">仅显示前 %1$d 个结果。请尝试输入更长的词语。</string>
     <string name="note_edit">修改笔记</string>
     <string name="full_screen">全屏</string>
+    <string name="open_books_row">已打开书籍栏</string>
     <string name="bar_strength_above">顶部按钮和工具箱不透明度</string>
     <string name="bar_strength_below">底部栏不透明度</string>
     <string name="turn_flip">仿真翻书</string>

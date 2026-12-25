@@ -47,7 +47,7 @@ class QuickSettingsTest {
 
         assertEquals(QuickItem.entries, all.menu.flatten())
         assertEquals(QuickItem.Kind.entries, all.menu.map { kind -> kind.first().kind })
-        assertEquals(listOf(1, 3, 1, 1, 1, 1, 4), all.menu.map { it.size })
+        assertEquals(listOf(1, 3, 1, 1, 1, 2, 4), all.menu.map { it.size })
     }
 
     @Test

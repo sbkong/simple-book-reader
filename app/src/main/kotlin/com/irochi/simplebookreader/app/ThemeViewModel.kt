@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.irochi.simplebookreader.app.common.BarsChoice
 import com.irochi.simplebookreader.app.common.FullScreenChoice
+import com.irochi.simplebookreader.app.common.OpenBooksChoice
 import com.irochi.simplebookreader.app.common.ThemeChoice
 import com.irochi.simplebookreader.domain.reading.BarSettings
 import com.irochi.simplebookreader.domain.reading.BarStrengths
@@ -47,6 +48,10 @@ class ThemeViewModel @Inject constructor(
     var fullScreen: Boolean by mutableStateOf(false)
         private set
 
+    /** Whether the row of open books is over an open book. */
+    var openBooks: Boolean by mutableStateOf(true)
+        private set
+
     /** Null for the moment it takes to read the saved choice. */
     var theme: ReaderTheme? by mutableStateOf(null)
         private set
@@ -57,6 +62,7 @@ class ThemeViewModel @Inject constructor(
         viewModelScope.launch { bars.shown().collect { barsShown = it } }
         viewModelScope.launch { bars.fullScreen().collect { fullScreen = it } }
         viewModelScope.launch { bars.strengths().collect { barStrengths = it } }
+        viewModelScope.launch { bars.openBooks().collect { openBooks = it } }
     }
 
     /** The look as the screens are told it: the device's own for the moment it takes to read the choice. */
@@ -84,6 +90,12 @@ class ThemeViewModel @Inject constructor(
     fun chooseFullScreen(on: Boolean) {
         fullScreen = on
         viewModelScope.launch { bars.saveFullScreen(on) }
+    }
+
+    /** It is on screen at once and kept for next time. */
+    fun openBooksChoice() = OpenBooksChoice(openBooks) { shown ->
+        openBooks = shown
+        viewModelScope.launch { bars.saveOpenBooks(shown) }
     }
 
     fun chooseTurn(effect: TurnEffect) {

@@ -64,6 +64,9 @@ val LocalTurnChoice = staticCompositionLocalOf<TurnChoice?> { null }
 /** Null where full screen cannot be chosen, such as a screen shown on its own in a test. */
 val LocalFullScreenChoice = staticCompositionLocalOf<FullScreenChoice?> { null }
 
+/** Null where the row of open books cannot be put away, such as a screen shown on its own in a test. */
+val LocalOpenBooksChoice = staticCompositionLocalOf<OpenBooksChoice?> { null }
+
 /** Null where what the pen is kept for cannot be chosen, such as a screen shown on its own in a test. */
 val LocalPenChoice = staticCompositionLocalOf<PenChoice?> { null }
 

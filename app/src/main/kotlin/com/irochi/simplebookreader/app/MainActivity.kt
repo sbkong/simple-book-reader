@@ -40,6 +40,7 @@ import com.irochi.simplebookreader.app.annotate.ExportRequest
 import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalFloatTop
+import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -135,7 +136,9 @@ class MainActivity : FragmentActivity() {
 internal fun ThemedApp(look: ThemeViewModel, content: @Composable () -> Unit) {
     val turn = TurnChoice(look.turnEffect, look::chooseTurn)
     AppTheme(look.themeChoice(), turn, look.barsChoice(), look.fullScreenChoice()) {
-        Surface(color = MaterialTheme.colorScheme.background, content = content)
+        CompositionLocalProvider(LocalOpenBooksChoice provides look.openBooksChoice()) {
+            Surface(color = MaterialTheme.colorScheme.background, content = content)
+        }
     }
 }
 

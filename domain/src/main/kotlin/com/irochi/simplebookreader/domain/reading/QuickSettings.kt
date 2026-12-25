@@ -18,6 +18,9 @@ enum class QuickItem(val kind: Kind) {
     THEME(Kind.LOOK),
     TURN_EFFECT(Kind.TURN),
     FULL_SCREEN(Kind.SCREEN),
+
+    /** Whether the row of open books is over an open book. */
+    OPEN_BOOKS(Kind.SCREEN),
     PEN_ONLY(Kind.PEN),
     PEN_BEGINS(Kind.PEN),
     PEN_KEPT_FOR_WRITING(Kind.PEN),
