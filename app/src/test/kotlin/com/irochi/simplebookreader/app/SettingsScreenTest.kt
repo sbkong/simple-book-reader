@@ -1,5 +1,9 @@
 package com.irochi.simplebookreader.app
 
+import androidx.compose.material3.Text
+import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
+import com.irochi.simplebookreader.app.common.LocalOpenBooksSample
+import com.irochi.simplebookreader.app.common.OpenBooksChoice
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
@@ -190,6 +194,27 @@ class SettingsScreenTest {
     }
 
     private fun text(id: Int) = context.getString(id)
+
+    @Test
+    fun theRowOfOpenBooksStandsOverTheBookTheChoicesAreSeenOnSoThatPuttingItAwayIsSeen() {
+        var rowShown by mutableStateOf(true)
+        compose.setContent {
+            val bars = BarsChoice(shown = true) {}
+            AppTheme(ThemeChoice(theme) { theme = it }, null, bars, FullScreenChoice(false) {}) {
+                CompositionLocalProvider(
+                    LocalOpenBooksChoice provides OpenBooksChoice(rowShown) { rowShown = it },
+                    LocalOpenBooksSample provides { Text("the row of open books") },
+                ) { SettingsScreen {} }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("the row of open books").assertIsDisplayed()
+
+        choose(R.string.open_books_row)
+
+        assertFalse("the switch among the choices of the look puts it away", rowShown)
+        compose.onNodeWithText("the row of open books").assertDoesNotExist()
+    }
 
     /** Brings on the settings of one scope, where they were opened from a book: "book" or "all". */
     private fun scope(name: String) {

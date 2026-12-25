@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
@@ -25,7 +26,7 @@ import androidx.compose.ui.unit.IntSize
 object Motion {
     /** A window or menu opening from what was touched, and closing back into it. */
     val unfold: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 400f)
-    val fold: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 900f)
+    val fold: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 700f)
 
     /** What floats over a page coming into sight where it stands, and going out of it. */
     val appear: FiniteAnimationSpec<Float> = tween(durationMillis = 200, easing = EaseInOut)
@@ -39,6 +40,9 @@ object Motion {
 
     /** How long what unfolds takes to be seen through no longer, in milliseconds. */
     const val MIST = 120
+
+    /** How long what folds away takes to go out of sight: so long that its folding is seen. */
+    const val MIST_AWAY = 200
 }
 
 /**
@@ -94,6 +98,9 @@ fun unfolded(open: Boolean): Unfolded? {
     val size = folding.animateFloat({ if (targetState) Motion.unfold else Motion.fold }, label = "size") {
         if (it) 1f else Motion.FOLDED
     }
-    val clear = folding.animateFloat({ tween(Motion.MIST) }, label = "clear") { if (it) 1f else 0f }
-    return remember(folding) { Unfolded({ size.value }, { clear.value }) }
+    val mist = folding.animateFloat(
+        { tween(if (targetState) Motion.MIST else Motion.MIST_AWAY, easing = EaseIn) },
+        label = "clear",
+    ) { if (it) 1f else 0f }
+    return remember(folding) { Unfolded({ size.value }, { mist.value }) }
 }

@@ -67,6 +67,12 @@ val LocalFullScreenChoice = staticCompositionLocalOf<FullScreenChoice?> { null }
 /** Null where the row of open books cannot be put away, such as a screen shown on its own in a test. */
 val LocalOpenBooksChoice = staticCompositionLocalOf<OpenBooksChoice?> { null }
 
+/**
+ * The row of open books as it is, for the settings to show over the book their choices are seen
+ * on. Null where there is none, such as a screen shown on its own in a test.
+ */
+val LocalOpenBooksSample = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** Null where what the pen is kept for cannot be chosen, such as a screen shown on its own in a test. */
 val LocalPenChoice = staticCompositionLocalOf<PenChoice?> { null }
 

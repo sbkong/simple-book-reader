@@ -43,6 +43,7 @@ import com.irochi.simplebookreader.app.annotate.ExportTelling
 import com.irochi.simplebookreader.app.common.AppTheme
 import com.irochi.simplebookreader.app.common.LocalFloatTop
 import com.irochi.simplebookreader.app.common.LocalOpenBooksChoice
+import com.irochi.simplebookreader.app.common.LocalOpenBooksSample
 import com.irochi.simplebookreader.app.common.LocalPenChoice
 import com.irochi.simplebookreader.app.common.PenHabit
 import com.irochi.simplebookreader.app.common.LocalPaper
@@ -158,24 +159,29 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val shown = tabs.shown
     val reading = readingNow(book = shown != null)
     val row = @Composable { OpenBooksRow(tabs, container.keys, change) }
-    val floating = reading.floatingRow(tabs.tabs.isNotEmpty())
-    Box {
-        Column {
-            val above = reading.rowAbove(tabs.tabs.isNotEmpty())
-            if (above) row()
-            Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(above))) {
-                if (shown == null) {
-                    val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
-                    LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
-                } else {
-                    BookUnderRow(floating, shown, container, toLibrary)
+    // How strongly the row floating over a book is seen as it comes and goes; null while it does not float there.
+    val rowSeen = presence(reading.floatingRow(tabs.tabs.isNotEmpty()))
+    // The settings show the row over the book their choices are seen on.
+    CompositionLocalProvider(LocalOpenBooksSample provides row) {
+        Box {
+            Column {
+                val above = reading.rowAbove(tabs.tabs.isNotEmpty())
+                if (above) row()
+                Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(above))) {
+                    if (shown == null) {
+                        val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
+                        LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
+                    } else {
+                        // The book's buttons keep their place under the row until it has gone out of sight.
+                        BookUnderRow(rowSeen != null, shown, container, toLibrary)
+                    }
                 }
             }
+            // Where the row comes and goes with the bars it floats over the book, which keeps its place.
+            rowSeen?.let { seen -> Box(Modifier.alpha(seen)) { row() } }
+            // The app starts at the library; the book that was being read is one answer away.
+            ContinueAsked(open.offered, open::goOn, open::stay)
         }
-        // Where the row comes and goes with the bars it floats over the book, which keeps its place.
-        presence(floating)?.let { seen -> Box(Modifier.alpha(seen)) { row() } }
-        // The app starts at the library; the book that was being read is one answer away.
-        ContinueAsked(open.offered, open::goOn, open::stay)
     }
 }
 
