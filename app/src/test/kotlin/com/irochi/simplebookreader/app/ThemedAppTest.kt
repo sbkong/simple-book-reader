@@ -171,12 +171,18 @@ class ThemedAppTest {
     }
 
     @Test
-    fun aRowOfOpenBooksPutAwayIsGoneOverABookAndStaysInTheLibrary() {
+    fun aRowOfOpenBooksPutAwayIsGoneOverABookAndInTheLibraryAndLeavesTheTopOfTheScreenToWhatIsShown() {
         assertFalse(Reading(book = true, bars = true, fullScreen = false, row = false).showsOpenBooks)
         assertFalse(Reading(book = true, bars = true, fullScreen = true, row = false).showsOpenBooks)
         assertFalse(Reading(book = true, bars = true, fullScreen = true, row = false).floatingRow(any = true))
         val library = Reading(book = false, bars = true, fullScreen = false, row = false)
-        assertTrue("the library has it: it is the way back to the open books", library.showsOpenBooks)
+        assertFalse("the library goes by the choice too", library.showsOpenBooks)
+        assertFalse("nothing stands above the library then", library.rowAbove(any = true))
+        val shown = Reading(book = false, bars = true, fullScreen = false)
+        assertTrue("shown, it stands above and has the room under the device's bar", shown.rowAbove(any = true))
+        assertFalse("with no book open there is no row", shown.rowAbove(any = false))
+        val floating = Reading(book = true, bars = true, fullScreen = true)
+        assertFalse("floating, it stands above nothing", floating.rowAbove(any = true))
         val wanted = Reading(book = true, bars = true, fullScreen = false)
         assertTrue("wanted, it is as it always was", wanted.showsOpenBooks)
     }

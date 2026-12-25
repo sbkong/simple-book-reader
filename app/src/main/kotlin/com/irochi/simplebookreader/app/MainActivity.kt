@@ -161,8 +161,9 @@ private fun ReaderApp(container: AppContainer, candidateFor: (Uri) -> ImportCand
     val floating = reading.floatingRow(tabs.tabs.isNotEmpty())
     Box {
         Column {
-            if (reading.showsOpenBooks && !reading.openBooksFloat) row()
-            Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(tabs))) {
+            val above = reading.rowAbove(tabs.tabs.isNotEmpty())
+            if (above) row()
+            Box(Modifier.weight(1f).consumeWindowInsets(insetsTakenBy(above))) {
                 if (shown == null) {
                     val shelf = shelfActions(open::alter, container.keys) { picker.launch(BOOK_MIME_TYPES) }
                     LibraryScreen(viewModel = library, covers = container.covers, shelf = shelf)
@@ -199,10 +200,12 @@ private fun OpenBook(tab: OpenTab, container: AppContainer, toLibrary: () -> Uni
     }
 }
 
-/** The row of open books sits under the status bar, so the screen below it must not leave room for it again. */
+/**
+ * The row of open books sits under the status bar, so the screen below it must not leave room for it
+ * again. Without the row [above], the screen leaves that room itself.
+ */
 @Composable
-private fun insetsTakenBy(tabs: OpenTabs): WindowInsets =
-    if (tabs.tabs.isEmpty()) WindowInsets(0) else WindowInsets.statusBars
+private fun insetsTakenBy(above: Boolean): WindowInsets = if (above) WindowInsets.statusBars else WindowInsets(0)
 
 @Composable
 private fun EpubReader(book: BookId, container: AppContainer, close: () -> Unit) {

@@ -25,18 +25,25 @@ internal class Reading(
     private val row: Boolean = true,
 ) {
     /**
-     * The row of open books is on screen, except over a book when the reader has put the row
-     * away, or has the whole screen for the book and has put its bars away: then nothing but the
-     * page is left, and a tap on the middle of the page brings everything back. The library has
-     * the row whatever was chosen: it is the way back to the open books.
+     * The row of open books is on screen, in the library as over a book, unless the reader has
+     * put the row away; and except when they have the whole screen for a book and have put its
+     * bars away: then nothing but the page is left, and a tap on the middle of the page brings
+     * everything back.
      */
-    val showsOpenBooks: Boolean get() = !book || (row && (bars || !fullScreen))
+    val showsOpenBooks: Boolean get() = row && !(book && fullScreen && !bars)
 
     /**
      * With the whole screen for a book the row comes and goes with the bars. There it floats
      * over the book, as the bars do, so that the book is not moved each time.
      */
     val openBooksFloat: Boolean get() = book && fullScreen
+
+    /**
+     * Whether the row stands above what is on screen just now, taking a line of the screen and
+     * the room under the device's own bar at the top with it: it is shown, does not float, and
+     * has [any] books in it.
+     */
+    fun rowAbove(any: Boolean): Boolean = showsOpenBooks && !openBooksFloat && any
 
     /** Whether the row is floating over the book just now: it floats there, is shown, and has [any] books in it. */
     fun floatingRow(any: Boolean): Boolean = openBooksFloat && showsOpenBooks && any
