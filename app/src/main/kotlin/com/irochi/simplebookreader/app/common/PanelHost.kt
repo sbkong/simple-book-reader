@@ -63,12 +63,13 @@ internal fun BookWithPanel(
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val room = if (place.side.upright) maxWidth else maxHeight
         // Beside the book the panel leaves the book some of the room, however large it was made.
-        val across by animateDpAsState(minOf(place.size.dp, if (now.pinned) room * MOST else room), label = "across")
-        val taken by animateDpAsState(if (now.beside) across else 0.dp, label = "taken")
+        val wide = minOf(place.size.dp, if (now.pinned) room * MOST else room)
+        val across by animateDpAsState(wide, Motion.move(), label = "across")
+        val taken by animateDpAsState(if (now.beside) across else 0.dp, Motion.move(), label = "taken")
         val standing = Standing(place.side, across)
         Box(Modifier.fillMaxSize().padding(standing.roomTaken(taken)), content = book)
         Dimmed(now.over, side::shut)
-        val out by animateFloatAsState(if (now.out) 1f else 0f, label = "out")
+        val out by animateFloatAsState(if (now.out) 1f else 0f, Motion.move(), label = "out")
         val moved = Modifier.offset { standing.awayBy(across.roundToPx(), 1f - out) }
         PanelAt(standing, if (now.beside) BookTags.PANEL_PINNED else BookTags.PANEL_OVER, moved) {
             PanelWithPin(Pinning(now.pinned, onPin = side::togglePin, onClose = side::shut)) { panel(side::passed) }
@@ -79,7 +80,7 @@ internal fun BookWithPanel(
 /** The book dims behind a panel lying [over] it, and a touch on it there puts the panel away. */
 @Composable
 private fun BoxScope.Dimmed(over: Boolean, onAway: () -> Unit) {
-    val dim by animateFloatAsState(if (over) 1f else 0f, label = "dim")
+    val dim by animateFloatAsState(if (over) 1f else 0f, if (over) Motion.appear else Motion.vanish, label = "dim")
     if (dim > 0f) {
         val dark = Modifier.matchParentSize().background(Color.Black.copy(alpha = DIM * dim))
         Box(dark.pointerInput(onAway) { detectTapGestures { onAway() } }.testTag(BookTags.PANEL_SCRIM))

@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.app.common.Motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -66,7 +67,7 @@ internal class PenShown(val kind: PenKind, val color: Color, val inUse: Boolean)
 @Composable
 internal fun PenPicture(pen: PenShown, onChoose: () -> Unit) {
     val name = stringResource(KIND_NAMES.getValue(pen.kind))
-    val risen by animateFloatAsState(if (pen.inUse) 1f else 0f, tween(RISE), label = "pen")
+    val risen by animateFloatAsState(if (pen.inUse) 1f else 0f, Motion.move(), label = "pen")
     val drawn = sampleDrawn(pen.inUse)
     Canvas(
         Modifier

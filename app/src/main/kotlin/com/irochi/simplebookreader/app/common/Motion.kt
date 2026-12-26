@@ -1,5 +1,9 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -32,6 +36,9 @@ object Motion {
     val appear: FiniteAnimationSpec<Float> = tween(durationMillis = 200, easing = EaseInOut)
     val vanish: FiniteAnimationSpec<Float> = tween(durationMillis = 150, easing = EaseInOut)
 
+    /** What floats over a page going from the place it had to another, without a bounce. */
+    fun <T> move(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 400f)
+
     /** The ground and colour of what is chosen changing from one to the other, in milliseconds. */
     const val PICK = 150
 
@@ -54,6 +61,21 @@ fun presence(shown: Boolean): Float? {
     val pace = if (shown) Motion.appear else Motion.vanish
     val strength by animateFloatAsState(if (shown) 1f else 0f, pace, label = "presence")
     return strength.takeIf { shown || it > 0f }
+}
+
+/** [colour] as it is just now, on its way from what it was: so the ground of what is chosen changes, never at once. */
+@Composable
+fun picked(colour: Color): Color {
+    val now by animateColorAsState(colour, tween(Motion.PICK), label = "picked")
+    return now
+}
+
+/** Has what it is put on come into sight when it is first shown, as a window that opens over the screen does. */
+@Composable
+fun Modifier.appearing(): Modifier {
+    val seen = remember { Animatable(0f) }
+    LaunchedEffect(seen) { seen.animateTo(1f, Motion.appear) }
+    return graphicsLayer { alpha = seen.value }
 }
 
 /** How far open something that unfolds is just now: how large against its full size, and how clearly seen. */

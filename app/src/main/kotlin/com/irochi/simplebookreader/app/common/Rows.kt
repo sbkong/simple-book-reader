@@ -50,11 +50,12 @@ fun ChoiceGround(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colours = MaterialTheme.colorScheme
-    val ink = if (chosen) colours.onSecondaryContainer else colours.onSurface
+    val ink = picked(if (chosen) colours.onSecondaryContainer else colours.onSurface)
+    val ground = picked(if (chosen) colours.secondaryContainer else colours.secondaryContainer.copy(alpha = 0f))
     Row(
         modifier
             .fillMaxWidth()
-            .rowGround(if (chosen) colours.secondaryContainer else Color.Transparent)
+            .rowGround(ground)
             .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .rowWithin(),
         verticalAlignment = Alignment.CenterVertically,

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun RowSwitch(on: Boolean, enabled: Boolean, modifier: Modifier = Modifier) {
     val colours = MaterialTheme.colorScheme
-    val along by animateFloatAsState(if (on) 1f else 0f, tween(SLIDE_MILLIS), label = "row switch")
+    val along by animateFloatAsState(if (on) 1f else 0f, tween(Motion.PICK), label = "row switch")
     val track = lerp(colours.outline.copy(alpha = OFF_TRACK), colours.primary, along)
     // Off, the knob is the lightest thing there is: all but white on a light panel, and on a dark
     // one as light as what is written, never a dark hole in the track.
@@ -49,7 +49,6 @@ private fun DrawScope.drawKnob(colour: Color, along: Float) {
     drawCircle(colour, radius, at)
 }
 
-private const val SLIDE_MILLIS = 140
 private const val HALF = 0.5f
 
 /** How much of the colour of a line the track has while off: there, but quiet. */

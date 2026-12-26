@@ -1,5 +1,8 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.app.common.picked
+import com.irochi.simplebookreader.app.common.presence
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +40,8 @@ import com.irochi.simplebookreader.domain.library.BookFormat
 @Composable
 internal fun BookCard(book: Book, covers: BookCovers, state: CardState) {
     val pick = stringResource(R.string.library_pick)
-    val frame = if (state.picked) BorderStroke(FRAME.dp, MaterialTheme.colorScheme.primary) else null
+    val accent = MaterialTheme.colorScheme.primary
+    val frame = BorderStroke(FRAME.dp, picked(if (state.picked) accent else accent.copy(alpha = 0f)))
     val card = Modifier
         .fillMaxWidth()
         .semantics { selected = state.picked }
@@ -50,7 +54,7 @@ internal fun BookCard(book: Book, covers: BookCovers, state: CardState) {
                     title = book.title,
                     modifier = Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
                 )
-                if (state.picked) Tick(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                presence(state.picked)?.let { Tick(Modifier.align(Alignment.TopEnd).padding(8.dp).alpha(it)) }
             }
             Column(Modifier.padding(12.dp)) {
                 Text(
@@ -82,7 +86,7 @@ internal fun BookLine(book: Book, covers: BookCovers, state: CardState) {
             Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = title)
             Text(lengthOf(book), style = MaterialTheme.typography.bodySmall)
         }
-        if (state.picked) Tick(Modifier)
+        presence(state.picked)?.let { Tick(Modifier.alpha(it)) }
     }
 }
 

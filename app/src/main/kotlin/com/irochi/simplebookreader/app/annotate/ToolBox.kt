@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.app.common.picked
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -113,7 +114,7 @@ private fun QuickColor(color: InkColor, index: Int, box: BoxAtWork) {
     val name = stringResource(R.string.quick_color)
     // The colour in the pen is ringed plainly; the others faintly, so that one like the plate still shows.
     val ink = LocalContentColor.current
-    val ring = if (penHas(box.state, color)) ink else ink.copy(alpha = FAINT_RING)
+    val ring = picked(if (penHas(box.state, color)) ink else ink.copy(alpha = FAINT_RING))
     Box(
         modifier = Modifier
             .size(BUTTON.dp)

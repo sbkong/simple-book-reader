@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.common
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -51,11 +52,13 @@ class Finding<T>(private val goTo: (SearchHit<T>) -> Unit, private val onClosed:
 fun <T> BoxScope.FoundBar(finding: Finding<T>) {
     val found = finding.found ?: return
     val round = RoundedCornerShape(percent = 50)
+    // Under the book's buttons while those float at the top; it goes up to their place as they go.
+    val top by animateDpAsState(LocalClearTop.current + 8.dp, Motion.move(), label = "found bar")
     Surface(
         modifier = Modifier
             .align(Alignment.TopCenter)
-            // Under the book's buttons while those float at the top.
-            .padding(top = LocalClearTop.current + 8.dp)
+            .padding(top = top)
+            .appearing()
             .floatShadow(round)
             .testTag(BookTags.FOUND_BAR),
         shape = round,

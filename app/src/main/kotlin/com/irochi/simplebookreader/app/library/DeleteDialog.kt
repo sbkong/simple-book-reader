@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.app.common.appearing
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +25,7 @@ fun DeleteDialog(books: List<Book>, onDelete: () -> Unit, onCancel: () -> Unit) 
     }
     AlertDialog(
         onDismissRequest = onCancel,
+        modifier = Modifier.appearing(),
         title = { Text(question) },
         text = { Text(stringResource(R.string.delete_message)) },
         confirmButton = { TextButton(onDelete) { Text(stringResource(R.string.delete_confirm)) } },

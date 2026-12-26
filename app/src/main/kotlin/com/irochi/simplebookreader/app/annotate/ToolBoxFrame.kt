@@ -1,5 +1,14 @@
 package com.irochi.simplebookreader.app.annotate
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import com.irochi.simplebookreader.app.common.Motion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -47,17 +56,19 @@ fun ToolBoxFrame(
 ) {
     val side = seat.side
     var room by remember { mutableStateOf(Rect.Zero) }
-    var carried by remember { mutableStateOf(Offset.Zero) }
     var boxAt by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val far = with(LocalDensity.current) { FAR.dp.toPx() }
+    val scope = rememberCoroutineScope()
+    val away = remember { AwayFromItsSeat(scope) }
     val carry = Modifier
+        .onPlaced { away.seated(it.positionInParent(), it.size) }
         .onGloballyPositioned { boxAt = it }
         .heldAndCarried(
-            onCarry = { carried += it },
+            onCarry = away::carried,
             onDrop = { spot ->
                 val dropped = boxAt?.takeIf { it.isAttached }?.localToRoot(spot) ?: Offset.Zero
-                seat.onMoved(sideAfterDrop(side, carried.getDistance(), far, dropped, room))
-                carried = Offset.Zero
+                seat.onMoved(sideAfterDrop(side, away.by.getDistance(), far, dropped, room))
+                away.dropped()
             },
         )
     Layout(
@@ -67,9 +78,9 @@ fun ToolBoxFrame(
             Box(carry) {
                 Box(
                     Modifier.graphicsLayer {
-                        translationX = carried.x
-                        translationY = carried.y
-                        alpha = if (carried == Offset.Zero) 1f else CARRIED_ALPHA
+                        translationX = away.by.x
+                        translationY = away.by.y
+                        alpha = if (away.inHand) CARRIED_ALPHA else 1f
                     },
                 ) { box() }
             }
@@ -90,6 +101,54 @@ fun ToolBoxFrame(
             overPlaced.place(free.left, free.top)
             boxPlaced.place(places.box)
         }
+    }
+}
+
+/**
+ * How far the tool box is from its seat just now. A finger carries it away, and let go it glides
+ * home; and when its seat is moved, as when the bars over a book come or go, or the box is given
+ * another side, it glides from where it was to where its seat now is. It never jumps.
+ */
+@Stable
+private class AwayFromItsSeat(private val scope: CoroutineScope) {
+    private val gone = Animatable(Offset.Zero, Offset.VectorConverter)
+    private var seat: Offset? = null
+    private var size = IntSize.Zero
+
+    /** Whether a finger is carrying it. */
+    var inHand by mutableStateOf(false)
+        private set
+
+    val by: Offset get() = gone.value
+
+    /** The box has been placed [at] a spot, [large] as it is: from another seat it glides here. */
+    fun seated(at: Offset, large: IntSize) {
+        val before = seat
+        val was = size
+        seat = at
+        size = large
+        // A box that was not there yet, having no size, comes into sight where it belongs.
+        val moved = before != null && before != at && was.width > 0 && was.height > 0
+        if (moved) glideFrom(gone.value + (checkNotNull(before) - at))
+    }
+
+    fun carried(further: Offset) {
+        inHand = true
+        val to = gone.value + further
+        check(!scope.launch { gone.snapTo(to) }.isCancelled)
+    }
+
+    fun dropped() {
+        inHand = false
+        glideFrom(gone.value)
+    }
+
+    private fun glideFrom(start: Offset) {
+        val gliding = scope.launch {
+            gone.snapTo(start)
+            gone.animateTo(Offset.Zero, Motion.move())
+        }
+        check(!gliding.isCancelled)
     }
 }
 
