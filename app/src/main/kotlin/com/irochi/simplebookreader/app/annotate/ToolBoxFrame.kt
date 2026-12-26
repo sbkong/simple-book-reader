@@ -121,15 +121,20 @@ private class AwayFromItsSeat(private val scope: CoroutineScope) {
 
     val by: Offset get() = gone.value
 
-    /** The box has been placed [at] a spot, [large] as it is: from another seat it glides here. */
+    /**
+     * The box has been placed [at] a spot, [large] as it is: from another seat it glides here.
+     * It is its middle that glides from where it was: given another side the box lies the other
+     * way, and it is its middle that stays under the finger that let it go.
+     */
     fun seated(at: Offset, large: IntSize) {
+        val middle = at + Offset(large.width / 2f, large.height / 2f)
         val before = seat
         val was = size
-        seat = at
+        seat = middle
         size = large
         // A box that was not there yet, having no size, comes into sight where it belongs.
-        val moved = before != null && before != at && was.width > 0 && was.height > 0
-        if (moved) glideFrom(gone.value + (checkNotNull(before) - at))
+        val moved = before != null && before != middle && was.width > 0 && was.height > 0
+        if (moved) glideFrom(gone.value + (checkNotNull(before) - middle))
     }
 
     fun carried(further: Offset) {

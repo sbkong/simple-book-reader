@@ -1,5 +1,11 @@
 package com.irochi.simplebookreader.app.library
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import com.irochi.simplebookreader.app.common.Motion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,3 +68,16 @@ fun RecentBooks(books: List<Book>, covers: BookCovers, onOpen: (Book) -> Unit) {
 
 private const val COVER_WIDTH = 88
 private const val COVER_SHAPE = 0.72f
+
+/**
+ * What stands above the books and steps aside for a while: it goes out of sight and the books
+ * move up into its room, and they make room again as it comes back. Nothing jumps.
+ */
+@Composable
+internal fun SteppingAside(there: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = there,
+        enter = fadeIn(Motion.appear) + expandVertically(Motion.move()),
+        exit = fadeOut(Motion.vanish) + shrinkVertically(Motion.move()),
+    ) { content() }
+}
