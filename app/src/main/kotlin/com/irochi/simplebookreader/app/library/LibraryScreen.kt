@@ -1,5 +1,8 @@
 package com.irochi.simplebookreader.app.library
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import com.irochi.simplebookreader.app.common.presence
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FloatingActionButton
@@ -67,7 +70,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
     Scaffold(
         topBar = { LibraryTop(TopState(picked, shelves.folder, onShelf), answers, arrange) },
         snackbarHost = { SnackbarHost(snackbars) },
-        floatingActionButton = { if (!picked.picking) AddButton(shelf.onAdd) },
+        floatingActionButton = { AddWhile(!picked.picking, shelf.onAdd) },
     ) { padding ->
         val choices = shelfChoices(shelves, books, stringResource(R.string.folder_all))
         WithShelves(
@@ -76,11 +79,11 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
         ) {
             // The recently read row belongs to the whole library, and steps aside while books are being picked.
             val quiet = !picked.picking && !arranged.searching
-            val above = recent.takeIf { it.isNotEmpty() && shelves.folder == null && quiet }
+            val above = recent.isNotEmpty() && shelves.folder == null && quiet
             // Covers made just now are files the cards have not looked at, so the shelf starts over once.
             key(coversRestored) {
                 val shown = Shown(onShelf, emptyMessage(shelves, arranged), arranged.arrangement.look)
-                Shelf(shown, { above?.let { RecentBooks(it, covers, open) } }) { book ->
+                Shelf(shown, { SteppingAside(above) { RecentBooks(recent, covers, open) } }) { book ->
                     val touch = if (picked.picking) ({ picking.toggle(book) }) else ({ open(book) })
                     val state = CardState(book.id in picked.ids, touch) { picking.toggle(book) }
                     if (shown.look == ShelfLook.LIST) BookLine(book, covers, state) else BookCard(book, covers, state)
@@ -88,6 +91,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, covers: BookCovers, shelf: ShelfA
             }
         }
     }
+}
+
+/** The button that adds a book, in sight while books are [added] and out of it while they are being picked. */
+@Composable
+private fun AddWhile(added: Boolean, onAdd: () -> Unit) {
+    presence(added)?.let { seen -> Box(Modifier.alpha(seen)) { AddButton(onAdd) } }
 }
 
 /** Short messages about an import that added nothing. */

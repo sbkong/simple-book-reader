@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -115,6 +116,7 @@ fun FolderNameDialog(title: Int, initial: String, onSubmit: (String) -> FolderNa
     var problem by remember { mutableStateOf<FolderName?>(null) }
     AlertDialog(
         onDismissRequest = onDone,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(title)) },
         text = {
             OutlinedTextField(
@@ -151,6 +153,7 @@ internal fun problemOf(answer: FolderName?): Int? = when (answer) {
 fun RemoveFolderDialog(folder: Folder, onRemove: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.folder_remove_title, folder.name)) },
         text = { Text(stringResource(R.string.folder_remove_message)) },
         confirmButton = { TextButton(onRemove) { Text(stringResource(R.string.folder_remove_confirm)) } },
@@ -166,6 +169,7 @@ class MoveActions(val onMove: (FolderId?) -> Unit, val onNewFolder: () -> Unit, 
 fun MoveDialog(folders: List<FolderInTree>, actions: MoveActions) {
     AlertDialog(
         onDismissRequest = actions.onCancel,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.move_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -201,6 +205,7 @@ fun MoveFolderDialog(
     }
     AlertDialog(
         onDismissRequest = onDone,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.folder_move_title, folder.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {

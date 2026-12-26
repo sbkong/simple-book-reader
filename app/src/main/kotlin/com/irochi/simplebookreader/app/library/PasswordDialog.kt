@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ fun PasswordDialog(asked: PasswordAsked, onUnlock: (BookKey) -> Unit, onDismiss:
     val answer = { remove: Boolean -> onUnlock(BookKey(typed.text.toString(), removeProtection = remove)) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.password_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

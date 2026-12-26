@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,7 +21,7 @@ internal fun ContinueAsked(book: OpenTab?, onGoOn: () -> Unit, onStay: () -> Uni
     val title = book?.title ?: return
     AlertDialog(
         onDismissRequest = onStay,
-        modifier = Modifier.testTag(BookTags.CONTINUE_ASKED),
+        modifier = Modifier.appearing().testTag(BookTags.CONTINUE_ASKED),
         title = { Text(stringResource(R.string.continue_title)) },
         text = { Text(title) },
         confirmButton = { TextButton(onGoOn) { Text(stringResource(R.string.continue_yes)) } },

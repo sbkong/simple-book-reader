@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ fun NoteDialog(onSave: (String) -> Unit, onDismiss: () -> Unit, initial: String 
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.tool_note)) },
         text = {
             OutlinedTextField(

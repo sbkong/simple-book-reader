@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.reader
 
+import com.irochi.simplebookreader.app.common.appearing
 import com.irochi.simplebookreader.app.annotate.ExportRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -81,7 +82,7 @@ internal fun PageEditDialog(ask: PageEditAsk) {
             }
         },
         confirmButton = { TextButton(ask.onDismiss) { Text(stringResource(R.string.page_edit_close)) } },
-        modifier = Modifier.testTag(ReaderTags.PAGE_EDIT),
+        modifier = Modifier.appearing().testTag(ReaderTags.PAGE_EDIT),
     )
 }
 
@@ -125,6 +126,7 @@ private fun Standing(step: PageEditStep) {
 private fun RemoveQuestion(page: PageIndex, onRemove: () -> Unit, onKeep: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.page_edit_remove_title, page.pageNumber)) },
         text = { Text(stringResource(R.string.page_edit_remove_message)) },
         confirmButton = {

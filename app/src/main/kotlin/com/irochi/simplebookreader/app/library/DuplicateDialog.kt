@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.library
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
@@ -26,6 +27,7 @@ fun DuplicateDialog(found: DuplicateFound, onAddAs: (String) -> Unit, onDismiss:
     var name by remember(found) { mutableStateOf(found.suggestedTitle) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.duplicate_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

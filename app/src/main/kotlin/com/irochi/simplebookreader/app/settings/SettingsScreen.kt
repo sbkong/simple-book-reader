@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.settings
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -80,7 +81,7 @@ fun SettingsScreen(onClose: () -> Unit) {
         // The settings are a window of their own, so the pen is kept from going back here as in the app.
         val kept = PenHabit.KEPT_FROM_GOING_BACK in LocalPenChoice.current?.chosen.orEmpty()
         PenKeptFromGoingBack(kept) {
-            Surface(Modifier.fillMaxSize().testTag(BookTags.SETTINGS_SCREEN)) {
+            Surface(Modifier.fillMaxSize().appearing().testTag(BookTags.SETTINGS_SCREEN)) {
                 val scopes = Scopes(LocalBookBeingRead.current, LocalLayoutChoice.current, LocalLayoutForAll.current)
                 // Opened from a book, the settings begin with what is the book's own.
                 var asked by rememberSaveable { mutableStateOf(Scope.BOOK) }

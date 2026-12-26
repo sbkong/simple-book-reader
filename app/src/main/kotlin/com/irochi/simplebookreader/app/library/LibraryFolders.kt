@@ -1,5 +1,7 @@
 package com.irochi.simplebookreader.app.library
 
+import androidx.compose.animation.Crossfade
+import com.irochi.simplebookreader.app.common.Motion
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -153,11 +155,14 @@ internal class TopState(val picked: Picked, val folder: Folder?, val onShelf: Li
 
 @Composable
 internal fun LibraryTop(top: TopState, answers: FolderAnswers, arrange: Arrange) {
-    when {
-        top.picked.picking -> PickingBar(top, answers)
-        arrange.state.searching -> SearchBar(arrange)
-        top.folder != null -> FolderBar(top.folder, answers, arrange)
-        else -> LibraryBar(arrange)
+    // One bar goes out of sight as the other comes into it.
+    Crossfade(barFor(top, arrange), animationSpec = Motion.appear, label = "library top") { shown ->
+        when (shown) {
+            TopBar.PICKING -> PickingBar(top, answers)
+            TopBar.SEARCH -> SearchBar(arrange)
+            TopBar.FOLDER -> top.folder?.let { FolderBar(it, answers, arrange) }
+            TopBar.LIBRARY -> LibraryBar(arrange)
+        }
     }
 }
 

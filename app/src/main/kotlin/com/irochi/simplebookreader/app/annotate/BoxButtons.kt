@@ -1,8 +1,7 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.app.common.picked
 import androidx.compose.foundation.background
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.irochi.simplebookreader.app.common.LineIcons
-import com.irochi.simplebookreader.app.common.Motion
 import com.irochi.simplebookreader.app.R
 import com.irochi.simplebookreader.app.common.barStrength
 import com.irochi.simplebookreader.app.common.floatShadow
@@ -102,8 +100,7 @@ internal fun BoxButton(look: Look, onClick: () -> Unit) {
     val ink = LocalContentColor.current
     // The tool in hand lies on the ground a chosen row lies on anywhere in the app.
     val ground = MaterialTheme.colorScheme.secondaryContainer
-    val wanted = if (look.chosen) ground else ground.copy(alpha = 0f)
-    val back by animateColorAsState(wanted, tween(Motion.PICK), label = "tool")
+    val back = picked(if (look.chosen) ground else ground.copy(alpha = 0f))
     Box(
         modifier = Modifier
             .size(BUTTON.dp)

@@ -81,7 +81,7 @@ private fun Tab(
                 selected = chosen
             },
         shape = MaterialTheme.shapes.small,
-        color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        color = picked(if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) { content() }
     }

@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.annotate
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -64,7 +65,7 @@ fun ColorPicker(asked: ColorAsked, onClose: () -> Unit) {
     var picked by remember(asked) { mutableStateOf(asked.from) }
     var free by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose) {
-        Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.testTag(AnnotateTags.PICKER)) {
+        Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.appearing().testTag(AnnotateTags.PICKER)) {
             // On a small screen the picker is taller than the screen, so it scrolls.
             val room = Modifier.verticalScroll(rememberScrollState()).padding(20.dp).width(PICKER.dp)
             Column(room, verticalArrangement = Arrangement.spacedBy(12.dp)) {

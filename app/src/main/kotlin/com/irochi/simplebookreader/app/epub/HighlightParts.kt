@@ -1,5 +1,6 @@
 package com.irochi.simplebookreader.app.epub
 
+import com.irochi.simplebookreader.app.common.appearing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,6 +118,7 @@ fun HighlightDialog(highlight: EpubHighlight, actions: HighlightActions) {
     }
     AlertDialog(
         onDismissRequest = finish,
+        modifier = Modifier.appearing(),
         title = { Text(stringResource(R.string.highlight_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
